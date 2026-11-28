@@ -219,7 +219,7 @@ class CrawlerService {
   }
 
   /**
-   * Thẩm định & Tái phân loại Creator hàng loạt trong DB (POST /api/v1/quality/batch-reclassify)
+   * Thẩm định & Tái phân loại Creator hàng loạt - gọi qua backend proxy (POST /api/v1/data/crawler/db-normalization/reclassify)
    */
   async batchReclassify(payload: {
     limit?: number;
@@ -229,21 +229,16 @@ class CrawlerService {
     dry_run?: boolean;
     auto_quarantine?: boolean;
   } = {}): Promise<any> {
-    return await this.requestCrawler<any>(
-      '/api/v1/quality/batch-reclassify',
-      {
-        method: 'POST',
-        body: JSON.stringify({
-          limit: payload.limit ?? 20,
-          offset: payload.offset ?? 0,
-          platform: payload.platform || undefined,
-          category: payload.category || undefined,
-          dry_run: payload.dry_run ?? false,
-          auto_quarantine: payload.auto_quarantine ?? true,
-        }),
-      },
-      60000
-    );
+    const { default: apiClient } = await import('../apiClient');
+    const response = await apiClient.post('/data/crawler/db-normalization/reclassify', {
+      limit: payload.limit ?? 20,
+      offset: payload.offset ?? 0,
+      platform: payload.platform || undefined,
+      category: payload.category || undefined,
+      dry_run: payload.dry_run ?? false,
+      auto_quarantine: payload.auto_quarantine ?? true,
+    });
+    return response.data?.data ?? response.data;
   }
 
   /**
