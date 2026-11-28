@@ -105,8 +105,8 @@
 }
 
 .brand-onboarding {
-  max-width: 960px;
-  padding: clamp(16px, 4vw, 48px) 16px;
+  max-width: 1120px;
+  padding: clamp(16px, 3vw, 36px) 20px 44px;
   min-height: 100dvh;
 }
 
@@ -159,10 +159,25 @@
   border-bottom: 1px solid #EEF0F6;
 }
 
+.brand-setup-main .ant-tabs-nav-list {
+  gap: 20px;
+}
+
 .brand-setup-main .ant-tabs-tab {
-  padding: 14px 2px;
+  margin: 0 !important;
+  padding: 14px 4px;
   font-weight: 600;
   color: #64748B;
+}
+
+.brand-setup-main .ant-checkbox-inner {
+  border-color: #94A3B8 !important;
+  border-width: 1.5px !important;
+}
+
+.brand-setup-main .ant-checkbox-checked .ant-checkbox-inner {
+  background-color: #7C3AED !important;
+  border-color: #7C3AED !important;
 }
 
 .brand-setup-main .ant-tabs-tab-active .ant-tabs-tab-btn {
@@ -315,7 +330,7 @@
 }
 
 .brand-setup-main .ant-tabs-tabpane {
-  padding: 20px 24px 24px !important;
+  padding: 22px 26px 26px !important;
   box-sizing: border-box;
   width: 100%;
 }
