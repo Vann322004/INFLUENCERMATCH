@@ -3,6 +3,7 @@ import { Drawer, Button, Tag } from 'antd';
 import { SyncOutlined } from '@ant-design/icons';
 import type { Creator, BrandCampaignItem } from './types';
 import CreatorAvatar from './CreatorAvatar';
+import CreatorDataAge from './CreatorDataAge';
 
 interface CreatorDetailDrawerProps {
   visible: boolean;
@@ -31,7 +32,7 @@ export const CreatorDetailDrawer: React.FC<CreatorDetailDrawerProps> = ({
   return (
     <Drawer rootClassName="cdiscovery-drawer creator-profile-drawer" title="Hồ sơ nhà sáng tạo"
       placement="right" size="min(560px, 100vw)" onClose={onClose} open={visible}
-      extra={onRefreshStats && <Button type="text" size="small" icon={<SyncOutlined />} loading={isRefreshing} onClick={onRefreshStats}>Tải lại hồ sơ</Button>}
+      extra={onRefreshStats && <Button type="text" size="small" icon={<SyncOutlined />} loading={isRefreshing} onClick={onRefreshStats}>Cập nhật dữ liệu · 1 lượt</Button>}
       footer={creator && <div className="creator-profile-footer"><Button onClick={onClose}>Đóng</Button><Button type="primary"
         disabled={actionDisabled ?? (!actionLabel && creator.saved === true)}
         onClick={() => onOpenShortlist(creator)}>{actionLabel || (creator.saved ? 'Đã trong danh sách chọn' : 'Lưu vào danh sách')}</Button></div>}
@@ -45,6 +46,7 @@ export const CreatorDetailDrawer: React.FC<CreatorDetailDrawerProps> = ({
         </header>
 
         <section className="creator-profile-section"><h3>Thông tin kênh</h3>
+          <CreatorDataAge creator={creator} />
           <dl className="creator-profile-metrics">
             <div><dt>Người theo dõi</dt><dd>{creator.followers || 'Chưa có dữ liệu'}</dd></div>
             <div><dt>Tỷ lệ tương tác</dt><dd>{creator.engagementRate || 'Chưa có dữ liệu'}</dd></div>

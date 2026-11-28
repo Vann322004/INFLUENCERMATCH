@@ -6,6 +6,7 @@ import { mapApiCreatorToUi } from '../components/discovery/discoveryUtils';
 import { followerRange } from '../components/discovery/discoveryFilters';
 import { creatorService } from '../../../services/api/creatorService';
 import { shortlistService } from '../../../services/api/shortlistService';
+import { getErrorMessage } from '../../../services/apiClient';
 
 interface UseDiscoveryCreatorsOptions {
   loadingCampaigns: boolean;
@@ -83,21 +84,23 @@ export function useDiscoveryCreators({
             size: limit,
           });
           const raw: any = response;
-          const rows = Array.isArray(raw) ? raw : raw?.content ?? raw?.items ?? raw?.candidates;
+          const payload: any = raw?.data && !Array.isArray(raw) ? raw.data : raw;
+          const rows = Array.isArray(payload) ? payload : payload?.content ?? payload?.items ?? payload?.candidates;
           if (!Array.isArray(rows)) throw new Error('Dữ liệu gợi ý Creator không đúng định dạng.');
           const allRows = [...rows];
-          const totalPages = Number(raw.totalPages ?? (raw.totalElements != null ? Math.ceil(raw.totalElements / (raw.size || limit)) : 1));
+          const totalPages = Number(payload.totalPages ?? (payload.totalElements != null ? Math.ceil(payload.totalElements / (payload.size || limit)) : 1));
           if (!Number.isSafeInteger(totalPages) || totalPages < 0) throw new Error('Invalid discovery pagination.');
           for (let page = 1; page < totalPages; page++) {
             if (!active || version !== requestVersion.current) return;
-            const next = await creatorService.discoverCreators(matchedCampaign.id, {
+            const next: any = await creatorService.discoverCreators(matchedCampaign.id, {
               keyword: submittedSearch || undefined,
               niche: selectedCategory !== 'all' ? selectedCategory : undefined,
               minFollowers: requestedRange?.minFollowers,
               maxFollowers: requestedRange?.maxFollowers,
               page, size: limit,
             });
-            const nextRows = next.content ?? next.items ?? next.candidates;
+            const nextPayload: any = next?.data && !Array.isArray(next) ? next.data : next;
+            const nextRows = Array.isArray(nextPayload) ? nextPayload : nextPayload?.content ?? nextPayload?.items ?? nextPayload?.candidates;
             if (!Array.isArray(nextRows)) throw new Error('Invalid discovery page response.');
             allRows.push(...nextRows);
           }
@@ -149,30 +152,20 @@ export function useDiscoveryCreators({
   const [isRefreshingCreator, setIsRefreshingCreator] = useState(false);
   const handleRequestRefresh = async (
     target: Creator,
-    onSuccess?: (updated: Creator) => void
+    _onSuccess?: (updated: Creator) => void
   ) => {
+    if (isRefreshingCreator) return;
+    if (!selectedCampaignId) {
+      message.info('Vui lòng chọn chiến dịch trước khi yêu cầu cập nhật dữ liệu.');
+      return;
+    }
     setIsRefreshingCreator(true);
-    message.loading({ content: `Đang đồng bộ số liệu mới nhất cho @${target.username}...`, key: 'refresh_creator' });
+    message.loading({ content: `Đang kiểm tra lượt cập nhật và gửi yêu cầu cho @${target.username}...`, key: 'refresh_creator' });
     try {
-      const freshList = await creatorService.getCreators();
-      const freshData = freshList.find((c) => c.userName === target.username || c.id === target.id);
-      if (freshData) {
-        const freshMapped = mapApiCreatorToUi(freshData);
-        const updatedCreator: Creator = {
-          ...freshMapped,
-          matchRate: target.matchRate,
-          matchLevel: target.matchLevel,
-          matchReason: target.matchReason,
-          saved: target.saved,
-        };
-        setCreators((prev) => prev.map((c) => (c.id === updatedCreator.id ? updatedCreator : c)));
-        if (onSuccess) onSuccess(updatedCreator);
-        message.success({ content: `Đã cập nhật số liệu mới nhất của @${target.username}!`, key: 'refresh_creator' });
-      } else {
-        message.info({ content: 'Số liệu hiện tại đã là phiên bản mới nhất từ mạng xã hội.', key: 'refresh_creator' });
-      }
-    } catch {
-      message.error({ content: 'Không thể kết nối đến máy chủ để làm mới số liệu.', key: 'refresh_creator' });
+      const result = await creatorService.requestDataRefresh(selectedCampaignId, target.id, crypto.randomUUID());
+      message.success({ content: result.message, key: 'refresh_creator', duration: 7 });
+    } catch (error) {
+      message.error({ content: getErrorMessage(error, 'Chưa gửi được yêu cầu cập nhật. Dữ liệu đã lưu vẫn dùng được.'), key: 'refresh_creator' });
     } finally {
       setIsRefreshingCreator(false);
     }

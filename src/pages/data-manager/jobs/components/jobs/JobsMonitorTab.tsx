@@ -17,6 +17,7 @@ interface ActivityRecord {
   status: string;
   decision: string;
   primaryType?: string;
+  sources?: string[];
   updatedAt?: string;
 }
 
@@ -63,6 +64,7 @@ export default function JobsMonitorTab() {
   const [search, setSearch] = useState('');
   const [statusFilter, setStatusFilter] = useState('all');
   const [platformFilter, setPlatformFilter] = useState('all');
+  const [dateFilter, setDateFilter] = useState<'all' | 'today' | '7d'>('all');
   const [mobilePage, setMobilePage] = useState(1);
 
   const fetchRealOverview = async () => {
@@ -94,6 +96,11 @@ export default function JobsMonitorTab() {
   const failedCount = items.filter(i => i.status === 'FAILED' || collectionOutcome(i.decision, i.primaryType) === 'rejected').length;
   const reviewCount = items.filter(i => collectionOutcome(i.decision, i.primaryType) === 'review').length;
 
+  const todayStart = new Date();
+  todayStart.setHours(0, 0, 0, 0);
+  const sevenDaysAgo = todayStart.getTime() - 6 * 24 * 60 * 60 * 1000;
+  const todayCount = items.filter((i) => i.updatedAt && Date.parse(i.updatedAt) >= todayStart.getTime()).length;
+
   const filteredItems = items.filter((item) => {
     const q = search.toLowerCase();
     const matchQ =
@@ -103,7 +110,11 @@ export default function JobsMonitorTab() {
       (item.displayName && item.displayName.toLowerCase().includes(q));
     const matchS = statusFilter === 'all' || collectionOutcome(item.decision, item.primaryType) === statusFilter || item.status === statusFilter;
     const matchP = platformFilter === 'all' || item.platform.toLowerCase() === platformFilter.toLowerCase();
-    return matchQ && matchS && matchP;
+    const ts = item.updatedAt ? Date.parse(item.updatedAt) : NaN;
+    const matchD =
+      dateFilter === 'all' ||
+      (!Number.isNaN(ts) && (dateFilter === 'today' ? ts >= todayStart.getTime() : ts >= sevenDaysAgo));
+    return matchQ && matchS && matchP && matchD;
   });
 
   const columns: TableColumnsType<ActivityRecord> = [
@@ -133,6 +144,24 @@ export default function JobsMonitorTab() {
           {plat}
         </Tag>
       ),
+    },
+    {
+      title: 'Nguồn',
+      dataIndex: 'sources',
+      key: 'sources',
+      width: 135,
+      render: (sources?: string[]) => {
+        const isManual = Array.isArray(sources) && sources.includes('manual');
+        const hasSource = Array.isArray(sources) && sources.length > 0;
+        if (!hasSource) {
+          return <Tag style={{ borderRadius: 6, marginInlineEnd: 0 }}>Hệ thống</Tag>;
+        }
+        return (
+          <Tag color={isManual ? 'blue' : 'purple'} style={{ borderRadius: 6, fontWeight: 600, marginInlineEnd: 0 }}>
+            {isManual ? 'Thu thập thủ công' : 'Thu thập tự động'}
+          </Tag>
+        );
+      },
     },
     {
       title: 'Tiến trình',
@@ -206,7 +235,7 @@ export default function JobsMonitorTab() {
       </header>
       {loadError && <Alert type="error" showIcon style={{ marginBottom: 16 }}
         message="Không tải được nhật ký thu thập" description={loadError} />}
-      <div style={{ marginBottom: 12 }}>Kết quả trong {items.length} hoạt động gần nhất · Chờ kiểm định: {reviewCount}. Hoàn tất thu thập không đồng nghĩa được chấp nhận.</div>
+      <div style={{ marginBottom: 12 }}>Kết quả trong {items.length} hoạt động gần nhất · Hôm nay: <strong>{todayCount}</strong> · Chờ kiểm định: {reviewCount}. Hoàn tất thu thập không đồng nghĩa được chấp nhận.</div>
       {/* 4 Thẻ thống kê thời gian thực */}
       <Row gutter={[16, 16]} style={{ marginBottom: 20 }}>
         <Col xs={12} sm={6}>
@@ -278,6 +307,12 @@ export default function JobsMonitorTab() {
             <Select.Option value="tiktok">TikTok</Select.Option>
             <Select.Option value="instagram">Instagram</Select.Option>
             <Select.Option value="facebook">Facebook</Select.Option>
+          </Select>
+
+          <Select value={dateFilter} onChange={setDateFilter} style={{ minWidth: 140 }}>
+            <Select.Option value="all">Tất cả thời gian</Select.Option>
+            <Select.Option value="today">Hôm nay</Select.Option>
+            <Select.Option value="7d">7 ngày qua</Select.Option>
           </Select>
         </Space>
 

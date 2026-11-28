@@ -25,6 +25,9 @@ export interface Creator {
   location: string;
   language?: string;
   saved?: boolean;
+  freshnessStatus?: string | null;
+  collectedAt?: string | null;
+  observedAt?: string | null;
 }
 
 export interface BrandCampaignItem {
