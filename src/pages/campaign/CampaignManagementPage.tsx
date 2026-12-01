@@ -678,14 +678,20 @@ export default function CampaignManagementPage() {
                             )}
 
                             {c.collaborationId ? <Button
-                              onClick={() => navigate('/collaboration/detail', {
-                                state: { collaborationId: c.collaborationId },
-                              })}>
+                              onClick={(event) => {
+                                event.stopPropagation();
+                                navigate('/collaboration/detail', {
+                                  state: { collaborationId: c.collaborationId },
+                                });
+                              }}>
                               Xem hợp tác
                             </Button> : !c.dealId && (c.relationshipStage === 'SHORTLISTED' || c.relationshipStage === 'CONTACTED') ? (
                               <Button className={'btn-kcard-action ' + stg.actionClass}
                                 loading={movingRelationship === c.id} disabled={!!movingRelationship && movingRelationship !== c.id}
-                                onClick={() => void advanceRelationship(c)}>
+                                onClick={(event) => {
+                                  event.stopPropagation();
+                                  void advanceRelationship(c);
+                                }}>
                                 {c.relationshipStage === 'SHORTLISTED' ? 'Ghi nhận đã tiếp cận' : 'Bắt đầu đàm phán'}
                               </Button>
                             ) : null}
