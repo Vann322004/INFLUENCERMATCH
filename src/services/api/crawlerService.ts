@@ -1,5 +1,6 @@
 import { invalidateDataManagerCacheForMutation, invalidateAdminCacheForMutation } from '../requestCache';
 import { requestCrawler } from './crawlerTransport';
+import apiClient, { getErrorMessage } from '../apiClient';
 import type {
   CrawlPlatform,
   LiveCrawlResult,
@@ -72,8 +73,10 @@ class CrawlerService {
     const plat = (payload.platform || 'TIKTOK').toUpperCase();
     const maxChannels = payload.maxChannels || 3;
 
-    const body = JSON.stringify({ platform: plat, category: payload.category,
-      keywords: payload.keywords, usernames: payload.usernames || [], max_channels: maxChannels });
+    const body = JSON.stringify({
+      platform: plat, category: payload.category,
+      keywords: payload.keywords, usernames: payload.usernames || [], max_channels: maxChannels
+    });
     const storageKey = `crawler.batch:${body}`;
     let taskId = '';
     try { taskId = sessionStorage.getItem(storageKey) || ''; } catch { /* Storage may be disabled. */ }
@@ -164,14 +167,14 @@ class CrawlerService {
       }
       const items: LiveCrawlResult[] | undefined = legacy && Array.isArray(page.candidates)
         ? page.candidates.map(candidate => ({
-            status: 'success', platform: candidate.platform, username: candidate.username,
-            display_name: candidate.display_name, author_id: candidate.external_id,
-            avatar_url: candidate.avatar_url || candidate.avatarUrl,
-            profile_url: candidate.profile_url, decision: candidate.decision,
-            primary_type: candidate.primary_type, reason_codes: candidate.reason_codes,
-            followers: candidate.evidence_summary?.followers,
-            recent_posts: candidate.evidence_summary?.audit_posts, collected_at: candidate.updated_at,
-          })) : page.items;
+          status: 'success', platform: candidate.platform, username: candidate.username,
+          display_name: candidate.display_name, author_id: candidate.external_id,
+          avatar_url: candidate.avatar_url || candidate.avatarUrl,
+          profile_url: candidate.profile_url, decision: candidate.decision,
+          primary_type: candidate.primary_type, reason_codes: candidate.reason_codes,
+          followers: candidate.evidence_summary?.followers,
+          recent_posts: candidate.evidence_summary?.audit_posts, collected_at: candidate.updated_at,
+        })) : page.items;
       if (!Array.isArray(items) || !Number.isFinite(page.total)) {
         throw new Error('Dữ liệu hàng chờ đối chiếu không hợp lệ.');
       }
@@ -229,6 +232,7 @@ class CrawlerService {
     dry_run?: boolean;
     auto_quarantine?: boolean;
   } = {}): Promise<any> {
+<<<<<<< HEAD
     const { default: apiClient } = await import('../apiClient');
     const response = await apiClient.post('/data/crawler/db-normalization/reclassify', {
       limit: payload.limit ?? 20,
@@ -239,22 +243,46 @@ class CrawlerService {
       auto_quarantine: payload.auto_quarantine ?? true,
     });
     return response.data?.data ?? response.data;
+=======
+    try {
+      const response = await apiClient.post('/data/crawler/db-normalization/reclassify', {
+        limit: payload.limit ?? 20,
+        offset: payload.offset ?? 0,
+        platform: payload.platform || undefined,
+        category: payload.category || undefined,
+        dry_run: payload.dry_run ?? false,
+        auto_quarantine: payload.auto_quarantine ?? true,
+      }, { timeout: 125000 });
+      const result = response.data?.data ?? response.data;
+      if (result?.status === 'error') throw new Error(result.message || 'Không kiểm tra được dữ liệu.');
+      return result;
+    } catch (error) {
+      const body = (error as { response?: { data?: { message?: string } } })?.response?.data;
+      throw new Error(body?.message || getErrorMessage(error, 'Không kiểm tra được dữ liệu.'));
+    }
+>>>>>>> 0852b2517bb79c38b0a03dd258e7029064db84c9
   }
 
   /**
-   * Lấy báo cáo thẩm định DB gần nhất (GET /api/v1/quality/audit-report)
+   * Read through the authenticated backend; crawler service keys never belong in browsers.
    */
   async getAuditReport(): Promise<any> {
-    return await this.requestCrawler<any>(
-      '/api/v1/quality/audit-report',
-      {},
-      15000
-    );
+    try {
+      const response = await apiClient.get('/data/crawler/db-normalization/content-report');
+      const result = response.data?.data ?? response.data;
+      if (result?.status === 'error') throw new Error(result.message || 'Không tải được báo cáo.');
+      return result;
+    } catch (error) {
+      const body = (error as { response?: { data?: { message?: string } } })?.response?.data;
+      throw new Error(body?.message || getErrorMessage(error, 'Không tải được báo cáo.'));
+    }
   }
 
   async getAuditEvidence(creatorId: string, platform: string, username: string, runId: string): Promise<any> {
-    const params = new URLSearchParams({ creator_id: creatorId, platform: platform.toUpperCase(),
-      username, run_id: runId });
+    const params = new URLSearchParams({
+      creator_id: creatorId, platform: platform.toUpperCase(),
+      username, run_id: runId
+    });
     return this.requestCrawler(`/api/v1/quality/audit-evidence?${params}`, {}, 10000);
   }
 }

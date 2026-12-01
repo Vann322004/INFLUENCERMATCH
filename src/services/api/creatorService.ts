@@ -31,6 +31,15 @@ const getCreators = createAdminQuery('creators:list', async (): Promise<CreatorI
   }, { tags: ['admin-creators'] });
 
 export const creatorService = {
+  async requestDataRefresh(campaignId: string, creatorId: string, requestId: string): Promise<{ requestId: string; creatorId: string; status: string; message: string }> {
+    const response = await apiClient.post(`/campaigns/${campaignId}/creators/${creatorId}/refresh`, undefined,
+      { headers: { 'Idempotency-Key': requestId } });
+    const result = response.data?.data;
+    if (response.status !== 202 || result?.creatorId !== creatorId || !['RESERVED', 'QUEUED'].includes(result.status)) {
+      throw new Error('Máy chủ chưa xác nhận yêu cầu cập nhật dữ liệu.');
+    }
+    return result;
+  },
   /**
    * Lọc Creator có sẵn trong DB theo ngữ cảnh chiến dịch, chưa chấm điểm AI.
    * Swagger Tag: "Creator Discovery"

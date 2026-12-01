@@ -131,6 +131,9 @@ export const mapApiCreatorToUi = (item: any): Creator => {
     location: item.location || 'Việt Nam',
     language: 'vi',
     saved: false,
+      freshnessStatus: item.freshnessStatus ?? null,
+      collectedAt: item.collectedAt ?? null,
+      observedAt: item.observedAt ?? null,
   };
 };
 

@@ -3,6 +3,7 @@ import { Card, Row, Col, Space, Button, Tag } from 'antd';
 import { CheckCircleFilled } from '@ant-design/icons';
 import type { Creator, BrandCampaignItem } from './types';
 import CreatorAvatar from './CreatorAvatar';
+import CreatorDataAge from './CreatorDataAge';
 
 interface CreatorListItemProps {
   creator: Creator;
@@ -88,6 +89,7 @@ export const CreatorListItem: React.FC<CreatorListItemProps> = ({
                 <div style={{ fontSize: 12, color: '#64748B', marginTop: 2 }}>
                   @{creator.username}
                 </div>
+                <CreatorDataAge creator={creator} />
               </div>
             </div>
           </div>

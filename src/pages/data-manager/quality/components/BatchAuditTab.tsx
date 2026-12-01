@@ -115,8 +115,9 @@ export default function BatchAuditTab() {
           setLimit(res.filter.limit);
         }
       }
-    } catch {
-      // Chưa có report trước đó thì bỏ qua
+      setError('');
+    } catch (err: any) {
+      setError(err.message || 'Chưa tải được báo cáo kiểm tra dữ liệu.');
     } finally {
       setInitialLoading(false);
     }
@@ -147,7 +148,7 @@ export default function BatchAuditTab() {
     } catch (err: any) {
       const msg = err.message || 'Lỗi khi kích hoạt quét dữ liệu hệ thống.';
       setError(msg);
-      message.error(msg);
+      message.error({ content: msg, key: 'batch-audit-error' });
     } finally {
       setLoading(false);
     }

@@ -40,7 +40,8 @@ export const CampaignHeroBanner: React.FC<CampaignHeroBannerProps> = ({
 }) => {
   const navigate = useNavigate();
   const sessionId = useSyncExternalStore(subscribeAuthSession, getAuthSessionId);
-  const canViewRecommendations = (getStoredUser()?.permissions ?? []).includes('VIEW_OWN_RECOMMENDATION');
+  const permissions = getStoredUser()?.permissions ?? [];
+  const canViewRecommendations = permissions.includes('VIEW_OWN_RECOMMENDATION');
   const historyQuery = useCallback(() => {
     if (getAuthSessionId() !== sessionId) throw new Error('Phiên đăng nhập đã thay đổi.');
     return aiRecommendationService.getRecommendationRuns(resolvedId);
@@ -54,7 +55,7 @@ export const CampaignHeroBanner: React.FC<CampaignHeroBannerProps> = ({
       ? [{
           key: 'crm',
           icon: <SendOutlined />,
-          label: 'Tiếp cận & thỏa thuận',
+          label: 'Lời mời và thỏa thuận',
           onClick: () => {
             rememberCampaign(resolvedId);
             navigate(campaignPath('/crm', resolvedId));
@@ -187,6 +188,16 @@ export const CampaignHeroBanner: React.FC<CampaignHeroBannerProps> = ({
                 >
                   <ThunderboltOutlined />
                   <span>Gợi ý AI</span>
+                </button>
+              )}
+
+              {resolvedId && permissions.includes('MANAGE_OWN_RELATIONSHIP') && (
+                <button
+                  type="button"
+                  className="cdetail-hero-btn secondary"
+                  onClick={() => navigate(campaignPath('/campaign-management', resolvedId, { tab: 'crm' }))}
+                >
+                  Tiếp cận và thỏa thuận
                 </button>
               )}
 

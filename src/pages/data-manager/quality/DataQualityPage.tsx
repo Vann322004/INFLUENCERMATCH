@@ -755,15 +755,6 @@ export default function DataQualityPage() {
               ),
             },
             {
-              key: 'crawler',
-              label: <span style={{ fontWeight: 700, fontSize: 14 }}>Kênh mới phát hiện</span>,
-              children: (
-                <div style={{ padding: '24px 24px 32px' }}>
-                  <CrawlerReviewList refreshKey={refreshKey} />
-                </div>
-              ),
-            },
-            {
               key: 'batch-audit',
               label: <span style={{ fontWeight: 700, fontSize: 14 }}>Thanh lọc dữ liệu</span>,
               children: (

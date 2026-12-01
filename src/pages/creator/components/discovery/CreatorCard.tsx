@@ -10,6 +10,7 @@ import {
 } from '@ant-design/icons';
 import type { Creator, BrandCampaignItem } from './types';
 import CreatorAvatar from './CreatorAvatar';
+import CreatorDataAge from './CreatorDataAge';
 import { getDisplayBio } from './discoveryUtils';
 
 interface CreatorCardProps {
@@ -215,6 +216,7 @@ export const CreatorCard: React.FC<CreatorCardProps> = ({
       <div className="cdiscovery-card-bio-text" title={getDisplayBio(creator)}>
         {getDisplayBio(creator)}
       </div>
+      <CreatorDataAge creator={creator} />
       {creator.isSimilarFallback && creator.matchReason && (
         <p style={{ color: '#9A3412', fontSize: 12, margin: '0 0 8px' }}>{creator.matchReason}</p>
       )}
