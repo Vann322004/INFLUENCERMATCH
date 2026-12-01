@@ -539,6 +539,36 @@
 }
 
 .quality-batch-header { display: flex; align-items: flex-start; justify-content: space-between; gap: 16px; flex-wrap: wrap; }
+.audit-evidence-dialog .ant-modal-wrap {
+  overflow: hidden;
+  overscroll-behavior: contain;
+}
+
+.audit-modal-scroll {
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+  overflow-x: hidden;
+  overscroll-behavior: contain;
+  scrollbar-gutter: stable;
+  padding-right: 8px;
+}
+
+.audit-evidence-dialog .ant-modal-title {
+  padding-right: 28px;
+  overflow-wrap: anywhere;
+}
+
+.audit-evidence-dialog .ant-modal-footer {
+  padding-top: 12px;
+  border-top: 1px solid #e2e8f0;
+}
+.audit-result-stats {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
+  gap: 12px;
+  margin-bottom: 16px;
+}
 .quality-batch-filters { display: block; padding: 18px; }
 .quality-batch-audit .ant-btn-primary { background: #2459cf; box-shadow: none; }
 .quality-batch-audit > .ant-row { margin-bottom: 20px; }

@@ -1,5 +1,6 @@
 import { useCollectionState } from '../../../hooks/useCollectionState';
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
+import { useLocation } from 'react-router-dom';
 import { Card, Button, Space, Tabs, message } from 'antd';
 import { ReloadOutlined } from '@ant-design/icons';
 import AutoHunterTab from './components/discovery/AutoHunterTab';
@@ -10,6 +11,10 @@ import { crawlerService } from '../../../services/api/crawlerService';
 export default function CollectionJobsPage() {
   const [activeTab, setActiveTab] = useCollectionState<'hunter' | 'live' | 'jobs'>('activeTab', 'hunter');
   const [triggerLoading, setTriggerLoading] = useState(false);
+  const location = useLocation();
+  useEffect(() => {
+    if (new URLSearchParams(location.search).get('username')) setActiveTab('live');
+  }, [location.search]);
   const handleTriggerDbRefresh = async () => {
     setTriggerLoading(true);
     message.loading({ content: 'Đang gửi lệnh làm mới dữ liệu nhà sáng tạo...', key: 'db_refresh' });

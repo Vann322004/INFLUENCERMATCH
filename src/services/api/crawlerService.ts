@@ -231,6 +231,7 @@ class CrawlerService {
     category?: string;
     dry_run?: boolean;
     auto_quarantine?: boolean;
+    recheck_taxonomy?: boolean;
   } = {}): Promise<any> {
     try {
       const response = await apiClient.post('/data/crawler/db-normalization/reclassify', {
@@ -240,6 +241,7 @@ class CrawlerService {
         category: payload.category || undefined,
         dry_run: payload.dry_run ?? false,
         auto_quarantine: payload.auto_quarantine ?? true,
+        recheck_taxonomy: payload.recheck_taxonomy ?? false,
       }, { timeout: 125000 });
       const result = response.data?.data ?? response.data;
       if (result?.status === 'error') throw new Error(result.message || 'Không kiểm tra được dữ liệu.');
