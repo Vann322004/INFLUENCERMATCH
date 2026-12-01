@@ -495,7 +495,7 @@ export default function BrandProfilePage({ onboardingUserId }: { onboardingUserI
 
                           <Col xs={24} md={12}>
                             <Form.Item
-                              label={<strong>Giọng điệu thương hiệu (Brand Tone)</strong>}
+                              label={<strong>Giọng điệu thương hiệu</strong>}
                           {...feedback('brandTone')}
                               tooltip="Phong cách giao tiếp và truyền thông mong muốn khi Creator sáng tạo nội dung"
                             >
@@ -747,7 +747,7 @@ export default function BrandProfilePage({ onboardingUserId }: { onboardingUserI
               <aside className="brand-setup-sidebar" aria-label="Tóm tắt hồ sơ">
                 <div className="brand-sidebar-heading">
                   <h3>Tóm tắt hồ sơ</h3>
-                  <p>Thông tin này giúp AI M4 gợi ý đúng Creator phù hợp với thương hiệu.</p>
+                  <p>Thông tin này giúp AI gợi ý đúng Nhà sáng tạo phù hợp với thương hiệu.</p>
                 </div>
                 <div className="brand-summary-list">
                   <div className="brand-summary-row">
