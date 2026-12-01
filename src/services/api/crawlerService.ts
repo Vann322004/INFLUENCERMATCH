@@ -232,18 +232,6 @@ class CrawlerService {
     dry_run?: boolean;
     auto_quarantine?: boolean;
   } = {}): Promise<any> {
-<<<<<<< HEAD
-    const { default: apiClient } = await import('../apiClient');
-    const response = await apiClient.post('/data/crawler/db-normalization/reclassify', {
-      limit: payload.limit ?? 20,
-      offset: payload.offset ?? 0,
-      platform: payload.platform || undefined,
-      category: payload.category || undefined,
-      dry_run: payload.dry_run ?? false,
-      auto_quarantine: payload.auto_quarantine ?? true,
-    });
-    return response.data?.data ?? response.data;
-=======
     try {
       const response = await apiClient.post('/data/crawler/db-normalization/reclassify', {
         limit: payload.limit ?? 20,
@@ -260,7 +248,6 @@ class CrawlerService {
       const body = (error as { response?: { data?: { message?: string } } })?.response?.data;
       throw new Error(body?.message || getErrorMessage(error, 'Không kiểm tra được dữ liệu.'));
     }
->>>>>>> 0852b2517bb79c38b0a03dd258e7029064db84c9
   }
 
   /**

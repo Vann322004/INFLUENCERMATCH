@@ -178,12 +178,27 @@ const KNOWN_ERROR_MESSAGES: Record<string, string> = {
   'Current proposal has not been accepted': 'Đề xuất hiện tại chưa được Creator đồng ý.',
   'Acceptance owner is no longer valid': 'Người xác nhận đồng ý không còn hợp lệ.',
   'Channel CRM state no longer permits confirmation': 'Trạng thái kênh hiện tại không cho phép xác nhận hợp tác.',
-  'Creator already has a deal in this campaign': 'Creator này đã có một thỏa thuận khác trong chiến dịch.',
+  'Creator already has a deal in this campaign': 'Nhà sáng tạo này đã có một thỏa thuận khác trong chiến dịch.',
+  'No eligible candidates in selected source': 'Không có kênh nào đủ điều kiện chấm điểm AI trong nguồn đã chọn (có thể kênh thiếu dữ liệu chỉ số hoặc chưa đạt tiêu chí tối thiểu của chiến dịch).',
+  'Shortlist is empty': 'Danh sách chọn lọc hiện chưa có kênh nào.',
+  'No candidates found': 'Không tìm thấy kênh phù hợp để đánh giá.',
+  'Campaign is not ready for recommendation': 'Chiến dịch chưa ở trạng thái sẵn sàng để chạy gợi ý AI.',
+  'Network Error': 'Không thể kết nối đến máy chủ. Vui lòng kiểm tra kết nối mạng.',
+  'Access Denied': 'Bạn không có quyền thực hiện thao tác này.',
+  'Forbidden': 'Bạn không có quyền thực hiện thao tác này.',
+  'Not Found': 'Không tìm thấy dữ liệu yêu cầu.',
+  'Internal Server Error': 'Hệ thống đang gặp sự cố. Vui lòng thử lại sau.',
 };
 
 function localizeErrorMessage(message: string): string {
   const trimmed = message.trim();
-  return KNOWN_ERROR_MESSAGES[trimmed] ?? message;
+  if (KNOWN_ERROR_MESSAGES[trimmed]) return KNOWN_ERROR_MESSAGES[trimmed];
+  if (/^timeout of \d+ms exceeded$/i.test(trimmed)) return 'Hết thời gian chờ phản hồi từ máy chủ. Vui lòng thử lại.';
+  if (/^Request failed with status code 403$/i.test(trimmed)) return 'Bạn không có quyền thực hiện thao tác này.';
+  if (/^Request failed with status code 404$/i.test(trimmed)) return 'Không tìm thấy dữ liệu yêu cầu.';
+  if (/^Request failed with status code 5\d\d$/i.test(trimmed)) return 'Hệ thống đang gặp sự cố. Vui lòng thử lại sau.';
+  if (/^Request failed with status code \d+$/i.test(trimmed)) return 'Yêu cầu chưa thể thực hiện. Vui lòng thử lại.';
+  return message;
 }
 
 // Helper function to extract friendly error message from API

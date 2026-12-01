@@ -1,34 +1,245 @@
-import { Table } from 'antd';
-import type { TableColumnsType } from 'antd';
+import { Tag } from 'antd';
 import type { Comparison, CompareItem } from '../../../types/api/shortlist.types';
-import { shortlistNumber, shortlistDate, shortlistLabel } from './shortlistDisplay';
+import CreatorAvatar from './discovery/CreatorAvatar';
+import { shortlistLabel } from './shortlistDisplay';
 
-const text = (value: string | null | undefined) => value == null || value === '' ? 'Chưa có dữ liệu' : value;
-interface Row { key: string; label: string; value: (item: CompareItem) => string }
-const fields: Row[] = [
-  { key: 'platform', label: 'Nền tảng', value: item => text(item.platform) },
-  { key: 'followers', label: 'Người theo dõi', value: item => shortlistNumber(item.metrics?.followers) },
-  { key: 'engagementRate', label: 'Tỷ lệ tương tác', value: item => shortlistNumber(item.metrics?.engagementRate) },
-  ...(['avgViews','avgLikes','avgComments','avgShares'] as const).map((key, index) => ({ key, label: ['Lượt xem trung bình','Lượt thích trung bình','Bình luận trung bình','Chia sẻ trung bình'][index], value: (item: CompareItem) => shortlistNumber(item.metrics?.[key]) })),
-  { key: 'niche', label: 'Ngành hàng', value: item => text(item.metrics?.niche) },
-  { key: 'freshness', label: 'Độ mới dữ liệu', value: item => shortlistLabel(item.metrics?.freshnessStatus) },
-  { key: 'collected', label: 'Thời điểm thu thập', value: item => shortlistDate(item.metrics?.collectedAt) },
-  { key: 'confidence', label: 'Độ tin cậy dữ liệu', value: item => shortlistNumber(item.metrics?.dataConfidence) },
-  { key: 'master', label: 'Mã nhà sáng tạo', value: item => text(item.masterId) },
-  { key: 'verified', label: 'Kênh đã xác minh', value: item => item.verifiedByInfluencerMatch ? 'Có' : 'Không' },
-  { key: 'verification', label: 'Trạng thái xác minh chi tiết', value: item => shortlistLabel(item.verification?.status) },
-  { key: 'verifiedAt', label: 'Thời điểm xác minh', value: item => shortlistDate(item.verification?.verifiedAt) },
-  { key: 'source', label: 'Nguồn kênh', value: item => shortlistLabel(item.sourceType) },
-  { key: 'authorized', label: 'Thời điểm ủy quyền', value: item => shortlistDate(item.authorizedAt) },
-  { key: 'fee', label: 'Đánh giá chi phí', value: item => item.feeAssessmentStatus === 'UNAVAILABLE' ? 'Chưa hỗ trợ đánh giá phí' : shortlistLabel(item.feeAssessmentStatus) },
-  { key: 'status', label: 'Trạng thái lưu', value: item => shortlistLabel(item.status) },
-  { key: 'note', label: 'Ghi chú', value: item => text(item.note) },
+const text = (value: string | null | undefined) => (value == null || value === '' ? 'Chưa có' : value);
+
+function formatInt(value: number | null | undefined) {
+  if (value == null || !Number.isFinite(value)) return '—';
+  return Math.round(value).toLocaleString('vi-VN');
+}
+
+function formatEr(value: number | null | undefined) {
+  if (value == null || !Number.isFinite(value)) return '—';
+  return `${(value * 100).toLocaleString('vi-VN', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}%`;
+}
+
+function formatCollectedAt(value: string | null | undefined) {
+  if (!value) return '';
+  const ts = Date.parse(value);
+  if (!Number.isFinite(ts)) return '';
+  return new Date(ts).toLocaleDateString('vi-VN', { timeZone: 'Asia/Ho_Chi_Minh' });
+}
+
+function formatConfidence(value: number | null | undefined) {
+  if (value == null || !Number.isFinite(value)) return null;
+  const pct = value <= 1 ? Math.round(value * 100) : Math.round(value);
+  return `${pct}%`;
+}
+
+interface CompareRow {
+  key: string;
+  group: 'performance' | 'profile' | 'workflow';
+  label: string;
+  numeric?: (item: CompareItem) => number | null | undefined;
+  value: (item: CompareItem) => string;
+}
+
+const groupTitles: { key: CompareRow['group']; label: string }[] = [
+  { key: 'performance', label: 'Hiệu suất & Độ phủ' },
+  { key: 'profile', label: 'Hồ sơ & Độ tin cậy dữ liệu' },
+  { key: 'workflow', label: 'Quản lý danh sách' },
+];
+
+const fields: CompareRow[] = [
+  {
+    key: 'followers',
+    group: 'performance',
+    label: 'Người theo dõi',
+    numeric: item => item.metrics?.followers,
+    value: item => formatInt(item.metrics?.followers),
+  },
+  {
+    key: 'engagementRate',
+    group: 'performance',
+    label: 'Tỷ lệ tương tác',
+    numeric: item => item.metrics?.engagementRate,
+    value: item => formatEr(item.metrics?.engagementRate),
+  },
+  {
+    key: 'avgViews',
+    group: 'performance',
+    label: 'Lượt xem TB / nội dung',
+    numeric: item => item.metrics?.avgViews,
+    value: item => formatInt(item.metrics?.avgViews),
+  },
+  {
+    key: 'avgLikes',
+    group: 'performance',
+    label: 'Lượt thích TB',
+    numeric: item => item.metrics?.avgLikes,
+    value: item => formatInt(item.metrics?.avgLikes),
+  },
+  {
+    key: 'avgComments',
+    group: 'performance',
+    label: 'Bình luận TB',
+    numeric: item => item.metrics?.avgComments,
+    value: item => formatInt(item.metrics?.avgComments),
+  },
+  {
+    key: 'avgShares',
+    group: 'performance',
+    label: 'Chia sẻ TB',
+    numeric: item => item.metrics?.avgShares,
+    value: item => formatInt(item.metrics?.avgShares),
+  },
+  {
+    key: 'profileMeta',
+    group: 'profile',
+    label: 'Loại kênh & Khu vực',
+    value: item => {
+      const parts = [item.creatorType?.trim(), item.location?.trim()].filter(Boolean);
+      return parts.length ? parts.join(' · ') : 'Chưa cập nhật';
+    },
+  },
+  {
+    key: 'sourceConfidence',
+    group: 'profile',
+    label: 'Nguồn & Độ tin cậy dữ liệu',
+    value: item => {
+      const source = item.sourceType ? shortlistLabel(item.sourceType) : 'Chưa rõ nguồn';
+      const conf = formatConfidence(item.metrics?.dataConfidence);
+      return conf ? `${source} · Tin cậy ${conf}` : source;
+    },
+  },
+  {
+    key: 'freshness',
+    group: 'profile',
+    label: 'Độ mới & Lần thu thập cuối',
+    value: item => {
+      const freshness = shortlistLabel(item.metrics?.freshnessStatus);
+      const dateStr = formatCollectedAt(item.metrics?.collectedAt);
+      return dateStr ? `${freshness} · ${dateStr}` : freshness;
+    },
+  },
+  {
+    key: 'triage',
+    group: 'workflow',
+    label: 'Ưu tiên & Trạng thái',
+    value: item => `${shortlistLabel(item.priority)} · ${shortlistLabel(item.status)}`,
+  },
+  {
+    key: 'note',
+    group: 'workflow',
+    label: 'Ghi chú chiến dịch',
+    value: item => item.note?.trim() || 'Chưa có ghi chú',
+  },
 ];
 
 export default function ShortlistComparison({ data }: { data: Comparison }) {
-  const columns: TableColumnsType<Row> = [{ title: 'Thông tin', dataIndex: 'label', width: 190 }, ...data.creators.map(item => ({
-    title: <span>{item.displayName || item.userName || item.creatorId}<small className="sl-secondary">{item.creatorId}</small></span>,
-    key: item.creatorId, width: 230, render: (_: unknown, row: Row) => row.value(item),
-  }))];
-  return <Table className="sl-compare-table" rowKey="key" columns={columns} dataSource={fields} pagination={false} scroll={{ x: 190 + 230 * data.creators.length }} size="middle" />;
+  const creators = data.creators;
+
+  const bestByKey = (row: CompareRow) => {
+    if (!row.numeric) return null;
+    let maxVal = -Infinity;
+    for (const item of creators) {
+      const val = row.numeric(item);
+      if (typeof val === 'number' && Number.isFinite(val) && val > maxVal) maxVal = val;
+    }
+    return Number.isFinite(maxVal) && maxVal > 0 ? maxVal : null;
+  };
+
+  return (
+    <>
+      <div
+        className="sl-compare-matrix"
+        style={{ ['--compare-cols' as string]: creators.length }}
+      >
+        <div className="sl-compare-matrix-head">
+          <div className="sl-compare-cell sl-compare-label-col">Tiêu chí</div>
+          {creators.map(item => (
+            <div key={item.creatorId} className="sl-compare-cell sl-compare-creator-col">
+              <div className="sl-compare-creator-top">
+                <CreatorAvatar size={36} name={item.displayName || item.userName || undefined} />
+                <div className="sl-compare-creator-info">
+                  <strong>{item.displayName || item.userName || 'Nhà sáng tạo'}</strong>
+                  <span>{item.userName ? '@' + item.userName.replace(/^@+/, '') : '—'}</span>
+                </div>
+              </div>
+              <div className="sl-compare-creator-tags">
+                {item.platform && <span className="sl-channel-platform">{item.platform}</span>}
+                {item.metrics?.niche && <span className="sl-compare-niche">{text(item.metrics.niche)}</span>}
+                <span className={`sl-compare-verify${item.verifiedByInfluencerMatch ? ' is-verified' : ''}`}>
+                  {item.verifiedByInfluencerMatch ? 'Đã xác minh' : 'Chưa xác minh'}
+                </span>
+              </div>
+              {item.profileUrl && /^https?:\/\//i.test(item.profileUrl) && (
+                <a className="sl-compare-profile-link" href={item.profileUrl} target="_blank" rel="noopener noreferrer">
+                  Xem kênh gốc ↗
+                </a>
+              )}
+            </div>
+          ))}
+        </div>
+
+        {groupTitles.map(group => {
+          const groupRows = fields.filter(r => r.group === group.key);
+          return (
+            <div key={group.key} className="sl-compare-group">
+              <div className="sl-compare-group-row">{group.label}</div>
+              {groupRows.map(row => {
+                const best = bestByKey(row);
+                return (
+                  <div key={row.key} className="sl-compare-matrix-row">
+                    <div className="sl-compare-cell sl-compare-label-col">{row.label}</div>
+                    {creators.map(item => {
+                      const rawNum = row.numeric ? row.numeric(item) : null;
+                      const isBest = best != null && rawNum === best && creators.length > 1;
+                      const pct = best != null && typeof rawNum === 'number' && Number.isFinite(rawNum) && rawNum > 0
+                        ? Math.max(6, Math.min(100, Math.round((rawNum / best) * 100)))
+                        : 0;
+                      const display = row.value(item);
+                      return (
+                        <div key={item.creatorId} className={`sl-compare-cell${isBest ? ' is-best' : ''}`}>
+                          <div className="sl-compare-val-row">
+                            <span className="sl-compare-val-text">{display}</span>
+                            {isBest && <span className="sl-compare-best-dot">Cao nhất</span>}
+                          </div>
+                          {row.numeric && (
+                            <div className="sl-compare-bar-track" aria-hidden>
+                              <div
+                                className="sl-compare-bar-fill"
+                                style={{ width: `${pct}%`, background: isBest ? '#10B981' : '#7C3AED' }}
+                              />
+                            </div>
+                          )}
+                        </div>
+                      );
+                    })}
+                  </div>
+                );
+              })}
+            </div>
+          );
+        })}
+      </div>
+
+      <div className="sl-compare-mobile-cards">
+        {creators.map(item => (
+          <article key={item.creatorId} className="sl-compare-mobile-card">
+            <header className="sl-compare-mobile-head">
+              <CreatorAvatar size={38} name={item.displayName || item.userName || undefined} />
+              <div>
+                <strong>{item.displayName || item.userName || 'Creator'}</strong>
+                <span>{item.userName ? '@' + item.userName.replace(/^@+/, '') : '—'} · {text(item.platform)}</span>
+              </div>
+              <Tag color={item.verifiedByInfluencerMatch ? 'green' : 'default'} style={{ marginLeft: 'auto', marginInlineEnd: 0 }}>
+                {item.verifiedByInfluencerMatch ? 'Đã xác minh' : 'Chưa xác minh'}
+              </Tag>
+            </header>
+            <dl className="sl-compare-mobile-grid">
+              {fields.map(row => (
+                <div key={row.key}>
+                  <dt>{row.label}</dt>
+                  <dd>{row.value(item)}</dd>
+                </div>
+              ))}
+            </dl>
+          </article>
+        ))}
+      </div>
+    </>
+  );
 }

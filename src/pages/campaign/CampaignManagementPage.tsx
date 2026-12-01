@@ -1,72 +1,11 @@
-import { activeCampaignId, rememberCampaign } from '../../services/campaignContext';
-import React, { useState, useEffect, useMemo, useSyncExternalStore } from 'react';
-import {
-  Button,
-  Input,
-  Select,
-  message,
-  Modal,
-  Form,
-  Spin,
-  Popover,
-  Radio,
-} from 'antd';
-import { useNavigate, useParams, useSearchParams, useLocation, useNavigationType } from 'react-router-dom';
-import {
-  SearchOutlined,
-  FilterOutlined,
-  CalendarOutlined,
-  ExportOutlined,
-  DownOutlined,
-  PlusOutlined,
-} from '@ant-design/icons';
-import { campaignService } from '../../services/api/campaignService';
-import type { CampaignResponse, RelationshipDto, RelationshipStage } from '../../types/api/campaign.types';
+import { useEffect, useMemo, useState, useSyncExternalStore } from 'react';
+import { useLocation, useNavigate, useNavigationType, useParams, useSearchParams } from 'react-router-dom';
 import AiRecommendationTab from '../../components/campaign/AiRecommendationTab';
-import { getErrorMessage } from '../../services/apiClient';
-import './CampaignManagementPage.css';
+import { campaignService } from '../../services/api/campaignService';
 import { getAuthSessionId, subscribeAuthSession } from '../../services/authSession';
-
-export interface PipelineCreator {
-  id: string;
-  name: string;
-  username: string;
-  avatar: string;
-  platform: 'instagram' | 'tiktok' | 'youtube';
-  followers: string;
-  engagement: string;
-  fee: string;
-  matchScore: number;
-  tags?: string;
-  stage: 'found' | 'review' | 'contacted' | 'negotiating' | 'confirmed' | 'completed' | 'closed';
-  relationshipStage?: RelationshipStage;
-  dealId?: string | null;
-  collaborationId?: string | null;
-  note?: string;
-}
-
-const stageBackendToUi: Record<RelationshipStage, PipelineCreator['stage']> = {
-  SHORTLISTED: 'found',
-  CONTACTED: 'contacted',
-  INTERESTED: 'review',
-  COLLABORATING: 'negotiating',
-  NEGOTIATING: 'negotiating',
-  CONFIRMED: 'confirmed',
-  COMPLETED: 'completed',
-  NOT_INTERESTED: 'closed',
-  DECLINED: 'closed',
-  CANCELLED: 'closed',
-};
-
-const stageUiToBackend: Record<PipelineCreator['stage'], RelationshipStage> = {
-  found: 'SHORTLISTED',
-  review: 'INTERESTED',
-  contacted: 'CONTACTED',
-  negotiating: 'COLLABORATING',
-  confirmed: 'CONFIRMED',
-  completed: 'COMPLETED',
-  closed: 'CANCELLED',
-};
+import { activeCampaignId, rememberCampaign } from '../../services/campaignContext';
+import type { CampaignResponse } from '../../types/api/campaign.types';
+import './CampaignManagementPage.css';
 
 export default function CampaignManagementPage() {
   const navigate = useNavigate();
@@ -78,33 +17,19 @@ export default function CampaignManagementPage() {
 
   const [campaign, setCampaign] = useState<CampaignResponse | null>(null);
   const [availableCampaigns, setAvailableCampaigns] = useState<CampaignResponse[]>([]);
-  const [pipelineCreators, setPipelineCreators] = useState<PipelineCreator[]>([]);
-  const [loading, setLoading] = useState<boolean>(true);
-  const [selectedChannel, setSelectedChannel] = useState<'all' | 'tiktok' | 'instagram'>('all');
-  const [searchQuery, setSearchQuery] = useState('');
-  const [sortBy, setSortBy] = useState<'default' | 'match' | 'followers' | 'engagement'>('default');
-  const [filterMinScore, setFilterMinScore] = useState<number>(0);
-  const [addModalOpen, setAddModalOpen] = useState(false);
-  const [movingRelationship, setMovingRelationship] = useState<string>();
 
-  // Tab: 'kanban' (Outreach CRM) vs 'recommendation' (Four-Memory)
   const isRecView =
     searchParams.get('tab') === 'recommendation' ||
     location.pathname.includes('recommendation');
-  const [activeViewTab, setActiveViewTab] = useState<'kanban' | 'recommendation'>(
-    isRecView ? 'recommendation' : 'kanban'
-  );
-
-  const isUuid = (val?: string) =>
-    !val || /^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$/.test(val);
 
   const routeContext = location.state?.recommendationContext?.sessionId === sessionId ? location.state.recommendationContext : null;
   const campaignIdParam = searchParams.get('campaignId') || (typeof routeContext?.campaignId === 'string' ? routeContext.campaignId : null);
   const contextIdsValid = routeContext == null || (Array.isArray(routeContext.creatorIds) && routeContext.creatorIds.every((value: unknown) => typeof value === 'string'));
   const selectedIdsParam: string = searchParams.get('creatorIds') ?? (contextIdsValid ? routeContext?.creatorIds?.join(',') : '') ?? '';
-  const selectedIdsForRun = useMemo(() => selectedIdsParam ? selectedIdsParam.split(',') : [], [selectedIdsParam]);
+  const selectedIdsForRun = useMemo(() => (selectedIdsParam ? selectedIdsParam.split(',') : []), [selectedIdsParam]);
   const invalidSelection = !contextIdsValid || selectedIdsForRun.length > 100 || new Set(selectedIdsForRun).size !== selectedIdsForRun.length || selectedIdsForRun.some(value => !/^[\da-f]{8}-[\da-f]{4}-[\da-f]{4}-[\da-f]{4}-[\da-f]{12}$/i.test(value));
-  // Only an explicit shortlist click can start a run; reload/back and shared URLs only open the page.
+
+  // Chỉ lượt bấm từ Danh sách chọn lọc mới tự chạy AI; tải lại hoặc mở link trực tiếp chỉ xem kết quả.
   const runIntent = location.state?.recommendationRunIntent;
   const autoRunToken = navigationType === 'PUSH'
     && campaign?.id === campaignIdParam
@@ -113,665 +38,90 @@ export default function CampaignManagementPage() {
     && runIntent.campaignId === campaignIdParam
     && JSON.stringify(runIntent.creatorIds) === JSON.stringify(selectedIdsForRun)
     ? runIntent.token : null;
-  // Migrate legacy links into this history entry; IDs never need to remain in the address bar.
+
+  // Làm sạch các tham số cũ trên thanh địa chỉ vào state của history.
   useEffect(() => {
     if (!isRecView || (!searchParams.has('campaignId') && !searchParams.has('creatorIds') && !id)) return;
-    const next = new URLSearchParams(searchParams); next.delete('campaignId'); next.delete('creatorIds'); next.delete('candidateSource'); next.set('tab', 'recommendation');
-    navigate({ pathname: '/campaign-management', search: next.toString() }, { replace: true, state: {
-      ...location.state, recommendationContext: { sessionId, campaignId: id || campaignIdParam || activeCampaignId(), creatorIds: selectedIdsForRun },
-    } });
+    const next = new URLSearchParams(searchParams);
+    next.delete('campaignId');
+    next.delete('creatorIds');
+    next.delete('candidateSource');
+    next.set('tab', 'recommendation');
+    navigate({ pathname: '/campaign-management', search: next.toString() }, {
+      replace: true,
+      state: {
+        ...location.state,
+        recommendationContext: { sessionId, campaignId: id || campaignIdParam || activeCampaignId(), creatorIds: selectedIdsForRun },
+      },
+    });
   }, [isRecView, searchParams, id, campaignIdParam, selectedIdsForRun, sessionId, location.state, navigate]);
-  // Đồng bộ tab từ searchParams
-  useEffect(() => {
-    const tabParam = searchParams.get('tab');
-    if (tabParam === 'recommendation' || location.pathname.includes('recommendation')) {
-      setActiveViewTab('recommendation');
-    } else if (tabParam === 'kanban' || tabParam === 'crm' || tabParam === 'pipeline') {
-      setActiveViewTab('kanban');
-    }
-  }, [searchParams, location.pathname]);
 
   useEffect(() => {
     let isMounted = true;
     const loadData = async () => {
-      setLoading(true);
       setCampaign(null);
       try {
         const allCamps = await campaignService.getCampaigns(0, 50).catch(() => []);
-        if (isMounted) {
-          setAvailableCampaigns(allCamps);
-        }
+        if (isMounted) setAvailableCampaigns(allCamps);
 
         const currentCampId = id || campaignIdParam || activeCampaignId() || undefined;
         if (currentCampId) {
-          const [campDetail, rels] = await Promise.all([
-            campaignService.getCampaignById(currentCampId).catch(() => null),
-            campaignService.getRelationships(currentCampId).catch(() => [] as RelationshipDto[]),
-          ]);
-
-          if (isMounted) {
-            if (campDetail) {
-              setCampaign(campDetail);
-              sessionStorage.setItem('current_campaign_id', campDetail.id);
-              localStorage.setItem('last_active_campaign_id', campDetail.id);
-              sessionStorage.setItem('current_campaign_name', campDetail.name);
-              localStorage.setItem('IM_SELECTED_CAMPAIGN_NAME', campDetail.name);
-            }
-            const mapped: PipelineCreator[] = rels.map((r: RelationshipDto) => {
-              const feeNum = r.agreedFee || r.quotedFee || 0;
-              const feeText = feeNum > 0 ? `${(feeNum / 1_000_000).toFixed(1)}M ₫` : 'Thỏa thuận';
-              return {
-                id: r.id,
-                name: r.creatorName || 'Creator',
-                username: r.creatorName ? r.creatorName.toLowerCase().replace(/\s+/g, '_') : 'creator',
-                avatar: 'https://images.unsplash.com/photo-1534528741775-53994a69daeb?w=100&auto=format&fit=crop&q=80',
-                platform: 'tiktok',
-                followers: '500K',
-                engagement: '4.8%',
-                fee: feeText,
-                matchScore: 90,
-                stage: stageBackendToUi[r.stage],
-                relationshipStage: r.stage,
-                dealId: r.dealId,
-                collaborationId: r.collaborationId,
-                note: r.notes || (r.lastContactAt ? `Liên hệ: ${new Date(r.lastContactAt).toLocaleDateString('vi-VN')}` : undefined),
-              };
-            });
-            setPipelineCreators(mapped);
+          const campDetail = await campaignService.getCampaignById(currentCampId).catch(() => null);
+          if (isMounted && campDetail) {
+            setCampaign(campDetail);
+            rememberCampaign(campDetail.id);
+            sessionStorage.setItem('current_campaign_name', campDetail.name);
+            localStorage.setItem('IM_SELECTED_CAMPAIGN_NAME', campDetail.name);
           }
         }
       } catch (err) {
-        console.error('Failed to load pipeline data:', err);
-      } finally {
-        if (isMounted) setLoading(false);
+        console.error('Failed to load campaign recommendation context:', err);
       }
     };
 
-    loadData();
+    void loadData();
     return () => {
       isMounted = false;
     };
   }, [id, campaignIdParam, sessionId]);
 
-  // Filter and sort creators based on platform, search, sort and minimum score
-  const filteredCreators = useMemo(() => {
-    let result = pipelineCreators.filter((item) => {
-      if (selectedChannel !== 'all' && item.platform !== selectedChannel) {
-        return false;
-      }
-      if (filterMinScore > 0 && item.matchScore < filterMinScore) {
-        return false;
-      }
-      if (searchQuery) {
-        const q = searchQuery.toLowerCase();
-        return (
-          item.name.toLowerCase().includes(q) ||
-          item.username.toLowerCase().includes(q) ||
-          (item.tags && item.tags.toLowerCase().includes(q)) ||
-          (item.note && item.note.toLowerCase().includes(q))
-        );
-      }
-      return true;
-    });
-
-    if (sortBy === 'match') {
-      result = [...result].sort((a, b) => b.matchScore - a.matchScore);
-    } else if (sortBy === 'followers') {
-      const parseFollowers = (str: string) => {
-        const num = parseFloat(str) || 0;
-        if (str.toUpperCase().includes('M')) return num * 1000000;
-        if (str.toUpperCase().includes('K')) return num * 1000;
-        return num;
-      };
-      result = [...result].sort((a, b) => parseFollowers(b.followers) - parseFollowers(a.followers));
-    } else if (sortBy === 'engagement') {
-      result = [...result].sort(
-        (a, b) => (parseFloat(b.engagement) || 0) - (parseFloat(a.engagement) || 0)
-      );
-    }
-
-    return result;
-  }, [pipelineCreators, selectedChannel, searchQuery, sortBy, filterMinScore]);
-
-  // Stages configuration
-  const stages = [
-    {
-      key: 'found',
-      title: 'Mới tìm thấy',
-      icon: '',
-      headerClass: 'stage-found',
-      count: pipelineCreators.filter((c) => c.stage === 'found').length,
-      budget: '$18.2M',
-      nextStage: 'review',
-      actionText: 'Đang xem xét',
-      actionClass: 'btn-action-add',
-    },
-    {
-      key: 'review',
-      title: 'Đang xem xét',
-      icon: '',
-      headerClass: 'stage-review',
-      count: pipelineCreators.filter((c) => c.stage === 'review').length,
-      budget: '$16.7M',
-      nextStage: 'contacted',
-      actionText: 'Đã liên hệ',
-      actionClass: 'btn-action-add',
-    },
-    {
-      key: 'contacted',
-      title: 'Đã liên hệ',
-      icon: '',
-      headerClass: 'stage-contacted',
-      count: pipelineCreators.filter((c) => c.stage === 'contacted').length,
-      budget: '$9.4M',
-      nextStage: 'negotiating',
-      actionText: 'Đang đàm phán',
-      actionClass: 'btn-action-contacted',
-    },
-    {
-      key: 'negotiating',
-      title: 'Đang đàm phán',
-      icon: '',
-      headerClass: 'stage-negotiating',
-      count: pipelineCreators.filter((c) => c.stage === 'negotiating').length,
-      budget: '$7.8M',
-      nextStage: 'confirmed',
-      actionText: 'Đã xác nhận',
-      actionClass: 'btn-action-negotiating',
-    },
-    {
-      key: 'confirmed',
-      title: 'Đã xác nhận thỏa thuận',
-      icon: '',
-      headerClass: 'stage-confirmed',
-      count: pipelineCreators.filter((c) => c.stage === 'confirmed').length,
-      budget: '$4.6M',
-      nextStage: null,
-      actionText: 'Hoàn thành',
-      actionClass: 'btn-action-confirmed',
-    },
-    {
-      key: 'completed',
-      title: 'Hợp tác hoàn tất', icon: '', budget: '',
-      headerClass: 'stage-confirmed',
-      count: pipelineCreators.filter(c => c.stage === 'completed').length,
-    },
-    {
-      key: 'closed',
-      title: 'Không tiếp tục', icon: '', budget: '',
-      headerClass: 'stage-found',
-      count: pipelineCreators.filter(c => c.stage === 'closed').length,
-    },
-  ];
-
-  async function advanceRelationship(creator: PipelineCreator) {
-    if (!campaign || !creator.relationshipStage || creator.dealId || movingRelationship) return;
-    const next = { SHORTLISTED: 'CONTACTED', CONTACTED: 'NEGOTIATING' } as Partial<Record<RelationshipStage, RelationshipStage>>;
-    const stage = next[creator.relationshipStage];
-    if (!stage) return;
-
-    setMovingRelationship(creator.id);
-    try {
-      const updated = await campaignService.updateRelationshipStage(campaign.id, creator.id, stage);
-      if (updated?.id !== creator.id || !stageBackendToUi[updated.stage]) {
-        throw new Error('Máy chủ chưa xác nhận trạng thái quan hệ mới.');
-      }
-      setPipelineCreators(rows => rows.map(row => row.id === updated.id ? {
-        ...row,
-        stage: stageBackendToUi[updated.stage],
-        relationshipStage: updated.stage,
-        dealId: updated.dealId,
-        collaborationId: updated.collaborationId,
-      } : row));
-      message.success('Đã cập nhật trạng thái quan hệ.');
-    } catch (error) {
-      message.error(getErrorMessage(error, 'Không chuyển được trạng thái quan hệ.'));
-    } finally {
-      setMovingRelationship(undefined);
-    }
-  }
-
-  const renderPlatformBadge = (platform: PipelineCreator['platform']) => {
-    switch (platform) {
-      case 'instagram':
-        return <span className="kcard-platform-pill kcard-platform-instagram">Instagram</span>;
-      case 'tiktok':
-        return <span className="kcard-platform-pill kcard-platform-tiktok">TikTok</span>;
-      case 'youtube':
-        return <span className="kcard-platform-pill kcard-platform-youtube">YouTube</span>;
-      default:
-        return null;
-    }
-  };
-
-  // Add new creator submit
-  const handleAddNewCreator = async (values: any) => {
-    const newCreator: PipelineCreator = {
-      id: 'p_' + Date.now(),
-      name: values.name,
-      username: values.username || 'creator_' + Date.now().toString().slice(-4),
-      avatar: 'https://images.unsplash.com/photo-1534528741775-53994a69daeb?w=100&auto=format&fit=crop&q=80',
-      platform: values.platform || 'tiktok',
-      followers: values.followers || '500K',
-      engagement: values.engagement || '4.5%',
-      fee: values.fee || '$5.0M',
-      matchScore: 88,
-      tags: values.tags || 'Beauty, Skincare',
-      stage: values.stage || 'found',
-    };
-
-    if (campaign?.id) {
-      try {
-        await campaignService.createRelationship(campaign.id, {
-          creatorId: newCreator.id,
-          creatorName: newCreator.name,
-          stage: stageUiToBackend[newCreator.stage],
-        });
-      } catch {
-        // local fallback
-      }
-    }
-
-    setPipelineCreators([newCreator, ...pipelineCreators]);
-    message.success(`Đã thêm ${newCreator.name} vào Creator Pipeline!`);
-    setAddModalOpen(false);
-  };
-
   return (
-    <div className={'pipeline-page-container' + (activeViewTab === 'recommendation' ? ' recommendation-container' : '')}>
-
-      {activeViewTab === 'recommendation' ? (
-        <AiRecommendationTab
-          key={campaign?.id}
-          campaign={campaign}
-          initialCandidateSource="SHORTLIST"
-          initialSelectedCreatorIds={selectedIdsForRun}
-          invalidSelection={invalidSelection}
-          autoRunToken={autoRunToken}
-          onAutoRunConsumed={() => {
-            const { recommendationRunIntent: _consumed, ...state } = location.state ?? {};
-            navigate({ pathname: location.pathname, search: location.search }, { replace: true, state });
-          }}
-          onCampaignUpdated={setCampaign}
-          availableCampaigns={availableCampaigns}
-          onSelectCampaign={(newCampId) => {
-            rememberCampaign(newCampId);
-            const next = new URLSearchParams(searchParams); next.delete('campaignId'); next.delete('creatorIds'); navigate({ pathname: location.pathname, search: next.toString() }, { replace: true, state: { ...location.state, recommendationRunIntent: undefined, recommendationContext: { sessionId, campaignId: newCampId, creatorIds: [] } } });
-            localStorage.setItem('last_active_campaign_id', newCampId);
-            const targetCamp = availableCampaigns.find((c) => c.id === newCampId);
-            if (targetCamp) {
-              setCampaign(targetCamp);
-              sessionStorage.setItem('current_campaign_name', targetCamp.name);
-              localStorage.setItem('IM_SELECTED_CAMPAIGN_NAME', targetCamp.name);
-            }
-          }}
-        />
-      ) : (
-        <>
-          {/* 2. Campaign Summary Card (Chỉ hiển thị ở tab Kanban) */}
-          <div className="campaign-summary-card">
-            <div className="campaign-summary-left">
-              <div className="campaign-meta-content" style={{ paddingLeft: 0 }}>
-                <div className="campaign-title-row">
-                  <span className="campaign-name-title">{campaign?.name || 'Chiến dịch Influencer'}</span>
-                  <span className="campaign-status-tag">{campaign?.status || 'Đang diễn ra'}</span>
-                </div>
-
-                <div className="campaign-subtitle-text">
-                  {campaign?.productService ? `Sản phẩm / Dịch vụ: ${campaign.productService}` : 'Chiến dịch quảng bá thương hiệu'}
-                </div>
-
-                <div className="campaign-date-text">
-                  <CalendarOutlined />
-                  <span>{campaign?.createdAt ? new Date(campaign.createdAt).toLocaleDateString('vi-VN') : 'Mới tạo'}</span>
-                </div>
-              </div>
-            </div>
-
-            <div className="campaign-summary-stats">
-              <div className="campaign-stat-item">
-                <span className="campaign-stat-label">Tổng creator</span>
-                <div className="campaign-stat-value-row">
-                  <span className="campaign-stat-number">{pipelineCreators.length}</span>
-                  <span className="campaign-stat-badge-green">Realtime</span>
-                </div>
-              </div>
-
-              <div className="campaign-stat-item">
-                <span className="campaign-stat-label">Tổng reach dự kiến</span>
-                <div className="campaign-stat-value-row">
-                  <span className="campaign-stat-number">{pipelineCreators.length > 0 ? `${pipelineCreators.length * 120}K` : '0'}</span>
-                  <span className="campaign-stat-badge-green">Est.</span>
-                </div>
-              </div>
-
-              <div className="campaign-stat-item">
-                <span className="campaign-stat-label">Ngân sách chiến dịch</span>
-                <div className="campaign-stat-value-row">
-                  <span className="campaign-stat-number">{(campaign?.totalBudget ?? campaign?.budgetMax) != null ? `${((campaign?.totalBudget ?? campaign?.budgetMax)! / 1_000_000).toFixed(0)}M ₫` : 'Thỏa thuận'}</span>
-                  <span className="campaign-stat-badge-green">VND</span>
-                </div>
-              </div>
-
-              <Button
-                className="btn-export-report"
-                icon={<ExportOutlined />}
-                onClick={() => {
-                  message.loading('Đang chuẩn bị file xuất báo cáo pipeline...');
-                  setTimeout(() => {
-                    message.success('Đã xuất báo cáo chiến dịch thành công (PDF/Excel)!');
-                  }, 800);
-                }}
-              >
-                Xuất báo cáo
-              </Button>
-            </div>
-          </div>
-
-          {/* 4. Full-width Toolbar: Filter & Channel Tabs & Full-width Search */}
-          <div className="pipeline-filters-full-wrapper">
-            {/* Top Toolbar Row */}
-            <div className="pipeline-toolbar-top-row">
-              <div className="pipeline-channels-group">
-                {/* Campaign dropdown switcher */}
-                {availableCampaigns.length > 0 && availableCampaigns.some((c) => c.id === campaign?.id) ? (
-                  <Select
-                    className="campaign-select-pill-select"
-                    value={campaign?.id}
-                    onChange={(newCampId) => {
-                      sessionStorage.setItem('current_campaign_id', newCampId);
-                      localStorage.setItem('last_active_campaign_id', newCampId);
-                      navigate('/campaign-management?tab=crm');
-                    }}
-                    style={{ minWidth: 260, height: 34 }}
-                    options={availableCampaigns.map((c) => ({
-                      value: c.id,
-                      label: isUuid(c.name) ? 'Chiến dịch' : c.name,
-                    }))}
-                  />
-                ) : (
-                  <div className="campaign-select-pill">
-                    <span>{campaign?.name && !isUuid(campaign.name) ? campaign.name : 'Chiến dịch hiện tại'}</span>
-                  </div>
-                )}
-
-                {/* Channels Pills (Không có YouTube) */}
-                <div
-                  className={`channel-pill-item ${selectedChannel === 'all' ? 'active' : ''}`}
-                  onClick={() => setSelectedChannel('all')}
-                >
-                  <span>Tất cả ({pipelineCreators.length})</span>
-                </div>
-
-                <div
-                  className={`channel-pill-item ${selectedChannel === 'tiktok' ? 'active' : ''}`}
-                  onClick={() => setSelectedChannel('tiktok')}
-                >
-                  <span className="channel-dot" style={{ background: '#0F172A' }} />
-                  <span>TikTok ({pipelineCreators.filter((c) => c.platform === 'tiktok').length})</span>
-                </div>
-
-                <div
-                  className={`channel-pill-item ${selectedChannel === 'instagram' ? 'active' : ''}`}
-                  onClick={() => setSelectedChannel('instagram')}
-                >
-                  <span className="channel-dot" style={{ background: '#DD2A7B' }} />
-                  <span>Instagram ({pipelineCreators.filter((c) => c.platform === 'instagram').length})</span>
-                </div>
-              </div>
-
-              <div className="pipeline-toolbar-actions">
-                <Button
-                  type="primary"
-                  icon={<PlusOutlined />}
-                  onClick={() => setAddModalOpen(true)}
-                  className="btn-pipeline-add-creator"
-                >
-                  + Thêm Creator vào Pipeline
-                </Button>
-              </div>
-            </div>
-
-            {/* Bottom Row: Full Width Search Input + Filter Popover */}
-            <div className="pipeline-search-full-row">
-              <Input
-                prefix={<SearchOutlined style={{ color: '#94A3B8' }} />}
-                placeholder="Tìm creator theo tên, @username, lĩnh vực, ghi chú..."
-                className="pipeline-search-full-input"
-                allowClear
-                value={searchQuery}
-                onChange={(e) => setSearchQuery(e.target.value)}
-              />
-
-              <Popover
-                content={
-                  <div style={{ width: 230, padding: '4px 0' }}>
-                    <div style={{ fontWeight: 700, fontSize: 13, marginBottom: 8, color: '#0F172A' }}>
-                      Sắp xếp theo:
-                    </div>
-                    <Radio.Group
-                      value={sortBy}
-                      onChange={(e) => setSortBy(e.target.value)}
-                      style={{ display: 'flex', flexDirection: 'column', gap: 6 }}
-                    >
-                      <Radio value="default">Mặc định</Radio>
-                      <Radio value="match">Độ phù hợp cao nhất</Radio>
-                      <Radio value="followers">Followers nhiều nhất</Radio>
-                      <Radio value="engagement">Tương tác (ER) cao nhất</Radio>
-                    </Radio.Group>
-
-                    <div style={{ borderTop: '1px solid #F1F5F9', margin: '10px 0' }} />
-
-                    <div style={{ fontWeight: 700, fontSize: 13, marginBottom: 8, color: '#0F172A' }}>
-                      Lọc theo độ phù hợp:
-                    </div>
-                    <Radio.Group
-                      value={filterMinScore}
-                      onChange={(e) => setFilterMinScore(e.target.value)}
-                      style={{ display: 'flex', flexDirection: 'column', gap: 6 }}
-                    >
-                      <Radio value={0}>Tất cả mức độ</Radio>
-                      <Radio value={85}>Từ 85% trở lên</Radio>
-                      <Radio value={90}>Từ 90% trở lên (Khớp cao)</Radio>
-                    </Radio.Group>
-
-                    {(sortBy !== 'default' || filterMinScore > 0) && (
-                      <div style={{ marginTop: 12, textAlign: 'right' }}>
-                        <Button
-                          size="small"
-                          type="link"
-                          onClick={() => {
-                            setSortBy('default');
-                            setFilterMinScore(0);
-                          }}
-                        >
-                          Đặt lại bộ lọc
-                        </Button>
-                      </div>
-                    )}
-                  </div>
-                }
-                trigger="click"
-                placement="bottomRight"
-              >
-                <Button className="btn-pipeline-filter" icon={<FilterOutlined />}>
-                  Bộ lọc & sắp xếp {(sortBy !== 'default' || filterMinScore > 0) && '•'}{' '}
-                  <DownOutlined style={{ fontSize: 10 }} />
-                </Button>
-              </Popover>
-            </div>
-          </div>
-
-          {/* 5. Main Layout: 5 Kanban Columns Full Width (No Horizontal Scrollbar) */}
-          {loading ? (
-            <div style={{ textAlign: 'center', padding: '60px 0' }}>
-              <Spin size="large" description="Đang tải dữ liệu Pipeline từ máy chủ..." />
-            </div>
-          ) : (
-            <div className="pipeline-layout-grid">
-              {/* Kanban 5 Columns */}
-              <div className="kanban-board-container">
-                {stages.map((stg) => {
-                  const colItems = filteredCreators.filter((c) => c.stage === stg.key);
-                  return (
-                    <div key={stg.key} className="kanban-col">
-                      {/* Column Header */}
-                      <div className={`kanban-col-header ${stg.headerClass}`}>
-                        <div className="col-header-title">
-                          <span>{stg.title}</span>
-                          <span className="col-header-count">{colItems.length}</span>
-                        </div>
-                      </div>
-
-                      {/* Cards List in this Column */}
-                      <div className="kanban-cards-stack">
-                        {colItems.map((c) => (
-                          <div
-                            key={c.id}
-                            className="kanban-creator-card"
-                            onClick={() => navigate('/creators')}
-                          >
-                            {/* Top Creator row */}
-                            <div className="kcard-top-row">
-                              <img src={c.avatar} alt={c.name} className="kcard-avatar" />
-                              <div className="kcard-identity">
-                                <span className="kcard-name">{c.name}</span>
-                                <span className="kcard-username">@{c.username}</span>
-                                {renderPlatformBadge(c.platform)}
-                              </div>
-                            </div>
-
-                            {/* 3 Metrics Mini Grid */}
-                            <div className="kcard-metrics-grid">
-                              <div className="kcard-metric-col">
-                                <span className="kcard-metric-num">{c.followers}</span>
-                                <span className="kcard-metric-label">Followers</span>
-                              </div>
-                              <div className="kcard-metric-col">
-                                <span className="kcard-metric-num">{c.engagement}</span>
-                                <span className="kcard-metric-label">Engagement</span>
-                              </div>
-                              <div className="kcard-metric-col">
-                                <span className="kcard-metric-num">{c.fee}</span>
-                                <span className="kcard-metric-label">Est. Fee</span>
-                              </div>
-                            </div>
-
-                            {/* Match rate */}
-                            <div className="kcard-match-row">
-                              <span className="kcard-match-label">Độ phù hợp:</span>
-                              <span className="kcard-match-score">{c.matchScore}%</span>
-                            </div>
-
-                            {/* Suitable tags or Note */}
-                            {c.tags && (
-                              <div className="kcard-suitable-row">
-                                <span>Thích hợp cho: </span>
-                                <strong>{c.tags}</strong>
-                              </div>
-                            )}
-
-                            {c.note && (
-                              <div className={`kcard-action-note ${c.stage}`}>
-                                {c.note}
-                              </div>
-                            )}
-
-                            {c.collaborationId ? <Button
-                              onClick={(event) => {
-                                event.stopPropagation();
-                                navigate('/collaboration/detail', {
-                                  state: { collaborationId: c.collaborationId },
-                                });
-                              }}>
-                              Xem hợp tác
-                            </Button> : !c.dealId && (c.relationshipStage === 'SHORTLISTED' || c.relationshipStage === 'CONTACTED') ? (
-                              <Button className={'btn-kcard-action ' + stg.actionClass}
-                                loading={movingRelationship === c.id} disabled={!!movingRelationship && movingRelationship !== c.id}
-                                onClick={(event) => {
-                                  event.stopPropagation();
-                                  void advanceRelationship(c);
-                                }}>
-                                {c.relationshipStage === 'SHORTLISTED' ? 'Ghi nhận đã tiếp cận' : 'Bắt đầu đàm phán'}
-                              </Button>
-                            ) : null}
-                          </div>
-                        ))}
-                      </div>
-                    </div>
-                  );
-                })}
-              </div>
-
-          {/* Pipeline Kanban Board takes full space */}
-        </div>
-      )}
-      </>
-      )}
-
-      {/* Modal Thêm Creator vào Pipeline */}
-      <Modal
-        title="Thêm Creator vào Pipeline Chiến Dịch"
-        open={addModalOpen}
-        onCancel={() => setAddModalOpen(false)}
-        footer={null}
-        width={480}
-      >
-        <Form layout="vertical" onFinish={handleAddNewCreator} style={{ marginTop: 14 }}>
-          <Form.Item
-            label="Tên Creator"
-            name="name"
-            rules={[{ required: true, message: 'Vui lòng nhập tên Creator' }]}
-          >
-            <Input placeholder="Ví dụ: Hoàng Yến Beauty" />
-          </Form.Item>
-
-          <Form.Item label="Username" name="username">
-            <Input placeholder="Ví dụ: hoangyen.beauty" />
-          </Form.Item>
-
-          <Form.Item label="Nền tảng chính" name="platform" initialValue="tiktok">
-            <Select>
-              <Select.Option value="tiktok">TikTok</Select.Option>
-              <Select.Option value="instagram">Instagram</Select.Option>
-            </Select>
-          </Form.Item>
-
-          <Form.Item label="Giai đoạn Pipeline" name="stage" initialValue="found">
-            <Select>
-              <Select.Option value="found">Mới tìm thấy</Select.Option>
-              <Select.Option value="review">Đang xem xét</Select.Option>
-              <Select.Option value="contacted">Đã liên hệ</Select.Option>
-              <Select.Option value="negotiating">Đang đàm phán</Select.Option>
-              <Select.Option value="confirmed">Đã xác nhận</Select.Option>
-            </Select>
-          </Form.Item>
-
-          <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 12 }}>
-            <Form.Item label="Followers" name="followers" initialValue="600K">
-              <Input />
-            </Form.Item>
-            <Form.Item label="Chi phí dự kiến" name="fee" initialValue="5.0M ₫">
-              <Input />
-            </Form.Item>
-          </div>
-
-          <div style={{ display: 'flex', justifyContent: 'flex-end', gap: 10, marginTop: 16 }}>
-            <Button onClick={() => setAddModalOpen(false)}>Hủy</Button>
-            <Button
-              type="primary"
-              htmlType="submit"
-              style={{
-                background: 'linear-gradient(135deg, #5B21B6 0%, #6D28D9 100%)',
-                fontWeight: 700,
-              }}
-            >
-              Lưu vào Pipeline
-            </Button>
-          </div>
-        </Form>
-      </Modal>
-
+    <div className="pipeline-page-container recommendation-container">
+      <AiRecommendationTab
+        key={campaign?.id}
+        campaign={campaign}
+        initialCandidateSource="SHORTLIST"
+        initialSelectedCreatorIds={selectedIdsForRun}
+        invalidSelection={invalidSelection}
+        autoRunToken={autoRunToken}
+        onAutoRunConsumed={() => {
+          const { recommendationRunIntent: _consumed, ...state } = location.state ?? {};
+          navigate({ pathname: location.pathname, search: location.search }, { replace: true, state });
+        }}
+        onCampaignUpdated={setCampaign}
+        availableCampaigns={availableCampaigns}
+        onSelectCampaign={(newCampId) => {
+          rememberCampaign(newCampId);
+          const next = new URLSearchParams(searchParams);
+          next.delete('campaignId');
+          next.delete('creatorIds');
+          navigate({ pathname: location.pathname, search: next.toString() }, {
+            replace: true,
+            state: {
+              ...location.state,
+              recommendationRunIntent: undefined,
+              recommendationContext: { sessionId, campaignId: newCampId, creatorIds: [] },
+            },
+          });
+          localStorage.setItem('last_active_campaign_id', newCampId);
+          const targetCamp = availableCampaigns.find((c) => c.id === newCampId);
+          if (targetCamp) {
+            setCampaign(targetCamp);
+            sessionStorage.setItem('current_campaign_name', targetCamp.name);
+            localStorage.setItem('IM_SELECTED_CAMPAIGN_NAME', targetCamp.name);
+          }
+        }}
+      />
     </div>
   );
 }

@@ -16,8 +16,18 @@ export const CreatorAvatar: React.FC<CreatorAvatarProps> = ({ src, fallbackSrc, 
   const fallbackUrl = creatorProfileImage(fallbackSrc);
   const [failedUrls, setFailedUrls] = useState<string[]>([]);
   const imageUrl = [primaryUrl, fallbackUrl].find(url => url && !failedUrls.includes(url));
-  const words = cleanName.trim().split(/\s+/).filter(Boolean);
-  const initial = (words.length > 1 ? words[0][0] + words[words.length - 1][0] : cleanName.trim().slice(0, 2)).toLocaleUpperCase('vi-VN') || 'C';
+  const words = cleanName
+    .trim()
+    .split(/\s+/)
+    .map(word => Array.from(word).filter(ch => /[\p{L}\p{N}]/u.test(ch)).join(''))
+    .filter(Boolean);
+  const initial = (
+    words.length > 1
+      ? Array.from(words[0])[0] + Array.from(words[words.length - 1])[0]
+      : words[0]
+        ? Array.from(words[0]).slice(0, 2).join('')
+        : 'C'
+  ).toLocaleUpperCase('vi-VN');
 
   return (
     <Avatar

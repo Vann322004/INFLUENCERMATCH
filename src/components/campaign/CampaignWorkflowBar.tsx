@@ -76,7 +76,7 @@ export default function CampaignWorkflowBar({
       key: 'crm',
       stepNum: 5,
       title: 'Tiếp cận CRM',
-      path: '/campaign-management?tab=crm',
+      path: '/crm',
     },
     {
       key: 'collaboration',
@@ -186,7 +186,7 @@ export default function CampaignWorkflowBar({
                 else if (currentStep === 'recommendation') {
                   navigate('/campaign-management?tab=recommendation');
                 } else if (currentStep === 'crm') {
-                  navigate('/campaign-management?tab=crm');
+                  navigate('/crm');
                 }
               }
             }}
@@ -387,7 +387,7 @@ export default function CampaignWorkflowBar({
               if (activeId && activeId !== 'current') {
                 sessionStorage.setItem('current_campaign_id', activeId);
               }
-              navigate('/campaign-management?tab=crm');
+              navigate('/crm');
             }}
             style={{
               height: 30,

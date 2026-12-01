@@ -9,6 +9,7 @@ import { getErrorMessage } from '../../services/apiClient';
 export default function InvitationListItem({ deal, name, readOnly, onOpen }: { deal: Deal; name: string; readOnly: boolean; onOpen: () => void }) {
   const { modal, message } = App.useApp();
   const [resending, setResending] = useState(false);
+  const [copyingLink, setCopyingLink] = useState(false);
   const resendLock = useRef(false);
   const query = useCallback(async () => {
     if (!deal.proposal) return null;
@@ -49,21 +50,52 @@ export default function InvitationListItem({ deal, name, readOnly, onOpen }: { d
     catch (error) { message.error(getErrorMessage(error, 'Chưa gửi lại được email.')); }
     finally { await status.reload(); resendLock.current = false; setResending(false); }
   } });
-  return <article className="contact-deal contact-invitation-row">
+  const accepted = !!deal.proposal && deal.acceptedRevision === deal.proposal.revision;
+  const final = ['CONFIRMED', 'ACTIVE', 'COMPLETED', 'DECLINED', 'CANCELLED'].includes(deal.status);
+  const isCounteroffer = !final && deal.proposal?.kind === 'COUNTEROFFER';
+  const needsBrandConfirm = !final && accepted;
+  const canCopyManualLink = loaded && delivery?.emailStatus === 'MANUAL_REQUIRED' && delivery.active !== false;
+
+  const responseTagColor = final
+    ? ['DECLINED', 'CANCELLED'].includes(deal.status) ? 'red' : 'purple'
+    : isCounteroffer ? 'orange'
+    : needsBrandConfirm ? 'green'
+    : 'default';
+
+  const copyManualLink = async () => {
+    if (!delivery?.invitationId || copyingLink) return;
+    setCopyingLink(true);
+    try {
+      const result = await dealService.manualLink(delivery.invitationId);
+      await navigator.clipboard.writeText(result.link);
+      message.success('Đã sao chép liên kết lời mời vào bộ nhớ tạm.');
+    } catch (error) {
+      message.error(getErrorMessage(error, 'Chưa lấy được liên kết lời mời.'));
+    } finally {
+      setCopyingLink(false);
+    }
+  };
+
+  return <article className={`contact-deal contact-invitation-row${needsBrandConfirm ? ' is-needs-confirm' : ''}`}>
     <div className="contact-invitation-top">
       <div className="contact-invitation-title">
         <strong>{name}</strong>
         <p className="contact-invitation-summary">{deal.proposal ? `${deal.proposal.fee.toLocaleString('vi-VN')} ₫ · ${deal.proposal.deliverables.length} hạng mục` : 'Bản nháp · Chưa có đề xuất'}</p>
       </div>
       <div className="contact-invitation-buttons">
-        <Button onClick={onOpen}>{readOnly ? 'Xem thỏa thuận' : loaded ? view.action : 'Xem lời mời'}</Button>
+        <Button type={!readOnly && (needsBrandConfirm || isCounteroffer) ? 'primary' : 'default'} onClick={onOpen}>
+          {readOnly ? 'Xem thỏa thuận' : loaded ? view.action : 'Xem lời mời'}
+        </Button>
+        {canCopyManualLink && (
+          <Button loading={copyingLink} onClick={() => void copyManualLink()}>Sao chép liên kết mời</Button>
+        )}
         {resendState.visible && <Button loading={resending} disabled={resending || !loaded || !resendState.enabled} onClick={resend}>Gửi lại email</Button>}
       </div>
     </div>
     <dl className="contact-invitation-status-grid">
       <div><dt>Cách gửi</dt><dd><Tag>{loaded ? view.route : status.status === 'error' ? 'Chưa tải được cách gửi' : 'Đang kiểm tra…'}</Tag></dd></div>
       <div><dt>Trạng thái gửi</dt><dd>{loaded ? view.dispatch : status.status === 'error' ? 'Chưa tải được trạng thái' : 'Đang kiểm tra…'}</dd></div>
-      <div><dt>Phản hồi</dt><dd><Tag>{view.response}</Tag></dd></div>
+      <div><dt>Phản hồi</dt><dd><Tag color={responseTagColor}>{view.response}</Tag></dd></div>
     </dl>
     {loaded && !deal.plannedContactChannel && !deal.masterId && !status.data && <small className="contact-invitation-hint">API chưa cung cấp cách gửi cho bản nháp này. Chưa có lời mời được gửi.</small>}
     {loaded ? <small className="contact-invitation-hint">{view.hint}</small> : status.status === 'error' && <Button size="small" type="link" onClick={() => void status.reload()}>Thử tải lại trạng thái</Button>}

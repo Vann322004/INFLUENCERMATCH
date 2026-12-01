@@ -24,3 +24,36 @@ export function evaluatedCreatorIds(runs: RecommendationRun[], campaignId: strin
   }
   return [...ids];
 }
+
+const INELIGIBLE_KEY_PREFIX = 'im_rec_ineligible:';
+
+export function getIneligibleCreatorIds(campaignId: string): string[] {
+  if (!campaignId) return [];
+  try {
+    const raw = localStorage.getItem(INELIGIBLE_KEY_PREFIX + campaignId);
+    const parsed = raw ? JSON.parse(raw) : [];
+    return Array.isArray(parsed) ? parsed.filter((id): id is string => typeof id === 'string') : [];
+  } catch {
+    return [];
+  }
+}
+
+export function rememberIneligibleCreators(campaignId: string, creatorIds: string[]): void {
+  if (!campaignId || !creatorIds.length) return;
+  try {
+    const merged = [...new Set([...getIneligibleCreatorIds(campaignId), ...creatorIds])];
+    localStorage.setItem(INELIGIBLE_KEY_PREFIX + campaignId, JSON.stringify(merged));
+  } catch {
+    // ignore storage failures
+  }
+}
+
+export function clearIneligibleCreators(campaignId: string, evaluatedIds: string[]): void {
+  if (!campaignId || !evaluatedIds.length) return;
+  try {
+    const remaining = getIneligibleCreatorIds(campaignId).filter(id => !evaluatedIds.includes(id));
+    localStorage.setItem(INELIGIBLE_KEY_PREFIX + campaignId, JSON.stringify(remaining));
+  } catch {
+    // ignore storage failures
+  }
+}

@@ -50,23 +50,11 @@ export const CampaignHeroBanner: React.FC<CampaignHeroBannerProps> = ({
   const latestRun = history.data?.filter(run => run.status === 'COMPLETED' && Array.isArray(run.scoringSnapshot))
     .sort((a, b) => b.createdAt.localeCompare(a.createdAt) || b.id.localeCompare(a.id))[0];
   const toolbarMenu: MenuProps['items'] = [
-    ...(moreMenuItems ?? []),
-    ...(!['COMPLETED', 'ARCHIVED', 'CLOSED'].includes(rawCampaign?.status ?? '')
-      ? [{
-          key: 'crm',
-          icon: <SendOutlined />,
-          label: 'Lời mời và thỏa thuận',
-          onClick: () => {
-            rememberCampaign(resolvedId);
-            navigate(campaignPath('/crm', resolvedId));
-          },
-        }]
-      : []),
-    { key: 'budget', label: 'Ngân sách & thỏa thuận', onClick: () => setActiveTab('budget') },
     ...(['DRAFT', 'READY_FOR_DISCOVERY'].includes(rawCampaign?.status ?? '')
       ? [{ key: 'activate', label: 'Kích hoạt chiến dịch', onClick: handleActivate }] : []),
     ...(rawCampaign?.status === 'ACTIVE'
       ? [{ key: 'complete', label: 'Hoàn thành chiến dịch', onClick: handleComplete }] : []),
+    ...(moreMenuItems ?? []),
   ];
 
   return (
@@ -171,7 +159,7 @@ export const CampaignHeroBanner: React.FC<CampaignHeroBannerProps> = ({
                 }}
               >
                 <TeamOutlined />
-                <span>Danh sách đã chọn</span>
+                <span>Danh sách chọn lọc</span>
               </button>
 
               {canViewRecommendations && (
@@ -195,7 +183,10 @@ export const CampaignHeroBanner: React.FC<CampaignHeroBannerProps> = ({
                 <button
                   type="button"
                   className="cdetail-hero-btn secondary"
-                  onClick={() => navigate(campaignPath('/campaign-management', resolvedId, { tab: 'crm' }))}
+                  onClick={() => {
+                    rememberCampaign(resolvedId);
+                    navigate('/crm', { state: { campaignId: resolvedId } });
+                  }}
                 >
                   Tiếp cận và thỏa thuận
                 </button>
