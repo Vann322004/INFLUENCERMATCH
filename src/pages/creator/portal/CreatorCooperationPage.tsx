@@ -233,7 +233,7 @@ function CreatorResponse({ deal, onSaved }: { deal: Deal; onSaved: () => void })
     </div>
     {accepted && <Alert type="success" showIcon title="Bạn đã đồng ý. Hợp tác chỉ được tạo sau khi thương hiệu xác nhận." />}
     {counter && !accepted && <Alert type="info" showIcon title="Chế độ đề xuất thay đổi" description="Chỉnh sửa ngân sách, KPI, điều khoản hoặc ấn phẩm bên dưới rồi bấm Gửi đề xuất thay đổi." />}
-    {deal.proposal.kind === 'COUNTEROFFER' && <Alert type="info" showIcon title="Đang chờ thương hiệu phản hồi đề xuất thay đổi của bạn." />}
+    {deal.proposal.kind === 'COUNTEROFFER' && <Alert type="info" showIcon title="Đang chờ thương hiệu phản hồi đề xuất thay đổi của bạn." description={<>Phí bạn đã đề xuất <strong>{deal.proposal.fee.toLocaleString('vi-VN')} ₫</strong></>} />}
     {error && <div ref={errorRef}><Alert type="error" showIcon title={error} action={<Button onClick={onSaved}>Tải lại</Button>} /></div>}
     <ProposalFields form={form} deal={deal} initialValues={{ fee: deal.proposal.fee, terms: deal.proposal.terms, kpiType: deal.proposal.kpiType ?? undefined, kpiTarget: deal.proposal.kpiTarget ?? null, units: deal.proposal.deliverables.map(unit => ({ ...unit, dueAt: localDate(unit.dueAt), checklist: unit.acceptanceChecklist.join('\n') })) }} mutable={counter && !!mutable && !accepted} busy={busy} onDirty={() => {}} onFinish={values => void perform('counteroffers', values)} />
     {mutable && !accepted && <div className="contact-proposal-footer">{counter ? <><Button disabled={busy} onClick={() => { form.resetFields(); setCounter(false); }}>Quay lại</Button><Button type="primary" loading={busy} onClick={() => form.submit()}>Gửi đề xuất thay đổi</Button></> : <>

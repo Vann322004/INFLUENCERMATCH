@@ -85,6 +85,11 @@ function ProposalEditor({ campaignId, deal, initialDelivery, history, readOnly, 
   const sessionId = getAuthSessionId();
   const mutable = !readOnly && ['CONTACTED', 'NEGOTIATING'].includes(deal.status);
   const accepted = !!deal.proposal && deal.acceptedRevision === deal.proposal.revision;
+  const counteroffer = deal.proposal?.kind === 'COUNTEROFFER' ? deal.proposal : null;
+  const previousOffer = counteroffer && history.proposals.reduce<Deal['proposal']>((latest, proposal) => {
+    if (proposal.kind !== 'OFFER' || proposal.revision >= counteroffer.revision) return latest;
+    return !latest || proposal.revision > latest.revision ? proposal : latest;
+  }, null);
   const canConfirm = (getStoredUser()?.permissions ?? []).includes('MANAGE_OWN_COLLABORATION');
   const canCancel = !readOnly && canConfirm && (mutable || (deal.status === 'CONFIRMED' && deal.collaborationStatus === 'PLANNED'));
   const cancelLabel = deal.collaborationId ? 'Hủy hợp tác trước khi bắt đầu' : delivery ? 'Rút lời mời' : 'Hủy hồ sơ tiếp cận';
@@ -163,8 +168,26 @@ function ProposalEditor({ campaignId, deal, initialDelivery, history, readOnly, 
 
   return <div className="contact-proposal">
     <div className="contact-section-heading"><strong>{deal.channels.map(channel => `${channel.platform} · @${channel.username.replace(/^@+/, '')}`).join(' / ')}</strong><Tag>{dealLabel(deal.status)}</Tag></div>
+    {deal.proposal && <div className="contact-section-heading">
+      <span className="contact-source">Bản đề xuất {deal.proposal.revision}{accepted ? ' · Creator đã đồng ý bản này' : counteroffer ? ' · Đang chờ Brand phản hồi' : ' · Chưa ghi nhận đồng ý bản này'}</span>
+      <Button size="small" disabled={busy || dirty || confirmOpen || cancelOpen} onClick={onSaved}>Cập nhật đề xuất</Button>
+    </div>}
+    {counteroffer && <Alert
+      type="info"
+      showIcon
+      title="Creator có đề xuất thay đổi"
+      description={<dl className="contact-counteroffer-fees">
+        {previousOffer && <div>
+          <dt>Phí Brand đề xuất · Bản {previousOffer.revision}</dt>
+          <dd>{previousOffer.fee.toLocaleString('vi-VN')} ₫</dd>
+        </div>}
+        <div>
+          <dt>Phí Creator đề xuất · Bản {counteroffer.revision}</dt>
+          <dd>{counteroffer.fee.toLocaleString('vi-VN')} ₫</dd>
+        </div>
+      </dl>}
+    />}
     <div className="contact-route-summary"><strong>Cách gửi lời mời</strong>{mutable && <Select aria-label="Cách gửi lời mời" value={deliveryMethod} placeholder="Chọn cách gửi" disabled={busy || (!!delivery && delivery.active !== false && !dirty)} onChange={setDeliveryMethod} options={availableMethods.map(value => ({ value, label: deliveryMethodLabels[value] }))} style={{ width: '100%', marginTop: 10 }} />}<p>{channelDescription}</p></div>
-    {deal.proposal && <p className="contact-source">Bản đề xuất {deal.proposal.revision}{accepted ? ' · Creator đã đồng ý bản này' : deal.proposal.kind === 'COUNTEROFFER' ? ' · Creator có đề xuất thay đổi. Xem lại rồi phát hành lời mời cập nhật.' : ' · Chưa ghi nhận đồng ý bản này'}</p>}
     {error && <Alert type="error" title={error} action={<Button onClick={onSaved}>Tải lại trạng thái</Button>} />}
     {mutable && rateCards.length > 0 && (
       <div className="contact-reuse-proposal">
