@@ -138,11 +138,11 @@ export default function SubscriptionPlanModal({
                       </span>
                       <span className="subscription-plan-modal__method-copy">
                         <span className="subscription-plan-modal__method-name">
-                          {method === 'VNPAY' ? 'VNPAY' : 'PayOS'}
+                          {method === 'VNPAY' ? 'VNPAY · Thẻ ngân hàng' : 'PayOS · QR ngân hàng'}
                         </span>
                         <span className="subscription-plan-modal__method-description">
                           {method === 'VNPAY'
-                            ? 'Thanh toán trực tuyến qua cổng VNPAY'
+                            ? 'Thanh toán bằng thẻ tín dụng / thẻ ngân hàng'
                             : 'Quét mã QR bằng ứng dụng ngân hàng'}
                         </span>
                       </span>
@@ -151,15 +151,6 @@ export default function SubscriptionPlanModal({
                 ))}
               </Space>
             </Radio.Group>
-            {gateway === 'PAYOS' && (
-              <Alert
-                className="subscription-plan-modal__payos-warning"
-                type="warning"
-                showIcon
-                message="PayOS sẽ trừ tiền thật"
-                description={`Khi bạn xác nhận thanh toán trên PayOS hoặc ứng dụng ngân hàng, ${formatVND(plan.priceMonthly)} sẽ được trừ từ tài khoản của bạn. Vui lòng kiểm tra kỹ gói dịch vụ và số tiền trước khi xác nhận.`}
-              />
-            )}
           </div>
         )}
 
