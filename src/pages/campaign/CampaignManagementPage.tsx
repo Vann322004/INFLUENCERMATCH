@@ -18,9 +18,6 @@ import {
   CalendarOutlined,
   ExportOutlined,
   DownOutlined,
-  CheckCircleFilled,
-  RocketOutlined,
-  BarChartOutlined,
   PlusOutlined,
 } from '@ant-design/icons';
 import { campaignService } from '../../services/api/campaignService';
@@ -235,11 +232,6 @@ export default function CampaignManagementPage() {
 
     return result;
   }, [pipelineCreators, selectedChannel, searchQuery, sortBy, filterMinScore]);
-
-  // Số lượng Creator đã xác nhận thành công
-  const confirmedCount = useMemo(() => {
-    return pipelineCreators.filter((c) => c.stage === 'confirmed').length;
-  }, [pipelineCreators]);
 
   // Stages configuration
   const stages = [
@@ -607,43 +599,6 @@ export default function CampaignManagementPage() {
                   <DownOutlined style={{ fontSize: 10 }} />
                 </Button>
               </Popover>
-            </div>
-          </div>
-
-          {/* Bottom navigation actions */}
-          <div className="crm-completion-banner">
-            <div className="crm-completion-left">
-              <div className="crm-completion-icon-box">
-                <CheckCircleFilled style={{ color: '#10B981', fontSize: 24 }} />
-              </div>
-              <div className="crm-completion-text">
-                <div className="crm-completion-title">
-                  🎉 Bước 5: Tiếp cận & Đàm phán Hợp tác Nhà sáng tạo
-                </div>
-                <div className="crm-completion-desc">
-                  {confirmedCount > 0 ? `${confirmedCount} Nhà sáng tạo đã chốt xác nhận. ` : ''}Chuyển sang trang CRM để theo dõi chi tiết hoặc quay lại danh sách chiến dịch.
-                </div>
-              </div>
-            </div>
-            <div className="crm-completion-actions">
-              <Button
-                type="primary"
-                className="btn-collab-cta"
-                icon={<RocketOutlined />}
-                onClick={() => {
-                  navigate('/campaign-management?tab=crm');
-                  setActiveViewTab('kanban');
-                }}
-              >
-                Chuyển sang trang CRM ➔
-              </Button>
-              <Button
-                className="btn-performance-cta"
-                icon={<BarChartOutlined />}
-                onClick={() => navigate('/campaigns')}
-              >
-                Quay về Chiến dịch
-              </Button>
             </div>
           </div>
 

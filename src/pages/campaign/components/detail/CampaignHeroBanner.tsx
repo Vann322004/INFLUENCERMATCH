@@ -55,7 +55,7 @@ export const CampaignHeroBanner: React.FC<CampaignHeroBannerProps> = ({
       ? [{
           key: 'crm',
           icon: <SendOutlined />,
-          label: 'Tiếp cận & thỏa thuận',
+          label: 'Lời mời và thỏa thuận',
           onClick: () => {
             rememberCampaign(resolvedId);
             navigate(campaignPath('/crm', resolvedId));
@@ -197,7 +197,7 @@ export const CampaignHeroBanner: React.FC<CampaignHeroBannerProps> = ({
                   className="cdetail-hero-btn secondary"
                   onClick={() => navigate(campaignPath('/campaign-management', resolvedId, { tab: 'crm' }))}
                 >
-                  Bảng theo dõi
+                  Tiếp cận và thỏa thuận
                 </button>
               )}
 
