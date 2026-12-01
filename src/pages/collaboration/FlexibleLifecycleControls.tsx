@@ -50,8 +50,9 @@ export function FlexibleLifecycleControls({ snapshot, brand, permissions, onChan
   reviewAction?: ReactNode;
 }) {
   const { message } = App.useApp();
+  const savedMode = snapshot.managementMode ?? 'COLLABORATIVE';
   const [target, setTarget] = useState<Target>();
-  const [mode, setMode] = useState(snapshot.managementMode || 'COLLABORATIVE');
+  const [mode, setMode] = useState(savedMode);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
   const [conflict, setConflict] = useState(false);
@@ -71,7 +72,7 @@ export function FlexibleLifecycleControls({ snapshot, brand, permissions, onChan
   const action = target?.action;
 
   function open(next: Action) {
-    setMode(snapshot.managementMode || 'COLLABORATIVE');
+    setMode(savedMode);
     setConflict(false);
     setRefreshed(false);
     setError('');
@@ -166,10 +167,13 @@ export function FlexibleLifecycleControls({ snapshot, brand, permissions, onChan
     || (active && participate && !pending) || canTerminateExternal;
 
   return <section className="execution-stack collab-lifecycle-bar">
-    {hasActions && (
+    {(brand || hasActions) && (
       <div className="collab-lifecycle-row">
-        <span className="collab-lifecycle-hint">Tùy chọn hợp tác</span>
-        <Space wrap size={8}>
+        {brand ? <dl className="collab-management-mode">
+          <dt className="collab-lifecycle-hint">Phương thức quản lý</dt>
+          <dd>{modeOptions.find(option => option.value === savedMode)?.label}</dd>
+        </dl> : <span className="collab-lifecycle-hint">Tùy chọn hợp tác</span>}
+        {hasActions && <Space wrap size={8}>
           {canChooseMode && <Button size="small" onClick={() => open('management-mode')}>Đổi phương thức quản lý</Button>}
           {reviewAction}
           {canComplete && <Button size="small" type="text" style={{ color: '#64748B' }} onClick={() => open('complete-without-review')}>Hoàn tất không đánh giá</Button>}
@@ -177,7 +181,7 @@ export function FlexibleLifecycleControls({ snapshot, brand, permissions, onChan
             {canTerminateExternal ? 'Đề nghị dừng trên hệ thống' : 'Đề nghị dừng hợp tác'}
           </Button>}
           {canTerminateExternal && <Button size="small" danger onClick={() => open('terminate-external')}>Ghi nhận thỏa thuận dừng bên ngoài</Button>}
-        </Space>
+        </Space>}
       </div>
     )}
     {pending && <Alert type="warning" showIcon title="Đang chờ bên còn lại phản hồi đề nghị dừng"
