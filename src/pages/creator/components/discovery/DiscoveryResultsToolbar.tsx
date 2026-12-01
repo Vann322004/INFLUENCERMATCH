@@ -1,7 +1,6 @@
 import React, { useState } from 'react';
-import { Button, Checkbox } from 'antd';
-import CreatorAvatar from './CreatorAvatar';
-import { DownOutlined } from '@ant-design/icons';
+import { Button, Checkbox, Input, Popover } from 'antd';
+import { ArrowRightOutlined, SearchOutlined, UnorderedListOutlined } from '@ant-design/icons';
 import type { Creator, BrandCampaignItem } from './types';
 
 interface DiscoveryResultsToolbarProps {
@@ -9,6 +8,7 @@ interface DiscoveryResultsToolbarProps {
   isMatching: boolean;
   matchedCampaign: BrandCampaignItem | null;
   filteredCount: number;
+  savedCount?: number;
   availableCreators: Creator[];
   selectedCreatorIds: Set<string>;
   onBulkAddToShortlist: () => void;
@@ -21,6 +21,7 @@ export const DiscoveryResultsToolbar: React.FC<DiscoveryResultsToolbarProps> = (
   isMatching,
   matchedCampaign,
   filteredCount,
+  savedCount = 0,
   availableCreators,
   selectedCreatorIds,
   onBulkAddToShortlist,
@@ -28,10 +29,57 @@ export const DiscoveryResultsToolbar: React.FC<DiscoveryResultsToolbarProps> = (
   onQuickSelect,
 }) => {
   const [quickOpen, setQuickOpen] = useState(false);
+  const [quickQuery, setQuickQuery] = useState('');
   const busy = loading || isMatching;
-  const matched = availableCreators.filter(creator => !creator.isSimilarFallback);
   const selectable = availableCreators.filter(creator => !creator.saved);
   const allSelected = selectable.length > 0 && selectable.every(creator => selectedCreatorIds.has(creator.id));
+  const someSelected = selectedCreatorIds.size > 0 && !allSelected;
+
+  const normalizedQuery = quickQuery.trim().toLocaleLowerCase('vi-VN');
+  const quickList = normalizedQuery
+    ? availableCreators.filter(creator =>
+        `${creator.name} ${creator.username}`.toLocaleLowerCase('vi-VN').includes(normalizedQuery)
+      )
+    : availableCreators;
+
+  const quickPickContent = (
+    <div style={{ width: 320, display: 'flex', flexDirection: 'column', gap: 10 }}>
+      <Input
+        allowClear
+        size="small"
+        prefix={<SearchOutlined />}
+        placeholder="Tìm nhanh trong tất cả trang..."
+        value={quickQuery}
+        onChange={event => setQuickQuery(event.target.value)}
+      />
+      <div style={{ maxHeight: 260, overflowY: 'auto', display: 'flex', flexDirection: 'column', gap: 6 }}>
+        {quickList.map(creator => (
+          <Checkbox
+            key={creator.id}
+            disabled={creator.saved}
+            checked={selectedCreatorIds.has(creator.id)}
+            onChange={event => onQuickSelect([creator.id], event.target.checked)}
+            style={{ marginInlineStart: 0 }}
+          >
+            <span style={{ fontWeight: 600 }}>{creator.name}</span>{' '}
+            <small style={{ color: '#64748B' }}>
+              {creator.saved ? '· Đã lưu' : creator.isSimilarFallback ? '· Mở rộng' : `@${creator.username}`}
+            </small>
+          </Checkbox>
+        ))}
+        {!quickList.length && (
+          <span style={{ color: '#64748B', fontSize: 12 }}>Không tìm thấy kênh phù hợp.</span>
+        )}
+      </div>
+      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', borderTop: '1px solid #F1F5F9', paddingTop: 8 }}>
+        <Button type="link" size="small" style={{ paddingInline: 0 }} disabled={!selectedCreatorIds.size}
+          onClick={() => onQuickSelect([...selectedCreatorIds], false)}>
+          Bỏ chọn hết
+        </Button>
+        <Button type="primary" size="small" onClick={() => setQuickOpen(false)}>Xong</Button>
+      </div>
+    </div>
+  );
 
   return (
     <div className="cdiscovery-results-toolbar">
@@ -43,12 +91,35 @@ export const DiscoveryResultsToolbar: React.FC<DiscoveryResultsToolbarProps> = (
             ? `Kết quả khám phá · ${filteredCount.toLocaleString('vi-VN')} hồ sơ`
             : `Nhà sáng tạo · ${filteredCount.toLocaleString('vi-VN')} hồ sơ`}
         </span>
-        <span className="cdiscovery-selected-badge">Đã chọn {selectedCreatorIds.size} kênh</span>
+        {!busy && selectable.length > 0 && (
+          <Checkbox
+            checked={allSelected}
+            indeterminate={someSelected}
+            onChange={event => onQuickSelect(selectable.map(creator => creator.id), event.target.checked)}
+          >
+            Chọn tất cả
+          </Checkbox>
+        )}
+        {!busy && availableCreators.length > 0 && (
+          <Popover
+            content={quickPickContent}
+            title={`Chọn nhanh trên cả ${availableCreators.length} kênh`}
+            trigger="click"
+            open={quickOpen}
+            onOpenChange={setQuickOpen}
+            placement="bottomLeft"
+          >
+            <Button size="small" type="text" icon={<UnorderedListOutlined />} style={{ color: '#6D28D9', fontWeight: 600 }}>
+              Chọn qua các trang
+            </Button>
+          </Popover>
+        )}
+        {selectedCreatorIds.size > 0 && (
+          <span className="cdiscovery-selected-badge">Đã chọn {selectedCreatorIds.size} kênh</span>
+        )}
       </div>
 
       <div className="cdiscovery-results-right">
-        {onViewShortlist && <Button disabled={!matchedCampaign} onClick={onViewShortlist}>Danh sách đã chọn</Button>}
-          <Button onClick={() => setQuickOpen(value => !value)} disabled={busy || !availableCreators.length} aria-expanded={quickOpen}>Chọn nhanh <DownOutlined /></Button>
         {selectedCreatorIds.size > 0 && (
           <Button
             type="primary"
@@ -56,29 +127,20 @@ export const DiscoveryResultsToolbar: React.FC<DiscoveryResultsToolbarProps> = (
             onClick={onBulkAddToShortlist}
             className="cdiscovery-btn-bulk-shortlist"
           >
-            + Lưu {selectedCreatorIds.size} kênh đã chọn
+            + Lưu {selectedCreatorIds.size} kênh vào danh sách
+          </Button>
+        )}
+        {onViewShortlist && (
+          <Button
+            disabled={!matchedCampaign}
+            icon={<ArrowRightOutlined />}
+            iconPlacement="end"
+            onClick={onViewShortlist}
+          >
+            {matchedCampaign ? `Danh sách chọn lọc (${savedCount})` : 'Danh sách chọn lọc'}
           </Button>
         )}
       </div>
-      {quickOpen && !busy && <div className="cdiscovery-quick-select">
-            <div className="cdiscovery-quick-select-head"><strong>Chọn từ kết quả khám phá</strong><span>{availableCreators.length} kênh</span></div>
-            <div className="cdiscovery-quick-select-actions">
-              <Button size="small" disabled={!selectable.length} onClick={() => onQuickSelect(selectable.map(creator => creator.id), !allSelected)}>{allSelected ? 'Bỏ chọn tất cả kết quả' : 'Chọn tất cả kết quả'}</Button>
-              {matchedCampaign && <Button size="small" disabled={!matched.length} onClick={() => {
-                onQuickSelect([...selectedCreatorIds], false);
-                onQuickSelect(matched.filter(creator => !creator.saved).map(creator => creator.id), true);
-              }}>Chỉ chọn nhóm phù hợp</Button>}
-            </div>
-            <div className="cdiscovery-quick-select-list">{availableCreators.map(creator => <Checkbox key={creator.id} className="cdiscovery-quick-select-row"
-              disabled={creator.saved} checked={selectedCreatorIds.has(creator.id)} onChange={event => onQuickSelect([creator.id], event.target.checked)}>
-              <CreatorAvatar src={creator.avatar} name={creator.name} size={30} />
-              <span className="cdiscovery-quick-select-copy"><strong>{creator.name}</strong><small>{creator.saved ? 'Đã lưu trong chiến dịch' : creator.isSimilarFallback ? 'Kết quả mở rộng' : matchedCampaign ? 'Phù hợp yêu cầu' : creator.username}</small></span>
-            </Checkbox>)}</div>
-            <div className="cdiscovery-quick-select-footer">
-              <Button type="text" size="small" disabled={!selectedCreatorIds.size} onClick={() => onQuickSelect([...selectedCreatorIds], false)}>Bỏ chọn tất cả</Button>
-              <Button type="primary" size="small" onClick={() => setQuickOpen(false)}>Xong</Button>
-            </div>
-          </div>}
     </div>
   );
 };

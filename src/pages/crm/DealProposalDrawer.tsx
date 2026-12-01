@@ -79,7 +79,7 @@ function ProposalEditor({ campaignId, deal, initialDelivery, history, readOnly, 
       })),
     });
     setDirty(true);
-    message.success(`Đã áp dụng gói "${pkg.name}" từ Rate Card của Creator.`);
+    message.success(`Đã áp dụng gói "${pkg.name}" từ bảng giá của Nhà sáng tạo.`);
   };
   const lock = useRef(false);
   const sessionId = getAuthSessionId();
@@ -95,10 +95,10 @@ function ProposalEditor({ campaignId, deal, initialDelivery, history, readOnly, 
   const cancelLabel = deal.collaborationId ? 'Hủy hợp tác trước khi bắt đầu' : delivery ? 'Rút lời mời' : 'Hủy hồ sơ tiếp cận';
   const resendState = emailResendState(deal, delivery, readOnly);
   const manual = deliveryMethod === 'MANUAL_LINK';
-  const channelDescription = manual ? 'Bạn tự chia sẻ link lời mời. Hệ thống không gửi email hoặc thông báo trong tài khoản InfluencerMatch.'
-    : deliveryMethod === 'PORTAL_ONLY' ? 'Chỉ tạo thông báo trong tài khoản InfluencerMatch của Creator, không gửi email.'
-    : deliveryMethod === 'PORTAL_EMAIL' ? 'Tạo thông báo trong tài khoản InfluencerMatch và gửi email chứa link lời mời.'
-    : deliveryMethod === 'EMAIL_ONLY' ? 'Chỉ gửi email chứa link lời mời, không tạo thông báo trong tài khoản InfluencerMatch.'
+  const channelDescription = manual ? 'Bạn tự chia sẻ liên kết lời mời. Hệ thống không gửi email hoặc thông báo trong tài khoản InfluencerMatch.'
+    : deliveryMethod === 'PORTAL_ONLY' ? 'Chỉ tạo thông báo trong tài khoản InfluencerMatch của Nhà sáng tạo, không gửi email.'
+    : deliveryMethod === 'PORTAL_EMAIL' ? 'Tạo thông báo trong tài khoản InfluencerMatch và gửi email chứa liên kết lời mời.'
+    : deliveryMethod === 'EMAIL_ONLY' ? 'Chỉ gửi email chứa liên kết lời mời, không tạo thông báo trong tài khoản InfluencerMatch.'
     : 'Chưa tải được các cách gửi khả dụng cho người nhận này.';
   const initialValues: Partial<ProposalForm> = {
     fee: deal.proposal?.fee, terms: deal.proposal?.terms ?? '',
@@ -140,7 +140,7 @@ function ProposalEditor({ campaignId, deal, initialDelivery, history, readOnly, 
       if (!deliveryMethod || !availableMethods.includes(deliveryMethod)) { setError('Chọn một cách gửi khả dụng trước khi tiếp tục.'); return; }
       const values = await form.validateFields();
       const proposal = proposalPayload(values, deal);
-      Modal.confirm({ title: manual ? 'Tạo link lời mời hợp tác?' : 'Gửi lời mời hợp tác?', content: <><p>{deal.channels.map(channel => '@' + channel.username).join(', ')}</p><p>{proposal.fee.toLocaleString('vi-VN')} ₫ · {proposal.deliverables.reduce((sum, item) => sum + item.quantity, 0)} ấn phẩm</p><p>{channelDescription}</p><p>Phí, điều khoản và ấn phẩm được xem trên trang lời mời. Chưa ghi nhận Creator đồng ý ở bước này.</p></>, okText: manual ? 'Tạo lời mời' : 'Xác nhận gửi', cancelText: 'Kiểm tra lại', onOk: () => perform(async () => {
+      Modal.confirm({ title: manual ? 'Tạo liên kết lời mời hợp tác?' : 'Gửi lời mời hợp tác?', content: <><p>{deal.channels.map(channel => '@' + channel.username).join(', ')}</p><p>{proposal.fee.toLocaleString('vi-VN')} ₫ · {proposal.deliverables.reduce((sum, item) => sum + item.quantity, 0)} ấn phẩm</p><p>{channelDescription}</p><p>Phí, điều khoản và ấn phẩm được xem trên trang lời mời. Chưa ghi nhận Nhà sáng tạo đồng ý ở bước này.</p></>, okText: manual ? 'Tạo lời mời' : 'Xác nhận gửi', cancelText: 'Kiểm tra lại', onOk: () => perform(async () => {
         let current = deal;
         if (dirty || !deal.proposal || deal.proposal.kind !== 'OFFER') current = await dealService.write(campaignId, deal.id, 'proposals', proposal, await writeKey(deal.id + ':proposals', proposal)) as Deal;
         const body = { expectedRevision: current.revision, deliveryMethod };
@@ -169,20 +169,20 @@ function ProposalEditor({ campaignId, deal, initialDelivery, history, readOnly, 
   return <div className="contact-proposal">
     <div className="contact-section-heading"><strong>{deal.channels.map(channel => `${channel.platform} · @${channel.username.replace(/^@+/, '')}`).join(' / ')}</strong><Tag>{dealLabel(deal.status)}</Tag></div>
     {deal.proposal && <div className="contact-section-heading">
-      <span className="contact-source">Bản đề xuất {deal.proposal.revision}{accepted ? ' · Creator đã đồng ý bản này' : counteroffer ? ' · Đang chờ Brand phản hồi' : ' · Chưa ghi nhận đồng ý bản này'}</span>
+      <span className="contact-source">Bản đề xuất {deal.proposal.revision}{accepted ? ' · Nhà sáng tạo đã đồng ý bản này' : counteroffer ? ' · Đang chờ Thương hiệu phản hồi' : ' · Chưa ghi nhận đồng ý bản này'}</span>
       <Button size="small" disabled={busy || dirty || confirmOpen || cancelOpen} onClick={onSaved}>Cập nhật đề xuất</Button>
     </div>}
     {counteroffer && <Alert
       type="info"
       showIcon
-      title="Creator có đề xuất thay đổi"
+      title="Nhà sáng tạo có đề xuất thay đổi"
       description={<dl className="contact-counteroffer-fees">
         {previousOffer && <div>
-          <dt>Phí Brand đề xuất · Bản {previousOffer.revision}</dt>
+          <dt>Phí Thương hiệu đề xuất · Bản {previousOffer.revision}</dt>
           <dd>{previousOffer.fee.toLocaleString('vi-VN')} ₫</dd>
         </div>}
         <div>
-          <dt>Phí Creator đề xuất · Bản {counteroffer.revision}</dt>
+          <dt>Phí Nhà sáng tạo đề xuất · Bản {counteroffer.revision}</dt>
           <dd>{counteroffer.fee.toLocaleString('vi-VN')} ₫</dd>
         </div>
       </dl>}
@@ -191,10 +191,10 @@ function ProposalEditor({ campaignId, deal, initialDelivery, history, readOnly, 
     {error && <Alert type="error" title={error} action={<Button onClick={onSaved}>Tải lại trạng thái</Button>} />}
     {mutable && rateCards.length > 0 && (
       <div className="contact-reuse-proposal">
-        <span>Áp dụng Rate Card</span>
+        <span>Áp dụng bảng giá</span>
         <Select
-          aria-label="Áp dụng gói từ Rate Card của Creator"
-          placeholder="Chọn gói báo giá của Creator"
+          aria-label="Áp dụng gói từ bảng giá của Nhà sáng tạo"
+          placeholder="Chọn gói báo giá của Nhà sáng tạo"
           value={undefined}
           disabled={busy}
           onChange={applyRateCard}
@@ -208,14 +208,14 @@ function ProposalEditor({ campaignId, deal, initialDelivery, history, readOnly, 
     {mutable && reusableDeals.some(source => source.id !== deal.id && source.proposal?.kind === 'OFFER') && <div className="contact-reuse-proposal"><span>Dùng lại lời mời</span><Select aria-label="Dùng lại nội dung lời mời" placeholder="Chọn lời mời đã soạn" value={undefined} disabled={busy} onChange={reuseProposal} options={reusableDeals.filter(source => source.id !== deal.id && source.proposal?.kind === 'OFFER').map(source => ({ value: source.id, label: source.channels.map(channel => '@' + channel.username).join(', ') + ' · ' + source.proposal!.fee.toLocaleString('vi-VN') + ' ₫' }))} /></div>}
     <ProposalFields form={form} deal={deal} initialValues={initialValues} mutable={mutable} busy={busy} onDirty={() => setDirty(true)} onFinish={values => void save(values)} />
 
-    {delivery && <section className="contact-delivery"><strong>{delivery.emailStatus === 'NOT_REQUESTED' ? 'Đã tạo thông báo trong tài khoản InfluencerMatch · Không gửi email' : deliveryLabel(delivery.emailStatus)}</strong>{delivery.portalNotificationCreated && <p>Đã tạo thông báo lời mời trong hệ thống.</p>}{delivery.sentAt && <p>Đã gửi lúc: {new Date(delivery.sentAt).toLocaleString('vi-VN', { timeZone: 'Asia/Ho_Chi_Minh' })} (UTC+7)</p>}
+    {delivery && <section className="contact-delivery"><strong>{delivery.emailStatus === 'NOT_REQUESTED' ? 'Đã tạo thông báo trong tài khoản InfluencerMatch · Không gửi email' : deliveryLabel(delivery.emailStatus)}</strong>{delivery.portalNotificationCreated && <p>Đã tạo thông báo lời mời trong hệ thống.</p>}{delivery.sentAt && <p>Đã gửi lúc: {new Date(delivery.sentAt).toLocaleString('vi-VN', { timeZone: 'Asia/Ho_Chi_Minh' })} (giờ Việt Nam)</p>}
       {delivery.emailStatus === 'SENT' && <p>Email đã được gửi; chưa xác nhận người nhận đã đọc hoặc đồng ý.</p>}
-      {delivery.active === false && <p>Lời mời này không còn hiệu lực. Trạng thái email không phải trạng thái đồng thuận của Creator.</p>}
+      {delivery.active === false && <p>Lời mời này không còn hiệu lực. Trạng thái email không phải trạng thái đồng thuận của Nhà sáng tạo.</p>}
       <div className="contact-actions">
         {['QUEUED', 'PROCESSING'].includes(delivery.emailStatus) && (
           <Button disabled={busy} onClick={() => void perform(async () => { const next = await dealService.delivery(delivery.invitationId); if (getAuthSessionId() === sessionId) setDelivery(next); })}>Kiểm tra trạng thái gửi</Button>
         )}
-        {delivery.emailStatus === 'MANUAL_REQUIRED' && delivery.active !== false && <Button disabled={busy} onClick={() => void perform(async () => { const result = await dealService.manualLink(delivery.invitationId); if (getAuthSessionId() !== sessionId) return; setManualLink(result.link); })}>Lấy link lời mời</Button>}
+        {delivery.emailStatus === 'MANUAL_REQUIRED' && delivery.active !== false && <Button disabled={busy} onClick={() => void perform(async () => { const result = await dealService.manualLink(delivery.invitationId); if (getAuthSessionId() !== sessionId) return; setManualLink(result.link); })}>Lấy liên kết lời mời</Button>}
         {delivery.emailStatus === 'FAILED' && delivery.canRetry && <Button disabled={busy} onClick={() => void perform(async () => { const result = await dealService.retryEmail(delivery.invitationId); if (getAuthSessionId() === sessionId) setDelivery(result); })}>Thử gửi lại email</Button>}
         {delivery.emailStatus !== 'FAILED' && resendState.visible && (
           <Button disabled={busy || !resendState.enabled} onClick={() => Modal.confirm({ title: 'Gửi lại email lời mời?', content: 'Giữ nguyên liên kết và thời hạn của lời mời, không tạo thỏa thuận mới. Tối đa 5 lần/giờ.', okText: 'Gửi lại email', cancelText: 'Hủy', onOk: () => perform(async () => { await dealService.resendEmail(delivery.invitationId); const next = await dealService.delivery(delivery.invitationId); if (getAuthSessionId() === sessionId) { setDelivery(next); message.success('Đã xếp hàng gửi lại email.'); } }) })}>Gửi lại email</Button>
@@ -227,8 +227,8 @@ function ProposalEditor({ campaignId, deal, initialDelivery, history, readOnly, 
           {delivery.resendAvailableAt && !resendState.enabled ? ` (Có thể gửi lại lúc ${new Date(delivery.resendAvailableAt).toLocaleTimeString('vi-VN', { timeZone: 'Asia/Ho_Chi_Minh', hour: '2-digit', minute: '2-digit', second: '2-digit' })})` : ''}
         </small>
       )}
-      {manualLink && delivery.active !== false && <Input.TextArea readOnly value={manualLink} aria-label="Link lời mời để chia sẻ trực tiếp" autoSize onFocus={event => event.target.select()} />}
-      {delivery.emailStatus === 'MANUAL_REQUIRED' && <p>Chia sẻ link qua kênh liên hệ công khai. Chưa xác nhận Creator đã nhận hoặc đồng ý.</p>}
+      {manualLink && delivery.active !== false && <Input.TextArea readOnly value={manualLink} aria-label="Liên kết lời mời để chia sẻ trực tiếp" autoSize onFocus={event => event.target.select()} />}
+      {delivery.emailStatus === 'MANUAL_REQUIRED' && <p>Chia sẻ liên kết qua kênh liên hệ công khai. Chưa xác nhận Nhà sáng tạo đã nhận hoặc đồng ý.</p>}
     </section>}
     <ProposalHistory history={history} />
     {canCancel && <Button danger disabled={busy} onClick={() => setCancelOpen(true)}>{cancelLabel}</Button>}
@@ -240,16 +240,16 @@ function ProposalEditor({ campaignId, deal, initialDelivery, history, readOnly, 
     </Modal>
     {deal.collaborationId && <Button type="primary" onClick={() => navigate('/collaboration')}>Đi đến quản lý bàn giao</Button>}
     {mutable && <div className="contact-proposal-footer"><Button loading={busy} disabled={busy || (!dirty && !!deal.proposal && deal.proposal.kind === 'OFFER')} onClick={() => form.submit()}>Lưu bản nháp</Button>
-      <Button type={accepted && !dirty ? 'default' : 'primary'} disabled={busy || !deliveryMethod || !availableMethods.includes(deliveryMethod) || (!!delivery && delivery.active !== false && !dirty && deal.proposal?.kind === 'OFFER')} onClick={() => void reviewAndSend()}>{manual ? 'Xem lại & tạo link' : 'Xem lại & gửi'}</Button>
+      <Button type={accepted && !dirty ? 'default' : 'primary'} disabled={busy || !deliveryMethod || !availableMethods.includes(deliveryMethod) || (!!delivery && delivery.active !== false && !dirty && deal.proposal?.kind === 'OFFER')} onClick={() => void reviewAndSend()}>{manual ? 'Xem lại & tạo liên kết' : 'Xem lại & gửi'}</Button>
       {canConfirm && deal.proposal && <Button type={accepted ? 'primary' : 'default'} disabled={busy || dirty} onClick={() => setConfirmOpen(true)}>Xác nhận hợp tác</Button>}
     </div>}
     <Modal title="Xác nhận hợp tác" open={confirmOpen} onCancel={() => { if (!busy) setConfirmOpen(false); }} okText="Xác nhận hợp tác" cancelText="Để sau" confirmLoading={busy} onOk={() => confirmForm.submit()} destroyOnHidden>
       <Form form={confirmForm} layout="vertical" onFinish={values => void confirm(values)} disabled={busy}>
-        <Form.Item name="agreementSource" label="Hai bên đã đồng ý bằng cách nào?" rules={[{ required: true }]}><Select options={[{ value: 'PORTAL', label: 'Creator đã đồng ý trên InfluencerMatch', disabled: !accepted }, { value: 'EXTERNAL', label: 'Đã thỏa thuận ngoài hệ thống' }]} /></Form.Item>
-        {agreementSource === 'PORTAL' && <p>Xác nhận bản {deal.proposal?.revision} đã được Creator đồng ý. Chưa bắt đầu công việc hoặc thực hiện thanh toán.</p>}
+        <Form.Item name="agreementSource" label="Hai bên đã đồng ý bằng cách nào?" rules={[{ required: true }]}><Select options={[{ value: 'PORTAL', label: 'Nhà sáng tạo đã đồng ý trên InfluencerMatch', disabled: !accepted }, { value: 'EXTERNAL', label: 'Đã thỏa thuận ngoài hệ thống' }]} /></Form.Item>
+        {agreementSource === 'PORTAL' && <p>Xác nhận bản {deal.proposal?.revision} đã được Nhà sáng tạo đồng ý. Chưa bắt đầu công việc hoặc thực hiện thanh toán.</p>}
         {agreementSource === 'EXTERNAL' && <><Form.Item name="agreedAt" label="Thời điểm đồng ý (giờ Việt Nam)" rules={[{ required: true }]}><Input type="datetime-local" /></Form.Item>
           <Form.Item name="evidenceSource" label="Nguồn thỏa thuận" rules={[{ required: true, whitespace: true }]}><Input maxLength={100} placeholder="Email, tin nhắn, hợp đồng…" /></Form.Item>
-          <Form.Item name="evidenceUrl" label="Đường dẫn bằng chứng HTTPS" rules={[{ required: true }, { validator: (_, value) => { try { const url = new URL(value); return url.protocol === 'https:' && !url.username ? Promise.resolve() : Promise.reject(new Error('Nhập link HTTPS hợp lệ.')); } catch { return Promise.reject(new Error('Nhập link HTTPS hợp lệ.')); } } }]}><Input maxLength={2000} /></Form.Item>
+          <Form.Item name="evidenceUrl" label="Đường dẫn bằng chứng HTTPS" rules={[{ required: true }, { validator: (_, value) => { try { const url = new URL(value); return url.protocol === 'https:' && !url.username ? Promise.resolve() : Promise.reject(new Error('Nhập đường dẫn HTTPS hợp lệ.')); } catch { return Promise.reject(new Error('Nhập đường dẫn HTTPS hợp lệ.')); } } }]}><Input maxLength={2000} /></Form.Item>
           <Form.Item name="evidenceDescription" label="Nội dung đã được hai bên thống nhất" rules={[{ required: true, whitespace: true }]}><Input.TextArea rows={3} maxLength={2000} /></Form.Item></>}
       </Form>
     </Modal>

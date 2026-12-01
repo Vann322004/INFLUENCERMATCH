@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState, useSyncExternalStore } from 'react';
-import { Alert, App, Button, Checkbox, Empty, Input, Modal, Select, Skeleton, Tabs, Tag } from 'antd';
+import { Alert, App, Button, Checkbox, Empty, Input, Modal, Select, Skeleton, Tag } from 'antd';
 import { ArrowLeftOutlined, ReloadOutlined, ThunderboltOutlined } from '@ant-design/icons';
 import { useLocation, useNavigate } from 'react-router-dom';
 import CampaignImage from '../../components/common/CampaignImage';
@@ -7,7 +7,7 @@ import { useAsyncResource } from '../../hooks/useAsyncResource';
 import { getAuthSessionId, getStoredUser, subscribeAuthSession } from '../../services/authSession';
 import { activeCampaignId, rememberCampaign } from '../../services/campaignContext';
 import { assessmentItems } from '../../services/contactContext';
-import { completedRuns, coveringRun, evaluatedCreatorIds } from '../../services/recommendationHistory';
+import { completedRuns, coveringRun, evaluatedCreatorIds, getIneligibleCreatorIds } from '../../services/recommendationHistory';
 import type { ContactAssessment } from '../../services/contactContext';
 import { campaignService } from '../../services/api/campaignService';
 import { aiRecommendationService } from '../../services/api/aiRecommendationService';
@@ -62,6 +62,7 @@ function OutreachWorkspace({ campaignId, initialIds, assessment, campaignSelecto
   const canViewAI = permissions.includes('VIEW_OWN_RECOMMENDATION');
   const [ids, setIds] = useState<string[]>(initialIds);
   const [addedChannelIds, setChannelIds] = useState<string[]>(initialIds);
+  const [manualAddedIds, setManualAddedIds] = useState<string[]>([]);
   const [quick, setQuick] = useState(false);
   const [search, setSearch] = useState('');
   const [group, setGroup] = useState('all');
@@ -99,18 +100,39 @@ function OutreachWorkspace({ campaignId, initialIds, assessment, campaignSelecto
   const ai = useAsyncResource(loadAssessment, canViewAI && resource.status === 'success' && uuid.test(campaignId));
   const records = resource.data?.records ?? [];
   const deals = resource.data?.deals ?? [];
-  const grouped = (deal: Deal) => ['CONFIRMED','ACTIVE','COMPLETED'].includes(deal.status) ? 'confirmed' : ['DECLINED','CANCELLED'].includes(deal.status) ? 'closed' : deal.proposal ? 'discussion' : 'draft';
+  const grouped = (deal: Deal) => ['CONFIRMED', 'ACTIVE', 'COMPLETED'].includes(deal.status) ? 'confirmed' : ['DECLINED', 'CANCELLED'].includes(deal.status) ? 'closed' : deal.proposal ? 'discussion' : 'draft';
   const visibleDeals = deals.filter(deal => group === 'all' || grouped(deal) === group);
   const savedIds = new Set(deals.flatMap(deal => deal.channels.map(channel => channel.creatorId)));
   const evaluatedIds = evaluatedCreatorIds(resource.data?.runs ?? [], campaignId);
-  const latestCompletedRun = completedRuns(resource.data?.runs ?? [], campaignId)[0];
-  const excludedMap = new Map(
-    (latestCompletedRun?.excludedCandidates ?? []).map(ex => [ex.creatorId, ex])
+  const completed = completedRuns(resource.data?.runs ?? [], campaignId);
+  const excludedMap = new Map<string, NonNullable<typeof completed[number]['excludedCandidates']>[number]>();
+  for (const run of completed) {
+    for (const ex of run.excludedCandidates ?? []) {
+      if (!evaluatedIds.includes(ex.creatorId) && !excludedMap.has(ex.creatorId)) {
+        excludedMap.set(ex.creatorId, ex);
+      }
+    }
+  }
+  for (const ineligibleId of getIneligibleCreatorIds(campaignId)) {
+    if (!evaluatedIds.includes(ineligibleId) && !excludedMap.has(ineligibleId)) {
+      excludedMap.set(ineligibleId, {
+        creatorId: ineligibleId,
+        exclusionType: 'INELIGIBLE',
+        reasons: ['Kênh không đủ điều kiện chấm điểm AI (thiếu dữ liệu chỉ số hoặc chưa đạt tiêu chí chiến dịch).'],
+        message: 'Kênh không đủ điều kiện chấm điểm AI (thiếu dữ liệu chỉ số hoặc chưa đạt tiêu chí chiến dịch).',
+      });
+    }
+  }
+  // Tự động hiển thị toàn bộ kênh đã có thỏa thuận, đã chạy gợi ý AI hợp lệ, hoặc được thêm thủ công từ Danh sách chọn lọc
+  const channelIds = [...new Set([...savedIds, ...evaluatedIds, ...addedChannelIds])].filter(
+    id => savedIds.has(id) || manualAddedIds.includes(id) || (evaluatedIds.includes(id) && !excludedMap.has(id))
   );
-  // Chỉ giữ các kênh đã có thỏa thuận hoặc đã chạy gợi ý AI hợp lệ (ẩn kênh chưa chạy AI hoặc bị loại)
-  const channelIds = [...new Set([...savedIds, ...addedChannelIds])].filter(
-    id => savedIds.has(id) || (evaluatedIds.includes(id) && !excludedMap.has(id))
-  );
+  const remainingShortlistCount = records.filter(
+    item => !channelIds.includes(item.creatorId) && !excludedMap.has(item.creatorId)
+  ).length;
+  const excludedRemainingCount = records.filter(
+    item => !channelIds.includes(item.creatorId) && excludedMap.has(item.creatorId)
+  ).length;
   const channels = records.filter(item => channelIds.includes(item.creatorId));
   const excludedInSelection = records.filter(
     item => addedChannelIds.includes(item.creatorId) && !savedIds.has(item.creatorId) && excludedMap.has(item.creatorId)
@@ -132,14 +154,18 @@ function OutreachWorkspace({ campaignId, initialIds, assessment, campaignSelecto
   const evaluateSelection = (targetIds: string[] = ids) => {
     if (!targetIds.length || terminal) return;
     const sessionId = getAuthSessionId();
-    navigate('/campaign-management?tab=recommendation', { state: {
-      recommendationContext: { sessionId, campaignId, creatorIds: targetIds },
-      recommendationRunIntent: { token: crypto.randomUUID(), sessionId, campaignId, creatorIds: targetIds },
-    } });
+    navigate('/campaign-management?tab=recommendation', {
+      state: {
+        recommendationContext: { sessionId, campaignId, creatorIds: targetIds },
+        recommendationRunIntent: { token: crypto.randomUUID(), sessionId, campaignId, creatorIds: targetIds },
+      }
+    });
   };
 
   const check = async () => {
-    if (lock.current || !selected.length || stale || !evaluated || terminal) return;
+    if (lock.current || stale || terminal) return;
+    if (!selected.length) { message.info('Vui lòng chọn ít nhất 1 kênh để soạn lời mời.'); return; }
+    if (!evaluated) { message.warning('Các kênh đang chọn cần được đánh giá AI trước khi soạn lời mời.'); return; }
     lock.current = true; setChecking(true); setQuick(false);
     try {
       const data = await shortlistService.readiness(campaignId, selected.map(item => item.id));
@@ -177,99 +203,142 @@ function OutreachWorkspace({ campaignId, initialIds, assessment, campaignSelecto
     {!resource.data?.campaign && campaignSelector}
     {resource.status === 'loading' ? <Skeleton active /> : resource.status === 'error' ? <Alert type="error" title="Không tải được dữ liệu tiếp cận" description={resource.error} action={<Button onClick={() => void resource.reload()}>Thử lại</Button>} /> : <>
       {terminal && <Alert type="info" title="Chiến dịch đã kết thúc hoặc lưu trữ. Chỉ xem lại hồ sơ." />}
-      <div className="contact-workspace-card">
-      <Tabs className="contact-workspace-tabs" activeKey={workspaceTab} onChange={setWorkspaceTab} items={[
-        { key: 'channels', label: `Kênh tiếp cận · ${channels.length}` },
-        { key: 'invitations', label: `Lời mời & thỏa thuận · ${deals.length}` },
-      ]} />
-      <div className="contact-workspace-body">
-      {workspaceTab === 'channels' && <>
-      {excludedInSelection.length > 0 && (
-        <Alert
-          type="warning"
-          showIcon
-          title={`Đã bỏ qua ${excludedInSelection.length} kênh không đủ điều kiện chấm điểm AI`}
-          description={excludedInSelection.map(c => `${c.creatorName || c.userName || 'Kênh'}: ${excludedMap.get(c.creatorId)?.message || 'Thiếu dữ liệu đánh giá (NOT_SCORABLE)'}`).join(' · ')}
-        />
-      )}
-      {unevaluatedInSelection.length > 0 && (
-        <Alert
-          type="info"
-          showIcon
-          title={`Đã ẩn ${unevaluatedInSelection.length} kênh chưa chạy gợi ý AI`}
-          description="Chỉ những kênh đã được đánh giá AI mới có thể gửi lời mời hợp tác. Bạn có thể quay lại Gợi ý AI để chạy đánh giá cho các kênh này."
-          action={
-            <Button
-              type="primary"
-              icon={<ThunderboltOutlined />}
-              disabled={terminal || !permissions.includes('RUN_RECOMMENDATION')}
-              onClick={() => evaluateSelection(unevaluatedInSelection.map(u => u.creatorId))}
-            >
-              Quay lại Gợi ý AI để chạy
-            </Button>
-          }
-        />
-      )}
-      {ai.status === 'error' && ids.length > 0 && <Alert type="warning" title="Chưa kiểm tra được kết quả đánh giá" action={<Button onClick={() => void ai.reload()}>Thử lại</Button>} />}
-      {canViewAI && ai.status === 'success' && uncovered.length > 0 && <Alert type="info" title={`${uncovered.length} kênh chưa được đánh giá AI trong lượt này`} description="Cần chạy đánh giá AI cho các kênh này trước khi soạn lời mời." action={<Button type="primary" icon={<ThunderboltOutlined />} disabled={terminal || !permissions.includes('RUN_RECOMMENDATION')} onClick={() => evaluateSelection(uncovered.map(u => u.creatorId))}>Chạy gợi ý AI</Button>} />}
-      <section className="contact-panel"><div className="contact-section-heading"><h2>Kênh tiếp cận · {channels.length}</h2><div className="contact-channel-tools">{!!channels.length && <Input allowClear aria-label="Tìm kênh tiếp cận" placeholder="Tìm kênh tiếp cận" value={search} onChange={event => setSearch(event.target.value)} />}<Button disabled={!canSelect || busy || checking || terminal} onClick={() => setQuick(value => !value)}>Thêm kênh</Button></div></div>
-        <ShortlistQuickPicker inline addOnly allowedIds={evaluatedIds} title="Thêm kênh đã được đánh giá AI" emptyDescription="Không còn kênh đã đánh giá hợp lệ để thêm trong chiến dịch này." excludedIds={channelIds} maxSelection={Math.max(0, 100 - ids.length)} confirmLabel="Thêm kênh" open={quick} campaignId={campaignId} selectedIds={[]} onClose={() => setQuick(false)} onApply={next => { const allowed = next.filter(id => evaluatedIds.includes(id) && !channelIds.includes(id)); setChannelIds(previous => [...new Set([...previous, ...allowed])]); changeSelection([...new Set([...ids, ...allowed])]); setQuick(false); }} />
-        {stale && <Alert type="warning" title="Có kênh không còn trong Shortlist. Chọn lại trước khi tiếp tục." />}
-        {!channels.length ? <Empty image={Empty.PRESENTED_IMAGE_SIMPLE} description="Thêm kênh đã đánh giá AI để bắt đầu tiếp cận." /> : <>
-          {(() => {
-            const selectableChannels = channels.filter(
-              item => !!(canViewAI && ai.data?.items.some(row => row.creatorId === item.creatorId)) || !!ai.data?.evaluatedCreatorIds?.includes(item.creatorId)
-            );
-            return (
-              <div className="contact-selection-toolbar">
-                <Checkbox
-                  checked={selectableChannels.length > 0 && selectableChannels.every(item => ids.includes(item.creatorId))}
-                  indeterminate={selected.length > 0 && selected.length < selectableChannels.length}
-                  disabled={busy || terminal || selectableChannels.length === 0}
-                  onChange={event => changeSelection(event.target.checked ? selectableChannels.map(item => item.creatorId) : [])}
-                >
-                  Chọn tất cả
-                </Checkbox>
-                <span>Đã chọn {selected.length} kênh</span>
+      {(() => {
+        const discussionCount = deals.filter(deal => grouped(deal) === 'discussion').length;
+        const waitingBrandConfirmCount = deals.filter(
+          deal => !['CONFIRMED', 'ACTIVE', 'COMPLETED', 'DECLINED', 'CANCELLED'].includes(deal.status)
+            && !!deal.proposal && deal.acceptedRevision === deal.proposal.revision
+        ).length;
+        const confirmedCount = deals.filter(deal => grouped(deal) === 'confirmed').length;
+        return (
+          <div className="contact-pipeline-grid" role="region" aria-label="Tiến trình tiếp cận và chốt hợp tác">
+            <button type="button" className={'contact-pipe-step' + (workspaceTab === 'channels' ? ' is-active' : '')}
+              onClick={() => setWorkspaceTab('channels')}>
+              <span className="contact-pipe-num">1</span>
+              <div className="contact-pipe-copy">
+                <strong>Chọn kênh &amp; soạn lời mời</strong>
+                <small>Tick kênh đã đánh giá AI để gửi đề xuất</small>
               </div>
-            );
-          })()}
-          <div className="contact-channel-list">{visible.map(item => {
-            const result = canViewAI ? ai.data?.items.find(row => row.creatorId === item.creatorId) : null;
-            const isEvaluatedItem = !!result || !!ai.data?.evaluatedCreatorIds?.includes(item.creatorId);
-            const ready = eligible?.items.find(row => row.creatorId === item.creatorId);
-            return <article className="contact-channel" key={item.id}><Checkbox aria-label={`Chọn ${item.creatorName || item.userName || 'kênh'}`} checked={ids.includes(item.creatorId)} disabled={busy || terminal || !isEvaluatedItem} onChange={event => changeSelection(event.target.checked ? [...new Set([...ids, item.creatorId])] : ids.filter(id => id !== item.creatorId))} /><CreatorAvatar size={40} src={item.avatarUrl || undefined} name={item.creatorName || undefined} />
-              <div className="contact-channel-copy"><strong>{item.creatorName || item.userName || 'Kênh chưa có tên'}</strong><small>{[item.platform, item.userName ? '@' + item.userName.replace(/^@+/, '') : null].filter(Boolean).join(' · ')}</small>
-                <span>{result ? `${result.group === 'main' ? 'Đề xuất chính' : 'Tham khảo'} · #${result.position}${result.score != null ? ' · ' + result.score.toLocaleString('vi-VN', { maximumFractionDigits: 2 }) + '/100' : ' · Chưa công bố điểm chính thức'}` : canViewAI && ai.status === 'loading' ? 'Đang đọc kết quả AI…' : isEvaluatedItem ? 'Đã đánh giá AI' : 'Chưa chạy gợi ý AI'}</span>
-                {!isEvaluatedItem && canViewAI && ai.status === 'success' && !terminal && permissions.includes('RUN_RECOMMENDATION') && (
-                  <div><Button size="small" icon={<ThunderboltOutlined />} onClick={() => evaluateSelection([item.creatorId])}>Chạy gợi ý AI</Button></div>
-                )}
-                {ready && <div className="contact-route"><Tag>{ready.contactChannel === 'IN_APP_PORTAL' ? 'Portal & email' : ready.contactChannel === 'SYSTEM_EMAIL_OUTBOX' ? 'Email liên hệ' : ready.contactChannel === 'MANUAL_SOCIAL_LINK' ? 'Chia sẻ thủ công' : ready.contactChannel === 'EXISTING_INVITATION' ? 'Đã có hồ sơ lời mời' : 'Chưa thể liên hệ'}</Tag><small>{ready.contactChannel === 'IN_APP_PORTAL' ? 'Creator nhận thông báo trong tài khoản và email khi bạn gửi.' : ready.contactChannel === 'SYSTEM_EMAIL_OUTBOX' ? 'Hệ thống gửi email chứa link xem lời mời.' : ready.contactChannel === 'MANUAL_SOCIAL_LINK' ? 'Bạn lấy link lời mời và tự chia sẻ qua trang cá nhân.' : readinessReason(ready.readinessStatus)}</small></div>}
-                {!ready && ids.includes(item.creatorId) && <small>{contactRoutes.status === 'loading' ? 'Đang kiểm tra cách liên hệ…' : contactRoutes.status === 'error' ? 'Chưa kiểm tra được cách liên hệ' : 'Cách gửi sẽ được kiểm tra khi soạn lời mời.'}</small>}
-                {ready?.contactChannel === 'MANUAL_SOCIAL_LINK' && /^https?:\/\//i.test(ready.contactTarget ?? '') && <a href={ready.contactTarget!} target="_blank" rel="noopener noreferrer">Mở trang cá nhân để liên hệ</a>}
-              </div></article>;
-          })}</div>
-          {!visible.length && <Empty image={Empty.PRESENTED_IMAGE_SIMPLE} description="Không có kênh khớp tìm kiếm" />}
-        </>}
-        {prepared && <div className="contact-batch-results">{prepared.items.map(item => <p key={item.shortlistItemId}><strong>{item.creatorName || 'Kênh'}</strong> · {outreachLabel(item.contactStatus)}</p>)}</div>}
-      </section>
-      </>}
-      {workspaceTab === 'invitations' && <section className="contact-panel"><div className="contact-section-heading"><h2>Lời mời & thỏa thuận</h2><div className="contact-channel-tools"><Select aria-label="Lọc trạng thái lời mời" value={group} onChange={setGroup} options={[['all','Tất cả'],['draft','Bản nháp'],['discussion','Đang trao đổi'],['confirmed','Đã xác nhận'],['closed','Đã dừng / Từ chối']].map(([value,label])=>({value,label:`${label} · ${value === 'all' ? deals.length : deals.filter(deal => grouped(deal) === value).length}`}))} /><Button icon={<ReloadOutlined />} disabled={busy} onClick={() => void resource.reload()}>Cập nhật</Button></div></div>
-        {prepared && <div className="contact-batch-results">{prepared.items.map(item => <p key={item.shortlistItemId}><strong>{item.creatorName || 'Kênh'}</strong> · {outreachLabel(item.contactStatus)}</p>)}</div>}
-        {!visibleDeals.length ? <Empty image={Empty.PRESENTED_IMAGE_SIMPLE} description="Chưa có lời mời trong nhóm này" /> : <div className="contact-deal-list">{visibleDeals.map(deal => <InvitationListItem key={deal.id} deal={deal} name={deal.channels.map(channel => records.find(item => item.creatorId === channel.creatorId)?.creatorName || channel.username || channel.platform).join(' · ')} readOnly={terminal} onOpen={() => setEdit(deal)} />)}</div>}
-      </section>}
-      </div>
+              <span className="contact-pipe-count">{channels.length} kênh</span>
+            </button>
+            <button type="button" className={'contact-pipe-step' + (workspaceTab === 'invitations' && group === 'discussion' ? ' is-active' : '') + (waitingBrandConfirmCount > 0 ? ' is-attention' : '')}
+              onClick={() => { setWorkspaceTab('invitations'); setGroup('discussion'); }}>
+              <span className="contact-pipe-num">2</span>
+              <div className="contact-pipe-copy">
+                <strong>Trao đổi &amp; thương lượng</strong>
+                <small>{waitingBrandConfirmCount > 0 ? `${waitingBrandConfirmCount} lời mời chờ bạn xác nhận` : 'Theo dõi phản hồi & đề xuất thay đổi'}</small>
+              </div>
+              <span className="contact-pipe-count">{discussionCount}</span>
+            </button>
+            <button type="button" className={'contact-pipe-step' + (workspaceTab === 'invitations' && group === 'confirmed' ? ' is-active' : '')}
+              onClick={() => { setWorkspaceTab('invitations'); setGroup('confirmed'); }}>
+              <span className="contact-pipe-num">3</span>
+              <div className="contact-pipe-copy">
+                <strong>Chốt thỏa thuận</strong>
+                <small>Xác nhận điều khoản để bắt đầu hợp tác</small>
+              </div>
+              <span className="contact-pipe-count">{confirmedCount}</span>
+            </button>
+          </div>
+        );
+      })()}
+      <div className="contact-workspace-card">
+        <div className="contact-workspace-body">
+          {workspaceTab === 'channels' && <>
+            {excludedInSelection.length > 0 && (
+              <Alert
+                type="warning"
+                showIcon
+                title={`Đã bỏ qua ${excludedInSelection.length} kênh không đủ điều kiện chấm điểm AI`}
+                description={excludedInSelection.map(c => `${c.creatorName || c.userName || 'Kênh'}: ${excludedMap.get(c.creatorId)?.message || 'Thiếu dữ liệu đánh giá'}`).join(' · ')}
+              />
+            )}
+            {unevaluatedInSelection.length > 0 && (
+              <Alert
+                type="info"
+                showIcon
+                title={`${unevaluatedInSelection.length} kênh chưa chạy gợi ý AI`}
+                description="Chỉ những kênh đã được đánh giá AI mới có thể tick chọn để gửi lời mời hợp tác. Bấm Chạy gợi ý AI để chấm điểm cho các kênh này."
+                action={
+                  <Button
+                    type="primary"
+                    icon={<ThunderboltOutlined />}
+                    disabled={terminal || !permissions.includes('RUN_RECOMMENDATION')}
+                    onClick={() => evaluateSelection(unevaluatedInSelection.map(u => u.creatorId))}
+                  >
+                    Chạy gợi ý AI
+                  </Button>
+                }
+              />
+            )}
+            {ai.status === 'error' && ids.length > 0 && <Alert type="warning" title="Chưa kiểm tra được kết quả đánh giá" action={<Button onClick={() => void ai.reload()}>Thử lại</Button>} />}
+            {canViewAI && ai.status === 'success' && uncovered.length > 0 && <Alert type="info" title={`${uncovered.length} kênh chưa được đánh giá AI trong lượt này`} description="Cần chạy đánh giá AI cho các kênh này trước khi soạn lời mời." action={<Button type="primary" icon={<ThunderboltOutlined />} disabled={terminal || !permissions.includes('RUN_RECOMMENDATION')} onClick={() => evaluateSelection(uncovered.map(u => u.creatorId))}>Chạy gợi ý AI</Button>} />}
+            <section className="contact-panel"><div className="contact-section-heading"><h2>Kênh tiếp cận · {channels.length}</h2><div className="contact-channel-tools">{!!channels.length && <Input allowClear aria-label="Tìm kênh tiếp cận" placeholder="Tìm kênh tiếp cận" value={search} onChange={event => setSearch(event.target.value)} />}{(remainingShortlistCount > 0 || excludedRemainingCount > 0) && <Button disabled={!canSelect || busy || checking || terminal} onClick={() => { if (remainingShortlistCount === 0 && excludedRemainingCount > 0) { message.warning(`Hiện còn ${excludedRemainingCount} kênh trong Danh sách chọn lọc nhưng đang thuộc nhóm Chưa phù hợp (thiếu dữ liệu hoặc chưa đạt tiêu chí AI), nên chưa thể thêm để mời hợp tác.`); return; } setQuick(value => !value); }}>Thêm kênh</Button>}</div></div>
+              {quick && excludedRemainingCount > 0 && (
+                <Alert
+                  type="info"
+                  showIcon
+                  title={`Có ${excludedRemainingCount} kênh thuộc nhóm Chưa phù hợp không hiển thị ở đây`}
+                  description="Chỉ các kênh đã đạt đánh giá AI hoặc kênh mới chưa chạy AI mới có thể thêm vào danh sách tiếp cận."
+                />
+              )}
+              <ShortlistQuickPicker inline addOnly title="Thêm kênh từ Danh sách chọn lọc" emptyDescription="Tất cả kênh hợp lệ trong Danh sách chọn lọc đã có trong danh sách tiếp cận." excludedIds={[...channelIds, ...excludedMap.keys()]} maxSelection={Math.max(0, 100 - ids.length)} confirmLabel="Thêm kênh" open={quick} campaignId={campaignId} selectedIds={[]} onClose={() => setQuick(false)} onApply={next => { const nextIds = next.filter(id => !channelIds.includes(id)); const nextEvaluated = nextIds.filter(id => evaluatedIds.includes(id) && !excludedMap.has(id)); const nextUnevaluatedCount = nextIds.length - nextEvaluated.length; setManualAddedIds(previous => [...new Set([...previous, ...nextIds])]); setChannelIds(previous => [...new Set([...previous, ...nextIds])]); if (nextEvaluated.length) changeSelection([...new Set([...ids, ...nextEvaluated])]); if (nextUnevaluatedCount > 0) { message.info(`Đã thêm ${nextIds.length} kênh. Có ${nextUnevaluatedCount} kênh chưa chạy gợi ý AI — hãy bấm "Chạy gợi ý AI" trước khi gửi lời mời.`); } else if (nextEvaluated.length > 0) { message.success(`Đã thêm và chọn sẵn ${nextEvaluated.length} kênh để soạn lời mời.`); } setQuick(false); }} />
+              {stale && <Alert type="warning" title="Có kênh không còn trong Danh sách chọn lọc. Chọn lại trước khi tiếp tục." />}
+              {!channels.length ? <Empty image={Empty.PRESENTED_IMAGE_SIMPLE} description="Thêm kênh đã đánh giá AI để bắt đầu tiếp cận." /> : <>
+                {(() => {
+                  const selectableChannels = channels.filter(
+                    item => (canViewAI && (ai.data?.items.some(row => row.creatorId === item.creatorId) || !!ai.data?.evaluatedCreatorIds?.includes(item.creatorId) || evaluatedIds.includes(item.creatorId)))
+                  );
+                  return (
+                    <div className="contact-selection-toolbar">
+                      <Checkbox
+                        checked={selectableChannels.length > 0 && selectableChannels.every(item => ids.includes(item.creatorId))}
+                        indeterminate={selected.length > 0 && selected.length < selectableChannels.length}
+                        disabled={busy || terminal || selectableChannels.length === 0}
+                        onChange={event => changeSelection(event.target.checked ? selectableChannels.map(item => item.creatorId) : [])}
+                      >
+                        Chọn tất cả
+                      </Checkbox>
+                      <span>Đã chọn {selected.length} kênh</span>
+                    </div>
+                  );
+                })()}
+                <div className="contact-channel-list">{visible.map(item => {
+                  const result = canViewAI ? ai.data?.items.find(row => row.creatorId === item.creatorId) : null;
+                  const isEvaluatedItem = !!result || !!ai.data?.evaluatedCreatorIds?.includes(item.creatorId) || (canViewAI && evaluatedIds.includes(item.creatorId));
+                  const ready = eligible?.items.find(row => row.creatorId === item.creatorId);
+                  return <article className="contact-channel" key={item.id}><Checkbox aria-label={`Chọn ${item.creatorName || item.userName || 'kênh'}`} checked={ids.includes(item.creatorId)} disabled={busy || terminal || !isEvaluatedItem} onChange={event => changeSelection(event.target.checked ? [...new Set([...ids, item.creatorId])] : ids.filter(id => id !== item.creatorId))} /><CreatorAvatar size={40} src={item.avatarUrl || undefined} name={item.creatorName || undefined} />
+                    <div className="contact-channel-copy"><strong>{item.creatorName || item.userName || 'Kênh chưa có tên'}</strong><small>{[item.platform, item.userName ? '@' + item.userName.replace(/^@+/, '') : null].filter(Boolean).join(' · ')}</small>
+                      <span>{result ? `${result.group === 'main' ? 'Đề xuất chính' : 'Tham khảo'} · #${result.position}${result.score != null ? ' · ' + result.score.toLocaleString('vi-VN', { maximumFractionDigits: 2 }) + '/100' : ' · Chưa công bố điểm chính thức'}` : canViewAI && ai.status === 'loading' ? 'Đang đọc kết quả AI…' : isEvaluatedItem ? 'Đã đánh giá AI' : 'Chưa chạy gợi ý AI'}</span>
+                      {!isEvaluatedItem && canViewAI && ai.status === 'success' && !terminal && permissions.includes('RUN_RECOMMENDATION') && (
+                        <div><Button size="small" icon={<ThunderboltOutlined />} onClick={() => evaluateSelection([item.creatorId])}>Chạy gợi ý AI</Button></div>
+                      )}
+                      {ready && <div className="contact-route"><Tag>{ready.contactChannel === 'IN_APP_PORTAL' ? 'Hệ thống & email' : ready.contactChannel === 'SYSTEM_EMAIL_OUTBOX' ? 'Email liên hệ' : ready.contactChannel === 'MANUAL_SOCIAL_LINK' ? 'Chia sẻ thủ công' : ready.contactChannel === 'EXISTING_INVITATION' ? 'Đã có hồ sơ lời mời' : 'Chưa thể liên hệ'}</Tag><small>{ready.contactChannel === 'IN_APP_PORTAL' ? 'Nhà sáng tạo nhận thông báo trong tài khoản và email khi bạn gửi.' : ready.contactChannel === 'SYSTEM_EMAIL_OUTBOX' ? 'Hệ thống gửi email chứa liên kết xem lời mời.' : ready.contactChannel === 'MANUAL_SOCIAL_LINK' ? 'Bạn lấy liên kết lời mời và tự chia sẻ qua trang cá nhân.' : readinessReason(ready.readinessStatus)}</small></div>}
+                      {!ready && ids.includes(item.creatorId) && <small>{contactRoutes.status === 'loading' ? 'Đang kiểm tra cách liên hệ…' : contactRoutes.status === 'error' ? 'Chưa kiểm tra được cách liên hệ' : 'Cách gửi sẽ được kiểm tra khi soạn lời mời.'}</small>}
+                      {ready?.contactChannel === 'MANUAL_SOCIAL_LINK' && /^https?:\/\//i.test(ready.contactTarget ?? '') && <a href={ready.contactTarget!} target="_blank" rel="noopener noreferrer">Mở trang cá nhân để liên hệ</a>}
+                    </div></article>;
+                })}</div>
+                {!visible.length && <Empty image={Empty.PRESENTED_IMAGE_SIMPLE} description="Không có kênh khớp tìm kiếm" />}
+              </>}
+              {prepared && <div className="contact-batch-results">{prepared.items.map(item => <p key={item.shortlistItemId}><strong>{item.creatorName || 'Kênh'}</strong> · {outreachLabel(item.contactStatus)}</p>)}</div>}
+            </section>
+          </>}
+          {workspaceTab === 'invitations' && <section className="contact-panel"><div className="contact-section-heading"><h2>Lời mời & thỏa thuận · {deals.length}</h2><div className="contact-channel-tools"><Select aria-label="Lọc trạng thái lời mời" value={group} onChange={setGroup} options={[['all', 'Tất cả'], ['draft', 'Bản nháp'], ['discussion', 'Đang trao đổi'], ['confirmed', 'Đã xác nhận'], ['closed', 'Đã dừng / Từ chối']].map(([value, label]) => ({ value, label: `${label} · ${value === 'all' ? deals.length : deals.filter(deal => grouped(deal) === value).length}` }))} /><Button icon={<ReloadOutlined />} disabled={busy} onClick={() => void resource.reload()}>Cập nhật</Button></div></div>
+            {prepared && <div className="contact-batch-results">{prepared.items.map(item => <p key={item.shortlistItemId}><strong>{item.creatorName || 'Kênh'}</strong> · {outreachLabel(item.contactStatus)}</p>)}</div>}
+            {!visibleDeals.length ? <Empty image={Empty.PRESENTED_IMAGE_SIMPLE} description="Chưa có lời mời trong nhóm này" /> : <div className="contact-deal-list">{visibleDeals.map(deal => <InvitationListItem key={deal.id} deal={deal} name={deal.channels.map(channel => records.find(item => item.creatorId === channel.creatorId)?.creatorName || channel.username || channel.platform).join(' · ')} readOnly={terminal} onOpen={() => setEdit(deal)} />)}</div>}
+          </section>}
+        </div>
       </div>
     </>}
     <footer className={workspaceTab === 'channels' && selected.length > 0 ? 'contact-bottom-bar is-floating' : 'contact-bottom-bar'} aria-label="Thao tác tiếp cận">
       <strong>{workspaceTab === 'channels' ? selected.length ? `Đã chọn ${selected.length} kênh` : 'Chưa chọn kênh' : `${deals.length} lời mời & thỏa thuận`}</strong>
       <div className="contact-bottom-buttons">
         <Button icon={<ArrowLeftOutlined />} disabled={busy} onClick={() => { rememberCampaign(campaignId); navigate('/campaign-management?tab=recommendation', { state: { recommendationContext: { sessionId: getAuthSessionId(), campaignId, creatorIds: [] }, recommendationViewRunId: ai.data?.runId } }); }}>Kết quả AI</Button>
-        {workspaceTab === 'channels' && <Button type="primary" loading={checking} disabled={resource.status !== 'success' || busy || terminal || stale || !evaluated} onClick={() => void check()}>Soạn lời mời{selected.length ? ` · ${selected.length} kênh` : ''}</Button>}
+        {workspaceTab === 'channels' && <Button type="primary" loading={checking} disabled={resource.status !== 'success' || busy || terminal || stale || (selected.length > 0 && !evaluated)} onClick={() => void check()}>Soạn lời mời{selected.length ? ` · ${selected.length} kênh` : ''}</Button>}
       </div>
     </footer>
     <Modal title="Soạn lời mời hợp tác" className="contact-compose-modal" centered width={920} open={!!edit} onCancel={() => setEdit(null)} footer={null} destroyOnHidden maskClosable={false}>
-      {edit && <DealProposalDrawer key={edit.id} campaignId={campaignId} dealId={edit.id} readOnly={terminal} reusableDeals={deals} contactChannel={eligible?.items.find(item => edit.channels.some(channel => channel.creatorId === item.creatorId))?.contactChannel ?? undefined} onSaved={() => void resource.reload()} />}
+      {edit && <DealProposalDrawer key={edit.id} campaignId={campaignId} dealId={edit.id} readOnly={terminal} reusableDeals={deals} contactChannel={eligible?.items.find(item => edit.channels.some(channel => channel.creatorId === item.creatorId))?.contactChannel ?? undefined} onSaved={() => { void resource.reload(); setWorkspaceTab('invitations'); }} />}
     </Modal>
-  </div>;
+  </div >;
 }

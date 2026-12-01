@@ -15,6 +15,7 @@ import CreateCampaignPage from './pages/campaign/CreateCampaignPage';
 import CreatorDiscoveryPage from './pages/creator/CreatorDiscoveryPage';
 import CreatorDetailPage from './pages/creator/CreatorDetailPage';
 import CreatorShortlistPage from './pages/creator/CreatorShortlistPage';
+import ShortlistComparePage from './pages/creator/ShortlistComparePage';
 import CampaignManagementPage from './pages/campaign/CampaignManagementPage';
 import CampaignListPage from './pages/campaign/CampaignListPage';
 import CampaignDetailPage from './pages/campaign/CampaignDetailPage';
@@ -72,7 +73,11 @@ function SessionSyncHandler() {
 function CampaignManagementRouteDispatcher() {
   const [searchParams] = useSearchParams();
   const tab = searchParams.get('tab');
-  if (tab === 'recommendation' || tab === 'crm' || tab === 'pipeline' || tab === 'kanban' || tab === 'tasks' || tab === 'analytics') {
+  if (tab === 'crm' || tab === 'pipeline' || tab === 'kanban') {
+    const cid = searchParams.get('campaignId');
+    return <Navigate to="/crm" replace state={cid ? { campaignId: cid } : undefined} />;
+  }
+  if (tab === 'recommendation' || tab === 'tasks' || tab === 'analytics') {
     return <CampaignManagementPage />;
   }
   return <CampaignListPage />;
@@ -85,6 +90,10 @@ function CampaignManagementIdRedirect() {
   const next = new URLSearchParams(searchParams);
   if (id) next.set('campaignId', id);
   if (!next.has('tab')) next.set('tab', 'recommendation');
+  if (next.get('tab') === 'crm') {
+    const campaignId = id || next.get('campaignId') || '';
+    return <Navigate to="/crm" replace state={campaignId ? { campaignId } : undefined} />;
+  }
   if (next.get('tab') === 'recommendation') {
     const creatorIds = next.get('creatorIds')?.split(',') ?? [];
     const campaignId = id || next.get('campaignId') || '';
@@ -427,6 +436,14 @@ export default function App() {
             element={
               <MainLayout>
                 <CreatorShortlistPage />
+              </MainLayout>
+            }
+          />
+          <Route
+            path="/creators/shortlist/compare"
+            element={
+              <MainLayout>
+                <ShortlistComparePage />
               </MainLayout>
             }
           />

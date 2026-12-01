@@ -287,21 +287,15 @@ export function useCampaignDetail() {
   };
 
   const moreMenuItems: MenuProps['items'] = [
-    ...(['READY_FOR_DISCOVERY', 'ACTIVE'].includes(rawCampaign?.status ?? '') ? [{
-      key: 'close', label: 'Đóng chiến dịch không có hợp tác hoàn tất', danger: true,
-      onClick: () => { setClosureReason(''); setIsCloseModalOpen(true); },
-    }] : []),
-    {
-      key: 'edit',
-      label: rawCampaign?.status === 'DRAFT' ? 'Chỉnh sửa yêu cầu' : 'Xem yêu cầu',
-      icon: <EditOutlined />,
-      onClick: () => rawCampaign?.status === 'DRAFT' ? handleNavigateToEdit() : setActiveTab('guidelines'),
-    },
     ...(rawCampaign?.status === 'DRAFT' ? [{
       key: 'archive',
       label: 'Lưu trữ chiến dịch',
       danger: true,
       onClick: () => setIsCancelModalOpen(true),
+    }] : []),
+    ...(['READY_FOR_DISCOVERY', 'ACTIVE'].includes(rawCampaign?.status ?? '') ? [{
+      key: 'close', label: 'Đóng chiến dịch không có hợp tác hoàn tất', danger: true,
+      onClick: () => { setClosureReason(''); setIsCloseModalOpen(true); },
     }] : []),
   ];
 

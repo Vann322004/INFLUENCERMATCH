@@ -1,8 +1,10 @@
 import { useEffect, useRef, useState } from 'react';
 import { Alert, Button, Checkbox, Form, Input, Modal } from 'antd';
+import { CheckCircleFilled } from '@ant-design/icons';
 import { authService } from '../../services/api/authService';
 import type { GoogleRegistration, LoginResponse } from '../../types/api/auth.types';
 import { googleErrorMessage } from './GoogleIdentityButton';
+import './GoogleRegistrationModal.css';
 
 type Policies = Awaited<ReturnType<typeof authService.getPolicies>>;
 type RegistrationFields = {
@@ -78,49 +80,60 @@ export default function GoogleRegistrationModal({ registration, sessionId, onClo
     }
   }
 
-  return <Modal title="Hoàn tất đăng ký Brand" open onCancel={onClose}
+  return <Modal className="google-reg-modal" width={620} centered title="Hoàn tất đăng ký Brand" open onCancel={onClose}
     closable={!busy} keyboard={!busy} mask={{ closable: !busy }}
     cancelText={expired ? 'Thử lại bằng Google' : 'Hủy'} cancelButtonProps={{ disabled: busy }}
     okText="Tạo tài khoản" confirmLoading={busy}
     okButtonProps={{ disabled: !policies || expired }} onOk={() => form.submit()}>
-    {expired && !error && <Alert type="warning" showIcon title="Phiên đăng ký đã hết hạn. Hãy chọn lại tài khoản Google." />}
-    {error && <Alert type="error" showIcon title={error} />}
-    {policyError && <Alert type="warning" showIcon title="Chưa tải được phiên bản điều khoản và chính sách."
+    {expired && !error && <Alert type="warning" showIcon style={{ marginBottom: 12 }} title="Phiên đăng ký đã hết hạn. Hãy chọn lại tài khoản Google." />}
+    {error && <Alert type="error" showIcon style={{ marginBottom: 12 }} title={error} />}
+    {policyError && <Alert type="warning" showIcon style={{ marginBottom: 12 }} title="Chưa tải được phiên bản điều khoản và chính sách."
       action={<Button size="small" onClick={() => setReload(value => value + 1)}>Tải lại</Button>} />}
+    <div className="google-reg-banner">
+      <div className="google-reg-banner-text">
+        <strong>Tài khoản Google đã được xác thực</strong>
+        <span>Bổ sung thông tin liên hệ và mật khẩu để hoàn tất kích hoạt tài khoản Brand.</span>
+      </div>
+      <span className="google-reg-email-chip">
+        <CheckCircleFilled style={{ color: '#10B981' }} />
+        {registration.email}
+      </span>
+    </div>
     <Form form={form} layout="vertical" initialValues={{ fullName: registration.fullName }} onFinish={save}
       disabled={busy || expired}>
-      <Form.Item label="Email Google" htmlFor="google-registration-email">
-        <Input id="google-registration-email" value={registration.email} readOnly />
-      </Form.Item>
-      <Form.Item name="fullName" label="Họ tên" rules={[{ required: true, whitespace: true, message: 'Nhập họ tên.' }]}>
-        <Input maxLength={150} autoComplete="name" />
-      </Form.Item>
-      <Form.Item name="phoneNumber" label="Số điện thoại" rules={[{
-        pattern: /^(0\d{9,10}|\+[1-9]\d{7,14})$/,
-        required: true, transform: (value?: string) => value?.replace(/[\s().-]/g, ''),
-        message: 'Nhập số Việt Nam bắt đầu bằng 0 hoặc số quốc tế bắt đầu bằng +.',
-      }]}>
-        <Input maxLength={30} autoComplete="tel" inputMode="tel" />
-      </Form.Item>
-      <Form.Item name="password" label="Mật khẩu" rules={[
-        { required: true, whitespace: true, min: 8, message: 'Nhập mật khẩu có ít nhất 8 ký tự.' },
-        { validator: (_, value) => !value || new TextEncoder().encode(value).length <= 72
-          ? Promise.resolve()
-          : Promise.reject(new Error('Mật khẩu không được vượt quá 72 byte UTF-8.')) },
-      ]}>
-        <Input.Password autoComplete="new-password" />
-      </Form.Item>
-      <Form.Item name="confirmPassword" label="Xác nhận mật khẩu" dependencies={['password']} rules={[
-        { required: true, message: 'Vui lòng xác nhận mật khẩu.' },
-        ({ getFieldValue }) => ({
-          validator: (_, value) => !value || value === getFieldValue('password')
+      <div className="google-reg-grid">
+        <Form.Item name="fullName" label="Họ tên" rules={[{ required: true, whitespace: true, message: 'Nhập họ tên.' }]}>
+          <Input size="large" maxLength={150} autoComplete="name" placeholder="Ví dụ: Nguyễn Minh Anh" />
+        </Form.Item>
+        <Form.Item name="phoneNumber" label="Số điện thoại" rules={[{
+          pattern: /^(0\d{9,10}|\+[1-9]\d{7,14})$/,
+          required: true, transform: (value?: string) => value?.replace(/[\s().-]/g, ''),
+          message: 'Nhập số Việt Nam bắt đầu bằng 0 hoặc số quốc tế bắt đầu bằng +.',
+        }]}>
+          <Input size="large" maxLength={30} autoComplete="tel" inputMode="tel" placeholder="Ví dụ: 0901234567" />
+        </Form.Item>
+      </div>
+      <div className="google-reg-grid">
+        <Form.Item name="password" label="Mật khẩu" rules={[
+          { required: true, whitespace: true, min: 8, message: 'Nhập mật khẩu có ít nhất 8 ký tự.' },
+          { validator: (_, value) => !value || new TextEncoder().encode(value).length <= 72
             ? Promise.resolve()
-            : Promise.reject(new Error('Mật khẩu xác nhận không khớp.')),
-        }),
-      ]}>
-        <Input.Password autoComplete="new-password" />
-      </Form.Item>
-      <Form.Item name="accepted" valuePropName="checked" rules={[{
+            : Promise.reject(new Error('Mật khẩu không được vượt quá 72 byte UTF-8.')) },
+        ]}>
+          <Input.Password size="large" autoComplete="new-password" placeholder="Tối thiểu 8 ký tự" />
+        </Form.Item>
+        <Form.Item name="confirmPassword" label="Xác nhận mật khẩu" dependencies={['password']} rules={[
+          { required: true, message: 'Vui lòng xác nhận mật khẩu.' },
+          ({ getFieldValue }) => ({
+            validator: (_, value) => !value || value === getFieldValue('password')
+              ? Promise.resolve()
+              : Promise.reject(new Error('Mật khẩu xác nhận không khớp.')),
+          }),
+        ]}>
+          <Input.Password size="large" autoComplete="new-password" placeholder="Nhập lại mật khẩu" />
+        </Form.Item>
+      </div>
+      <Form.Item name="accepted" valuePropName="checked" className="google-reg-terms" rules={[{
         validator: (_, checked) => checked ? Promise.resolve() : Promise.reject(new Error('Bạn cần đồng ý trước khi tạo tài khoản.')),
       }]}>
         <Checkbox disabled={!policies}>

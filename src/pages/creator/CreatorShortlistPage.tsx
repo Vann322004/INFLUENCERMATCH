@@ -1,6 +1,5 @@
 import ShortlistCreatorCard from './components/ShortlistCreatorCard';
 import CampaignImage from '../../components/common/CampaignImage';
-import ShortlistQuickPicker from '../../components/campaign/ShortlistQuickPicker';
 import { useCallback, useEffect, useRef, useState, useSyncExternalStore } from 'react';
 import { Alert, Button, ConfigProvider, Empty, Form, Input, Modal, Pagination, Select, Skeleton, message } from 'antd';
 import viVN from 'antd/locale/vi_VN';
@@ -66,7 +65,6 @@ export default function CreatorShortlistPage() {
   const reload = useCallback(() => { void list.reload(); if (compareOpen && selected.length >= 2) void comparison.reload(); }, [list.reload, compareOpen, comparison.reload, selected.length]);
   useShortlistRealtime(campaignId || null, reload);
 
-  const [quickOpen, setQuickOpen] = useState(false);
   const recommendationNavigationLock = useRef(false);
   useEffect(() => { recommendationNavigationLock.current = false; }, [context]);
   const canStartRecommendations = !!campaign && !busy && !!getStoredUser()?.permissions?.includes('RUN_RECOMMENDATION')
@@ -186,27 +184,33 @@ export default function CreatorShortlistPage() {
                 <h2>Kênh đã lưu {list.status === 'success' && <span>{list.data?.totalElements.toLocaleString('vi-VN')}</span>}</h2>
               </div>
               <div className="sl-list-tools">
-                <Button disabled={!canStartRecommendations} aria-expanded={quickOpen} onClick={() => setQuickOpen(value => !value)}>Chọn nhanh</Button>
+                {(() => {
+                  const pageSelectable = (list.data?.items ?? []).filter(item => item.status !== 'REMOVED');
+                  const allPageSelected = pageSelectable.length > 0 && pageSelectable.every(item => selected.some(row => row.creatorId === item.creatorId));
+                  return (
+                    <Button
+                      disabled={!pageSelectable.length || !!busy}
+                      onClick={() => {
+                        setSelection(previous => {
+                          if (allPageSelected) {
+                            const pageIds = new Set(pageSelectable.map(item => item.creatorId));
+                            return { context, items: previous.items.filter(row => !pageIds.has(row.creatorId)) };
+                          }
+                          const map = new Map(previous.items.map(row => [row.creatorId, row]));
+                          pageSelectable.forEach(item => map.set(item.creatorId, item));
+                          return { context, items: [...map.values()] };
+                        });
+                      }}
+                    >
+                      {allPageSelected ? 'Bỏ chọn trang này' : 'Chọn tất cả trang'}
+                    </Button>
+                  );
+                })()}
                 <Select aria-label="Lọc ưu tiên" value={params.priority ?? 'ALL'} options={[{ value: 'ALL', label: 'Mọi ưu tiên' }, ...priorities]} onChange={value => setParams(previous => ({ ...previous, page: 0, priority: value === 'ALL' ? undefined : value as ShortlistPriority }))} />
                 <Select aria-label="Lọc trạng thái" value={params.status ?? 'ALL'} options={[{ value: 'ALL', label: 'Kênh đang lưu' }, ...Object.entries(statuses).map(([value, label]) => ({ value, label }))]} onChange={value => setParams(previous => ({ ...previous, page: 0, status: value === 'ALL' ? undefined : value as ShortlistStatus }))} />
               </div>
             </div>
             <div className="sl-workspace-body">
-        {quickOpen && (
-          <ShortlistQuickPicker
-            key={context}
-            inline
-            open={quickOpen}
-            campaignId={campaignId}
-            selectedIds={selected.map(item => item.creatorId)}
-            confirmLabel="Đánh giá"
-            onClose={() => setQuickOpen(false)}
-            onApply={ids => {
-              setQuickOpen(false);
-              openRecommendations(ids);
-            }}
-          />
-        )}
             {!campaignId ? (
               <Empty description="Chọn chiến dịch để xem danh sách" />
             ) : list.status === 'loading' ? (
@@ -281,17 +285,15 @@ export default function CreatorShortlistPage() {
                 <strong>{selected.length ? `Đã chọn ${selected.length} kênh` : 'Chưa đánh dấu kênh'}</strong>
               </div>
               <div className="sl-action-buttons">
-                <Button icon={<ArrowLeftOutlined />} disabled={!!busy} onClick={backToDiscovery}>Khám phá</Button>
                 {selected.length > 0 && (
                   <>
                     <Button
                       disabled={selected.length < 2 || selected.length > 5 || !!busy}
-                      onClick={() => {
-                        setCompareOpen(true);
-                        requestAnimationFrame(() => compareSection.current?.scrollIntoView({ behavior: 'smooth', block: 'start' }));
-                      }}
+                      onClick={() => navigate('/creators/shortlist/compare', {
+                        state: { campaignId, creatorIds: selected.map(row => row.creatorId) },
+                      })}
                     >
-                      So sánh (2–5 kênh)
+                      So sánh ({selected.length}/2–5 kênh)
                     </Button>
                     <Button disabled={!!busy} onClick={() => { setSelection({ context, items: [] }); setCompareOpen(false); }}>Bỏ chọn</Button>
                   </>
@@ -301,7 +303,7 @@ export default function CreatorShortlistPage() {
                   disabled={!!busy || evaluation.status === 'loading' || (!canStartRecommendations && !existingEvaluation)}
                   onClick={() => openRecommendations()}
                 >
-                  {existingEvaluation ? 'Xem kết quả đánh giá' : selected.length > 0 ? `Đánh giá ${selected.length} kênh đã chọn` : `Đánh giá toàn bộ ${scopeIds.length} kênh đang lưu`} <ArrowRightOutlined />
+                  {existingEvaluation ? 'Xem kết quả Gợi ý AI' : selected.length > 0 ? `Chạy Gợi ý AI (${selected.length} kênh)` : `Chạy Gợi ý AI (${scopeIds.length} kênh)`} <ArrowRightOutlined />
                 </Button>
               </div>
             </footer>

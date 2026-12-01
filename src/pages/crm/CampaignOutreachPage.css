@@ -6,6 +6,103 @@
 .contact-heading p { margin: 6px 0 0; color: #64748b; font-size: 14px; line-height: 1.6; overflow-wrap: anywhere; }
 .contact-heading > .ant-btn { flex-shrink: 0; }
 .contact-brand-workspace { gap: 16px; }
+.contact-pipeline-grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 12px;
+}
+.contact-pipe-step {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 12px 14px;
+  border-radius: 12px;
+  border: 1px solid #E2E8F0;
+  background: #FFFFFF;
+  text-align: left;
+  cursor: pointer;
+  transition: all 0.15s ease;
+}
+.contact-pipe-step:hover {
+  border-color: #C4B5FD;
+  background: #FAF5FF;
+}
+.contact-pipe-step.is-active {
+  border-color: #7C3AED;
+  background: #FAF5FF;
+  box-shadow: 0 2px 8px rgba(124, 58, 237, 0.08);
+}
+.contact-pipe-step.is-attention {
+  border-color: #10B981;
+  background: #F0FDF4;
+}
+.contact-pipe-num {
+  width: 26px;
+  height: 26px;
+  border-radius: 999px;
+  background: #F1F5F9;
+  color: #475569;
+  font-size: 12.5px;
+  font-weight: 700;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+}
+.contact-pipe-step.is-active .contact-pipe-num {
+  background: #7C3AED;
+  color: #FFFFFF;
+}
+.contact-pipe-step.is-attention .contact-pipe-num {
+  background: #10B981;
+  color: #FFFFFF;
+}
+.contact-pipe-copy {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+  flex: 1;
+}
+.contact-pipe-copy strong {
+  font-size: 13px;
+  color: #0F172A;
+}
+.contact-pipe-copy small {
+  font-size: 11.5px;
+  color: #64748B;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.contact-pipe-count {
+  padding: 3px 9px;
+  border-radius: 999px;
+  background: #F1F5F9;
+  color: #334155;
+  font-size: 12px;
+  font-weight: 700;
+  flex-shrink: 0;
+}
+.contact-pipe-step.is-active .contact-pipe-count {
+  background: #EDE9FE;
+  color: #6D28D9;
+}
+.contact-pipe-step.is-attention .contact-pipe-count {
+  background: #D1FAE5;
+  color: #047857;
+}
+@media (max-width: 900px) {
+  .contact-pipeline-grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+.contact-invitation-row.is-needs-confirm {
+  border-color: #A7F3D0 !important;
+  background: #F0FDF4;
+  border-radius: 12px;
+  padding-inline: 16px !important;
+}
 .contact-brand-workspace .contact-heading { background: transparent; border: 0; border-radius: 0; padding: 0 0 4px; }
 .contact-brand-workspace .contact-channel-list { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
 .contact-brand-workspace .contact-channel { padding: 16px; border: 1px solid #e2e8f0; border-radius: 12px; align-items: flex-start; }
