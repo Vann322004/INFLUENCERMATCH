@@ -95,11 +95,52 @@ export const CampaignHeroBanner: React.FC<CampaignHeroBannerProps> = ({
 
       {/* Main Title, Description & Categorization Tags */}
       <div className="cdetail-hero-meta">
-        <CampaignImage src={rawCampaign?.imageUrl} className="cdetail-hero-image" />
+        <div className="cdetail-hero-image-wrap">
+          <CampaignImage src={rawCampaign?.imageUrl} className="cdetail-hero-image" />
+        </div>
         <div className="cdetail-hero-copy">
-        <h1 className="cdetail-hero-title">
-          {campaignTitle}
-        </h1>
+          <h1 className="cdetail-hero-title">
+            {campaignTitle}
+          </h1>
+          {(() => {
+            const st = rawCampaign?.status;
+            const stageIdx =
+              st === 'COMPLETED' ? 4 :
+              st === 'ACTIVE' ? 3 :
+              st === 'READY_FOR_DISCOVERY' ? 1 : 0;
+            const stages = [
+              { key: 'setup', label: 'Thiết lập' },
+              { key: 'shortlist', label: 'Chọn lọc' },
+              { key: 'ai', label: 'Đánh giá AI' },
+              { key: 'collab', label: 'Hợp tác' },
+            ];
+            return (
+              <div className="cdetail-hero-stepper" aria-label="Tiến trình chiến dịch">
+                {stages.map((stage, idx) => {
+                  const isDone = idx < stageIdx;
+                  const isActive = idx === stageIdx;
+                  return (
+                    <React.Fragment key={stage.key}>
+                      <div
+                        className={`cdetail-hero-step ${isDone ? 'is-done' : ''} ${isActive ? 'is-active' : ''}`}
+                      >
+                        <span className="cdetail-hero-step-dot">
+                          {isDone ? '✓' : idx + 1}
+                        </span>
+                        <span className="cdetail-hero-step-label">{stage.label}</span>
+                      </div>
+                      {idx < stages.length - 1 && (
+                        <span
+                          className={`cdetail-hero-step-connector ${idx < stageIdx ? 'is-done' : ''}`}
+                          aria-hidden="true"
+                        />
+                      )}
+                    </React.Fragment>
+                  );
+                })}
+              </div>
+            );
+          })()}
 
         <p className="cdetail-hero-desc">
           {rawCampaign?.brief || rawCampaign?.productService || ''}
@@ -130,6 +171,15 @@ export const CampaignHeroBanner: React.FC<CampaignHeroBannerProps> = ({
 
       {/* Actions Toolbar */}
       <div className="cdetail-hero-toolbar">
+        <span className="cdetail-hero-toolbar-note">
+          <span className="cdetail-toolbar-dot" aria-hidden="true" />
+          {rawCampaign?.status === 'DRAFT' ? 'Bản nháp · Có thể chỉnh sửa yêu cầu'
+            : rawCampaign?.status === 'READY_FOR_DISCOVERY' ? 'Sẵn sàng tìm & đánh giá kênh'
+            : rawCampaign?.status === 'ACTIVE' ? 'Đang triển khai & theo dõi hợp tác'
+            : rawCampaign?.status === 'COMPLETED' ? 'Chiến dịch đã kết thúc'
+            : 'Chiến dịch đã lưu trữ'}
+        </span>
+
         <div className="cdetail-hero-actions-group">
           {['COMPLETED', 'ARCHIVED', 'CLOSED'].includes(rawCampaign?.status ?? '') ? (
             <button type="button" className="cdetail-hero-btn primary-action" onClick={() => navigate('/campaigns/create')}>
@@ -147,50 +197,52 @@ export const CampaignHeroBanner: React.FC<CampaignHeroBannerProps> = ({
                 }}
               >
                 <SearchOutlined />
-                <span>Tìm kiếm Nhà sáng tạo</span>
+                <span>Khám phá KOC</span>
               </button>
 
-              <button
-                type="button"
-                className="cdetail-hero-btn secondary"
-                onClick={() => {
-                  rememberCampaign(resolvedId);
-                  navigate('/creators/shortlist', { state: { shortlistContext: { sessionId, campaignId: resolvedId } } });
-                }}
-              >
-                <TeamOutlined />
-                <span>Danh sách chọn lọc</span>
-              </button>
-
-              {canViewRecommendations && (
+              <div className="cdetail-hero-secondary-group">
                 <button
                   type="button"
                   className="cdetail-hero-btn secondary"
                   onClick={() => {
                     rememberCampaign(resolvedId);
-                    navigate('/campaign-management?tab=recommendation', { state: {
-                      recommendationContext: { sessionId, campaignId: resolvedId, creatorIds: [] },
-                      recommendationViewRunId: latestRun?.id,
-                    } });
+                    navigate('/creators/shortlist', { state: { shortlistContext: { sessionId, campaignId: resolvedId } } });
                   }}
                 >
-                  <ThunderboltOutlined />
-                  <span>Gợi ý AI</span>
+                  <TeamOutlined />
+                  <span>Danh sách lưu</span>
                 </button>
-              )}
 
-              {resolvedId && permissions.includes('MANAGE_OWN_RELATIONSHIP') && (
-                <button
-                  type="button"
-                  className="cdetail-hero-btn secondary"
-                  onClick={() => {
-                    rememberCampaign(resolvedId);
-                    navigate('/crm', { state: { campaignId: resolvedId } });
-                  }}
-                >
-                  Tiếp cận và thỏa thuận
-                </button>
-              )}
+                {canViewRecommendations && (
+                  <button
+                    type="button"
+                    className="cdetail-hero-btn secondary"
+                    onClick={() => {
+                      rememberCampaign(resolvedId);
+                      navigate('/campaign-management?tab=recommendation', { state: {
+                        recommendationContext: { sessionId, campaignId: resolvedId, creatorIds: [] },
+                        recommendationViewRunId: latestRun?.id,
+                      } });
+                    }}
+                  >
+                    <ThunderboltOutlined />
+                    <span>Gợi ý AI</span>
+                  </button>
+                )}
+
+                {resolvedId && permissions.includes('MANAGE_OWN_RELATIONSHIP') && (
+                  <button
+                    type="button"
+                    className="cdetail-hero-btn secondary"
+                    onClick={() => {
+                      rememberCampaign(resolvedId);
+                      navigate('/crm', { state: { campaignId: resolvedId } });
+                    }}
+                  >
+                    Thỏa thuận
+                  </button>
+                )}
+              </div>
 
               {rawCampaign?.status === 'DRAFT' && (
                 <button
@@ -202,7 +254,7 @@ export const CampaignHeroBanner: React.FC<CampaignHeroBannerProps> = ({
                   }}
                 >
                   <EditOutlined />
-                  <span>Chỉnh sửa yêu cầu</span>
+                  <span>Chỉnh sửa</span>
                 </button>
               )}
             </>
@@ -214,14 +266,6 @@ export const CampaignHeroBanner: React.FC<CampaignHeroBannerProps> = ({
             </button>
           </Dropdown>
         </div>
-
-        <span className="cdetail-hero-toolbar-note">
-          {rawCampaign?.status === 'DRAFT' ? 'Có thể chỉnh sửa yêu cầu trước khi đánh giá.'
-            : rawCampaign?.status === 'READY_FOR_DISCOVERY' ? 'Yêu cầu đã được chốt · Sẵn sàng tìm & đánh giá kênh.'
-            : rawCampaign?.status === 'ACTIVE' ? 'Yêu cầu đã chốt · Đang theo dõi hợp tác.'
-            : rawCampaign?.status === 'COMPLETED' ? 'Chiến dịch đã kết thúc.'
-            : 'Chiến dịch đã lưu trữ.'}
-        </span>
       </div>
     </div>
   );

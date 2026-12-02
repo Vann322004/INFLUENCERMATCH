@@ -1,27 +1,15 @@
 import CampaignImage from '../../components/common/CampaignImage';
-import React, { useState, useMemo, useEffect } from 'react';
-import {
-  Button,
-  Input,
-  Select,
-  Tabs,
-  Progress,
-  Spin,
-} from 'antd';
+import { useState, useMemo, useEffect } from 'react';
+import { Alert, Button, Input, Select, Tabs, Spin } from 'antd';
 import {
   PlusOutlined,
   SearchOutlined,
-  TeamOutlined,
-  EyeOutlined,
-  ThunderboltOutlined,
   CalendarOutlined,
   ArrowRightOutlined,
-  FireOutlined,
-  CheckCircleOutlined,
-  EditOutlined,
 } from '@ant-design/icons';
 import { useNavigate, useSearchParams } from 'react-router-dom';
 import { campaignService } from '../../services/api/campaignService';
+import { getErrorMessage } from '../../services/apiClient';
 import { rememberCampaign } from '../../services/campaignContext';
 import type { CampaignResponse } from '../../types/api/campaign.types';
 import './CampaignListPage.css';
@@ -33,38 +21,42 @@ interface DisplayCampaign {
   thumbnail: string;
   status: 'running' | 'draft' | 'completed' | 'ready_for_discovery';
   statusText: string;
-  creatorsCount: number;
-  reach: string;
-  reachNumber: number;
-  engagement: string;
-  engagementNumber: number;
-  spent: string;
-  spentNumber: number;
+  confirmedCreators: number;
+  targetCreators: number;
+  budgetTotal: number;
+  budgetLabel: string;
   date: string;
+  createdMs: number;
 }
+
+const objectiveLabels: Record<string, string> = {
+  AWARENESS: 'Nhận diện thương hiệu',
+  ENGAGEMENT: 'Tăng tương tác',
+  TRAFFIC: 'Tăng truy cập',
+  CONVERSION: 'Chuyển đổi đơn hàng',
+};
 
 function getStatusConfig(status: DisplayCampaign['status']) {
   switch (status) {
     case 'running':
-      return { color: '#059669', bg: '#ECFDF5', dot: '#10B981', icon: <FireOutlined />, label: 'Đang chạy' };
+      return { color: '#047857', bg: '#ECFDF5', border: '#A7F3D0', dot: '#10B981', label: 'Đang chạy' };
     case 'ready_for_discovery':
-      return { color: '#0284C7', bg: '#F0F9FF', dot: '#0284C7', icon: <ThunderboltOutlined />, label: 'Sẵn sàng đề xuất' };
+      return { color: '#6D28D9', bg: '#F5F3FF', border: '#DDD6FE', dot: '#7C3AED', label: 'Sẵn sàng tìm kênh' };
     case 'draft':
-      return { color: '#7C3AED', bg: '#F3E8FF', dot: '#7C3AED', icon: <EditOutlined />, label: 'Bản nháp' };
+      return { color: '#475569', bg: '#F1F5F9', border: '#E2E8F0', dot: '#94A3B8', label: 'Bản nháp' };
     case 'completed':
-      return { color: '#64748B', bg: '#F1F5F9', dot: '#94A3B8', icon: <CheckCircleOutlined />, label: 'Hoàn thành' };
+      return { color: '#334155', bg: '#F8FAFC', border: '#E2E8F0', dot: '#64748B', label: 'Hoàn thành' };
     default:
-      return { color: '#64748B', bg: '#F1F5F9', dot: '#94A3B8', icon: null, label: '' };
+      return { color: '#475569', bg: '#F1F5F9', border: '#E2E8F0', dot: '#94A3B8', label: 'Chưa xác định' };
   }
 }
 
-function getBudgetPercent(spent: number): number {
-  if (!spent) return 0;
-  const budget = spent * 1.4;
-  return Math.min(Math.round((spent / budget) * 100), 100);
-}
-
-
+const formatCompactVnd = (amount: number) => {
+  if (!amount) return '0 ₫';
+  if (amount >= 1_000_000_000) return `${(amount / 1_000_000_000).toLocaleString('vi-VN', { maximumFractionDigits: 1 })} Tỷ ₫`;
+  if (amount >= 1_000_000) return `${(amount / 1_000_000).toLocaleString('vi-VN', { maximumFractionDigits: 1 })} Tr ₫`;
+  return `${amount.toLocaleString('vi-VN')} ₫`;
+};
 
 export default function CampaignListPage() {
   const navigate = useNavigate();
@@ -72,15 +64,14 @@ export default function CampaignListPage() {
   const urlTab = searchParams.get('tab') || 'all';
   const [campaigns, setCampaigns] = useState<DisplayCampaign[]>([]);
   const [loading, setLoading] = useState<boolean>(true);
+  const [loadError, setLoadError] = useState<string>('');
   const [activeTab, setActiveTab] = useState(urlTab);
   const [searchText, setSearchText] = useState('');
   const [sortBy, setSortBy] = useState('latest');
 
   useEffect(() => {
     const tabParam = searchParams.get('tab');
-    if (tabParam) {
-      setActiveTab(tabParam);
-    }
+    if (tabParam) setActiveTab(tabParam);
   }, [searchParams]);
 
   const handleTabChange = (key: string) => {
@@ -88,69 +79,62 @@ export default function CampaignListPage() {
     setSearchParams(key === 'all' ? {} : { tab: key });
   };
 
-  useEffect(() => {
-    let isMounted = true;
-    const fetchCampaigns = async () => {
-      setLoading(true);
-      try {
-        const data = await campaignService.getCampaigns();
-        if (isMounted) {
-          const mapped: DisplayCampaign[] = data.map((c: CampaignResponse) => {
-            const rawStatus = (c.status || 'DRAFT').toUpperCase();
-            let uiStatus: DisplayCampaign['status'] = 'draft';
-            let statusText = 'Bản nháp';
+  const fetchCampaigns = async () => {
+    setLoading(true);
+    setLoadError('');
+    try {
+      const data = await campaignService.getCampaigns();
+      const mapped: DisplayCampaign[] = data.map((c: CampaignResponse) => {
+        const rawStatus = (c.status || 'DRAFT').toUpperCase();
+        let uiStatus: DisplayCampaign['status'] = 'draft';
+        let statusText = 'Bản nháp';
 
-            if (rawStatus === 'ACTIVE' || rawStatus === 'RUNNING') {
-              uiStatus = 'running';
-              statusText = 'Đang chạy';
-            } else if (rawStatus === 'READY_FOR_DISCOVERY') {
-              uiStatus = 'ready_for_discovery';
-              statusText = 'Sẵn sàng đề xuất';
-            } else if (rawStatus === 'COMPLETED' || rawStatus === 'ARCHIVED' || rawStatus === 'CLOSED') {
-              uiStatus = 'completed';
-              statusText = rawStatus === 'CLOSED' ? 'Đã đóng' : rawStatus === 'ARCHIVED' ? 'Đã lưu trữ' : 'Hoàn thành';
-            }
-
-            const budgetMax = c.totalBudget ?? c.budgetMax ?? 0;
-            const spentNum = budgetMax ? Math.round(budgetMax * 0.45) : 0;
-            const reachNum = c.followerMin ? c.followerMin * 8 : 120000;
-
-            const tags = [
-              c.productService || 'Sản phẩm',
-              c.objective || 'Awareness',
-              ...(c.platforms || []),
-            ];
-
-            return {
-              id: c.id,
-              title: c.name || 'Chiến dịch không tên',
-              tags,
-              thumbnail: c.imageUrl || '',
-              status: uiStatus,
-              statusText,
-              creatorsCount: 0,
-              reach: `${Math.round(reachNum / 1000)}K`,
-              reachNumber: reachNum,
-              engagement: '4.8%',
-              engagementNumber: 4.8,
-              spent: spentNum > 0 ? `${(spentNum / 1_000_000).toFixed(1)}M ₫` : '0 ₫',
-              spentNumber: spentNum,
-              date: c.createdAt ? new Date(c.createdAt).toLocaleDateString('vi-VN') : 'Mới tạo',
-            };
-          });
-          setCampaigns(mapped);
+        if (rawStatus === 'ACTIVE' || rawStatus === 'RUNNING') {
+          uiStatus = 'running';
+          statusText = 'Đang chạy';
+        } else if (rawStatus === 'READY_FOR_DISCOVERY') {
+          uiStatus = 'ready_for_discovery';
+          statusText = 'Sẵn sàng tìm kênh';
+        } else if (rawStatus === 'COMPLETED' || rawStatus === 'ARCHIVED' || rawStatus === 'CLOSED') {
+          uiStatus = 'completed';
+          statusText = rawStatus === 'CLOSED' ? 'Đã đóng' : rawStatus === 'ARCHIVED' ? 'Đã lưu trữ' : 'Hoàn thành';
         }
-      } catch (err) {
-        console.error('Error fetching campaigns:', err);
-      } finally {
-        if (isMounted) setLoading(false);
-      }
-    };
 
-    fetchCampaigns();
-    return () => {
-      isMounted = false;
-    };
+        const budgetTotal = Number(c.totalBudget ?? c.budgetMax ?? 0) || 0;
+        const confirmed = Number((c as { confirmedCreatorsCount?: number }).confirmedCreatorsCount ?? 0) || 0;
+        const target = Math.max(1, Number(c.targetCreatorCount ?? 1) || 1);
+
+        const tags = [
+          c.objective ? objectiveLabels[c.objective] || c.objective : null,
+          ...(c.platforms || []),
+          ...(c.niches || []).slice(0, 1),
+        ].filter((v): v is string => Boolean(v));
+
+        return {
+          id: c.id,
+          title: c.name || 'Chiến dịch chưa đặt tên',
+          tags: tags.slice(0, 3),
+          thumbnail: c.imageUrl || '',
+          status: uiStatus,
+          statusText,
+          confirmedCreators: confirmed,
+          targetCreators: target,
+          budgetTotal,
+          budgetLabel: budgetTotal > 0 ? `${budgetTotal.toLocaleString('vi-VN')} ₫` : 'Chưa thiết lập',
+          date: c.createdAt ? new Date(c.createdAt).toLocaleDateString('vi-VN') : 'Mới tạo',
+          createdMs: c.createdAt ? new Date(c.createdAt).getTime() : 0,
+        };
+      });
+      setCampaigns(mapped);
+    } catch (err) {
+      setLoadError(getErrorMessage(err, 'Không thể tải danh sách chiến dịch.'));
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  useEffect(() => {
+    void fetchCampaigns();
   }, []);
 
   const filteredCampaigns = useMemo(() => {
@@ -166,9 +150,9 @@ export default function CampaignListPage() {
       list = list.filter((c) => c.title.toLowerCase().includes(q));
     }
 
-    if (sortBy === 'reach') list.sort((a, b) => b.reachNumber - a.reachNumber);
-    else if (sortBy === 'cost') list.sort((a, b) => b.spentNumber - a.spentNumber);
-    else if (sortBy === 'creators') list.sort((a, b) => b.creatorsCount - a.creatorsCount);
+    if (sortBy === 'latest') list.sort((a, b) => b.createdMs - a.createdMs);
+    else if (sortBy === 'budget') list.sort((a, b) => b.budgetTotal - a.budgetTotal);
+    else if (sortBy === 'creators') list.sort((a, b) => b.targetCreators - a.targetCreators);
 
     return list;
   }, [campaigns, activeTab, searchText, sortBy]);
@@ -176,32 +160,34 @@ export default function CampaignListPage() {
   const tabItems = [
     { key: 'all', label: `Tất cả (${campaigns.length})` },
     { key: 'running', label: `Đang chạy (${campaigns.filter((c) => c.status === 'running').length})` },
-    { key: 'ready_for_discovery', label: `Sẵn sàng đề xuất (${campaigns.filter((c) => c.status === 'ready_for_discovery').length})` },
+    { key: 'ready_for_discovery', label: `Sẵn sàng tìm kênh (${campaigns.filter((c) => c.status === 'ready_for_discovery').length})` },
     { key: 'draft', label: `Bản nháp (${campaigns.filter((c) => c.status === 'draft').length})` },
     { key: 'completed', label: `Hoàn thành (${campaigns.filter((c) => c.status === 'completed').length})` },
   ];
 
-  // Summary stats
-  const totalCreators = campaigns.reduce((s, c) => s + c.creatorsCount, 0);
-  const totalSpent = campaigns.reduce((s, c) => s + c.spentNumber, 0);
   const runningCount = campaigns.filter((c) => c.status === 'running').length;
+  const readyCount = campaigns.filter((c) => c.status === 'ready_for_discovery').length;
+  const totalBudget = campaigns.reduce((sum, c) => sum + c.budgetTotal, 0);
+  const totalTargetCreators = campaigns.reduce((sum, c) => sum + c.targetCreators, 0);
+  const totalConfirmedCreators = campaigns.reduce((sum, c) => sum + c.confirmedCreators, 0);
 
   const handleOpenDetail = (campId: string) => {
-    sessionStorage.setItem('current_campaign_id', campId);
-    navigate('/campaigns/detail', { state: { id: campId } });
+    rememberCampaign(campId);
+    navigate('/campaigns/detail', { state: { campaignId: campId } });
   };
 
   return (
     <div className="clist-page">
-      {/* ── Header ── */}
+      {/* Header */}
       <div className="clist-header">
         <div>
           <h1 className="clist-title">Quản lý Chiến dịch</h1>
           <p className="clist-subtitle">
-            Theo dõi và quản lý toàn bộ chiến dịch influencer của thương hiệu bạn từ hệ thống API thời gian thực.
+            Theo dõi tiến độ triển khai, ngân sách và số lượng Nhà sáng tạo mục tiêu của từng chiến dịch.
           </p>
         </div>
         <Button
+          type="primary"
           className="clist-btn-create"
           icon={<PlusOutlined />}
           onClick={() => navigate('/campaigns/create')}
@@ -210,58 +196,38 @@ export default function CampaignListPage() {
         </Button>
       </div>
 
-      {/* ── Summary Stats Row ── */}
-      <div className="clist-stats-row">
-        <div className="clist-stat-card">
-          <div className="clist-stat-icon" style={{ background: '#F3E8FF', color: '#7C3AED' }}>
-            <ThunderboltOutlined />
-          </div>
-          <div>
-            <div className="clist-stat-num">{runningCount}</div>
-            <div className="clist-stat-label">Đang chạy</div>
-          </div>
-          <div className="clist-stat-trend up">Realtime</div>
+      {/* 4 ô KPI chuẩn phong cách /creators/detail */}
+      <div className="clist-dm-stats-grid">
+        <div className="clist-dm-stat-card">
+          <span className="clist-dm-stat-label">TỔNG CHIẾN DỊCH</span>
+          <strong className="clist-dm-stat-value">{campaigns.length}</strong>
+          <span className="clist-dm-stat-sub">{readyCount} chiến dịch sẵn sàng tìm kênh</span>
         </div>
 
-        <div className="clist-stat-card">
-          <div className="clist-stat-icon" style={{ background: '#E0F2FE', color: '#0EA5E9' }}>
-            <TeamOutlined />
-          </div>
-          <div>
-            <div className="clist-stat-num">{totalCreators}</div>
-            <div className="clist-stat-label">Tổng Creator</div>
-          </div>
-          <div className="clist-stat-trend up">API</div>
+        <div className="clist-dm-stat-card is-highlight">
+          <span className="clist-dm-stat-label is-green">ĐANG TRIỂN KHAI</span>
+          <strong className="clist-dm-stat-value is-green">{runningCount}</strong>
+          <span className="clist-dm-stat-sub is-green">Đang hợp tác thực tế</span>
         </div>
 
-        <div className="clist-stat-card">
-          <div className="clist-stat-icon" style={{ background: '#FFE4E6', color: '#F43F5E' }}>
-            <EyeOutlined />
-          </div>
-          <div>
-            <div className="clist-stat-num">
-              {campaigns.length > 0 ? `${campaigns.length * 150}K` : '0'}
-            </div>
-            <div className="clist-stat-label">Tổng Tiếp cận</div>
-          </div>
-          <div className="clist-stat-trend up">Ước tính</div>
+        <div className="clist-dm-stat-card">
+          <span className="clist-dm-stat-label">TỔNG NGÂN SÁCH KẾ HOẠCH</span>
+          <strong className="clist-dm-stat-value is-rose">{formatCompactVnd(totalBudget)}</strong>
+          <span className="clist-dm-stat-sub">
+            {totalBudget > 0 ? `${totalBudget.toLocaleString('vi-VN')} ₫` : 'Chưa thiết lập'}
+          </span>
         </div>
 
-        <div className="clist-stat-card">
-          <div className="clist-stat-icon" style={{ background: '#ECFDF5', color: '#10B981' }}>
-            <CalendarOutlined />
-          </div>
-          <div>
-            <div className="clist-stat-num">
-              {totalSpent > 0 ? `${(totalSpent / 1_000_000).toFixed(1)}M ₫` : '0 ₫'}
-            </div>
-            <div className="clist-stat-label">Tổng Chi phí</div>
-          </div>
-          <div className="clist-stat-trend up">VND</div>
+        <div className="clist-dm-stat-card">
+          <span className="clist-dm-stat-label">NHÀ SÁNG TẠO MỤC TIÊU</span>
+          <strong className="clist-dm-stat-value is-purple">
+            {totalConfirmedCreators} / {totalTargetCreators}
+          </strong>
+          <span className="clist-dm-stat-sub">Đã chốt / Tổng mục tiêu</span>
         </div>
       </div>
 
-      {/* ── Filters Bar ── */}
+      {/* Filters Bar */}
       <div className="clist-filter-bar">
         <Tabs
           activeKey={activeTab}
@@ -284,45 +250,53 @@ export default function CampaignListPage() {
             className="clist-sort"
             options={[
               { value: 'latest', label: 'Mới nhất' },
-              { value: 'reach', label: 'Tiếp cận cao' },
-              { value: 'cost', label: 'Chi phí cao' },
-              { value: 'creators', label: 'Nhiều Creator' },
+              { value: 'budget', label: 'Ngân sách cao' },
+              { value: 'creators', label: 'Nhiều mục tiêu' },
             ]}
           />
         </div>
       </div>
 
-      {/* ── Loading Spinner ── */}
+      {loadError && (
+        <Alert
+          type="error"
+          showIcon
+          title={loadError}
+          action={<Button size="small" onClick={() => void fetchCampaigns()}>Thử lại</Button>}
+        />
+      )}
+
       {loading ? (
         <div style={{ textAlign: 'center', padding: '60px 0' }}>
-          <Spin size="large" description="Đang tải danh sách chiến dịch từ máy chủ..." />
+          <Spin size="large" />
         </div>
       ) : (
         <>
-          {/* ── Campaign Cards Grid ── */}
           <div className="clist-grid">
             {filteredCampaigns.map((campaign) => {
               const cfg = getStatusConfig(campaign.status);
-              const budgetPct = getBudgetPercent(campaign.spentNumber);
+              const creatorPct = campaign.targetCreators > 0
+                ? Math.min(100, Math.round((campaign.confirmedCreators / campaign.targetCreators) * 100))
+                : 0;
 
               return (
-                <div key={campaign.id} className="clist-card">
-                  {/* Card Header */}
+                <article key={campaign.id} className="clist-card">
+                  {/* Card Header: Thumbnail + Title + Status badge */}
                   <div className="clist-card-header">
-                    <CampaignImage src={campaign.thumbnail} alt={campaign.title} className="clist-card-thumb"
-                      style={{ cursor: 'pointer' }} onClick={() => handleOpenDetail(campaign.id)} />
+                    <CampaignImage
+                      src={campaign.thumbnail}
+                      alt={campaign.title}
+                      className="clist-card-thumb"
+                      onClick={() => handleOpenDetail(campaign.id)}
+                    />
                     <div className="clist-card-meta">
                       <div className="clist-card-title-row">
-                        <h3
-                          className="clist-card-name"
-                          style={{ cursor: 'pointer' }}
-                          onClick={() => handleOpenDetail(campaign.id)}
-                        >
+                        <h3 className="clist-card-name" onClick={() => handleOpenDetail(campaign.id)} title={campaign.title}>
                           {campaign.title}
                         </h3>
                         <span
                           className="clist-status-badge"
-                          style={{ color: cfg.color, background: cfg.bg }}
+                          style={{ color: cfg.color, background: cfg.bg, borderColor: cfg.border }}
                         >
                           <span className="clist-status-dot" style={{ background: cfg.dot }} />
                           {cfg.label}
@@ -336,63 +310,42 @@ export default function CampaignListPage() {
                     </div>
                   </div>
 
-                  {/* Divider */}
-                  <div className="clist-card-divider" />
+                  {/* 2 chỉ số sống còn: Ngân sách & Tiến độ chốt kênh */}
+                  <div className="clist-card-progress-box">
+                    <div className="clist-progress-row">
+                      <div className="clist-progress-head">
+                        <span>Ngân sách kế hoạch</span>
+                        <strong>{campaign.budgetLabel}</strong>
+                      </div>
+                      <div className="clist-progress-track">
+                        <div
+                          className="clist-progress-fill is-budget"
+                          style={{ width: campaign.budgetTotal > 0 ? '100%' : '0%' }}
+                        />
+                      </div>
+                    </div>
 
-                  {/* Metrics Grid */}
-                  <div className="clist-metrics">
-                    <div className="clist-metric">
-                      <span className="clist-metric-val">{campaign.creatorsCount}</span>
-                      <span className="clist-metric-lbl">Creator</span>
+                    <div className="clist-progress-row">
+                      <div className="clist-progress-head">
+                        <span>Nhà sáng tạo đã chốt</span>
+                        <strong>{campaign.confirmedCreators} / {campaign.targetCreators} kênh</strong>
+                      </div>
+                      <div className="clist-progress-track">
+                        <div
+                          className="clist-progress-fill is-creators"
+                          style={{ width: `${creatorPct}%` }}
+                        />
+                      </div>
                     </div>
-                    <div className="clist-metric">
-                      <span className="clist-metric-val">{campaign.reach}</span>
-                      <span className="clist-metric-lbl">Tiếp cận</span>
-                    </div>
-                    <div className="clist-metric">
-                      <span className="clist-metric-val">{campaign.engagement}</span>
-                      <span className="clist-metric-lbl">Tương tác</span>
-                    </div>
-                    <div className="clist-metric">
-                      <span className="clist-metric-val">{campaign.spent}</span>
-                      <span className="clist-metric-lbl">Đã chi</span>
-                    </div>
-                  </div>
-
-                  {/* Budget Progress */}
-                  <div className="clist-budget-row">
-                    <div className="clist-budget-labels">
-                      <span className="clist-budget-label">Ngân sách</span>
-                      <span className="clist-budget-pct">{budgetPct}%</span>
-                    </div>
-                    <Progress
-                      percent={budgetPct}
-                      showInfo={false}
-                      strokeColor={
-                        budgetPct > 80
-                          ? '#F43F5E'
-                          : budgetPct > 60
-                          ? '#F59E0B'
-                          : '#7C3AED'
-                      }
-                      railColor="#F1F5F9"
-                      size="small"
-                      style={{ margin: 0 }}
-                    />
                   </div>
 
                   {/* Footer */}
                   <div className="clist-card-footer">
                     <span className="clist-card-date">
-                      <CalendarOutlined style={{ marginRight: 4 }} />
-                      {campaign.date}
+                      <CalendarOutlined /> {campaign.date}
                     </span>
-                    <div style={{ display: 'flex', gap: 6 }}>
-                      <Button
-                        size="small"
-                        onClick={() => handleOpenDetail(campaign.id)}
-                        style={{ borderRadius: 6, fontSize: 12, fontWeight: 600 }}
-                      >
+                    <div className="clist-card-actions">
+                      <Button size="small" onClick={() => handleOpenDetail(campaign.id)}>
                         Chi tiết
                       </Button>
                       {campaign.status === 'ready_for_discovery' || campaign.status === 'draft' ? (
@@ -402,41 +355,34 @@ export default function CampaignListPage() {
                           icon={<SearchOutlined />}
                           onClick={() => {
                             rememberCampaign(campaign.id);
-                            navigate('/creators', { state: { campaignId: campaign.id } });
-                          }}
-                          style={{
-                            background: '#7C3AED',
-                            borderRadius: 6,
-                            fontSize: 12,
-                            fontWeight: 600,
-                            border: 'none',
+                            navigate('/discovery', { state: { campaignId: campaign.id } });
                           }}
                         >
-                          Tìm Creator
+                          Khám phá KOC
                         </Button>
                       ) : (
                         <Button
+                          size="small"
                           className="clist-btn-pipeline"
                           icon={<ArrowRightOutlined />}
                           onClick={() => handleOpenDetail(campaign.id)}
                         >
-                          Pipeline
+                          Theo dõi
                         </Button>
                       )}
                     </div>
                   </div>
-                </div>
+                </article>
               );
             })}
           </div>
 
-          {/* Empty State */}
-          {filteredCampaigns.length === 0 && (
+          {filteredCampaigns.length === 0 && !loadError && (
             <div className="clist-empty">
-              <div className="clist-empty-icon">🔍</div>
               <div className="clist-empty-title">Không tìm thấy chiến dịch nào</div>
-              <div className="clist-empty-sub">Hãy tạo chiến dịch mới hoặc kiểm tra kết nối với máy chủ</div>
+              <div className="clist-empty-sub">Thử thay đổi bộ lọc hoặc tạo chiến dịch mới để bắt đầu.</div>
               <Button
+                type="primary"
                 className="clist-btn-create"
                 icon={<PlusOutlined />}
                 onClick={() => navigate('/campaigns/create')}

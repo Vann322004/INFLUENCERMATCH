@@ -18,9 +18,9 @@ export function useCampaignWorkspace() {
       navigate('/campaigns/detail', { replace: true, state: { campaignId: id } });
     }
   }, [isDetail, id, route.id, params, navigate]);
-  const catalogQuery = useCallback(() => { if (session !== scope()) throw new Error('Session changed'); return campaignService.getAllCampaigns(); }, [session]);
+  const catalogQuery = useCallback(() => { if (session !== scope()) throw new Error('Phiên đăng nhập đã thay đổi.'); return campaignService.getAllCampaigns(); }, [session]);
   const catalog = useAsyncResource(catalogQuery);
-  const detailQuery = useCallback(() => { if (session !== scope()) throw new Error('Session changed'); return campaignService.getCampaignById(id); }, [id, session]);
+  const detailQuery = useCallback(() => { if (session !== scope()) throw new Error('Phiên đăng nhập đã thay đổi.'); return campaignService.getCampaignById(id); }, [id, session]);
   const detail = useAsyncResource(detailQuery, !!id);
   const choose = (value: string) => { rememberCampaign(value); if (isDetail) { navigate('/campaigns/detail', { state: { campaignId: value } }); return; } setParams(previous => { const next = new URLSearchParams(previous); next.set('campaignId', value); next.delete('campaign'); next.delete('page'); return next; }); };
   return { id, catalog, detail, campaign: detail.data, choose };

@@ -99,9 +99,66 @@ export default function ShortlistComparePage() {
             action={<Button onClick={() => void comparison.reload()}>Thử lại</Button>}
           />
         ) : comparison.data ? (
-          <section className="sl-panel sl-compare-board">
-            <ShortlistComparison data={comparison.data} />
-          </section>
+          <>
+            {(() => {
+              const items = comparison.data.creators;
+              const bestBy = (getter: (c: typeof items[number]) => number | null | undefined) => {
+                let winner: typeof items[number] | null = null;
+                let max = -Infinity;
+                for (const item of items) {
+                  const v = getter(item);
+                  if (typeof v === 'number' && Number.isFinite(v) && v > max) {
+                    max = v;
+                    winner = item;
+                  }
+                }
+                return winner && max > 0 ? { item: winner, value: max } : null;
+              };
+              const topFollowers = bestBy(c => c.metrics?.followers);
+              const topEr = bestBy(c => c.metrics?.engagementRate);
+              const topViews = bestBy(c => c.metrics?.avgViews);
+
+              return (
+                <section className="sl-kpi-strip" aria-label="Tóm tắt đối chiếu kênh">
+                  <div className="sl-kpi-tile">
+                    <span className="sl-kpi-lbl">SỐ KÊNH ĐỐI CHIẾU</span>
+                    <strong className="sl-kpi-val">{items.length} kênh</strong>
+                    <span className="sl-kpi-sub">So sánh song song các chỉ số công khai</span>
+                  </div>
+                  <div className="sl-kpi-tile">
+                    <span className="sl-kpi-lbl">NGƯỜI THEO DÕI CAO NHẤT</span>
+                    <strong className="sl-kpi-val">
+                      {topFollowers ? Math.round(topFollowers.value).toLocaleString('vi-VN') : '—'}
+                    </strong>
+                    <span className="sl-kpi-sub">
+                      {topFollowers ? (topFollowers.item.displayName || topFollowers.item.userName || 'Kênh dẫn đầu') : 'Chưa có dữ liệu'}
+                    </span>
+                  </div>
+                  <div className="sl-kpi-tile is-emerald">
+                    <span className="sl-kpi-lbl">TƯƠNG TÁC CAO NHẤT</span>
+                    <strong className="sl-kpi-val">
+                      {topEr ? `${(topEr.value * 100).toLocaleString('vi-VN', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}%` : '—'}
+                    </strong>
+                    <span className="sl-kpi-sub">
+                      {topEr ? (topEr.item.displayName || topEr.item.userName || 'Kênh dẫn đầu') : 'Chưa có dữ liệu'}
+                    </span>
+                  </div>
+                  <div className="sl-kpi-tile is-violet">
+                    <span className="sl-kpi-lbl">LƯỢT XEM TB CAO NHẤT</span>
+                    <strong className="sl-kpi-val">
+                      {topViews ? Math.round(topViews.value).toLocaleString('vi-VN') : '—'}
+                    </strong>
+                    <span className="sl-kpi-sub">
+                      {topViews ? (topViews.item.displayName || topViews.item.userName || 'Kênh dẫn đầu') : 'Chưa có dữ liệu'}
+                    </span>
+                  </div>
+                </section>
+              );
+            })()}
+            <section className="sl-panel sl-compare-board">
+              <ShortlistComparison data={comparison.data} />
+            </section>
+          </>
         ) : null}
       </div>
     </ConfigProvider>

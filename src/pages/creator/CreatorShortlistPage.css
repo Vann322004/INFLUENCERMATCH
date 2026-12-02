@@ -2396,9 +2396,9 @@
 }
 
 .sl-compare-cell.is-best {
-  background: #F0FDF4;
+  background: #ECFDF5;
   font-weight: 700;
-  color: #065F46;
+  color: #059669;
 }
 
 .sl-compare-best-dot {
@@ -2406,7 +2406,7 @@
   align-self: flex-start;
   font-size: 10.5px;
   font-weight: 700;
-  color: #047857;
+  color: #059669;
   background: #D1FAE5;
   padding: 1px 6px;
   border-radius: 999px;
@@ -2492,4 +2492,273 @@
   .sl-compare-mobile-grid {
     grid-template-columns: minmax(0, 1fr);
   }
+}
+
+
+/* ── Shortlist 4-Tile KPI Strip (/creators/detail style) ── */
+.sl-kpi-strip {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 10px;
+  margin-bottom: 14px;
+}
+
+@media (max-width: 1024px) {
+  .sl-kpi-strip {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+@media (max-width: 560px) {
+  .sl-kpi-strip {
+    grid-template-columns: 1fr;
+  }
+}
+
+.sl-kpi-tile {
+  background: #FFFFFF;
+  border: 1px solid #E2E8F0;
+  border-radius: 12px;
+  padding: 12px 14px;
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  min-width: 0;
+}
+
+.sl-kpi-tile.is-emerald {
+  background: #ECFDF5;
+  border-color: #A7F3D0;
+}
+
+.sl-kpi-tile.is-violet {
+  background: #FFFFFF;
+  border-color: #E2E8F0;
+}
+
+.sl-kpi-tile.is-rose {
+  background: #FFFFFF;
+  border-color: #E2E8F0;
+}
+
+.sl-kpi-tile.is-warning {
+  background: #FFFBEB;
+  border-color: #FDE68A;
+}
+
+.sl-kpi-lbl {
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 0.4px;
+  text-transform: uppercase;
+  color: #64748B;
+}
+
+.sl-kpi-tile.is-emerald .sl-kpi-lbl {
+  color: #047857;
+}
+
+.sl-kpi-tile.is-warning .sl-kpi-lbl {
+  color: #B45309;
+}
+
+.sl-kpi-val {
+  font-size: 18px;
+  font-weight: 800;
+  color: #0F172A;
+  line-height: 1.25;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.sl-kpi-val.is-muted {
+  font-size: 15.5px;
+  font-weight: 700;
+  color: #475569;
+}
+
+.sl-kpi-tile.is-emerald .sl-kpi-val {
+  color: #059669;
+}
+
+.sl-kpi-tile.is-violet .sl-kpi-val {
+  color: #6D28D9;
+}
+
+.sl-kpi-tile.is-rose .sl-kpi-val {
+  color: #E11D48;
+}
+
+.sl-kpi-tile.is-warning .sl-kpi-val {
+  color: #D97706;
+}
+
+.sl-kpi-sub {
+  font-size: 12px;
+  color: #64748B;
+  line-height: 1.35;
+}
+
+.sl-kpi-tile.is-emerald .sl-kpi-sub {
+  color: #059669;
+  font-weight: 600;
+}
+
+.sl-kpi-tile.is-warning .sl-kpi-sub {
+  color: #B45309;
+  font-weight: 600;
+}
+
+.sl-compare-mobile-grid > div.is-best {
+  background: #ECFDF5;
+  border-radius: 8px;
+  padding: 6px 8px;
+}
+
+.sl-compare-mobile-grid > div.is-best dd {
+  color: #059669;
+  font-weight: 700;
+}
+
+
+/* ── Compare Verdict Banner, Leader Column, Sticky Col & Diff Pill ── */
+.sl-compare-verdict {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 10px;
+  padding: 10px 14px;
+  margin-bottom: 14px;
+  border-radius: 12px;
+  background: #F5F3FF;
+  border: 1px solid #DDD6FE;
+  font-size: 13px;
+  font-weight: 500;
+  color: #334155;
+}
+
+.sl-compare-verdict-badge {
+  display: inline-flex;
+  align-items: center;
+  padding: 2px 9px;
+  border-radius: 999px;
+  background: #6D28D9;
+  color: #FFFFFF;
+  font-size: 11px;
+  font-weight: 700;
+  flex-shrink: 0;
+}
+
+.sl-compare-label-col {
+  position: sticky;
+  left: 0;
+  z-index: 2;
+  background: #FAFBFD;
+}
+
+.sl-compare-matrix-head .sl-compare-label-col {
+  z-index: 3;
+  background: #F8FAFC;
+}
+
+.sl-compare-creator-col.is-leader {
+  background: linear-gradient(180deg, #F5F3FF 0%, #FFFFFF 100%);
+  border-top: 3px solid #6D28D9;
+}
+
+.sl-compare-leader-badge {
+  display: inline-flex;
+  align-items: center;
+  padding: 2px 8px;
+  border-radius: 999px;
+  font-size: 10.5px;
+  font-weight: 700;
+  background: #F1F5F9;
+  color: #475569;
+  border: 1px solid #E2E8F0;
+}
+
+.sl-compare-leader-badge.is-top {
+  background: #ECFDF5;
+  color: #059669;
+  border-color: #A7F3D0;
+}
+
+.sl-compare-profile-link {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  margin-top: 6px;
+  padding: 4px 10px;
+  border-radius: 8px;
+  background: #F5F3FF;
+  border: 1px solid #DDD6FE;
+  color: #6D28D9;
+  font-size: 12px;
+  font-weight: 600;
+  text-decoration: none;
+  transition: background 0.15s ease, border-color 0.15s ease;
+}
+
+.sl-compare-profile-link:hover {
+  background: #EDE9FE;
+  border-color: #C4B5FD;
+  color: #5B21B6;
+}
+
+.sl-compare-diff-pill {
+  display: inline-block;
+  font-size: 10.5px;
+  font-weight: 600;
+  color: #64748B;
+  background: #F1F5F9;
+  border-radius: 999px;
+  padding: 1px 7px;
+}
+
+
+/* ── Compare Page Centered Width & Clean Cell Alignment ── */
+.sl-compare-page {
+  max-width: 1180px;
+  margin: 0 auto;
+}
+
+.sl-compare-val-row {
+  display: flex;
+  align-items: center;
+  justify-content: flex-start;
+  gap: 8px;
+}
+
+.sl-compare-bar-track {
+  max-width: 200px;
+}
+
+
+/* ── Unified Calm Palette for Compare Matrix (Slate + Violet + Emerald Winner) ── */
+.sl-compare-creator-tags .sl-channel-platform {
+  background: #F1F5F9;
+  color: #334155;
+  border: 1px solid #E2E8F0;
+}
+
+.sl-compare-creator-tags .sl-compare-niche {
+  background: #F8FAFC;
+  color: #475569;
+  border: 1px solid #E2E8F0;
+}
+
+.sl-compare-creator-tags .sl-compare-verify.is-verified {
+  background: transparent;
+  border: 0;
+  padding-inline: 2px;
+  color: #059669;
+  font-weight: 600;
+}
+
+.sl-compare-leader-badge.is-top {
+  background: #F5F3FF;
+  color: #6D28D9;
+  border-color: #DDD6FE;
 }

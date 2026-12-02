@@ -88,7 +88,7 @@ export const campaignService = {
   async getCampaignById(id: string): Promise<CampaignResponse> {
     const response = await apiClient.get<ApiResponse<CampaignResponse>>('/campaigns/' + id);
     const data = response.data?.data;
-    if (response.data?.success === false || data?.id !== id || !data.status) throw new Error('Invalid campaign response.');
+    if (response.data?.success === false || data?.id !== id || !data.status) throw new Error('Dữ liệu chiến dịch không hợp lệ.');
     return data;
   },
 
@@ -206,7 +206,7 @@ export const campaignService = {
       timeout: 60_000,
       signal,
     });
-    if (!response.data?.data) throw new Error('No campaign draft returned by the server.');
+    if (!response.data?.data) throw new Error('Máy chủ không trả về bản nháp chiến dịch.');
     return response.data.data;
   },
 

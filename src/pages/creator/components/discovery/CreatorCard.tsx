@@ -1,5 +1,5 @@
 import React from 'react';
-import { Button, Tag, Dropdown } from 'antd';
+import { Tag, Dropdown } from 'antd';
 import {
   CheckCircleFilled,
   MoreOutlined,
@@ -138,27 +138,14 @@ export const CreatorCard: React.FC<CreatorCardProps> = ({
               Top 3
             </span>
           )}
-          {matchedCampaign && creator.matchRate > 0 ? (
+          {matchedCampaign && creator.matchRate > 0 && (
             <span className="cdiscovery-match-tag-pill">
-              ✦ {creator.matchRate}% Phù hợp
+              ✦ {creator.matchRate}%
             </span>
-          ) : (
-            <Tag
-              color="default"
-              style={{
-                borderRadius: 12,
-                margin: 0,
-                fontWeight: 500,
-                fontSize: 11,
-                border: '1px solid #E2E8F0',
-                background: '#F8FAFC',
-                color: '#64748B',
-                textTransform: 'uppercase',
-              }}
-            >
-              {creator.platforms[0] || 'TikTok'}
-            </Tag>
           )}
+          <span className="cdiscovery-platform-pill">
+            {(creator.platforms[0] || 'tiktok').toUpperCase()}
+          </span>
           <Dropdown
             menu={{
               items: [
@@ -196,20 +183,27 @@ export const CreatorCard: React.FC<CreatorCardProps> = ({
         ))}
       </div>
 
-      {/* Hàng 3: Box 3 Metrics chia cột */}
-      <div className="cdiscovery-card-metrics-box">
-        <div className="cdiscovery-metric-col">
-          <span className="cdiscovery-metric-number">{creator.followers}</span>
-          <span className="cdiscovery-metric-caption">Người theo dõi</span>
+      {/* Hàng 3: 3 ô KPI ngữ nghĩa đồng bộ /creators/detail */}
+      <div className="cdiscovery-card-kpi-grid">
+        <div className="cdiscovery-kpi-tile">
+          <span className="cdiscovery-kpi-val">{creator.followers}</span>
+          <span className="cdiscovery-kpi-lbl">Người theo dõi</span>
         </div>
-        <div className="cdiscovery-metric-col">
-          <span className="cdiscovery-metric-number">{creator.engagementRate}</span>
-          <span className="cdiscovery-metric-caption">Tương tác</span>
+        <div className="cdiscovery-kpi-tile is-emerald">
+          <span className="cdiscovery-kpi-val">{creator.engagementRate}</span>
+          <span className="cdiscovery-kpi-lbl">Tương tác</span>
         </div>
-        <div className="cdiscovery-metric-col">
-          <span className="cdiscovery-metric-number">{creator.avgPrice}</span>
-          <span className="cdiscovery-metric-caption">Báo giá tham khảo</span>
-        </div>
+        {matchedCampaign && creator.matchRate > 0 ? (
+          <div className="cdiscovery-kpi-tile is-violet">
+            <span className="cdiscovery-kpi-val">{creator.matchRate}%</span>
+            <span className="cdiscovery-kpi-lbl">Độ phù hợp</span>
+          </div>
+        ) : (
+          <div className="cdiscovery-kpi-tile is-rose">
+            <span className="cdiscovery-kpi-val">{creator.avgPrice}</span>
+            <span className="cdiscovery-kpi-lbl">Báo giá</span>
+          </div>
+        )}
       </div>
 
       {/* Hàng 4: Bio ngắn */}
@@ -221,21 +215,22 @@ export const CreatorCard: React.FC<CreatorCardProps> = ({
         <p style={{ color: '#9A3412', fontSize: 12, margin: '0 0 8px' }}>{creator.matchReason}</p>
       )}
 
-      {/* Hàng 5: 2 Nút hành động ở chân thẻ */}
+      {/* Hàng 5: 2 Nút hành động cân đối ở chân thẻ */}
       <div className="cdiscovery-card-actions-row">
-        <Button
-          className="cdiscovery-btn-profile-card"
+        <button
+          type="button"
+          className="cdiscovery-btn-profile-soft"
           onClick={() => onOpenCreator(creator)}
         >
           Xem hồ sơ
-        </Button>
-        <Button
-          type="primary"
-          className={`cdiscovery-btn-shortlist-card ${creator.saved ? 'saved' : ''}`}
+        </button>
+        <button
+          type="button"
+          className={`cdiscovery-btn-shortlist-pill ${creator.saved ? 'is-saved' : ''}`}
           onClick={(e) => onOpenShortlist(creator, e)}
         >
-          {creator.saved ? 'Xem trong danh sách chọn' : '+ Lưu vào danh sách'}
-        </Button>
+          {creator.saved ? '✓ Đã chọn' : '+ Chọn lọc'}
+        </button>
       </div>
     </div>
   );

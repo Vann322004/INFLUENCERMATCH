@@ -18,6 +18,7 @@ interface CampaignMatchBannerProps {
   campaignsList: BrandCampaignItem[];
   selectedCampaignId: string | null;
   onSelectCampaign: (campaignId: string) => void;
+  savedCount?: number;
 }
 
 export const CampaignMatchBanner: React.FC<CampaignMatchBannerProps> = ({
@@ -25,22 +26,46 @@ export const CampaignMatchBanner: React.FC<CampaignMatchBannerProps> = ({
   campaignsList,
   selectedCampaignId,
   onSelectCampaign,
+  savedCount,
 }) => {
   if (matchedCampaign) {
+    const targetCount = matchedCampaign.targetCreatorCount;
+    const hasSavedCount = typeof savedCount === 'number';
+    const isTargetMet =
+      hasSavedCount && typeof targetCount === 'number' && targetCount > 0 && savedCount >= targetCount;
+    const savedPillLabel = hasSavedCount
+      ? typeof targetCount === 'number' && targetCount > 0
+        ? `Đã lưu ${savedCount}/${targetCount} kênh`
+        : `Đã lưu ${savedCount} kênh`
+      : typeof targetCount === 'number' && targetCount > 0
+        ? `Mục tiêu: ${targetCount} kênh`
+        : null;
+
     return (
       <section className="cdiscovery-campaign-summary">
         <div className="cdiscovery-campaign-summary-main">
-          <CampaignImage src={matchedCampaign.imageUrl} className="cdiscovery-campaign-thumb" />
+          <div className="cdiscovery-campaign-thumb-wrap">
+            <CampaignImage src={matchedCampaign.imageUrl} className="cdiscovery-campaign-thumb" />
+          </div>
           <div className="cdiscovery-campaign-summary-copy">
             <div className="cdiscovery-campaign-eyebrow-row">
               <span className="cdiscovery-campaign-eyebrow">CHIẾN DỊCH ĐANG KHÁM PHÁ</span>
               {(matchedCampaign.channels ?? []).map((ch) => (
                 <Tag key={ch} className="cdiscovery-campaign-chip">{platformLabels[ch] || ch}</Tag>
               ))}
-              {matchedCampaign.tag && <Tag className="cdiscovery-campaign-chip is-muted">{matchedCampaign.tag}</Tag>}
             </div>
             <h2>{matchedCampaign.name}</h2>
-            <p>{matchedCampaign.targetCreatorCount != null ? `Mục tiêu: ${matchedCampaign.targetCreatorCount} nhà sáng tạo. ` : ''}Khám phá và lưu kênh vào danh sách của chiến dịch này.</p>
+            <p className="cdiscovery-campaign-meta-line">
+              {matchedCampaign.budget && (
+                <span>Ngân sách: <strong>{matchedCampaign.budget}</strong></span>
+              )}
+              {matchedCampaign.budget && savedPillLabel && <span aria-hidden="true"> · </span>}
+              {savedPillLabel && (
+                <span className={isTargetMet ? 'cdiscovery-campaign-saved-ok' : undefined}>
+                  {savedPillLabel}
+                </span>
+              )}
+            </p>
           </div>
         </div>
         {campaignsList.length > 1 && (
@@ -98,4 +123,3 @@ export const CampaignMatchBanner: React.FC<CampaignMatchBannerProps> = ({
 };
 
 export default CampaignMatchBanner;
-

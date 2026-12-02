@@ -126,7 +126,7 @@ const normalizeUser = (raw: any): AdminUser => {
 };
 
 const normalizeAuditLog = (raw: any): AuditLogItem => {
-  if (!raw || typeof raw.id !== 'string') throw new Error('Invalid audit log response.');
+  if (!raw || typeof raw.id !== 'string') throw new Error('Dữ liệu nhật ký hệ thống không hợp lệ.');
   return {
     id: raw.id,
     actorId: raw.actorId ?? raw.userId ?? null,

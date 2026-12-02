@@ -144,13 +144,13 @@ export default function CreatorDiscoveryPage() {
   } = useDiscoveryFilters({
     creators,
     matchedCampaign,
-    initialSortBy: initialCampId ? 'match' : 'followers',
+    initialSortBy: 'crawledAt',
   });
 
   // Re-sync filter changes into creator fetching
   const handleTriggerMatch = (targetCamp?: BrandCampaignItem) => {
     setSelectedCreatorIds(new Set());
-    setSortBy('match');
+    setSortBy('crawledAt');
     setCurrentPage(1);
     rawTriggerMatch(targetCamp);
   };
@@ -195,7 +195,7 @@ export default function CreatorDiscoveryPage() {
   };
 
   const handleShareCreator = async (creator: Creator) => {
-    try { if (!navigator.clipboard) throw new Error('Clipboard unavailable'); await navigator.clipboard.writeText(window.location.origin + '/creators/' + creator.id);
+    try { if (!navigator.clipboard) throw new Error('Trình duyệt không hỗ trợ sao chép.'); await navigator.clipboard.writeText(window.location.origin + '/creators/' + creator.id);
     message.success('Đã sao chép liên kết Nhà sáng tạo!'); } catch { message.error('Không thể sao chép liên kết.'); }
   };
 
@@ -206,15 +206,14 @@ export default function CreatorDiscoveryPage() {
       <DiscoveryHeader />
       {loadCampaignError && <Alert type="error" title={loadCampaignError} action={<Button onClick={() => setCampaignRequestKey(v => v + 1)}>Thử lại</Button>} />}
 
-      {/* 2. Stepper 5 bước */}
-
-      {/* 3. Main Discovery Flow */}
+      {/* 2. Main Discovery Flow */}
       <div className="cdiscovery-content-flow">
         {/* Banner chế độ đề xuất */}
         <CampaignMatchBanner
           matchedCampaign={matchedCampaign}
           campaignsList={campaignsList}
           selectedCampaignId={selectedCampaignId}
+          savedCount={creators.filter((c) => c.saved).length}
           onSelectCampaign={(campId) => {
             const found = campaignsList.find((c) => c.id === campId);
             if (found) handleTriggerMatch(found);

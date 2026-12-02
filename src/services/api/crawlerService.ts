@@ -12,6 +12,11 @@ import type {
 type BatchCrawlProgressListener = (progress: BatchCrawlProgress) => void;
 
 class CrawlerService {
+  async reviewCandidate(candidateId: string, action: string, note: string) {
+    return this.requestCrawler(`/api/v1/candidates/review/${encodeURIComponent(candidateId)}/action`, {
+      method: 'POST', body: JSON.stringify({ action, note }),
+    });
+  }
   /**
    * Gọi API trực tiếp tới FastAPI Crawler Service (qua Vite proxy /crawler-api hoặc cổng 8000)
    */
@@ -167,7 +172,7 @@ class CrawlerService {
       }
       const items: LiveCrawlResult[] | undefined = legacy && Array.isArray(page.candidates)
         ? page.candidates.map(candidate => ({
-          status: 'success', platform: candidate.platform, username: candidate.username,
+          status: 'success', candidate_id: candidate.id, platform: candidate.platform, username: candidate.username,
           display_name: candidate.display_name, author_id: candidate.external_id,
           avatar_url: candidate.avatar_url || candidate.avatarUrl,
           profile_url: candidate.profile_url, decision: candidate.decision,
