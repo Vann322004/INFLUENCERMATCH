@@ -12,6 +12,13 @@ import type {
 type BatchCrawlProgressListener = (progress: BatchCrawlProgress) => void;
 
 class CrawlerService {
+  async submitForReview(result: LiveCrawlResult) {
+    const saved = await this.requestCrawler<{candidateId: string; status: string}>(
+      '/api/v1/candidates/review/submit', { method: 'POST', body: JSON.stringify(result) });
+    if (!saved.candidateId || saved.status !== 'NEEDS_MANAGER_REVIEW')
+      throw new Error('Máy chủ chưa xác nhận lưu hồ sơ chờ kiểm định.');
+    return saved;
+  }
   async reviewCandidate(candidateId: string, action: string, note: string) {
     return this.requestCrawler(`/api/v1/candidates/review/${encodeURIComponent(candidateId)}/action`, {
       method: 'POST', body: JSON.stringify({ action, note }),
