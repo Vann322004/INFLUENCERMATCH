@@ -1,4 +1,3 @@
-import CampaignImage from '../../components/common/CampaignImage';
 import { useEffect, useState } from 'react';
 import { Alert, Button, Card, Empty, Spin, Tabs, Tag } from 'antd';
 import {
@@ -27,10 +26,32 @@ import './CreatorDetailPage.css';
 
 const numberText = (value: unknown) => typeof value === 'number' && Number.isFinite(value)
   ? value.toLocaleString('vi-VN', { maximumFractionDigits: 2 }) : 'Chưa có dữ liệu';
+const integerText = (value: unknown) => typeof value === 'number' && Number.isFinite(value)
+  ? Math.round(value).toLocaleString('vi-VN') : 'Chưa có dữ liệu';
 const safeLink = (value: unknown) => {
   try { const url = new URL(String(value)); return ['http:', 'https:'].includes(url.protocol) ? url.href : undefined; }
   catch { return undefined; }
 };
+const formatPostDate = (value?: string | null) => {
+  if (!value) return null;
+  const date = new Date(value);
+  if (Number.isNaN(date.getTime())) return value.replace('T', ' ').replace(/\.\d+/, '');
+  return date.toLocaleDateString('vi-VN');
+};
+function PostThumbnail({ src }: { src?: string | null }) {
+  const validUrl = safeLink(src);
+  const [broken, setBroken] = useState(false);
+  if (!validUrl || broken) return null;
+  return (
+    <img
+      src={validUrl}
+      alt="Ảnh bài đăng"
+      className="creator-detail-post-thumb"
+      referrerPolicy="no-referrer"
+      onError={() => setBroken(true)}
+    />
+  );
+}
 const pointerKey = () => `im_creator_detail:${getStoredUser()?.id ?? 'anonymous'}`;
 const storedCreator = () => { try { return sessionStorage.getItem(pointerKey()) || ''; } catch { return ''; } };
 
@@ -96,45 +117,35 @@ export default function CreatorDetailPage() {
   const metrics = [
     {
       label: 'Người theo dõi',
-      value: numberText(creator.followers),
+      value: integerText(creator.followers),
       icon: <UserOutlined />,
-      color: '#7C3AED',
-      bg: '#F3E8FF',
     },
     {
       label: 'Lượt xem trung bình',
-      value: numberText(creator.avgViews),
+      value: integerText(creator.avgViews),
       icon: <EyeOutlined />,
-      color: '#0284C7',
-      bg: '#E0F2FE',
     },
     {
       label: 'Tỷ lệ tương tác',
-      value: typeof creator.engagementRate === 'number' && Number.isFinite(creator.engagementRate) ? `${numberText(creator.engagementRate * 100)}%` : 'Chưa có dữ liệu',
+      value: typeof creator.engagementRate === 'number' && Number.isFinite(creator.engagementRate)
+        ? `${(creator.engagementRate * 100).toLocaleString('vi-VN', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}%`
+        : 'Chưa có dữ liệu',
       icon: <RiseOutlined />,
-      color: '#059669',
-      bg: '#D1FAE5',
     },
     {
       label: 'Lượt thích trung bình',
-      value: numberText(creator.avgLikes),
+      value: integerText(creator.avgLikes),
       icon: <HeartOutlined />,
-      color: '#E11D48',
-      bg: '#FFE4E6',
     },
     {
       label: 'Bình luận trung bình',
-      value: numberText(creator.avgComments),
+      value: integerText(creator.avgComments),
       icon: <MessageOutlined />,
-      color: '#D97706',
-      bg: '#FEF3C7',
     },
     {
       label: 'Chia sẻ trung bình',
-      value: numberText(creator.avgShares),
+      value: integerText(creator.avgShares),
       icon: <ShareAltOutlined />,
-      color: '#4F46E5',
-      bg: '#E0E7FF',
     },
   ];
   const chartData = [...posts]
@@ -164,18 +175,15 @@ export default function CreatorDetailPage() {
     <div className={compact ? 'creator-detail-live-posts is-compact' : 'creator-detail-live-posts'}>
       {items.map((post, index) => {
         const link = safeLink(post.postUrl);
+        const postedDate = formatPostDate(post.postedAt);
         return (
           <Card key={`${post.platformPostId ?? 'post'}-${index}`} className="creator-detail-post-card">
             <div className="creator-detail-post-body">
-              <CampaignImage
-                src={post.thumbnailUrl}
-                alt="Ảnh bài đăng"
-                className="creator-detail-post-thumb"
-              />
+              <PostThumbnail src={post.thumbnailUrl} />
               <div className="creator-detail-post-content">
                 <div className="creator-detail-post-meta">
                   <Tag>{creator.platform || 'Bài đăng'}</Tag>
-                  {post.postedAt && <span>{post.postedAt.replace('T', ' ').replace(/\.\d+/, '')}</span>}
+                  {postedDate && <span>{postedDate}</span>}
                 </div>
                 <p className="creator-detail-live-summary creator-detail-post-caption">
                   {post.caption?.trim() || 'Bài đăng chưa có mô tả'}
@@ -184,7 +192,7 @@ export default function CreatorDetailPage() {
                   {[['Lượt xem', post.views], ['Lượt thích', post.likes], ['Bình luận', post.comments], ['Chia sẻ', post.shares]].map(([label, value]) => (
                     <div key={String(label)}>
                       <dt>{label}</dt>
-                      <dd>{numberText(value)}</dd>
+                      <dd>{integerText(value)}</dd>
                     </div>
                   ))}
                 </dl>
@@ -226,15 +234,29 @@ export default function CreatorDetailPage() {
       <div className="creator-detail-header-bottom"><span>Hồ sơ nhà sáng tạo</span><span>{sourceLabel}</span></div>
       {shortlistError && <Alert type="warning" title="Chưa kiểm tra được trạng thái danh sách chọn" action={<Button size="small" onClick={() => setRetry(value => value + 1)}>Thử lại</Button>} />}
     </Card>
-    <section className="creator-detail-performance" aria-label="Chỉ số kênh"><div className="creator-detail-section-heading"><div><h2>Hiệu suất kênh</h2><p>Các chỉ số công khai được hệ thống ghi nhận.</p></div></div>
-    <div className="creator-detail-live-metrics">{metrics.map((metric, index) => <Card key={metric.label} className={index < 3 ? 'creator-detail-primary-metric' : ''} style={{ borderTop: `3px solid ${metric.color}` }}>
-      <div className="creator-detail-metric-head">
-        <span>{metric.label}</span>
-        <span className="creator-detail-metric-icon" style={{ color: metric.color, background: metric.bg }}>{metric.icon}</span>
+    <section className="creator-detail-performance" aria-label="Chỉ số kênh">
+      <div className="creator-detail-section-heading">
+        <div>
+          <h2>Hiệu suất kênh</h2>
+          <p>Các chỉ số công khai được hệ thống ghi nhận.</p>
+        </div>
       </div>
-      <strong>{metric.value}</strong>
-      {index === 0 && creator.followerChange7d != null && <small>{creator.followerChange7d > 0 ? '+' : ''}{numberText(creator.followerChange7d)} người theo dõi trong 7 ngày</small>}
-    </Card>)}</div>
+      <div className="creator-detail-live-metrics">
+        {metrics.map((metric, index) => (
+          <div key={metric.label} className={'creator-detail-metric-cell' + (index < 3 ? ' is-primary' : '')}>
+            <div className="creator-detail-metric-head">
+              <span className="creator-detail-metric-icon">{metric.icon}</span>
+              <span className="creator-detail-metric-label">{metric.label}</span>
+            </div>
+            <strong>{metric.value}</strong>
+            {index === 0 && creator.followerChange7d != null && (
+              <small className={creator.followerChange7d > 0 ? 'is-positive' : creator.followerChange7d < 0 ? 'is-negative' : ''}>
+                {creator.followerChange7d > 0 ? '+' : ''}{integerText(creator.followerChange7d)} trong 7 ngày qua
+              </small>
+            )}
+          </div>
+        ))}
+      </div>
     {showChart && (
       <Card className="creator-detail-chart-card">
         <div className="creator-detail-chart-head">
