@@ -224,21 +224,21 @@ export default function SubscriptionPage() {
         setQuotas([
           {
             id: 'q-campaigns',
-            title: 'Chiến dịch hoạt động',
+            title: 'Chiến dịch đã tạo',
             used: usedCamp,
             total: totalCamp,
             unit: 'chiến dịch',
             color: '#7C3AED',
-            description: 'Số lượng chiến dịch Influencer marketing đang vận hành',
+            description: 'Số chiến dịch đã tạo trong chu kỳ gói, bao gồm bản nháp',
           },
           {
             id: 'q-discovery',
-            title: 'Khám phá',
+            title: 'Chạy AI đề xuất',
             used: usedReco,
             total: totalReco,
             unit: 'lượt',
             color: '#8B5CF6',
-            description: 'Lượt gợi ý Creator phù hợp từ mô hình AI Search',
+            description: 'Mỗi lượt chạy AI đề xuất trong chiến dịch dùng 1 lượt; tìm/lọc Creator không tính lượt',
           },
           {
             id: 'q-refresh',
@@ -269,7 +269,7 @@ export default function SubscriptionPage() {
         setQuotas([
           {
             id: 'q-campaigns',
-            title: 'Chiến dịch hoạt động',
+            title: 'Chiến dịch đã tạo',
             used: usedCamp,
             total: 0,
             unit: 'chiến dịch',
@@ -278,12 +278,12 @@ export default function SubscriptionPage() {
           },
           {
             id: 'q-discovery',
-            title: 'Khám phá & AI Semantic Search',
+            title: 'Chạy AI đề xuất',
             used: 0,
             total: 0,
             unit: 'lượt',
             color: '#8B5CF6',
-            description: 'Đăng ký gói dịch vụ để mở khóa tìm kiếm Creator',
+            description: 'Đăng ký gói dịch vụ để chạy AI đề xuất trong chiến dịch',
           },
           {
             id: 'q-refresh',
@@ -322,7 +322,11 @@ export default function SubscriptionPage() {
   useEffect(() => {
     isMountedRef.current = true;
     loadCatalog();
-    const refresh = () => { if (document.visibilityState === 'visible') loadCatalog(); };
+    const refresh = () => {
+      if (document.visibilityState !== 'visible') return;
+      void loadCatalog();
+      void loadSubscriptionData(true);
+    };
     const changed = (event: StorageEvent) => { if (event.key === PLAN_CATALOG_CHANGED) refresh(); };
     window.addEventListener('focus', refresh);
     window.addEventListener(PLAN_CATALOG_CHANGED, refresh);
@@ -331,7 +335,7 @@ export default function SubscriptionPage() {
     const timer = window.setInterval(refresh, 60000);
 
     // 2. Load active subscription
-    loadSubscriptionData();
+    void loadSubscriptionData(true);
 
     return () => {
       isMountedRef.current = false;
@@ -343,6 +347,10 @@ export default function SubscriptionPage() {
       document.removeEventListener('visibilitychange', refresh);
     };
   }, [loadSubscriptionData, loadCatalog]);
+
+  useEffect(() => {
+    if (activeTab === 'quota') void loadSubscriptionData(true);
+  }, [activeTab, loadSubscriptionData]);
 
   // History comes from actual payment records, not subscription state or current plan price.
   useEffect(() => {
