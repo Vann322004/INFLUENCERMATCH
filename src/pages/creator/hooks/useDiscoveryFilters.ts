@@ -61,7 +61,7 @@ export function useDiscoveryFilters({
   const filteredCreators = useMemo(
     () =>
       filterDiscoveryCreators(creators, {
-        search: matchedCampaign ? '' : submittedSearch,
+        search: submittedSearch,
         platform: matchedCampaign?.channels?.length && !matchedCampaign.channels.includes(selectedPlatform) ? 'all' : selectedPlatform,
         category: selectedCategory,
         followerTier,

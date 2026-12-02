@@ -11,6 +11,8 @@ import {
   DislikeOutlined,
   SaveOutlined,
   DownOutlined,
+  UpOutlined,
+  InfoCircleOutlined,
 } from '@ant-design/icons';
 import { aiRecommendationService } from '../../services/api/aiRecommendationService';
 import { campaignService } from '../../services/api/campaignService';
@@ -31,6 +33,8 @@ import '../layout/CampaignWorkflow.css';
 
 const formatNumber = (value?: number | null) => typeof value === 'number' && Number.isFinite(value)
   ? value.toLocaleString('vi-VN', { maximumFractionDigits: 2 }) : 'Chưa có dữ liệu';
+const formatInteger = (value?: number | null) => typeof value === 'number' && Number.isFinite(value)
+  ? Math.round(value).toLocaleString('vi-VN') : 'Chưa có dữ liệu';
 const formatRecommendationDate = (value?: string | null) => {
   if (!value) return 'Chưa có dữ liệu';
   // Legacy LocalDateTime responses omit the offset; the backend is configured for UTC.
@@ -151,6 +155,7 @@ export default function AiRecommendationTab({
   const [selectedCreatorIds, setSelectedCreatorIds] = useState<string[]>(initialSelectedCreatorIds);
   const [mode, setMode] = useState<DisplayMode>('BEST_MATCH');
   const [tab, setTab] = useState('main');
+  const [archOpen, setArchOpen] = useState(false);
   const [historyOpen, setHistoryOpen] = useState(false);
   const [resultScope, setResultScope] = useState<string | null>(null);
   const [running, setRunning] = useState(false);
@@ -379,9 +384,8 @@ export default function AiRecommendationTab({
     } });
   };
   const openShortlist = () => navigate('/creators/shortlist', { state: { shortlistContext: { sessionId, campaignId: campaign.id } } });
-  const renderRunMetadata = () => (
-    <details className="rec-details rec-run-metadata">
-      <summary>Thông tin lượt đánh giá</summary>
+  const renderRunMetadataContent = () => (
+    <div className="rec-run-metadata-body">
       <dl className="rec-breakdown">
         <div><dt>Thời điểm đánh giá</dt><dd>{metadata?.scoringAsOf ? formatRecommendationDate(metadata.scoringAsOf) : 'Chưa được lưu'}</dd></div>
         <div><dt>Mốc bắt đầu lịch sử</dt><dd>{metadata?.historyCutoff ? formatRecommendationDate(metadata.historyCutoff) : 'Chưa được lưu'}</dd></div>
@@ -392,14 +396,22 @@ export default function AiRecommendationTab({
         {metadata?.m4HistoryReadStatus && <div><dt>Đọc lịch sử M4</dt><dd>{metadata.m4HistoryReadStatus === 'AVAILABLE' ? 'Có lịch sử đánh giá' : metadata.m4HistoryReadStatus === 'EMPTY' ? metadata.m4HistorySelectionPolicyVersion ? 'Chưa có đánh giá trong phạm vi lịch sử' : 'Chưa có lịch sử đánh giá' : 'Tạm lỗi · dùng fallback theo tiêu chí hiện tại'}</dd></div>}
         <div><dt>Chế độ trọng số</dt><dd>{metadata?.weightingMode === 'DYNAMIC_BLENDED' ? 'Kết hợp trọng số dữ liệu và mục tiêu' : metadata?.weightingMode === 'FALLBACK_PRIOR' ? 'Trọng số theo mục tiêu chiến dịch' : 'Chưa được lưu'}</dd></div>
         <div><dt>Chế độ kết quả</dt><dd>{displayedOrder?.label ?? 'Chưa được lưu'}</dd></div>
-        <div><dt>Hệ số kết hợp trọng số</dt><dd>{formatNumber(metadata?.lambdaUsed)}</dd></div>
+        <div><dt>Hệ số kết hợp (λ)</dt><dd>{formatNumber(metadata?.lambdaUsed)}</dd></div>
         {viewedRun?.scoringPolicyVersion && <div><dt>Chính sách đánh giá</dt><dd>{viewedRun.scoringPolicyVersion}</dd></div>}
       </dl>
-      {metadata?.effectiveWeights?.length === 4 && metadata.effectiveWeights.every(Number.isFinite) && <dl className="rec-breakdown">{metadata.effectiveWeights.map((weight, index) => <div key={index}><dt>Trọng số M{index + 1}</dt><dd>{formatNumber(weight * 100)}%</dd></div>)}</dl>}
-      {metadata?.m4HistoryReadStatus === 'READ_FAILED' && <Alert type="warning" title="Không đọc được lịch sử đánh giá M4. Lượt này dùng fallback theo tiêu chí hiện tại; kết quả không được hiểu là Brand chưa có lịch sử." />}
-      <h4>Thứ tự kết quả</h4><p>{displayedOrder?.description ?? 'Lượt này chưa lưu chế độ sắp xếp.'}</p>
-      <p>Hai nhóm được sắp xếp riêng theo thứ tự máy chủ trả về. Mức ưu tiên trong danh sách chọn không quyết định thứ hạng đánh giá.</p>
-      <p>Thông tin thuộc lượt đang xem, không lấy từ cấu hình hoặc danh sách hiện tại.</p>
+      {metadata?.effectiveWeights?.length === 4 && metadata.effectiveWeights.every(Number.isFinite) && (
+        <dl className="rec-breakdown rec-weights-row">
+          {metadata.effectiveWeights.map((weight, index) => <div key={index}><dt>Trọng số M{index + 1}</dt><dd>{formatNumber(weight * 100)}%</dd></div>)}
+        </dl>
+      )}
+      {metadata?.m4HistoryReadStatus === 'READ_FAILED' && <Alert type="warning" title="Không đọc được lịch sử đánh giá M4. Lượt này dùng fallback theo tiêu chí hiện tại." style={{ marginTop: 10 }} />}
+      <p className="rec-modal-card-note">{displayedOrder?.description ?? 'Lượt này chưa lưu chế độ sắp xếp.'}</p>
+    </div>
+  );
+  const renderRunMetadata = () => (
+    <details className="rec-details rec-run-metadata">
+      <summary>Thông tin lượt đánh giá</summary>
+      {renderRunMetadataContent()}
     </details>
   );
   const renderDetailActions = (item: CreatorRecommendationItemDto) => {
@@ -433,14 +445,64 @@ export default function AiRecommendationTab({
       ['M4 · Phù hợp với thương hiệu', formatScore(breakdown?.m4EffectiveScore ?? breakdown?.m4Score)],
     ];
     if (detailed) {
+      const hasFinalScore = scoreReady && typeof item.finalScore === 'number' && Number.isFinite(item.finalScore);
+      const memoryRows = [
+        {
+          code: 'M1',
+          label: 'M1 · Lịch sử hợp tác',
+          desc: 'Đánh giá hoàn tất, đúng hạn & đạt KPI từ các chiến dịch trước.',
+          score: breakdown?.m1Availability === 'AVAILABLE' ? breakdown.m1Score : null,
+          fallback: breakdown?.m1Availability === 'UNAVAILABLE' ? 'Chưa đủ lịch sử' : 'Chưa có dữ liệu',
+        },
+        {
+          code: 'M2',
+          label: 'M2 · Hiệu quả công khai',
+          desc: 'Tỷ lệ tương tác, lượt xem & độ ổn định bài đăng gần đây.',
+          score: breakdown?.m2Score ?? null,
+          fallback: 'Chưa có điểm',
+        },
+        {
+          code: 'M3',
+          label: 'M3 · Phù hợp nội dung',
+          desc: 'Mức độ tương đồng ngữ nghĩa giữa nội dung kênh và Brief.',
+          score: breakdown?.m3Score ?? null,
+          fallback: 'Chưa có điểm',
+        },
+        {
+          code: 'M4',
+          label: 'M4 · Phù hợp với thương hiệu',
+          desc: 'Độ khớp ngành hàng mục tiêu & lịch sử gu chọn của Brand.',
+          score: breakdown?.m4EffectiveScore ?? breakdown?.m4Score ?? null,
+          fallback: 'Chưa có điểm',
+        },
+      ];
       return (
-        <article className="rec-creator-card rec-card-detail rec-modal-two-col" key={item.creatorId}>
-          <div className="rec-modal-col-left">
-            <header className="rec-identity">
-              <CreatorAvatar size={48} src={item.avatarUrl || undefined} name={item.displayName || item.userName} />
-              <div className="rec-author">
-                <h3><button type="button" onClick={() => navigate(campaignPath('/creators/' + item.creatorId, campaign.id))}>{item.displayName || 'Kênh chưa có tên'}</button></h3>
+        <article className="rec-creator-card rec-card-detail rec-modal-shell" key={item.creatorId}>
+          <header className="rec-modal-hero">
+            <div className="rec-modal-hero-left">
+              <CreatorAvatar size={52} src={item.avatarUrl || undefined} name={item.displayName || item.userName} />
+              <div className="rec-modal-hero-meta">
+                <div className="rec-modal-hero-title-row">
+                  <h3><button type="button" onClick={() => navigate(campaignPath('/creators/' + item.creatorId, campaign.id))}>{item.displayName || 'Kênh chưa có tên'}</button></h3>
+                  {item.platform && <span className="rec-compact-platform">{item.platform}</span>}
+                  {item.creatorType && <span className="rec-modal-chip">{item.creatorType}</span>}
+                  {typeof item.claimed === 'boolean' && (
+                    <span className="rec-modal-chip">{item.claimed ? 'Đã xác minh sở hữu' : 'Dữ liệu công khai'}</span>
+                  )}
+                </div>
                 <p>{item.userName ? '@' + item.userName.replace(/^@+/, '') : 'Chưa có tên tài khoản'}</p>
+                {categories.length > 0 && (
+                  <div className="rec-modal-hero-niches">
+                    {categories.slice(0, 4).map(category => <span key={category}>{category}</span>)}
+                  </div>
+                )}
+              </div>
+            </div>
+            <div className="rec-modal-hero-right">
+              <div className={`rec-modal-score-badge${!hasFinalScore ? ' is-unavailable' : ''}`}>
+                <span className="rec-modal-score-caption">{provisional ? 'Điểm tham khảo' : 'Điểm phù hợp'}</span>
+                <strong>{hasFinalScore ? formatScore(item.finalScore) : 'Chưa công bố'}</strong>
+                <span className="rec-modal-score-sub">Độ tin cậy: {confidenceLabel(breakdown?.confidenceTier ?? item.reasoning?.confidenceTier)}</span>
               </div>
               <Dropdown trigger={['click']} menu={{
                 items: [
@@ -456,11 +518,167 @@ export default function AiRecommendationTab({
                   else if (key === 'reject') setReject(item);
                 },
               }}><Button type="text" icon={<MoreOutlined />} aria-label={'Thao tác với ' + item.displayName} /></Dropdown>
-            </header>
-            <div className="rec-statuses">
-              {item.platform && <Tag>{item.platform}</Tag>}
-              {item.creatorType && <Tag>{item.creatorType}</Tag>}
             </div>
+          </header>
+
+          <div className="rec-modal-two-col">
+            <div className="rec-modal-col-left">
+              <section className="rec-modal-card">
+                <h4 className="rec-modal-card-title">{provisional ? 'Nhận xét & lý do tham khảo' : 'Vì sao AI đề xuất kênh này?'}</h4>
+                <p className="rec-modal-summary-lead">{item.reasoning?.summary || 'Chưa có phần giải thích cho kết quả này.'}</p>
+                {!!item.reasoning?.reasons?.length && (
+                  <ul className="rec-modal-reason-list">
+                    {item.reasoning.reasons.map((reason, index) => <li key={index}>{reason}</li>)}
+                  </ul>
+                )}
+                {warnings.length > 0 && (
+                  <div className="rec-modal-warning-box">
+                    <strong>Lưu ý dữ liệu</strong>
+                    <ul>{warnings.map(warning => <li key={warning}>{warning}</li>)}</ul>
+                  </div>
+                )}
+              </section>
+
+              <section className="rec-modal-card rec-modal-stats-card">
+                <h4 className="rec-modal-card-title">Chỉ số kênh & Báo giá</h4>
+                <dl className="rec-modal-kpi-grid">
+                  <div><dt>Người theo dõi</dt><dd>{formatInteger(item.followers)}</dd></div>
+                  <div><dt>Tỷ lệ tương tác</dt><dd>{formatEngagement(item.engagementRate)}</dd></div>
+                  <div><dt>Lượt xem trung bình</dt><dd>{formatInteger(item.avgViews)}</dd></div>
+                  <div><dt>Lượt thích trung bình</dt><dd>{formatInteger(item.avgLikes)}</dd></div>
+                </dl>
+                <div className="rec-modal-price-row">
+                  <span>Trạng thái báo giá</span>
+                  <strong>{formatPrice(item.priceStatus)}</strong>
+                </div>
+              </section>
+            </div>
+
+            <div className="rec-modal-col-right">
+              <section className="rec-modal-card">
+                <div className="rec-modal-card-header-inline">
+                  <h4 className="rec-modal-card-title">Điểm thành phần Four-Memory (M1–M4)</h4>
+                  <span className="rec-modal-tier-tag">{tierLabel(item)}</span>
+                </div>
+                <div className="rec-score-bars">
+                  {memoryRows.map((row) => {
+                    const hasScore = typeof row.score === 'number' && Number.isFinite(row.score);
+                    const pct = hasScore ? Math.max(0, Math.min(100, row.score!)) : 0;
+                    return (
+                      <div className="rec-score-bar-row" key={row.code}>
+                        <div className="rec-score-bar-head">
+                          <span>{row.label}</span>
+                          <strong style={{ color: hasScore ? '#0F172A' : '#64748B' }}>
+                            {hasScore ? formatScore(row.score) : row.fallback}
+                          </strong>
+                        </div>
+                        <div className="rec-score-bar-track">
+                          <div className="rec-score-bar-fill" style={{ width: `${pct}%`, background: hasScore ? '#6D28D9' : '#E2E8F0' }} />
+                        </div>
+                        <span className="rec-score-bar-desc">{row.desc}</span>
+                      </div>
+                    );
+                  })}
+                </div>
+                <p className="rec-modal-card-note">Điểm thành phần phản ánh bằng chứng dữ liệu từng chiều, không phải cam kết doanh số.</p>
+              </section>
+
+              <section className="rec-modal-card rec-modal-evidence-card">
+                <Tabs
+                  size="small"
+                  items={[
+                    {
+                      key: 'evidence',
+                      label: 'Bằng chứng M1 & M4',
+                      children: (
+                        <div className="rec-modal-evidence-tabs">
+                          <h5>Lịch sử hợp tác (M1)</h5>
+                          <dl className="rec-breakdown">
+                            <div><dt>Hợp tác đủ điều kiện</dt><dd>{formatInteger(breakdown?.eligibleEvaluatedCollaborations)}</dd></div>
+                            <div><dt>Thương hiệu đóng góp</dt><dd>{formatInteger(breakdown?.distinctBrandCount)}</dd></div>
+                            {breakdown?.maxBrandShare != null && <div><dt>Tỷ trọng lớn nhất từ 1 Brand</dt><dd>{formatNumber(breakdown.maxBrandShare)}%</dd></div>}
+                            <div><dt>Điểm đánh giá hợp tác</dt><dd>{breakdown?.rAvailability === 'AVAILABLE' ? formatScore(breakdown.rScore) : 'Chưa có đánh giá'}</dd></div>
+                            <div><dt>Điểm đúng hạn</dt><dd>{breakdown?.tAvailability === 'AVAILABLE' ? formatScore(breakdown.tScore) : 'Chưa có dữ liệu'}</dd></div>
+                            <div><dt>Điểm thực hiện KPI</dt><dd>{breakdown?.kAvailability === 'AVAILABLE' ? formatScore(breakdown.kScore) : breakdown?.kAvailability === 'NOT_APPLICABLE' ? 'Không áp dụng' : 'Chưa có dữ liệu'}</dd></div>
+                          </dl>
+                          <h5>Nguồn đánh giá Brand (M4)</h5>
+                          <p className="rec-modal-card-note" style={{ marginTop: 0, paddingTop: 0, borderTop: 0, marginBottom: 8 }}>
+                            {metadata?.m4HistoryReadStatus === 'READ_FAILED' ? 'Lịch sử đọc lỗi; dùng fallback theo tiêu chí hiện tại.' : m4SourceLabel(breakdown?.m4Source)}
+                          </p>
+                          <dl className="rec-breakdown">
+                            {metadata?.m4HistoryWindowMonths != null && <div><dt>Cửa sổ lịch sử</dt><dd>{metadata.m4HistoryWindowMonths} tháng gần nhất</dd></div>}
+                            {metadata?.m4ReviewEvidenceCount != null && <div><dt>Số đánh giá lịch sử</dt><dd>{formatInteger(metadata.m4ReviewEvidenceCount)}</dd></div>}
+                            <div><dt>Điểm học từ lịch sử</dt><dd>{formatScore(breakdown?.m4LearnedScore)}</dd></div>
+                            <div><dt>Điểm khớp tiêu chí hiện tại</dt><dd>{formatScore(breakdown?.m4ExplicitScore)}</dd></div>
+                            <div><dt>Điểm M4 sử dụng</dt><dd>{formatScore(breakdown?.m4EffectiveScore ?? breakdown?.m4Score)}</dd></div>
+                          </dl>
+                        </div>
+                      ),
+                    },
+                    {
+                      key: 'run',
+                      label: 'Thông tin lượt chạy (Run)',
+                      children: renderRunMetadataContent(),
+                    },
+                  ]}
+                />
+              </section>
+            </div>
+          </div>
+        </article>
+      );
+    }
+    return (
+      <article className={detailed ? 'rec-creator-card rec-card-detail' : 'rec-creator-card rec-card-compact'} key={item.creatorId}>
+        {!detailed && (
+          <div className="rec-compact-topline">
+            <div className="rec-compact-topline-left">
+              <Checkbox aria-label={'Chọn liên hệ ' + (item.displayName || item.userName || 'kênh')} checked={contactSelection.includes(item.creatorId)}
+                disabled={running || !canSave || (!contactSelection.includes(item.creatorId) && (contactSelection.length >= 100 || membership.status !== 'success' || !activeCreatorIds.includes(item.creatorId)))}
+                onChange={event => setContactSelection(previous => event.target.checked ? [...new Set([...previous, item.creatorId])] : previous.filter(id => id !== item.creatorId))} />
+              {position != null && <span className="rec-card-position" aria-label={`Vị trí ${position} trong nhóm`}>#{String(position).padStart(2, '0')}</span>}
+              {item.platform && <span className="rec-compact-platform">{item.platform}</span>}
+              <span className="rec-compact-confidence" title={`Độ tin cậy: ${confidenceLabel(breakdown?.confidenceTier ?? item.reasoning?.confidenceTier)}`}>
+                Tin cậy: {confidenceLabel(breakdown?.confidenceTier ?? item.reasoning?.confidenceTier)}
+              </span>
+            </div>
+            {breakdown?.m4LearnedScore != null && <span className="rec-compact-learned" title="Đã học gu thương hiệu (M4)">Gu Brand</span>}
+          </div>
+        )}
+        <header className="rec-identity">
+          <CreatorAvatar size={44} src={item.avatarUrl || undefined} name={item.displayName || item.userName} />
+          <div className="rec-author">
+            <h3><button type="button" title={item.displayName || undefined} onClick={() => detailed ? navigate(campaignPath('/creators/' + item.creatorId, campaign.id)) : setDetail(item)}>{item.displayName || 'Kênh chưa có tên'}</button></h3>
+            <p>{item.userName ? '@' + item.userName.replace(/^@+/, '') : 'Chưa có tên tài khoản'}</p>
+          </div>
+          {detailed && <Dropdown trigger={['click']} menu={{
+            items: [
+              { key: 'view', label: 'Xem hồ sơ', icon: <EyeOutlined /> },
+              { key: 'save', label: isSaved ? 'Đã trong danh sách chọn' : 'Lưu vào danh sách', icon: <SaveOutlined />, disabled: isSaved || !canSave || !!busy },
+              { key: 'accept', label: 'Đánh giá phù hợp', icon: <LikeOutlined />, disabled: !permissions.includes('RUN_RECOMMENDATION') || !!busy },
+              { key: 'reject', label: 'Đánh giá không phù hợp', icon: <DislikeOutlined />, disabled: !permissions.includes('RUN_RECOMMENDATION') || !!busy },
+            ],
+            onClick: ({ key }) => {
+              if (key === 'view') navigate(campaignPath('/creators/' + item.creatorId, campaign.id));
+              else if (key === 'save') void save(item);
+              else if (key === 'accept') void accept(item);
+              else if (key === 'reject') setReject(item);
+            },
+          }}><Button type="text" icon={<MoreOutlined />} aria-label={'Thao tác với ' + item.displayName} /></Dropdown>}
+        </header>
+        {detailed && (
+          <div className="rec-statuses">
+            {item.platform && <Tag>{item.platform}</Tag>}
+            {item.creatorType && <Tag>{item.creatorType}</Tag>}
+          </div>
+        )}
+        {!detailed && (
+          <div className="rec-niches">
+            {categories.length > 0 ? categories.slice(0, 3).map(category => <span key={category} title={category}>{category}</span>) : <span className="rec-niche-empty">Chưa có ngành hàng</span>}
+          </div>
+        )}
+        {detailed ? (
+          <>
             <section className="rec-conclusion">
               <div className={`rec-score${!scoreReady || typeof item.finalScore !== 'number' || !Number.isFinite(item.finalScore) ? ' rec-score-unavailable' : ''}`}>
                 <span>{provisional ? 'Điểm tham khảo' : 'Điểm phù hợp'}</span>
@@ -480,177 +698,45 @@ export default function AiRecommendationTab({
               <div><dt>Lượt thích trung bình</dt><dd>{formatNumber(item.avgLikes)}</dd></div>
             </dl>
             <div className="rec-price"><span>Trạng thái báo giá</span><strong>{formatPrice(item.priceStatus)}</strong></div>
-          </div>
-          <div className="rec-modal-col-right">
-            <section className="rec-modal-card">
-              <h4 className="rec-modal-card-title">Điểm thành phần M1–M4</h4>
-              <div className="rec-score-bars">
-                {[
-                  {
-                    label: 'M1 · Lịch sử hợp tác',
-                    score: breakdown?.m1Availability === 'AVAILABLE' ? breakdown.m1Score : null,
-                    fallback: breakdown?.m1Availability === 'UNAVAILABLE' ? 'Chưa đủ lịch sử' : 'Chưa có dữ liệu',
-                    color: '#7C3AED',
-                  },
-                  {
-                    label: 'M2 · Hiệu quả công khai',
-                    score: breakdown?.m2Score ?? null,
-                    fallback: 'Chưa có điểm',
-                    color: '#059669',
-                  },
-                  {
-                    label: 'M3 · Phù hợp nội dung',
-                    score: breakdown?.m3Score ?? null,
-                    fallback: 'Chưa có điểm',
-                    color: '#0284C7',
-                  },
-                  {
-                    label: 'M4 · Phù hợp với thương hiệu',
-                    score: breakdown?.m4EffectiveScore ?? breakdown?.m4Score ?? null,
-                    fallback: 'Chưa có điểm',
-                    color: '#D97706',
-                  },
-                ].map((row) => {
-                  const hasScore = typeof row.score === 'number' && Number.isFinite(row.score);
-                  const pct = hasScore ? Math.max(0, Math.min(100, row.score!)) : 0;
-                  return (
-                    <div className="rec-score-bar-row" key={row.label}>
-                      <div className="rec-score-bar-head">
-                        <span>{row.label}</span>
-                        <strong style={{ color: hasScore ? '#0F172A' : '#64748B' }}>
-                          {hasScore ? formatScore(row.score) : row.fallback}
-                        </strong>
-                      </div>
-                      <div className="rec-score-bar-track">
-                        <div className="rec-score-bar-fill" style={{ width: `${pct}%`, background: hasScore ? row.color : '#E2E8F0' }} />
-                      </div>
-                    </div>
-                  );
-                })}
+          </>
+        ) : (
+          <>
+            <div className="rec-compact-stats-box">
+              <div className={`rec-compact-score-row${!scoreReady || typeof item.finalScore !== 'number' || !Number.isFinite(item.finalScore) ? ' is-unavailable' : ''}`}>
+                <span>{provisional ? 'Điểm tham khảo' : 'Điểm phù hợp'}</span>
+                <strong>{scoreReady && typeof item.finalScore === 'number' && Number.isFinite(item.finalScore) ? formatScore(item.finalScore) : 'Chưa công bố'}</strong>
               </div>
-              <p className="rec-modal-card-note">{tierLabel(item)}. Điểm phù hợp phản ánh mức hỗ trợ dữ liệu, không phải cam kết doanh số.</p>
-            </section>
-
-            <details className="rec-details rec-memory-details">
-              <summary>Chi tiết bằng chứng lịch sử (M1 & M4)</summary>
-              <h4>Bằng chứng lịch sử M1</h4>
-              <dl className="rec-breakdown">
-                <div><dt>Hợp tác đủ điều kiện</dt><dd>{formatNumber(breakdown?.eligibleEvaluatedCollaborations)}</dd></div>
-                <div><dt>Thương hiệu đóng góp</dt><dd>{formatNumber(breakdown?.distinctBrandCount)}</dd></div>
-                {breakdown?.maxBrandShare != null && <div><dt>Tỷ trọng lớn nhất từ một thương hiệu</dt><dd>{formatNumber(breakdown.maxBrandShare)}%</dd></div>}
-                <div><dt>Điểm đánh giá hợp tác</dt><dd>{breakdown?.rAvailability === 'AVAILABLE' ? formatScore(breakdown.rScore) : 'Chưa có đánh giá hoàn tất'}</dd></div>
-                <div><dt>Điểm đúng hạn</dt><dd>{breakdown?.tAvailability === 'AVAILABLE' ? formatScore(breakdown.tScore) : 'Chưa có dữ liệu mốc thời gian & hạn'}</dd></div>
-                <div><dt>Điểm thực hiện KPI</dt><dd>{breakdown?.kAvailability === 'AVAILABLE' ? formatScore(breakdown.kScore) : breakdown?.kAvailability === 'NOT_APPLICABLE' ? 'Không áp dụng · giữ nguyên trọng số chuẩn' : 'Chưa có dữ liệu KPI hợp lệ'}</dd></div>
-                {breakdown?.m1Availability === 'UNAVAILABLE' && <div><dt>Cách tính M1 trong lượt này</dt><dd>Chưa có lịch sử hợp tác đủ điều kiện; hệ thống dùng mức trung tính (50/100) thay thế.</dd></div>}
-              </dl>
-              <h4>Nguồn đánh giá M4</h4><p>{metadata?.m4HistoryReadStatus === 'READ_FAILED' ? 'Lịch sử đọc lỗi; điểm này dùng fallback theo tiêu chí hiện tại.' : m4SourceLabel(breakdown?.m4Source)}</p>
-              <dl className="rec-breakdown">
-                {metadata?.m4HistoryWindowMonths != null && <div><dt>Phạm vi lịch sử M4</dt><dd>{metadata.m4HistoryWindowMonths} tháng trước thời điểm đánh giá; không gồm chiến dịch này.</dd></div>}
-                {metadata?.m4ReviewEvidenceCount != null && <div><dt>Đánh giá trong phạm vi lịch sử</dt><dd>{formatNumber(metadata.m4ReviewEvidenceCount)}</dd></div>}
-                <div><dt>Điểm từ lịch sử</dt><dd>{formatScore(breakdown?.m4LearnedScore)}</dd></div>
-                <div><dt>Điểm từ tiêu chí hiện tại</dt><dd>{formatScore(breakdown?.m4ExplicitScore)}</dd></div>
-                <div><dt>Điểm được sử dụng</dt><dd>{formatScore(breakdown?.m4EffectiveScore ?? breakdown?.m4Score)}</dd></div>
-                <div><dt>Mức hỗ trợ dữ liệu</dt><dd>{confidenceLabel(breakdown?.confidenceTier ?? item.reasoning?.confidenceTier)}</dd></div>
-                <div><dt>Điểm hỗ trợ dữ liệu</dt><dd>{formatScore(breakdown?.confidenceScore ?? item.reasoning?.confidenceScore)}</dd></div>
-              </dl>
-              {item.reasoning?.explanationAvailable === false && <p>Phần giải thích đầy đủ chưa có sẵn.</p>}
-            </details>
-            <details className="rec-details rec-extra-info"><summary>Thông tin kênh bổ sung</summary>
-              {typeof item.claimed === 'boolean' && <p>{item.claimed ? 'Đã liên kết hồ sơ nhà sáng tạo.' : 'Chưa liên kết hồ sơ nhà sáng tạo.'}</p>}
-              {categories.length > 0 && <div className="rec-niches">{categories.map(category => <span key={category}>{category}</span>)}</div>}
-            </details>
-            {renderRunMetadata()}
-          </div>
-        </article>
-      );
-    }
-    return (
-      <article className={detailed ? 'rec-creator-card rec-card-detail' : 'rec-creator-card rec-card-compact'} key={item.creatorId}>
-        <header className="rec-identity">
-          {!detailed && <Checkbox aria-label={'Chọn liên hệ ' + (item.displayName || item.userName || 'kênh')} checked={contactSelection.includes(item.creatorId)}
-            disabled={running || !canSave || (!contactSelection.includes(item.creatorId) && (contactSelection.length >= 100 || membership.status !== 'success' || !activeCreatorIds.includes(item.creatorId)))}
-            onChange={event => setContactSelection(previous => event.target.checked ? [...new Set([...previous, item.creatorId])] : previous.filter(id => id !== item.creatorId))} />}
-          <CreatorAvatar size={44} src={item.avatarUrl || undefined} name={item.displayName || item.userName} />
-          <div className="rec-author">
-            <h3><button type="button" onClick={() => detailed ? navigate(campaignPath('/creators/' + item.creatorId, campaign.id)) : setDetail(item)}>{item.displayName || 'Kênh chưa có tên'}</button></h3>
-            <p>{item.userName ? '@' + item.userName.replace(/^@+/, '') : 'Chưa có tên tài khoản'}</p>
-          </div>
-          {!detailed && position != null && <span className="rec-card-position" aria-label={`Vị trí ${position} trong nhóm`}>{String(position).padStart(2, '0')}</span>}
-          {detailed && <Dropdown trigger={['click']} menu={{
-            items: [
-              { key: 'view', label: 'Xem hồ sơ', icon: <EyeOutlined /> },
-              { key: 'save', label: isSaved ? 'Đã trong danh sách chọn' : 'Lưu vào danh sách', icon: <SaveOutlined />, disabled: isSaved || !canSave || !!busy },
-              { key: 'accept', label: 'Đánh giá phù hợp', icon: <LikeOutlined />, disabled: !permissions.includes('RUN_RECOMMENDATION') || !!busy },
-              { key: 'reject', label: 'Đánh giá không phù hợp', icon: <DislikeOutlined />, disabled: !permissions.includes('RUN_RECOMMENDATION') || !!busy },
-            ],
-            onClick: ({ key }) => {
-              if (key === 'view') navigate(campaignPath('/creators/' + item.creatorId, campaign.id));
-              else if (key === 'save') void save(item);
-              else if (key === 'accept') void accept(item);
-              else if (key === 'reject') setReject(item);
-            },
-          }}><Button type="text" icon={<MoreOutlined />} aria-label={'Thao tác với ' + item.displayName} /></Dropdown>}
-        </header>
-        <div className="rec-statuses">
-          {item.platform && <Tag>{item.platform}</Tag>}
-          {item.creatorType && <Tag>{item.creatorType}</Tag>}
-          {!detailed && <Tag>Độ tin cậy: {confidenceLabel(breakdown?.confidenceTier ?? item.reasoning?.confidenceTier)}</Tag>}
-          {!detailed && breakdown?.m1Availability === 'AVAILABLE' && <Tag color="purple">Đã có lịch sử M1</Tag>}
-          {!detailed && breakdown?.m4LearnedScore != null && <Tag color="gold">AI đã học gu Brand (M4)</Tag>}
-        </div>
-        {!detailed && categories.length > 0 && <div className="rec-niches">{categories.slice(0, 3).map(category => <span key={category}>{category}</span>)}</div>}
-        <section className={detailed ? 'rec-conclusion' : 'rec-score-summary'}>
-        <div className={`rec-score${!scoreReady || typeof item.finalScore !== 'number' || !Number.isFinite(item.finalScore) ? ' rec-score-unavailable' : ''}`}>
-          <span>{provisional ? 'Điểm tham khảo' : 'Điểm phù hợp'}</span>
-          <strong>{scoreReady ? formatScore(item.finalScore) : 'Chưa công bố điểm chính thức'}</strong>
-        </div>
-        {detailed && <div className="rec-price"><span>Độ tin cậy dữ liệu</span><strong>{confidenceLabel(breakdown?.confidenceTier ?? item.reasoning?.confidenceTier)}</strong></div>}
-        {detailed && <p className="rec-conclusion-tier">{tierLabel(item)}</p>}
-        </section>
-        {!detailed && breakdown && (
-          <div className="rec-card-memories" aria-label="Điểm 4 chiều M1 đến M4">
-            {[
-              { code: 'M1', title: 'Lịch sử', val: breakdown.m1Availability === 'AVAILABLE' ? breakdown.m1Score : null, color: '#7C3AED' },
-              { code: 'M2', title: 'Công khai', val: breakdown.m2Score ?? null, color: '#059669' },
-              { code: 'M3', title: 'Nội dung', val: breakdown.m3Score ?? null, color: '#0284C7' },
-              { code: 'M4', title: 'Thương hiệu', val: breakdown.m4EffectiveScore ?? breakdown.m4Score ?? null, color: '#D97706' },
-            ].map(mem => {
-              const hasVal = typeof mem.val === 'number' && Number.isFinite(mem.val);
-              const pct = hasVal ? Math.max(0, Math.min(100, mem.val!)) : 0;
-              return (
-                <div key={mem.code} className="rec-mini-mem">
-                  <div className="rec-mini-mem-head">
-                    <span>{mem.code} · {mem.title}</span>
-                    <strong>{hasVal ? mem.val!.toLocaleString('vi-VN', { maximumFractionDigits: 1 }) : '—'}</strong>
-                  </div>
-                  <div className="rec-mini-mem-track">
-                    <div className="rec-mini-mem-fill" style={{ width: `${pct}%`, background: hasVal ? mem.color : '#E2E8F0' }} />
-                  </div>
+              {breakdown && (
+                <div className="rec-card-memories" aria-label="Điểm 4 chiều M1 đến M4">
+                  {[
+                    { code: 'M1', title: 'Lịch sử', val: breakdown.m1Availability === 'AVAILABLE' ? breakdown.m1Score : null },
+                    { code: 'M2', title: 'Công khai', val: breakdown.m2Score ?? null },
+                    { code: 'M3', title: 'Nội dung', val: breakdown.m3Score ?? null },
+                    { code: 'M4', title: 'Gu Brand', val: breakdown.m4EffectiveScore ?? breakdown.m4Score ?? null },
+                  ].map(mem => {
+                    const hasVal = typeof mem.val === 'number' && Number.isFinite(mem.val);
+                    return (
+                      <div key={mem.code} className="rec-mini-mem">
+                        <span>{mem.code} · {mem.title}</span>
+                        <strong>{hasVal ? mem.val!.toLocaleString('vi-VN', { maximumFractionDigits: 1 }) : '—'}</strong>
+                      </div>
+                    );
+                  })}
                 </div>
-              );
-            })}
-          </div>
-        )}
-        {detailed && <div className="rec-reason-summary"><h4>{provisional ? 'Nhận xét về kênh' : 'Vì sao được gợi ý?'}</h4><p>{item.reasoning?.summary || 'Chưa có phần giải thích cho kết quả này.'}</p>
-          {!!item.reasoning?.reasons?.length && <details className="rec-details"><summary>Các lý do đã ghi nhận</summary><ul>{item.reasoning.reasons.map((reason, index) => <li key={index}>{reason}</li>)}</ul></details>}
-        </div>}
-        {detailed && warnings.length > 0 && <aside className="rec-evidence"><h4>Giới hạn dữ liệu</h4><ul>{warnings.map(warning => <li key={warning}>{warning}</li>)}</ul></aside>}
-        <dl className="rec-metrics">
-          <div><dt>Người theo dõi</dt><dd>{formatNumber(item.followers)}</dd></div>
-          <div><dt>Tỷ lệ tương tác</dt><dd>{formatEngagement(item.engagementRate)}</dd></div>
-          {detailed && <div><dt>Lượt xem trung bình</dt><dd>{formatNumber(item.avgViews)}</dd></div>}
-          {detailed && <div><dt>Lượt thích trung bình</dt><dd>{formatNumber(item.avgLikes)}</dd></div>}
-        </dl>
-        <div className="rec-price"><span>Trạng thái báo giá</span><strong>{formatPrice(item.priceStatus)}</strong></div>
-        {!detailed && (
-          <div className="rec-card-compact-foot">
-            {item.reasoning?.summary ? (
-              <details className="rec-card-summary"><summary>Tóm tắt đánh giá</summary><p>{item.reasoning.summary}</p></details>
-            ) : <span />}
-            <Button type="link" size="small" style={{ paddingInline: 0, fontWeight: 600, color: '#6D28D9' }} onClick={() => setDetail(item)}>
-              Xem chi tiết M1–M4 →
-            </Button>
-          </div>
+              )}
+              <dl className="rec-metrics">
+                <div><dt>Người theo dõi</dt><dd>{formatNumber(item.followers)}</dd></div>
+                <div><dt>Tỷ lệ tương tác</dt><dd>{formatEngagement(item.engagementRate)}</dd></div>
+              </dl>
+              <div className="rec-price">
+                <span>Báo giá</span>
+                <strong>{formatPrice(item.priceStatus)}</strong>
+              </div>
+            </div>
+            {item.reasoning?.summary && (
+              <p className="rec-compact-summary-text" title={item.reasoning.summary}>{item.reasoning.summary}</p>
+            )}
+          </>
         )}
         {detailed && <details className="rec-details rec-memory-details">
           <summary>Điểm thành phần M1–M4</summary>
@@ -685,8 +771,8 @@ export default function AiRecommendationTab({
         </details>}
         {detailed && renderRunMetadata()}
         {detailed ? null : <footer className="rec-compact-footer">
-          <span>{isSaved ? 'Đã trong danh sách chọn' : 'Chưa lưu vào danh sách'}{warnings.length > 0 ? ' · Có lưu ý dữ liệu' : ''}</span>
-          <Button onClick={() => setDetail(item)}>Xem phân tích</Button>
+          <span>{isSaved ? 'Đã trong danh sách' : 'Chưa lưu'}{warnings.length > 0 ? ' · Có lưu ý' : ''}</span>
+          <Button onClick={() => setDetail(item)}>Xem chi tiết M1–M4</Button>
         </footer>}
       </article>
     );
@@ -780,15 +866,49 @@ export default function AiRecommendationTab({
           <div className="rec-result-tools">{candidates != null && <Tooltip title={displayedOrder?.description || 'Máy chủ chưa lưu chế độ của lượt này.'}><Tag>Thứ tự: {displayedOrder?.label ?? 'Chưa có thông tin'}</Tag></Tooltip>}<Button disabled={running} onClick={() => setHistoryOpen(true)}>Lịch sử đánh giá</Button></div>
         </header>
         <div className="rec-workspace-body">
-        <details className="rec-architecture-explainer">
-          <summary>Cách AI chấm điểm &amp; xếp hạng kênh (4 nhóm dữ liệu)</summary>
-          <div className="rec-arch-grid">
-            <div><strong>M1 · Lịch sử hợp tác:</strong> Tổng hợp từ kết quả nghiệm thu, mức độ đúng hạn và tỷ lệ đạt KPI của các chiến dịch trước.</div>
-            <div><strong>M2 · Hiệu suất công khai:</strong> Đo tốc độ tăng trưởng và độ ổn định tương tác của kênh theo thời gian.</div>
-            <div><strong>M3 · Phù hợp nội dung:</strong> Đối chiếu mức độ tương đồng ngữ nghĩa giữa mô tả chiến dịch và nội dung của Nhà sáng tạo.</div>
-            <div><strong>M4 · Phù hợp thương hiệu:</strong> Học từ lịch sử hợp tác riêng của Thương hiệu để ưu tiên đúng phong cách và đa dạng hóa gợi ý.</div>
-          </div>
-        </details>
+        <div className="rec-architecture-explainer">
+          <button
+            type="button"
+            className="rec-arch-toggle"
+            aria-expanded={archOpen}
+            onClick={() => setArchOpen(prev => !prev)}
+          >
+            <span className="rec-arch-toggle-left">
+              <InfoCircleOutlined className="rec-arch-icon" />
+              <strong>Cách AI chấm điểm &amp; xếp hạng kênh</strong>
+              <span className="rec-arch-pills" aria-hidden="true">
+                <span>M1 Lịch sử</span>
+                <span>M2 Công khai</span>
+                <span>M3 Nội dung</span>
+                <span>M4 Gu Brand</span>
+              </span>
+            </span>
+            <span className="rec-arch-toggle-right">
+              <span>{archOpen ? 'Thu gọn' : 'Xem giải thích'}</span>
+              {archOpen ? <UpOutlined /> : <DownOutlined />}
+            </span>
+          </button>
+          {archOpen && (
+            <div className="rec-arch-grid">
+              <div className="rec-arch-item">
+                <div className="rec-arch-item-head"><span className="rec-arch-code">M1</span><strong>Lịch sử hợp tác</strong></div>
+                <p>Tổng hợp từ kết quả nghiệm thu, mức độ đúng hạn và tỷ lệ đạt KPI của các chiến dịch trước.</p>
+              </div>
+              <div className="rec-arch-item">
+                <div className="rec-arch-item-head"><span className="rec-arch-code">M2</span><strong>Hiệu suất công khai</strong></div>
+                <p>Đo tỷ lệ tương tác, lượt xem theo đường cong bão hòa từng nền tảng và độ ổn định bài đăng.</p>
+              </div>
+              <div className="rec-arch-item">
+                <div className="rec-arch-item-head"><span className="rec-arch-code">M3</span><strong>Phù hợp nội dung</strong></div>
+                <p>Đối chiếu mức độ tương đồng ngữ nghĩa giữa mô tả chiến dịch và nội dung của Nhà sáng tạo.</p>
+              </div>
+              <div className="rec-arch-item">
+                <div className="rec-arch-item-head"><span className="rec-arch-code">M4</span><strong>Gu thương hiệu</strong></div>
+                <p>Kết hợp ngành hàng mục tiêu và lịch sử đánh giá riêng của Thương hiệu để ưu tiên đúng phong cách.</p>
+              </div>
+            </div>
+          )}
+        </div>
         {running ? <Skeleton active /> : candidates == null ? <div className="rec-empty-results"><Empty image={Empty.PRESENTED_IMAGE_SIMPLE} description="Chưa có kết quả đánh giá" /><Button onClick={() => setHistoryOpen(true)}>Xem lịch sử đã lưu</Button></div> : <Tabs activeKey={tab} onChange={setTab} items={[
           { key: 'main', label: `Đề xuất chính · ${main.length}`, children: <>
             {main.length > 0 && (() => {
