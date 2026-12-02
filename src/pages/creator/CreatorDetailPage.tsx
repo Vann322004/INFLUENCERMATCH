@@ -1,14 +1,15 @@
 import { useEffect, useState } from 'react';
-import { Alert, Button, Card, Empty, Spin, Tabs, Tag } from 'antd';
+import { Alert, Button, Card, Empty, Spin, Tag } from 'antd';
 import {
   ArrowLeftOutlined,
-  ExportOutlined,
-  SafetyCertificateOutlined,
-  UserOutlined,
+  CalendarOutlined,
+  CheckCircleFilled,
   EyeOutlined,
-  RiseOutlined,
-  HeartOutlined,
+  LikeOutlined,
+  LinkOutlined,
   MessageOutlined,
+  PlayCircleOutlined,
+  SafetyCertificateOutlined,
   ShareAltOutlined,
 } from '@ant-design/icons';
 import { Bar, BarChart, CartesianGrid, ResponsiveContainer, Tooltip, XAxis, YAxis } from 'recharts';
@@ -28,6 +29,12 @@ const numberText = (value: unknown) => typeof value === 'number' && Number.isFin
   ? value.toLocaleString('vi-VN', { maximumFractionDigits: 2 }) : 'Chưa có dữ liệu';
 const integerText = (value: unknown) => typeof value === 'number' && Number.isFinite(value)
   ? Math.round(value).toLocaleString('vi-VN') : 'Chưa có dữ liệu';
+const compactMetricText = (value: unknown) => {
+  if (typeof value !== 'number' || !Number.isFinite(value)) return 'Chưa có';
+  if (value >= 1_000_000) return `${(value / 1_000_000).toLocaleString('vi-VN', { maximumFractionDigits: 1 })} Tr`;
+  if (value >= 1_000) return `${Math.round(value / 1_000).toLocaleString('vi-VN')} N`;
+  return Math.round(value).toLocaleString('vi-VN');
+};
 const safeLink = (value: unknown) => {
   try { const url = new URL(String(value)); return ['http:', 'https:'].includes(url.protocol) ? url.href : undefined; }
   catch { return undefined; }
@@ -38,20 +45,43 @@ const formatPostDate = (value?: string | null) => {
   if (Number.isNaN(date.getTime())) return value.replace('T', ' ').replace(/\.\d+/, '');
   return date.toLocaleDateString('vi-VN');
 };
-function PostThumbnail({ src }: { src?: string | null }) {
+function PostCardMedia({ src, views, platform }: { src?: string | null; views?: number | null; platform?: string | null }) {
   const validUrl = safeLink(src);
   const [broken, setBroken] = useState(false);
-  if (!validUrl || broken) return null;
+  const viewText = typeof views === 'number' && Number.isFinite(views)
+    ? `${Math.round(views).toLocaleString('vi-VN')} lượt xem`
+    : null;
+
+  if (!validUrl || broken) {
+    return (
+      <div className="cd-dm-post-noimg-head">
+        <span className="cd-dm-post-platform">{platform || 'VIDEO'}</span>
+        {viewText && (
+          <span className="cd-dm-post-views-pill">
+            <EyeOutlined /> {viewText}
+          </span>
+        )}
+      </div>
+    );
+  }
+
   return (
-    <img
-      src={validUrl}
-      alt="Ảnh bài đăng"
-      className="creator-detail-post-thumb"
-      referrerPolicy="no-referrer"
-      onError={() => setBroken(true)}
-    />
+    <div className="cd-dm-post-cover">
+      <img
+        src={validUrl}
+        alt="Ảnh bài đăng"
+        referrerPolicy="no-referrer"
+        onError={() => setBroken(true)}
+      />
+      {viewText && (
+        <span className="cd-dm-post-views-overlay">
+          <EyeOutlined /> {viewText}
+        </span>
+      )}
+    </div>
   );
 }
+
 const pointerKey = () => `im_creator_detail:${getStoredUser()?.id ?? 'anonymous'}`;
 const storedCreator = () => { try { return sessionStorage.getItem(pointerKey()) || ''; } catch { return ''; } };
 
@@ -68,7 +98,6 @@ export default function CreatorDetailPage() {
   const [saved, setSaved] = useState<boolean | null>(null);
   const [shortlistError, setShortlistError] = useState(false);
   const [shortlistOpen, setShortlistOpen] = useState(false);
-  const [activeTab, setActiveTab] = useState('profile');
   const [rateCards, setRateCards] = useState<CreatorRateCardPackage[]>([]);
 
   const signedInUser = authService.getCurrentUser();
@@ -93,61 +122,31 @@ export default function CreatorDetailPage() {
       if (active) setSaved(items.some(item => item.creatorId === creatorId && item.status !== 'REMOVED'));
     }).catch(() => { if (active) setShortlistError(true); });
     if (signedInUser?.role === 'BRAND') {
-      creatorPortalService.fetchCreatorRateCards(creatorId).then(list => {
-        if (active) setRateCards(list);
-      });
+      creatorPortalService.fetchCreatorRateCards(creatorId).then(cards => {
+        if (active) setRateCards(cards);
+      }).catch(() => { if (active) setRateCards([]); });
     }
     return () => { active = false; };
   }, [creatorId, campaignId, retry, signedInUser?.role]);
 
-  const fromShortlist = location.state?.from === 'shortlist' || location.state?.returnTo === '/creators/shortlist';
-  const backPath = fromShortlist ? '/creators/shortlist' : '/creators';
-  const backLabel = fromShortlist ? 'Danh sách đã chọn' : 'Khám phá nhà sáng tạo';
-  const back = () => navigate(backPath, { state: { campaignId: campaignId || undefined } });
-  if (loading) return <div className="creator-detail-container creator-detail-loading"><Spin size="large" /></div>;
-  if (error) return <div className="creator-detail-container"><Alert type="error" showIcon title="Không tải được hồ sơ" description={error}
-    action={<Button onClick={() => setRetry(value => value + 1)}>Thử lại</Button>} /><Button onClick={back}>{fromShortlist ? 'Về Danh sách đã chọn' : 'Về Khám phá'}</Button></div>;
-  if (!creator) return <div className="creator-detail-container"><Empty description="Chọn một nhà sáng tạo để xem hồ sơ" /><Button onClick={back}>{backLabel}</Button></div>;
+  const backTarget = location.state?.returnTo || (location.state?.from === 'shortlist' ? '/creators/shortlist' : '/discovery');
+  const backLabel = location.state?.from === 'shortlist' ? 'Quay lại danh sách chọn' : 'Quay lại khám phá';
+  const back = () => navigate(backTarget, { state: campaignId ? { campaignId } : undefined });
+
+  if (!creatorId) return <div className="creator-detail-container"><Empty description="Chọn một nhà sáng tạo từ trang khám phá hoặc danh sách chọn để xem hồ sơ" /><Button onClick={() => navigate('/discovery')}>Về trang khám phá</Button></div>;
+  if (loading) return <div className="creator-detail-container"><div className="creator-detail-loading"><Spin size="large" /></div></div>;
+  if (error || !creator) return <div className="creator-detail-container"><Alert type="error" title={error || 'Không tìm thấy nhà sáng tạo.'} action={<><Button onClick={() => setRetry(value => value + 1)}>Thử lại</Button><Button onClick={back}>{backLabel}</Button></>} /></div>;
 
   const name = creator.displayName || creator.userName || 'Nhà sáng tạo';
   const username = creator.userName?.replace(/^@+/, '');
   const categories = [...new Set([creator.niche, creator.category].filter(Boolean).flatMap(value => value!.split(/[,;]/)).map(value => value.trim()).filter(Boolean))];
   const profileLink = safeLink(creator.profileUrl);
   const posts = creator.recentPosts ?? [];
-  const metrics = [
-    {
-      label: 'Người theo dõi',
-      value: integerText(creator.followers),
-      icon: <UserOutlined />,
-    },
-    {
-      label: 'Lượt xem trung bình',
-      value: integerText(creator.avgViews),
-      icon: <EyeOutlined />,
-    },
-    {
-      label: 'Tỷ lệ tương tác',
-      value: typeof creator.engagementRate === 'number' && Number.isFinite(creator.engagementRate)
-        ? `${(creator.engagementRate * 100).toLocaleString('vi-VN', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}%`
-        : 'Chưa có dữ liệu',
-      icon: <RiseOutlined />,
-    },
-    {
-      label: 'Lượt thích trung bình',
-      value: integerText(creator.avgLikes),
-      icon: <HeartOutlined />,
-    },
-    {
-      label: 'Bình luận trung bình',
-      value: integerText(creator.avgComments),
-      icon: <MessageOutlined />,
-    },
-    {
-      label: 'Chia sẻ trung bình',
-      value: integerText(creator.avgShares),
-      icon: <ShareAltOutlined />,
-    },
-  ];
+
+  const engagementText = typeof creator.engagementRate === 'number' && Number.isFinite(creator.engagementRate)
+    ? `${(creator.engagementRate * 100).toLocaleString('vi-VN', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}%`
+    : 'Chưa có';
+
   const chartData = [...posts]
     .slice(0, 8)
     .reverse()
@@ -169,135 +168,204 @@ export default function CreatorDetailPage() {
   const showChart = chartData.length >= 2 && chartData.some((item) => item.views > 0 || item.interactions > 0);
   const fees = [creator.estimatedFeeMin, creator.estimatedFeeMax];
   const hasFee = fees.some(value => typeof value === 'number' && Number.isFinite(value));
-  const feeText = hasFee ? `${fees[0] != null ? numberText(fees[0]) : 'Chưa có mức tối thiểu'} – ${fees[1] != null ? numberText(fees[1]) : 'Chưa có mức tối đa'} ₫` : 'Chưa có dữ liệu';
-  const sourceLabel = creator.sourceType === 'AUTHORIZED' ? 'Kênh đã cấp quyền truy cập' : creator.sourceType === 'PUBLIC' ? 'Thông tin kênh công khai' : 'Chưa có thông tin nguồn';
-  const renderPosts = (items: typeof posts, compact = false) => (
-    <div className={compact ? 'creator-detail-live-posts is-compact' : 'creator-detail-live-posts'}>
-      {items.map((post, index) => {
-        const link = safeLink(post.postUrl);
-        const postedDate = formatPostDate(post.postedAt);
-        return (
-          <Card key={`${post.platformPostId ?? 'post'}-${index}`} className="creator-detail-post-card">
-            <div className="creator-detail-post-body">
-              <PostThumbnail src={post.thumbnailUrl} />
-              <div className="creator-detail-post-content">
-                <div className="creator-detail-post-meta">
-                  <Tag>{creator.platform || 'Bài đăng'}</Tag>
-                  {postedDate && <span>{postedDate}</span>}
-                </div>
-                <p className="creator-detail-live-summary creator-detail-post-caption">
-                  {post.caption?.trim() || 'Bài đăng chưa có mô tả'}
-                </p>
-                <dl>
-                  {[['Lượt xem', post.views], ['Lượt thích', post.likes], ['Bình luận', post.comments], ['Chia sẻ', post.shares]].map(([label, value]) => (
-                    <div key={String(label)}>
-                      <dt>{label}</dt>
-                      <dd>{integerText(value)}</dd>
-                    </div>
-                  ))}
-                </dl>
-                {link && (
-                  <Button size="small" href={link} target="_blank" rel="noopener noreferrer" icon={<ExportOutlined />}>
-                    Xem bài đăng
-                  </Button>
+  const feeText = hasFee ? `${fees[0] != null ? integerText(fees[0]) : 'Chưa có mức tối thiểu'} – ${fees[1] != null ? integerText(fees[1]) : 'Chưa có mức tối đa'} ₫` : 'Chưa có dữ liệu';
+  const sourceLabel = creator.sourceType === 'AUTHORIZED' ? 'Kênh đã cấp quyền truy cập' : creator.sourceType === 'PUBLIC' ? 'Dữ liệu công khai' : 'Chưa có thông tin nguồn';
+
+  return (
+    <div className="creator-detail-container creator-detail-live">
+      <Button type="text" icon={<ArrowLeftOutlined />} onClick={back} className="creator-detail-back">{backLabel}</Button>
+
+      {/* 1. Thẻ tổng quan kênh phong cách Data Manager */}
+      <Card className="cd-dm-hero-card">
+        <div className="cd-dm-hero-top">
+          <div className="cd-dm-hero-identity">
+            <CreatorAvatar src={creator.avatarUrl} name={name} size={56} />
+            <div className="cd-dm-hero-title-block">
+              <div className="cd-dm-hero-name-row">
+                <h1>{name}</h1>
+                {creator.verifiedByInfluencerMatch === true && (
+                  <CheckCircleFilled style={{ color: '#7C3AED', fontSize: 16 }} title="Đã xác minh trên InfluencerMatch" />
                 )}
+                {creator.platform && <span className="cd-dm-platform-badge">{creator.platform}</span>}
+                {saved === true && <Tag color="purple" style={{ margin: 0, borderRadius: 6 }}>Đã lưu trong chiến dịch</Tag>}
               </div>
+              {username && <p className="cd-dm-hero-handle">@{username}</p>}
             </div>
-          </Card>
-        );
-      })}
-    </div>
-  );
-  return <div className="creator-detail-container creator-detail-live">
-    <Button type="text" icon={<ArrowLeftOutlined />} onClick={back} className="creator-detail-back">{backLabel}</Button>
-    <Card className="creator-detail-live-header">
-      <div className="creator-detail-live-heading">
-        <CreatorAvatar src={creator.avatarUrl} name={name} size={72} />
-        <div className="creator-detail-live-name"><h1>{name}</h1>{username && <p>@{username}</p>}
-          <div className="creator-detail-live-tags">{creator.platform && <Tag>{creator.platform}</Tag>}
-            {creator.verifiedByInfluencerMatch === true && <Tag>Đã xác minh trên InfluencerMatch</Tag>}
-            {saved === true && <Tag>Đã lưu trong chiến dịch</Tag>}</div>
-          <p className="creator-detail-header-context">{[creator.location, categories.slice(0, 2).join(' · ')].filter(Boolean).join(' · ') || sourceLabel}</p>
-        </div>
-        <div className="creator-detail-live-actions">
-          {profileLink && <Button href={profileLink} target="_blank" rel="noopener noreferrer" icon={<ExportOutlined />}>Mở kênh</Button>}
-          {canClaim && (
-            <Button icon={<SafetyCertificateOutlined style={{ color: '#1D4ED8' }} />} onClick={() => navigate('/creator/social-accounts?claim=new')}>
-              Gửi bằng chứng thủ công
-            </Button>
-          )}
-          <Button type="primary" disabled={Boolean(campaignId) && saved === null} onClick={() => saved && campaignId
-            ? navigate('/creators/shortlist', { state: { campaignId } }) : setShortlistOpen(true)}>
-            {saved ? 'Xem trong danh sách chọn' : 'Lưu vào danh sách'}</Button>
-        </div>
-      </div>
-      <div className="creator-detail-header-bottom"><span>Hồ sơ nhà sáng tạo</span><span>{sourceLabel}</span></div>
-      {shortlistError && <Alert type="warning" title="Chưa kiểm tra được trạng thái danh sách chọn" action={<Button size="small" onClick={() => setRetry(value => value + 1)}>Thử lại</Button>} />}
-    </Card>
-    <section className="creator-detail-performance" aria-label="Chỉ số kênh">
-      <div className="creator-detail-section-heading">
-        <div>
-          <h2>Hiệu suất kênh</h2>
-          <p>Các chỉ số công khai được hệ thống ghi nhận.</p>
-        </div>
-      </div>
-      <div className="creator-detail-live-metrics">
-        {metrics.map((metric, index) => (
-          <div key={metric.label} className={'creator-detail-metric-cell' + (index < 3 ? ' is-primary' : '')}>
-            <div className="creator-detail-metric-head">
-              <span className="creator-detail-metric-icon">{metric.icon}</span>
-              <span className="creator-detail-metric-label">{metric.label}</span>
-            </div>
-            <strong>{metric.value}</strong>
-            {index === 0 && creator.followerChange7d != null && (
-              <small className={creator.followerChange7d > 0 ? 'is-positive' : creator.followerChange7d < 0 ? 'is-negative' : ''}>
-                {creator.followerChange7d > 0 ? '+' : ''}{integerText(creator.followerChange7d)} trong 7 ngày qua
-              </small>
+          </div>
+
+          <div className="cd-dm-hero-actions">
+            {profileLink && (
+              <a href={profileLink} target="_blank" rel="noopener noreferrer" className="cd-dm-profile-link">
+                <LinkOutlined /> Mở trang cá nhân ↗
+              </a>
             )}
-          </div>
-        ))}
-      </div>
-    {showChart && (
-      <Card className="creator-detail-chart-card">
-        <div className="creator-detail-chart-head">
-          <div>
-            <h3>Xu hướng lượt xem & tương tác gần đây</h3>
-            <p>Thống kê trên {chartData.length} bài đăng công khai gần nhất.</p>
-          </div>
-          <div className="creator-detail-chart-legend">
-            <span><i style={{ background: '#7C3AED' }} />Lượt xem</span>
-            <span><i style={{ background: '#10B981' }} />Tương tác</span>
+            {canClaim && (
+              <Button icon={<SafetyCertificateOutlined style={{ color: '#1D4ED8' }} />} onClick={() => navigate('/creator/social-accounts?claim=new')}>
+                Gửi bằng chứng thủ công
+              </Button>
+            )}
+            <Button
+              type="primary"
+              disabled={Boolean(campaignId) && saved === null}
+              onClick={() => saved && campaignId ? navigate('/creators/shortlist', { state: { campaignId } }) : setShortlistOpen(true)}
+            >
+              {saved ? 'Xem trong danh sách chọn' : 'Lưu vào danh sách'}
+            </Button>
           </div>
         </div>
-        <div className="creator-detail-chart-wrap">
-          <ResponsiveContainer width="100%" height={220}>
-            <BarChart data={chartData} margin={{ top: 8, right: 8, left: 0, bottom: 0 }}>
-              <CartesianGrid strokeDasharray="3 3" stroke="#EEF0F6" vertical={false} />
-              <XAxis dataKey="name" tick={{ fontSize: 12, fill: '#64748B' }} axisLine={false} tickLine={false} />
-              <YAxis tick={{ fontSize: 12, fill: '#64748B' }} axisLine={false} tickLine={false} width={52} tickFormatter={(v) => Number(v).toLocaleString('vi-VN')} />
-              <Tooltip
-                formatter={(value: unknown, name: unknown) => [
-                  numberText(Number(value)),
-                  name === 'views' ? 'Lượt xem' : 'Tương tác',
-                ]}
-                contentStyle={{ borderRadius: 10, borderColor: '#E1E7F0', fontSize: 12.5 }}
-              />
-              <Bar dataKey="views" name="views" fill="#7C3AED" radius={[6, 6, 0, 0]} maxBarSize={36} />
-              <Bar dataKey="interactions" name="interactions" fill="#10B981" radius={[6, 6, 0, 0]} maxBarSize={36} />
-            </BarChart>
-          </ResponsiveContainer>
+
+        {/* Tiểu sử kênh */}
+        <div className="cd-dm-bio-box">
+          <span className="cd-dm-bio-label">TIỂU SỬ KÊNH</span>
+          <p className="cd-dm-bio-text">
+            {creator.contentSummary?.trim() || 'Kênh chưa có mô tả giới thiệu được ghi nhận.'}
+          </p>
         </div>
+
+        {/* 4 Ô chỉ số chuẩn Data Manager */}
+        <div className="cd-dm-stat-grid">
+          <div className="cd-dm-stat-card">
+            <span className="cd-dm-stat-label">NGƯỜI THEO DÕI</span>
+            <strong className="cd-dm-stat-value">{compactMetricText(creator.followers)}</strong>
+            <span className="cd-dm-stat-sub is-green">
+              {typeof creator.followers === 'number' ? integerText(creator.followers) : 'Chưa có dữ liệu'}
+            </span>
+          </div>
+
+          <div className="cd-dm-stat-card">
+            <span className="cd-dm-stat-label">LƯỢT XEM TRUNG BÌNH</span>
+            <strong className="cd-dm-stat-value is-rose">{compactMetricText(creator.avgViews)}</strong>
+            <span className="cd-dm-stat-sub">
+              {typeof creator.avgViews === 'number' ? integerText(creator.avgViews) : 'Chưa có dữ liệu'}
+            </span>
+          </div>
+
+          <div className="cd-dm-stat-card">
+            <span className="cd-dm-stat-label">LƯỢT THÍCH TRUNG BÌNH</span>
+            <strong className="cd-dm-stat-value is-purple">{compactMetricText(creator.avgLikes)}</strong>
+            <span className="cd-dm-stat-sub">
+              {typeof creator.avgLikes === 'number' ? `${integerText(creator.avgLikes)} / bài` : 'Chưa có dữ liệu'}
+            </span>
+          </div>
+
+          <div className="cd-dm-stat-card is-highlight">
+            <span className="cd-dm-stat-label is-green">TƯƠNG TÁC</span>
+            <strong className="cd-dm-stat-value is-green">{engagementText}</strong>
+            <span className="cd-dm-stat-sub is-green">Trung bình bài viết</span>
+          </div>
+        </div>
+
+        {/* Thanh meta dưới thẻ */}
+        <div className="cd-dm-meta-footer">
+          {categories.length > 0 && (
+            <span>Ngành hàng: <strong>{categories.join(', ')}</strong></span>
+          )}
+          <span>Khu vực: <strong>{creator.location || 'Chưa có dữ liệu'}</strong></span>
+          <span>Phí ước tính: <strong>{feeText}</strong></span>
+          <span>Nguồn: <strong>{sourceLabel}</strong></span>
+        </div>
+
+        {shortlistError && (
+          <Alert
+            type="warning"
+            title="Chưa kiểm tra được trạng thái danh sách chọn"
+            action={<Button size="small" onClick={() => setRetry(value => value + 1)}>Thử lại</Button>}
+            style={{ marginTop: 12 }}
+          />
+        )}
       </Card>
-    )}
-    </section>
-    <div className="creator-detail-tabs-card">
-      <Tabs activeKey={activeTab} onChange={setActiveTab} items={[
-        { key: 'profile', label: 'Tổng quan hồ sơ', children: <div className="creator-detail-overview">
-          <div className="creator-detail-overview-main"><Card title="Về nhà sáng tạo"><p className="creator-detail-live-summary">{creator.contentSummary?.trim() || 'Kênh chưa có nội dung giới thiệu được ghi nhận. Bạn có thể mở kênh để xem nội dung trực tiếp.'}</p>
-            <div className="creator-detail-live-tags">{categories.map(category => <Tag key={category}>{category}</Tag>)}</div>
+
+      {/* 2. Danh sách nội dung trích xuất (4 cột giống Data Manager Jobs) */}
+      <section className="cd-dm-posts-section" aria-label="Danh sách nội dung đã ghi nhận">
+        <div className="cd-dm-section-heading">
+          <h2>Danh sách nội dung đã ghi nhận: {posts.length} bài đăng</h2>
+          <span>Trích xuất từ trang cá nhân công khai gần nhất</span>
+        </div>
+
+        {posts.length ? (
+          <div className={posts.length <= 3 ? 'cd-dm-posts-grid is-few' : 'cd-dm-posts-grid'}>
+            {posts.map((post, index) => {
+              const link = safeLink(post.postUrl);
+              const postedDate = formatPostDate(post.postedAt);
+              return (
+                <article key={`${post.platformPostId ?? 'post'}-${index}`} className="cd-dm-post-card">
+                  <PostCardMedia src={post.thumbnailUrl || post.coverUrl} views={post.views} platform={creator.platform} />
+                  <div className="cd-dm-post-body">
+                    {postedDate && (
+                      <div className="cd-dm-post-date">
+                        <CalendarOutlined /> Ngày đăng: {postedDate}
+                      </div>
+                    )}
+                    <p className="cd-dm-post-caption" title={post.caption || undefined}>
+                      {post.caption?.trim() || 'Bài đăng chưa có mô tả'}
+                    </p>
+                    <div className="cd-dm-post-footer">
+                      <div className="cd-dm-post-reactions">
+                        <span className="is-likes"><LikeOutlined /> {integerText(post.likes)}</span>
+                        <span className="is-comments"><MessageOutlined /> {integerText(post.comments)}</span>
+                        <span className="is-shares"><ShareAltOutlined /> {integerText(post.shares)}</span>
+                      </div>
+                      {link && (
+                        <a href={link} target="_blank" rel="noopener noreferrer" className="cd-dm-post-link-btn">
+                          Xem bài đăng trên {(creator.platform || 'KÊNH').toUpperCase()} ↗
+                        </a>
+                      )}
+                    </div>
+                  </div>
+                </article>
+              );
+            })}
+          </div>
+        ) : (
+          <Card className="cd-dm-empty-posts">
+            <Empty image={Empty.PRESENTED_IMAGE_SIMPLE} description="Chưa có bài đăng được đồng bộ" />
+            {profileLink && (
+              <Button href={profileLink} target="_blank" rel="noopener noreferrer">
+                Xem nội dung trên kênh
+              </Button>
+            )}
           </Card>
+        )}
+      </section>
+
+      {/* 3. Biểu đồ xu hướng & Rate Card (nếu có) */}
+      {(showChart || rateCards.length > 0) && (
+        <div className="cd-dm-extra-grid">
+          {showChart && (
+            <Card className="creator-detail-chart-card">
+              <div className="creator-detail-chart-head">
+                <div>
+                  <h3>Xu hướng lượt xem &amp; tương tác gần đây</h3>
+                  <p>Thống kê trên {chartData.length} bài đăng công khai gần nhất.</p>
+                </div>
+                <div className="creator-detail-chart-legend">
+                  <span><i style={{ background: '#7C3AED' }} />Lượt xem</span>
+                  <span><i style={{ background: '#10B981' }} />Tương tác</span>
+                </div>
+              </div>
+              <div className="creator-detail-chart-wrap">
+                <ResponsiveContainer width="100%" height={220}>
+                  <BarChart data={chartData} margin={{ top: 8, right: 8, left: 0, bottom: 0 }}>
+                    <CartesianGrid strokeDasharray="3 3" stroke="#EEF0F6" vertical={false} />
+                    <XAxis dataKey="name" tick={{ fontSize: 12, fill: '#64748B' }} axisLine={false} tickLine={false} />
+                    <YAxis tick={{ fontSize: 12, fill: '#64748B' }} axisLine={false} tickLine={false} width={52} tickFormatter={(v) => Number(v).toLocaleString('vi-VN')} />
+                    <Tooltip
+                      formatter={(value: unknown, name: unknown) => [
+                        integerText(Number(value)),
+                        name === 'views' ? 'Lượt xem' : 'Tương tác',
+                      ]}
+                      contentStyle={{ borderRadius: 10, borderColor: '#E1E7F0', fontSize: 12.5 }}
+                    />
+                    <Bar dataKey="views" name="views" fill="#7C3AED" radius={[6, 6, 0, 0]} maxBarSize={36} />
+                    <Bar dataKey="interactions" name="interactions" fill="#10B981" radius={[6, 6, 0, 0]} maxBarSize={36} />
+                  </BarChart>
+                </ResponsiveContainer>
+              </div>
+            </Card>
+          )}
+
           {rateCards.length > 0 && (
-            <Card title="Bảng giá dịch vụ (Rate Card) do Creator công bố">
+            <Card title="Bảng giá dịch vụ (Rate Card) do Creator công bố" className="cd-dm-ratecard-panel">
               <div style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
                 {rateCards.map((pkg) => (
                   <div key={pkg.id} style={{ padding: '12px 14px', border: '1px solid #E1E7F0', borderRadius: 10, background: '#FAFBFD' }}>
@@ -318,26 +386,16 @@ export default function CreatorDetailPage() {
               </div>
             </Card>
           )}
-          <section className="creator-detail-post-preview"><div className="creator-detail-section-heading"><div><h2>Nội dung đã ghi nhận</h2><p>Xem chủ đề và tương tác trên từng bài đăng.</p></div>{posts.length > 3 && <Button type="text" onClick={() => setActiveTab('posts')}>Xem tất cả ({posts.length})</Button>}</div>
-            {posts.length ? renderPosts(posts.slice(0, 3), true) : <Card><Empty image={Empty.PRESENTED_IMAGE_SIMPLE} description="Chưa có bài đăng được đồng bộ" />{profileLink && <Button href={profileLink} target="_blank" rel="noopener noreferrer">Xem nội dung trên kênh</Button>}</Card>}
-          </section></div>
-          <aside className="creator-detail-overview-aside"><Card title="Thông tin kênh"><dl className="creator-detail-facts">
-            <div><dt>Nền tảng</dt><dd>{creator.platform || 'Chưa có dữ liệu'}</dd></div>
-            <div><dt>Tên tài khoản</dt><dd>{username ? `@${username}` : 'Chưa có dữ liệu'}</dd></div>
-            <div><dt>Địa điểm trên hồ sơ</dt><dd>{creator.location || 'Chưa có dữ liệu'}</dd></div>
-            <div><dt>Nguồn dữ liệu</dt><dd>{sourceLabel}</dd></div>
-            <div><dt>Xác minh trên InfluencerMatch</dt><dd>{creator.verifiedByInfluencerMatch === true ? 'Đã xác minh' : 'Chưa có xác minh được ghi nhận'}</dd></div>
-            {creator.authorizedAt && <div><dt>Thời điểm cấp quyền</dt><dd>{creator.authorizedAt.replace('T', ' ').replace(/\.\d+/, '')}</dd></div>}
-          </dl></Card>
-          <Card title="Chi phí tham khảo" className="creator-detail-fee-card"><span className="creator-detail-fee-caption">Khoảng phí ước tính</span><strong>{feeText}</strong>
-            <p>Ước tính do hệ thống cung cấp, không phải báo giá đã xác nhận. Phí hợp tác được chốt trong thỏa thuận.</p>
-          </Card></aside>
-        </div> },
-        { key: 'posts', label: `Bài đăng (${posts.length})`, children: <div className="creator-detail-posts-tab-wrap">{posts.length ? renderPosts(posts) : <Empty description="Chưa có dữ liệu bài đăng" />}</div> },
-      ]} />
+        </div>
+      )}
+
+      <AddToShortlistModal
+        open={shortlistOpen}
+        onClose={() => setShortlistOpen(false)}
+        defaultCampaignId={campaignId || undefined}
+        creator={{ id: creator.id, name, username: username || '', avatar: creator.avatarUrl || '', platform: creator.platform }}
+        onSuccess={selectedCampaignId => { if (selectedCampaignId === campaignId) setSaved(true); }}
+      />
     </div>
-    <AddToShortlistModal open={shortlistOpen} onClose={() => setShortlistOpen(false)} defaultCampaignId={campaignId || undefined}
-      creator={{ id: creator.id, name, username: username || '', avatar: creator.avatarUrl || '', platform: creator.platform }}
-      onSuccess={selectedCampaignId => { if (selectedCampaignId === campaignId) setSaved(true); }} />
-  </div>;
+  );
 }

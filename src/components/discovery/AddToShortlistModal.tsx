@@ -150,13 +150,13 @@ export default function AddToShortlistModal({
       onCancel={() => { if (!submitting) onClose(); }}
       footer={null}
       destroyOnHidden
-      width={560}
+      width={500}
       centered
       mask={{ closable: !submitting }}
       closable={!submitting}
     >
       {creator && <div className="shortlist-modal-creator">
-        <Avatar size={48} src={creator.avatar}>{creator.name?.charAt(0)}</Avatar>
+        <Avatar size={38} src={creator.avatar}>{creator.name?.charAt(0)}</Avatar>
         <div><strong>{creator.name}</strong><p>{creator.username ? `@${creator.username.replace(/^@+/, '')}` : 'Nhà sáng tạo'}{creator.niche && ` · ${creator.niche}`}</p></div>
       </div>}
       {campaignError ? <Alert type="error" title={campaignError} action={<Button onClick={() => setRetry(value => value + 1)}>Thử lại</Button>} /> : campaignOptions.length === 0 && !loadingCampaigns ? <>
@@ -164,7 +164,7 @@ export default function AddToShortlistModal({
         <div className="shortlist-modal-actions"><Button onClick={onClose}>Đóng</Button><Button type="primary" icon={<RocketOutlined />} onClick={() => { onClose(); navigate('/campaigns/create'); }}>Tạo chiến dịch</Button></div>
       </> : <Form form={form} layout="vertical" initialValues={{ priority: 'HIGH' }} disabled={submitting}>
         <Form.Item name="campaignId" label="Chiến dịch" rules={[{ required: true, message: 'Vui lòng chọn chiến dịch' }]}>
-          <Select loading={loadingCampaigns} placeholder="Chọn chiến dịch" options={campaignOptions} size="large" />
+          <Select loading={loadingCampaigns} placeholder="Chọn chiến dịch" options={campaignOptions} />
         </Form.Item>
         <Form.Item label="Mức độ ưu tiên">
           <Radio.Group className="shortlist-priority" value={priorityVal} onChange={event => { setPriorityVal(event.target.value); form.setFieldsValue({ priority: event.target.value }); }}>
@@ -175,8 +175,8 @@ export default function AddToShortlistModal({
             ].map(option => <Radio key={option.value} value={option.value} className="shortlist-priority-option"><strong>{option.title}</strong><span>{option.description}</span></Radio>)}
           </Radio.Group>
         </Form.Item>
-        <Form.Item name="note" label="Ghi chú nội bộ" extra="Tùy chọn · Chỉ dùng để quản lý danh sách của bạn.">
-          <TextArea rows={3} placeholder="Ví dụ: Nội dung phù hợp, ưu tiên liên hệ trong tuần này…" maxLength={250} showCount />
+        <Form.Item name="note" label="Ghi chú nội bộ (tùy chọn)">
+          <TextArea rows={2} placeholder="Ví dụ: Nội dung phù hợp, ưu tiên liên hệ trong tuần này…" maxLength={250} showCount />
         </Form.Item>
         <div className="shortlist-modal-actions">
           <Button onClick={onClose} disabled={submitting}>Hủy</Button>

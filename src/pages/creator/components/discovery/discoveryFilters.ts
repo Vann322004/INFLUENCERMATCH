@@ -47,6 +47,11 @@ export function filterDiscoveryCreators(creators: Creator[], filters: DiscoveryF
     if (filters.location !== 'all' && normalizeDiscoveryText(creator.location) !== normalizeDiscoveryText(filters.location)) return false;
     return true;
   }).sort((a, b) => {
+    if (filters.sortBy === 'crawledAt') {
+      const ta = Date.parse(a.collectedAt || a.observedAt || '');
+      const tb = Date.parse(b.collectedAt || b.observedAt || '');
+      return (Number.isFinite(tb) ? tb : -Infinity) - (Number.isFinite(ta) ? ta : -Infinity);
+    }
     if (filters.sortBy === 'followers') return b.followersCount - a.followersCount;
     if (filters.sortBy === 'engagement') return b.engagementValue - a.engagementValue;
     if (filters.sortBy === 'priceAsc') return (a.hasReportedPrice ? a.avgPriceValue : Infinity) - (b.hasReportedPrice ? b.avgPriceValue : Infinity);

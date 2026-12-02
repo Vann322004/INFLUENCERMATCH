@@ -1,6 +1,7 @@
 import React from 'react';
 import { Space, Button } from 'antd';
 import {
+  EyeOutlined,
   LeftOutlined,
   RightOutlined,
   SaveOutlined,
@@ -15,6 +16,7 @@ interface CreateCampaignBottomBarProps {
   handleNextStep: () => void;
   handleUpdateCampaign: () => void;
   handleSaveDraft: () => void;
+  onPreview: () => void;
   isSubmitting: boolean;
   isSavingDraft: boolean;
 }
@@ -27,6 +29,7 @@ export const CreateCampaignBottomBar: React.FC<CreateCampaignBottomBarProps> = (
   handleNextStep,
   handleUpdateCampaign,
   handleSaveDraft,
+  onPreview,
   isSubmitting,
   isSavingDraft,
 }) => {
@@ -43,6 +46,9 @@ export const CreateCampaignBottomBar: React.FC<CreateCampaignBottomBarProps> = (
       </Button>
 
       <Space size={12} wrap>
+        <Button icon={<EyeOutlined />} onClick={onPreview} disabled={isSubmitting}>
+          Xem trước
+        </Button>
         {/* Ở Edit Mode: Luôn có nút Lưu thay đổi tức thì */}
         <Button icon={<SaveOutlined />} onClick={isEditMode ? handleUpdateCampaign : handleSaveDraft} loading={isSavingDraft} disabled={isSubmitting}>Lưu bản nháp</Button>
         {currentStep > 1 && <Button icon={<LeftOutlined />} onClick={handlePrevStep}>Quay lại</Button>}

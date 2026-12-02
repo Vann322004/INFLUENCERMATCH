@@ -543,7 +543,7 @@ export default function AiRecommendationTab({
                 <h4 className="rec-modal-card-title">Chỉ số kênh & Báo giá</h4>
                 <dl className="rec-modal-kpi-grid">
                   <div><dt>Người theo dõi</dt><dd>{formatInteger(item.followers)}</dd></div>
-                  <div><dt>Tỷ lệ tương tác</dt><dd>{formatEngagement(item.engagementRate)}</dd></div>
+                  <div className="is-emerald"><dt>Tỷ lệ tương tác</dt><dd>{formatEngagement(item.engagementRate)}</dd></div>
                   <div><dt>Lượt xem trung bình</dt><dd>{formatInteger(item.avgViews)}</dd></div>
                   <div><dt>Lượt thích trung bình</dt><dd>{formatInteger(item.avgLikes)}</dd></div>
                 </dl>
@@ -628,15 +628,29 @@ export default function AiRecommendationTab({
         </article>
       );
     }
+    const isTopRank = !detailed && !provisional && position != null && position >= 1 && position <= 3;
+    const rankClass = isTopRank ? ` is-top-${position}` : '';
+    const scorePct = scoreReady && typeof item.finalScore === 'number' && Number.isFinite(item.finalScore)
+      ? Math.max(4, Math.min(100, item.finalScore))
+      : 0;
+    const topReasons = (item.reasoning?.reasons ?? []).filter(Boolean).slice(0, 2);
+
     return (
-      <article className={detailed ? 'rec-creator-card rec-card-detail' : 'rec-creator-card rec-card-compact'} key={item.creatorId}>
+      <article className={`${detailed ? 'rec-creator-card rec-card-detail' : 'rec-creator-card rec-card-compact'}${rankClass}`} key={item.creatorId}>
         {!detailed && (
           <div className="rec-compact-topline">
             <div className="rec-compact-topline-left">
               <Checkbox aria-label={'Chọn liên hệ ' + (item.displayName || item.userName || 'kênh')} checked={contactSelection.includes(item.creatorId)}
                 disabled={running || !canSave || (!contactSelection.includes(item.creatorId) && (contactSelection.length >= 100 || membership.status !== 'success' || !activeCreatorIds.includes(item.creatorId)))}
                 onChange={event => setContactSelection(previous => event.target.checked ? [...new Set([...previous, item.creatorId])] : previous.filter(id => id !== item.creatorId))} />
-              {position != null && <span className="rec-card-position" aria-label={`Vị trí ${position} trong nhóm`}>#{String(position).padStart(2, '0')}</span>}
+              {position != null && (
+                <span
+                  className={`rec-card-position${isTopRank ? ` is-rank-${position}` : ''}`}
+                  aria-label={`Vị trí ${position} trong nhóm`}
+                >
+                  {isTopRank ? `Top #${position}` : `#${String(position).padStart(2, '0')}`}
+                </span>
+              )}
               {item.platform && <span className="rec-compact-platform">{item.platform}</span>}
               <span className="rec-compact-confidence" title={`Độ tin cậy: ${confidenceLabel(breakdown?.confidenceTier ?? item.reasoning?.confidenceTier)}`}>
                 Tin cậy: {confidenceLabel(breakdown?.confidenceTier ?? item.reasoning?.confidenceTier)}
@@ -706,18 +720,26 @@ export default function AiRecommendationTab({
                 <span>{provisional ? 'Điểm tham khảo' : 'Điểm phù hợp'}</span>
                 <strong>{scoreReady && typeof item.finalScore === 'number' && Number.isFinite(item.finalScore) ? formatScore(item.finalScore) : 'Chưa công bố'}</strong>
               </div>
+              {scorePct > 0 && (
+                <div className="rec-score-progress-track" aria-hidden="true">
+                  <div
+                    className={`rec-score-progress-fill${isTopRank ? ' is-emerald' : ''}`}
+                    style={{ width: `${scorePct}%` }}
+                  />
+                </div>
+              )}
               {breakdown && (
                 <div className="rec-card-memories" aria-label="Điểm 4 chiều M1 đến M4">
                   {[
-                    { code: 'M1', title: 'Lịch sử', val: breakdown.m1Availability === 'AVAILABLE' ? breakdown.m1Score : null },
-                    { code: 'M2', title: 'Công khai', val: breakdown.m2Score ?? null },
-                    { code: 'M3', title: 'Nội dung', val: breakdown.m3Score ?? null },
-                    { code: 'M4', title: 'Gu Brand', val: breakdown.m4EffectiveScore ?? breakdown.m4Score ?? null },
+                    { code: 'M1', title: 'Lịch sử hợp tác', val: breakdown.m1Availability === 'AVAILABLE' ? breakdown.m1Score : null },
+                    { code: 'M2', title: 'Hiệu suất công khai', val: breakdown.m2Score ?? null },
+                    { code: 'M3', title: 'Phù hợp nội dung', val: breakdown.m3Score ?? null },
+                    { code: 'M4', title: 'Gu thương hiệu', val: breakdown.m4EffectiveScore ?? breakdown.m4Score ?? null },
                   ].map(mem => {
                     const hasVal = typeof mem.val === 'number' && Number.isFinite(mem.val);
                     return (
-                      <div key={mem.code} className="rec-mini-mem">
-                        <span>{mem.code} · {mem.title}</span>
+                      <div key={mem.code} className="rec-mini-mem" title={mem.title}>
+                        <span>{mem.code}</span>
                         <strong>{hasVal ? mem.val!.toLocaleString('vi-VN', { maximumFractionDigits: 1 }) : '—'}</strong>
                       </div>
                     );
@@ -726,16 +748,22 @@ export default function AiRecommendationTab({
               )}
               <dl className="rec-metrics">
                 <div><dt>Người theo dõi</dt><dd>{formatNumber(item.followers)}</dd></div>
-                <div><dt>Tỷ lệ tương tác</dt><dd>{formatEngagement(item.engagementRate)}</dd></div>
+                <div className="is-emerald"><dt>Tỷ lệ tương tác</dt><dd>{formatEngagement(item.engagementRate)}</dd></div>
               </dl>
               <div className="rec-price">
                 <span>Báo giá</span>
                 <strong>{formatPrice(item.priceStatus)}</strong>
               </div>
             </div>
-            {item.reasoning?.summary && (
+            {topReasons.length > 0 ? (
+              <ul className="rec-compact-reasons-list">
+                {topReasons.map((reason, idx) => (
+                  <li key={idx} title={reason}>{reason}</li>
+                ))}
+              </ul>
+            ) : item.reasoning?.summary ? (
               <p className="rec-compact-summary-text" title={item.reasoning.summary}>{item.reasoning.summary}</p>
-            )}
+            ) : null}
           </>
         )}
         {detailed && <details className="rec-details rec-memory-details">
@@ -771,8 +799,15 @@ export default function AiRecommendationTab({
         </details>}
         {detailed && renderRunMetadata()}
         {detailed ? null : <footer className="rec-compact-footer">
-          <span>{isSaved ? 'Đã trong danh sách' : 'Chưa lưu'}{warnings.length > 0 ? ' · Có lưu ý' : ''}</span>
-          <Button onClick={() => setDetail(item)}>Xem chi tiết M1–M4</Button>
+          <Button size="small" onClick={() => setDetail(item)}>Chi tiết M1–M4</Button>
+          <Button
+            size="small"
+            type="primary"
+            className="rec-btn-invite-crm"
+            onClick={() => navigate(campaignPath('/crm', campaign.id))}
+          >
+            Mời hợp tác ngay
+          </Button>
         </footer>}
       </article>
     );
@@ -784,53 +819,55 @@ export default function AiRecommendationTab({
     <div className="workflow-page recommendation-page">
       <header className="rec-page-heading">
         <div><h1>Gợi ý nhà sáng tạo</h1></div>
-        <Button disabled={running} onClick={openShortlist}>Danh sách đã chọn</Button>
       </header>
-      <section className="rec-campaign-context">
-        <div className="rec-campaign-context-main">
-          <CampaignImage src={campaign.imageUrl} className="rec-campaign-thumb" />
-          <div>
-            <span>CHIẾN DỊCH HIỆN TẠI</span>
-            <h2>{campaign.name}</h2>
+      <section className="rec-hero-unified" aria-label="Chiến dịch và thiết lập gợi ý">
+        <div className="rec-hero-unified-top">
+          <div className="rec-campaign-context-main">
+            <CampaignImage src={campaign.imageUrl} className="rec-campaign-thumb" />
+            <div>
+              <span className="rec-hero-eyebrow">CHIẾN DỊCH HIỆN TẠI</span>
+              <h2>{campaign.name}</h2>
+            </div>
           </div>
+          <Button disabled={running} onClick={openShortlist}>Danh sách đã chọn</Button>
         </div>
-      </section>
-      <section className="workflow-panel rec-run-panel" aria-label="Thiết lập gợi ý">
-        <div className="rec-run-toolbar">
-          <div className="rec-run-scope">
+        <div className="rec-hero-unified-bar">
+          <div className="rec-run-toolbar">
+            <div className="rec-run-scope">
               <Button disabled={running} aria-expanded={quickOpen} onClick={() => setQuickOpen(value => !value)}>{selectedCreatorIds.length ? selectedCreatorIds.length + ' kênh đã chọn' : 'Toàn bộ danh sách'} <DownOutlined /></Button>
               {selectedCreatorIds.length > 0 && <Button type="text" disabled={running} onClick={() => {
                 updateSelection([]);
               }}>Dùng tất cả</Button>}
+            </div>
+            <div className="rec-run-actions">
+              <Tooltip title="Áp dụng cho lượt chạy mới, không sắp lại kết quả đang xem."><div className="rec-mode-field"><Select
+                disabled={running} aria-label="Cách sắp xếp" value={mode} onChange={setMode}
+                options={Object.entries(displayModes).map(([value, option]) => ({ value, label: option.label }))}
+              /></div></Tooltip>
+              <Button className="rec-run-button" type="primary" disabled={!canRun || invalidSelection || running} loading={running} onClick={() => void run()}>
+                {running ? phase === 'preparing' ? 'Đang chuẩn bị dữ liệu' : 'Đang chạy gợi ý' : error ? 'Thử lại yêu cầu' : result || viewedRun ? 'Đánh giá lượt mới' : 'Đánh giá AI'}
+              </Button>
+            </div>
           </div>
-          <div className="rec-run-actions">
-            <Tooltip title="Áp dụng cho lượt chạy mới, không sắp lại kết quả đang xem."><div className="rec-mode-field"><Select
-              disabled={running} aria-label="Cách sắp xếp" value={mode} onChange={setMode}
-              options={Object.entries(displayModes).map(([value, option]) => ({ value, label: option.label }))}
-            /></div></Tooltip>
-            <Button className="rec-run-button" type="primary" disabled={!canRun || invalidSelection || running} loading={running} onClick={() => void run()}>
-              {running ? phase === 'preparing' ? 'Đang chuẩn bị dữ liệu' : 'Đang chạy gợi ý' : error ? 'Thử lại yêu cầu' : result || viewedRun ? 'Đánh giá lượt mới' : 'Đánh giá AI'}
-            </Button>
-          </div>
-        </div>
-      {quickOpen && (
-        <ShortlistQuickPicker
-          inline
-          open={quickOpen}
-          campaignId={campaign.id}
-          selectedIds={selectedCreatorIds}
-          onClose={() => setQuickOpen(false)}
-          onApply={ids => {
-            setQuickOpen(false);
-            updateSelection(ids);
-          }}
-        />
-      )}
+          {quickOpen && (
+            <ShortlistQuickPicker
+              inline
+              open={quickOpen}
+              campaignId={campaign.id}
+              selectedIds={selectedCreatorIds}
+              onClose={() => setQuickOpen(false)}
+              onApply={ids => {
+                setQuickOpen(false);
+                updateSelection(ids);
+              }}
+            />
+          )}
 
-        {invalidSelection && <Alert type="error" title="Danh sách kênh trên liên kết không hợp lệ. Vui lòng chọn lại." />}
-        {running && <Alert type="info" showIcon title={phase === 'preparing' ? 'Đang chuẩn bị dữ liệu' : 'Đang chạy gợi ý'} description="Giữ nguyên chiến dịch và các kênh đã chọn. Hệ thống sẽ tự tiếp tục một lần khi dữ liệu sẵn sàng." />}
-        {campaign.status === 'DRAFT' && !running && !result && <Alert type="info" title="Bạn có thể chỉnh sửa yêu cầu trước khi chạy đánh giá" description="Sau khi chốt, yêu cầu sẽ được khóa; bạn vẫn có thể thay đổi danh sách kênh." action={<Button onClick={() => { const target = campaignEditor(campaign.id); navigate(target.path, { state: target.state }); }}>Kiểm tra yêu cầu</Button>} />}
-        {!canRun && <p className="ad-note">{['COMPLETED', 'ARCHIVED', 'CLOSED'].includes(campaign.status) ? 'Chiến dịch đã kết thúc. Bạn có thể xem lại các lượt đánh giá trong lịch sử.' : 'Bạn chưa có quyền chạy đánh giá.'}</p>}
+          {invalidSelection && <Alert type="error" title="Danh sách kênh trên liên kết không hợp lệ. Vui lòng chọn lại." />}
+          {running && <Alert type="info" showIcon title={phase === 'preparing' ? 'Đang chuẩn bị dữ liệu' : 'Đang chạy gợi ý'} description="Giữ nguyên chiến dịch và các kênh đã chọn. Hệ thống sẽ tự tiếp tục một lần khi dữ liệu sẵn sàng." />}
+          {campaign.status === 'DRAFT' && !running && !result && <Alert type="info" title="Bạn có thể chỉnh sửa yêu cầu trước khi chạy đánh giá" description="Sau khi chốt, yêu cầu sẽ được khóa; bạn vẫn có thể thay đổi danh sách kênh." action={<Button onClick={() => { const target = campaignEditor(campaign.id); navigate(target.path, { state: target.state }); }}>Kiểm tra yêu cầu</Button>} />}
+          {!canRun && <p className="ad-note">{['COMPLETED', 'ARCHIVED', 'CLOSED'].includes(campaign.status) ? 'Chiến dịch đã kết thúc. Bạn có thể xem lại các lượt đánh giá trong lịch sử.' : 'Bạn chưa có quyền chạy đánh giá.'}</p>}
+        </div>
       </section>
 
       {statusWarning && <Alert type="warning" title={statusWarning} />}
@@ -856,6 +893,50 @@ export default function AiRecommendationTab({
       )}
       {error && <Alert type="error" title={error} description={missingFields.length ? <><ul>{missingFields.map(field => <li key={field}>{field}</li>)}</ul>{campaign.status === 'DRAFT' ? <Button onClick={() => { const target = campaignEditor(campaign.id); navigate(target.path, { state: target.state }); }}>Bổ sung thông tin</Button> : <Button onClick={() => navigate('/campaigns/create')}>Tạo chiến dịch mới</Button>}</> : undefined} />}
 
+      {!running && candidates != null && (() => {
+        const allScored = [...main, ...reference];
+        const excludedTotal = excluded?.length ?? metadata?.excludedCount ?? 0;
+        const totalAnalyzed = allScored.length + excludedTotal;
+        const validScores = allScored
+          .map(c => c.finalScore)
+          .filter((s): s is number => typeof s === 'number' && Number.isFinite(s));
+        const topScore = validScores.length > 0 ? Math.max(...validScores) : null;
+        const budgetCovered = allScored.filter(
+          c => c.priceStatus === 'CONFIRMED_WITHIN_BUDGET' || c.priceStatus === 'DECLARED_ESTIMATE'
+        ).length;
+
+        return (
+          <section className="rec-kpi-strip" aria-label="Tổng quan kết quả đánh giá AI">
+            <div className="rec-kpi-tile">
+              <span className="rec-kpi-lbl">KÊNH ĐÃ PHÂN TÍCH</span>
+              <strong className="rec-kpi-val">{totalAnalyzed} kênh</strong>
+              <span className="rec-kpi-sub">{allScored.length} kênh đạt ngưỡng chấm điểm</span>
+            </div>
+            <div className="rec-kpi-tile is-violet">
+              <span className="rec-kpi-lbl">ĐIỂM MATCH CAO NHẤT</span>
+              <strong className="rec-kpi-val">
+                {topScore != null ? `${topScore.toLocaleString('vi-VN', { minimumFractionDigits: 1, maximumFractionDigits: 1 })} / 100` : '—'}
+              </strong>
+              <span className="rec-kpi-sub">Xếp hạng tổng hợp 4 chiều M1–M4</span>
+            </div>
+            <div className={`rec-kpi-tile ${budgetCovered > 0 ? 'is-rose' : ''}`}>
+              <span className="rec-kpi-lbl">ĐỘ PHỦ NGÂN SÁCH DỰ KIẾN</span>
+              <strong className="rec-kpi-val">
+                {allScored.length > 0 ? `${budgetCovered}/${allScored.length} kênh` : '—'}
+              </strong>
+              <span className="rec-kpi-sub">Phù hợp hoặc ước tính trong ngân sách</span>
+            </div>
+            <div className={`rec-kpi-tile ${main.length > 0 ? 'is-emerald' : ''}`}>
+              <span className="rec-kpi-lbl">KÊNH KHUYẾN NGHỊ CHỐT</span>
+              <strong className="rec-kpi-val">{main.length} kênh</strong>
+              <span className="rec-kpi-sub">
+                {main.length > 0 ? 'Sẵn sàng mời hợp tác ngay' : 'Xem thêm ở tab Tham khảo'}
+              </span>
+            </div>
+          </section>
+        );
+      })()}
+
       <section className="rec-results rec-workspace-card" aria-label="Kết quả đánh giá">
         {newerIncompleteAttempt && <Alert type="warning" showIcon title="Lần đánh giá mới nhất chưa hoàn tất. Bạn đang xem kết quả đã lưu trước đó." />}
         {membership.status === 'error' && <Alert type="warning" title="Chưa kiểm tra được các kênh đang lưu. Tải lại trước khi chọn liên hệ." action={<Button onClick={() => void membership.reload()}>Thử lại</Button>} />}
@@ -863,32 +944,24 @@ export default function AiRecommendationTab({
           <div><h2>{viewedRun ? 'Kết quả đã lưu' : 'Kết quả đánh giá'}</h2>
             <p>{viewedRun ? `Đã lưu lúc ${formatRecommendationDate(viewedRun.createdAt)}` : resultScope ?? 'Chọn một lượt trong lịch sử hoặc chủ động chạy mới.'}</p>
           </div>
-          <div className="rec-result-tools">{candidates != null && <Tooltip title={displayedOrder?.description || 'Máy chủ chưa lưu chế độ của lượt này.'}><Tag>Thứ tự: {displayedOrder?.label ?? 'Chưa có thông tin'}</Tag></Tooltip>}<Button disabled={running} onClick={() => setHistoryOpen(true)}>Lịch sử đánh giá</Button></div>
+          <div className="rec-result-tools">
+            {candidates != null && (
+              <Tooltip title={displayedOrder?.description || 'Máy chủ chưa lưu chế độ của lượt này.'}>
+                <Tag>Thứ tự: {displayedOrder?.label ?? 'Chưa có thông tin'}</Tag>
+              </Tooltip>
+            )}
+            <Button
+              icon={<InfoCircleOutlined />}
+              onClick={() => setArchOpen(prev => !prev)}
+            >
+              {archOpen ? 'Ẩn cách chấm điểm' : 'Cách AI chấm điểm'}
+            </Button>
+            <Button disabled={running} onClick={() => setHistoryOpen(true)}>Lịch sử đánh giá</Button>
+          </div>
         </header>
         <div className="rec-workspace-body">
-        <div className="rec-architecture-explainer">
-          <button
-            type="button"
-            className="rec-arch-toggle"
-            aria-expanded={archOpen}
-            onClick={() => setArchOpen(prev => !prev)}
-          >
-            <span className="rec-arch-toggle-left">
-              <InfoCircleOutlined className="rec-arch-icon" />
-              <strong>Cách AI chấm điểm &amp; xếp hạng kênh</strong>
-              <span className="rec-arch-pills" aria-hidden="true">
-                <span>M1 Lịch sử</span>
-                <span>M2 Công khai</span>
-                <span>M3 Nội dung</span>
-                <span>M4 Gu Brand</span>
-              </span>
-            </span>
-            <span className="rec-arch-toggle-right">
-              <span>{archOpen ? 'Thu gọn' : 'Xem giải thích'}</span>
-              {archOpen ? <UpOutlined /> : <DownOutlined />}
-            </span>
-          </button>
-          {archOpen && (
+        {archOpen && (
+          <div className="rec-architecture-explainer">
             <div className="rec-arch-grid">
               <div className="rec-arch-item">
                 <div className="rec-arch-item-head"><span className="rec-arch-code">M1</span><strong>Lịch sử hợp tác</strong></div>
@@ -907,8 +980,8 @@ export default function AiRecommendationTab({
                 <p>Kết hợp ngành hàng mục tiêu và lịch sử đánh giá riêng của Thương hiệu để ưu tiên đúng phong cách.</p>
               </div>
             </div>
-          )}
-        </div>
+          </div>
+        )}
         {running ? <Skeleton active /> : candidates == null ? <div className="rec-empty-results"><Empty image={Empty.PRESENTED_IMAGE_SIMPLE} description="Chưa có kết quả đánh giá" /><Button onClick={() => setHistoryOpen(true)}>Xem lịch sử đã lưu</Button></div> : <Tabs activeKey={tab} onChange={setTab} items={[
           { key: 'main', label: `Đề xuất chính · ${main.length}`, children: <>
             {main.length > 0 && (() => {

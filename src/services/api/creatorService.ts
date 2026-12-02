@@ -21,7 +21,7 @@ const getCreators = createAdminQuery('creators:list', async (): Promise<CreatorI
     const payload = response.data;
     const items = payload?.data ?? payload;
     if (payload?.success === false || !Array.isArray(items) || items.some(item => !item || typeof item.id !== 'string')) {
-      throw new Error('Invalid creator list response.');
+      throw new Error('Dữ liệu danh sách nhà sáng tạo không hợp lệ.');
     }
     try {
       const withAvatars = items.filter(c => typeof c.avatarUrl === 'string' && c.avatarUrl.startsWith('http'));
@@ -74,7 +74,7 @@ export const creatorService = {
     const payload = response.data;
     const detail = payload?.data ?? payload as unknown as CreatorDetail;
     if (payload?.success === false || !detail || detail.id !== id) {
-      throw new Error('Invalid creator detail response.');
+      throw new Error('Dữ liệu hồ sơ nhà sáng tạo không hợp lệ.');
     }
     return detail;
   },

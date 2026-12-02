@@ -57,7 +57,7 @@ export const CreateCampaignStep2: React.FC<CreateCampaignStep2Props> = ({
       <div className="ccreate-card-header">
         <div className="ccreate-card-badge">2</div>
         <div>
-          <div className="ccreate-card-title">Yêu cầu Creator & Chân dung khán giả</div>
+          <div className="ccreate-card-title">Yêu cầu Nhà sáng tạo & Chân dung khán giả</div>
           <div className="ccreate-card-subtitle">
             Thiết lập các tiêu chí tuyển chọn Nhà sáng tạo và đặc điểm nhân khẩu học tệp người theo dõi.
           </div>

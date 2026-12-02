@@ -235,7 +235,7 @@ export default function DataQualityPage() {
           !Array.isArray(records) ||
           !records.every((item) => typeof item.name === 'string' && typeof item.active === 'boolean')
         ) {
-          throw new Error('Invalid taxonomy response');
+          throw new Error('Dữ liệu danh mục ngành hàng không hợp lệ.');
         }
         const names = records.filter((item) => item.active && reviewedNiche(item.name)).map((item) => item.name);
         setNiches(names);

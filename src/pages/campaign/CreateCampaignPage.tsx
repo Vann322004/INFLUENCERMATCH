@@ -14,6 +14,7 @@ import CreateCampaignStep1 from './components/create/CreateCampaignStep1';
 import CreateCampaignStep2 from './components/create/CreateCampaignStep2';
 import CreateCampaignStep3 from './components/create/CreateCampaignStep3';
 import CreateCampaignBottomBar from './components/create/CreateCampaignBottomBar';
+import CreateCampaignPreviewModal from './components/create/CreateCampaignPreviewModal';
 import { getStatusBadge } from './components/create/createCampaignConstants';
 import { useCreateCampaignForm } from './hooks/useCreateCampaignForm';
 
@@ -43,6 +44,8 @@ function CampaignEditor({ resolvedCampaignId }: { resolvedCampaignId: string | n
   const navigate = useNavigate();
   const isEditMode = Boolean(resolvedCampaignId);
   const [imageUploading, setImageUploading] = useState(false);
+  const [previewOpen, setPreviewOpen] = useState(false);
+  const [previewMode, setPreviewMode] = useState<'preview' | 'confirm'>('preview');
 
   const form = useCreateCampaignForm({
     resolvedCampaignId,
@@ -77,110 +80,110 @@ function CampaignEditor({ resolvedCampaignId }: { resolvedCampaignId: string | n
       {/* 3. Main Content: Dynamic Form Blocks */}
       {form.loadError && <Alert type="error" title={form.loadError} action={<Button onClick={() => window.location.reload()}>Tải lại</Button>} />}
       <ConfigProvider componentDisabled={!!form.loadError || form.isLoadingCampaign || (isEditMode && form.campaignStatus !== 'DRAFT')}>
-      <fieldset disabled={!!form.loadError || form.isLoadingCampaign || (isEditMode && form.campaignStatus !== 'DRAFT')} style={{ border: 0, padding: 0, margin: 0, minWidth: 0 }}>
-      <Row gutter={[20, 20]}>
-        <Col xs={24}>
-          <div style={{ display: 'flex', flexDirection: 'column', gap: 18 }}>
-            {/* Edit Mode Alert Banner */}
-            {isEditMode && (
-              <Alert
-                className="ccreate-edit-notice"
-                title={
-                  <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', flexWrap: 'wrap', gap: 10 }}>
-                    <div style={{ fontSize: 13, color: '#1E293B', lineHeight: 1.5 }}>
-                      <strong>Chế độ chỉnh sửa chiến dịch: </strong>
-                      <span>
-                        {form.isProductLocked
-                          ? 'Chiến dịch đã rời bản nháp. Bạn chỉ có thể xem lại thông tin, không sửa brief hoặc ngân sách.'
-                          : 'Bạn có thể tự do cập nhật mọi thông tin chiến lược, đối tượng và ngân sách của chiến dịch.'}
-                      </span>
-                    </div>
-                    <Tag
-                      style={{
-                        backgroundColor: getStatusBadge(form.campaignStatus).bg,
-                        borderColor: getStatusBadge(form.campaignStatus).border,
-                        color: getStatusBadge(form.campaignStatus).color,
-                        fontWeight: 700,
-                        borderRadius: 6,
-                        margin: 0,
-                      }}
-                    >
-                      {getStatusBadge(form.campaignStatus).label}
-                    </Tag>
-                  </div>
-                }
-                type={form.isProductLocked ? 'warning' : 'info'}
-                showIcon
-                style={{ borderRadius: 12, border: '1px solid #E2E8F0', boxShadow: '0 1px 3px rgba(0,0,0,0.02)' }}
-              />
-            )}
+        <fieldset disabled={!!form.loadError || form.isLoadingCampaign || (isEditMode && form.campaignStatus !== 'DRAFT')} style={{ border: 0, padding: 0, margin: 0, minWidth: 0 }}>
+          <Row gutter={[20, 20]}>
+            <Col xs={24}>
+              <div style={{ display: 'flex', flexDirection: 'column', gap: 18 }}>
+                {/* Edit Mode Alert Banner */}
+                {isEditMode && (
+                  <Alert
+                    className="ccreate-edit-notice"
+                    title={
+                      <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', flexWrap: 'wrap', gap: 10 }}>
+                        <div style={{ fontSize: 13, color: '#1E293B', lineHeight: 1.5 }}>
+                          <strong>Chế độ chỉnh sửa chiến dịch: </strong>
+                          <span>
+                            {form.isProductLocked
+                              ? 'Chiến dịch đã rời bản nháp. Bạn chỉ có thể xem lại thông tin, không sửa brief hoặc ngân sách.'
+                              : 'Bạn có thể tự do cập nhật mọi thông tin chiến lược, đối tượng và ngân sách của chiến dịch.'}
+                          </span>
+                        </div>
+                        <Tag
+                          style={{
+                            backgroundColor: getStatusBadge(form.campaignStatus).bg,
+                            borderColor: getStatusBadge(form.campaignStatus).border,
+                            color: getStatusBadge(form.campaignStatus).color,
+                            fontWeight: 700,
+                            borderRadius: 6,
+                            margin: 0,
+                          }}
+                        >
+                          {getStatusBadge(form.campaignStatus).label}
+                        </Tag>
+                      </div>
+                    }
+                    type={form.isProductLocked ? 'warning' : 'info'}
+                    showIcon
+                    style={{ borderRadius: 12, border: '1px solid #E2E8F0', boxShadow: '0 1px 3px rgba(0,0,0,0.02)' }}
+                  />
+                )}
 
-            {/* AI Assistant Hero Card */}
-            {form.currentStep === 1 && (!isEditMode || form.campaignStatus === 'DRAFT') && <CreateCampaignAiHero
-              aiPrompt={form.aiPrompt}
-              setAiPrompt={form.setAiPrompt}
-              isAiLoading={form.isAiLoading}
-              aiExplanation={form.aiExplanation}
-              setAiExplanation={form.setAiExplanation}
-              onAiSuggest={form.handleAiSuggest}
-            />}
-            {form.currentStep > 1 && form.isAiAutofilled && (
-              <p className="ad-note" role="status">Có nội dung AI đề xuất. Vui lòng kiểm tra và chỉnh sửa trước khi lưu.</p>
-            )}
+                {/* AI Assistant Hero Card */}
+                {form.currentStep === 1 && (!isEditMode || form.campaignStatus === 'DRAFT') && <CreateCampaignAiHero
+                  aiPrompt={form.aiPrompt}
+                  setAiPrompt={form.setAiPrompt}
+                  isAiLoading={form.isAiLoading}
+                  aiExplanation={form.aiExplanation}
+                  setAiExplanation={form.setAiExplanation}
+                  onAiSuggest={form.handleAiSuggest}
+                />}
+                {form.currentStep > 1 && form.isAiAutofilled && (
+                  <p className="ad-note" role="status">Có nội dung AI đề xuất. Vui lòng kiểm tra và chỉnh sửa trước khi lưu.</p>
+                )}
 
-            {/* Step 1: Thông tin & Mục tiêu */}
-            {form.currentStep === 1 && (
-              <>
-              <CreateCampaignStep1
-                campaignName={form.campaignName}
-                setCampaignName={form.setCampaignName}
-                product={form.product}
-                setProduct={form.setProduct}
-                isProductLocked={form.isProductLocked}
-                interests={form.interests}
-                setInterests={form.setInterests}
-                selectedObjectives={form.selectedObjectives}
-                toggleObjective={form.toggleObjective}
-                isAiAutofilled={form.isAiAutofilled}
-              />
-              <CampaignImagePicker value={form.imageUrl} onChange={form.setImageUrl} onBusyChange={setImageUploading}
-                disabled={!!form.loadError || form.isLoadingCampaign || form.isSubmitting || form.isSavingDraft || (isEditMode && form.campaignStatus !== 'DRAFT')} />
-              </>
-            )}
+                {/* Step 1: Thông tin & Mục tiêu */}
+                {form.currentStep === 1 && (
+                  <>
+                    <CreateCampaignStep1
+                      campaignName={form.campaignName}
+                      setCampaignName={form.setCampaignName}
+                      product={form.product}
+                      setProduct={form.setProduct}
+                      isProductLocked={form.isProductLocked}
+                      interests={form.interests}
+                      setInterests={form.setInterests}
+                      selectedObjectives={form.selectedObjectives}
+                      toggleObjective={form.toggleObjective}
+                      isAiAutofilled={form.isAiAutofilled}
+                    />
+                    <CampaignImagePicker value={form.imageUrl} onChange={form.setImageUrl} onBusyChange={setImageUploading}
+                      disabled={!!form.loadError || form.isLoadingCampaign || form.isSubmitting || form.isSavingDraft || (isEditMode && form.campaignStatus !== 'DRAFT')} />
+                  </>
+                )}
 
-            {/* Step 2: Yêu cầu Creator & Chân dung khán giả */}
-            {form.currentStep === 2 && (
-              <>
-              <CreateCampaignStep2
-                creatorMode={form.creatorMode}
-                setCreatorMode={form.setCreatorMode}
-                selectedPlatforms={form.selectedPlatforms}
-                togglePlatform={form.togglePlatform}
-                creatorQuantity={form.creatorQuantity}
-                setCreatorQuantity={form.setCreatorQuantity}
-                minFollowers={form.minFollowers}
-                handleMinFollowersChange={form.handleMinFollowersChange}
-                locationState={form.formLocation}
-                setLocationState={form.setFormLocation}
-                provinceOptions={form.provinceOptions}
-                loadingProvinces={form.loadingProvinces}
-                selectedAges={form.selectedAges}
-                toggleAge={form.toggleAge}
-                selectedGender={form.selectedGender}
-                setSelectedGender={form.setSelectedGender}
-                creatorBrief={form.creatorBrief}
-                setCreatorBrief={form.setCreatorBrief}
-                isAiAutofilled={form.isAiAutofilled}
-              />
-              <section className="ccreate-card ccreate-audience-description">
-                <label htmlFor="campaign-audience-description">Mô tả khán giả mong muốn (tùy chọn)</label>
-                <Input.TextArea id="campaign-audience-description" rows={3} value={form.audienceDescription}
-                  onChange={event => form.setAudienceDescription(event.target.value)}
-                  placeholder="Mỗi nhóm một dòng, ví dụ: Sinh viên quan tâm mỹ phẩm bình dân" />
-              </section>
-              <CampaignDeliverablesEditor value={form.deliverables} onChange={form.setDeliverables} platforms={form.selectedPlatforms} />
-              </>
-            )}
+                {/* Step 2: Yêu cầu Creator & Chân dung khán giả */}
+                {form.currentStep === 2 && (
+                  <>
+                    <CreateCampaignStep2
+                      creatorMode={form.creatorMode}
+                      setCreatorMode={form.setCreatorMode}
+                      selectedPlatforms={form.selectedPlatforms}
+                      togglePlatform={form.togglePlatform}
+                      creatorQuantity={form.creatorQuantity}
+                      setCreatorQuantity={form.setCreatorQuantity}
+                      minFollowers={form.minFollowers}
+                      handleMinFollowersChange={form.handleMinFollowersChange}
+                      locationState={form.formLocation}
+                      setLocationState={form.setFormLocation}
+                      provinceOptions={form.provinceOptions}
+                      loadingProvinces={form.loadingProvinces}
+                      selectedAges={form.selectedAges}
+                      toggleAge={form.toggleAge}
+                      selectedGender={form.selectedGender}
+                      setSelectedGender={form.setSelectedGender}
+                      creatorBrief={form.creatorBrief}
+                      setCreatorBrief={form.setCreatorBrief}
+                      isAiAutofilled={form.isAiAutofilled}
+                    />
+                    <section className="ccreate-card ccreate-audience-description">
+                      <label htmlFor="campaign-audience-description">Mô tả khán giả mong muốn (tùy chọn)</label>
+                      <Input.TextArea id="campaign-audience-description" rows={3} value={form.audienceDescription}
+                        onChange={event => form.setAudienceDescription(event.target.value)}
+                        placeholder="Mỗi nhóm một dòng, ví dụ: Sinh viên quan tâm mỹ phẩm bình dân" />
+                    </section>
+                    <CampaignDeliverablesEditor value={form.deliverables} onChange={form.setDeliverables} platforms={form.selectedPlatforms} />
+                  </>
+                )}
 
             {/* Step 3: Ngân sách & Thời gian thực thi */}
             {form.currentStep === 3 && (
@@ -188,19 +191,7 @@ function CampaignEditor({ resolvedCampaignId }: { resolvedCampaignId: string | n
               <CreateCampaignStep3
                 budgetTotal={form.budgetTotal}
                 setBudgetTotal={form.setBudgetTotal}
-                campaignName={form.campaignName}
-                product={form.product}
-                selectedPlatforms={form.selectedPlatforms}
-                creatorQuantity={form.creatorQuantity}
-                creatorTier={form.creatorTier}
-                selectedAges={form.selectedAges}
-                selectedGender={form.selectedGender}
-                locationState={form.formLocation}
                 isAiAutofilled={form.isAiAutofilled}
-                startDate={form.savedStartDate || `${new Date().getFullYear()}-${String(new Date().getMonth() + 1).padStart(2, '0')}-${String(new Date().getDate()).padStart(2, '0')}`}
-                endDate={form.savedEndDate}
-                brief={form.creatorBrief}
-                deliverables={form.deliverables}
               >
               <div className="workflow-fields" style={{ marginTop: 20 }}>
                 <label>Ngày bắt đầu<Input type="date" value={form.savedStartDate || `${new Date().getFullYear()}-${String(new Date().getMonth() + 1).padStart(2, '0')}-${String(new Date().getDate()).padStart(2, '0')}`} onChange={e => form.setSavedStartDate(e.target.value)} /></label>
@@ -225,22 +216,58 @@ function CampaignEditor({ resolvedCampaignId }: { resolvedCampaignId: string | n
             )}
           </div>
         </Col>
-      </Row>
-      </fieldset>
+          </Row>
+        </fieldset>
       </ConfigProvider>
 
-      {/* 4. Sticky Bottom Actions Bar */}
-      {(!form.loadError && !form.isLoadingCampaign && (!isEditMode || form.campaignStatus === 'DRAFT')) ? <CreateCampaignBottomBar
-        isEditMode={isEditMode}
-        resolvedCampaignId={resolvedCampaignId}
-        currentStep={form.currentStep}
-        handlePrevStep={form.handlePrevStep}
-        handleNextStep={form.handleNextStep}
-        handleUpdateCampaign={form.handleUpdateCampaign}
-        handleSaveDraft={form.handleSaveDraft}
-        isSubmitting={form.isSubmitting || imageUploading}
-        isSavingDraft={form.isSavingDraft}
-      /> : <Button onClick={() => window.history.back()}>Quay lại</Button>}
-    </div>
-  );
+            {/* 4. Sticky Bottom Actions Bar */}
+            {(!form.loadError && !form.isLoadingCampaign && (!isEditMode || form.campaignStatus === 'DRAFT')) ? <CreateCampaignBottomBar
+              isEditMode={isEditMode}
+              resolvedCampaignId={resolvedCampaignId}
+              currentStep={form.currentStep}
+              handlePrevStep={form.handlePrevStep}
+              handleNextStep={() => {
+                if (form.currentStep === 3) {
+                  setPreviewMode('confirm');
+                  setPreviewOpen(true);
+                  return;
+                }
+                void form.handleNextStep();
+              }}
+              handleUpdateCampaign={form.handleUpdateCampaign}
+              handleSaveDraft={form.handleSaveDraft}
+              onPreview={() => {
+                setPreviewMode('preview');
+                setPreviewOpen(true);
+              }}
+              isSubmitting={form.isSubmitting || imageUploading}
+              isSavingDraft={form.isSavingDraft}
+            /> : <Button onClick={() => window.history.back()}>Quay lại</Button>}
+
+            <CreateCampaignPreviewModal
+              open={previewOpen}
+              mode={previewMode}
+              onClose={() => setPreviewOpen(false)}
+              onConfirm={async () => {
+                setPreviewOpen(false);
+                await form.handleNextStep();
+              }}
+              isSubmitting={form.isSubmitting || imageUploading}
+              imageUrl={form.imageUrl}
+              campaignName={form.campaignName}
+              product={form.product}
+              budgetTotal={form.budgetTotal}
+              startDate={form.savedStartDate || `${new Date().getFullYear()}-${String(new Date().getMonth() + 1).padStart(2, '0')}-${String(new Date().getDate()).padStart(2, '0')}`}
+              endDate={form.savedEndDate}
+              selectedPlatforms={form.selectedPlatforms}
+              creatorQuantity={form.creatorQuantity}
+              creatorTier={form.creatorTier}
+              selectedAges={form.selectedAges}
+              selectedGender={form.selectedGender}
+              locationState={form.formLocation}
+              brief={form.creatorBrief}
+              deliverables={form.deliverables}
+            />
+          </div>
+          );
 }

@@ -13,6 +13,7 @@ import {
 } from '@ant-design/icons';
 import type { Transaction, TxnStatus } from '../../../types/api/admin.types';
 import { adminService, type PaymentStats } from '../../../services/api/adminService';
+import { getErrorMessage } from '../../../services/apiClient';
 import TransactionDetailModal from './components/TransactionDetailModal';
 import RefundModal from './components/RefundModal';
 import RevenueReportCard from './components/RevenueReportCard';
@@ -85,10 +86,10 @@ export default function PaymentsPage() {
       if (request !== tableRequest.current) return;
       console.error('[PaymentsPage] Error fetching data:', err);
       if (err?.response?.status === 401) {
-        setAuthError('Yêu cầu xác thực (401 Unauthorized): Cần có token Admin hợp lệ để xem và đối soát dữ liệu giao dịch. Vui lòng đăng nhập lại tài khoản Admin.');
-        message.error('Lỗi 401: Phiên đăng nhập chưa được xác thực hoặc token đã hết hạn!');
+        setAuthError('Yêu cầu xác thực (401): Cần có phiên Admin hợp lệ để xem và đối soát dữ liệu giao dịch. Vui lòng đăng nhập lại tài khoản Admin.');
+        message.error('Lỗi 401: Phiên đăng nhập chưa được xác thực hoặc đã hết hạn!');
       } else {
-        message.error(err?.response?.data?.message || err?.message || 'Không thể tải danh sách giao dịch từ máy chủ.');
+        message.error(getErrorMessage(err, 'Không thể tải danh sách giao dịch từ máy chủ.'));
       }
       setTransactions([]);
       setTotalElements(0);

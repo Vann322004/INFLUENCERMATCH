@@ -24,7 +24,7 @@ export function useDiscoveryFilters({
   const [selectedLocation] = useState<string>('all');
   const [audienceAge, setAudienceAge] = useState<string>('all');
   const [audienceGender, setAudienceGender] = useState<string>('all');
-  const [sortBy, setSortBy] = useState<string>(() => initialSortBy || 'followers');
+  const [sortBy, setSortBy] = useState<string>(() => initialSortBy || 'crawledAt');
   const [viewMode, setViewMode] = useState<'grid' | 'list'>('grid');
   const [currentPage, setCurrentPage] = useState(1);
   const [pageSize, setPageSize] = useState(6);
@@ -40,7 +40,7 @@ export function useDiscoveryFilters({
     setPriceTier('all');
     setAudienceAge('all');
     setAudienceGender('all');
-    setSortBy(matchedCampaign ? 'match' : 'followers');
+    setSortBy('crawledAt');
     setCurrentPage(1);
     message.info('Đã đặt lại tất cả bộ lọc');
   };

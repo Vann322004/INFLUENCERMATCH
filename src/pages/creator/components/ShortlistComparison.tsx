@@ -141,6 +141,21 @@ export default function ShortlistComparison({ data }: { data: Comparison }) {
     return Number.isFinite(maxVal) && maxVal > 0 ? maxVal : null;
   };
 
+  const perfRows = fields.filter(r => r.group === 'performance' && r.numeric);
+  const winCounts = new Map<string, number>();
+  if (creators.length > 1) {
+    for (const row of perfRows) {
+      const best = bestByKey(row);
+      if (best == null) continue;
+      for (const item of creators) {
+        if (row.numeric?.(item) === best) {
+          winCounts.set(item.creatorId, (winCounts.get(item.creatorId) ?? 0) + 1);
+        }
+      }
+    }
+  }
+  const maxWins = Math.max(0, ...winCounts.values());
+
   return (
     <>
       <div
@@ -149,16 +164,24 @@ export default function ShortlistComparison({ data }: { data: Comparison }) {
       >
         <div className="sl-compare-matrix-head">
           <div className="sl-compare-cell sl-compare-label-col">Tiêu chí</div>
-          {creators.map(item => (
-            <div key={item.creatorId} className="sl-compare-cell sl-compare-creator-col">
+          {creators.map(item => {
+            const wins = winCounts.get(item.creatorId) ?? 0;
+            const isLeader = maxWins > 0 && wins === maxWins;
+            return (
+            <div key={item.creatorId} className={`sl-compare-cell sl-compare-creator-col${isLeader ? ' is-leader' : ''}`}>
               <div className="sl-compare-creator-top">
-                <CreatorAvatar size={36} name={item.displayName || item.userName || undefined} />
+                <CreatorAvatar size={40} src={item.avatarUrl || undefined} name={item.displayName || item.userName || undefined} />
                 <div className="sl-compare-creator-info">
                   <strong>{item.displayName || item.userName || 'Nhà sáng tạo'}</strong>
                   <span>{item.userName ? '@' + item.userName.replace(/^@+/, '') : '—'}</span>
                 </div>
               </div>
               <div className="sl-compare-creator-tags">
+                {wins > 0 && (
+                  <span className={`sl-compare-leader-badge${isLeader ? ' is-top' : ''}`}>
+                    {isLeader ? `Dẫn đầu ${wins}/${perfRows.length}` : `Thắng ${wins}/${perfRows.length}`}
+                  </span>
+                )}
                 {item.platform && <span className="sl-channel-platform">{item.platform}</span>}
                 {item.metrics?.niche && <span className="sl-compare-niche">{text(item.metrics.niche)}</span>}
                 <span className={`sl-compare-verify${item.verifiedByInfluencerMatch ? ' is-verified' : ''}`}>
@@ -171,7 +194,8 @@ export default function ShortlistComparison({ data }: { data: Comparison }) {
                 </a>
               )}
             </div>
-          ))}
+            );
+          })}
         </div>
 
         {groupTitles.map(group => {
@@ -201,7 +225,7 @@ export default function ShortlistComparison({ data }: { data: Comparison }) {
                             <div className="sl-compare-bar-track" aria-hidden>
                               <div
                                 className="sl-compare-bar-fill"
-                                style={{ width: `${pct}%`, background: isBest ? '#10B981' : '#7C3AED' }}
+                                style={{ width: `${pct}%`, background: isBest ? '#10B981' : '#CBD5E1' }}
                               />
                             </div>
                           )}
@@ -220,7 +244,7 @@ export default function ShortlistComparison({ data }: { data: Comparison }) {
         {creators.map(item => (
           <article key={item.creatorId} className="sl-compare-mobile-card">
             <header className="sl-compare-mobile-head">
-              <CreatorAvatar size={38} name={item.displayName || item.userName || undefined} />
+              <CreatorAvatar size={40} src={item.avatarUrl || undefined} name={item.displayName || item.userName || undefined} />
               <div>
                 <strong>{item.displayName || item.userName || 'Creator'}</strong>
                 <span>{item.userName ? '@' + item.userName.replace(/^@+/, '') : '—'} · {text(item.platform)}</span>
@@ -230,12 +254,17 @@ export default function ShortlistComparison({ data }: { data: Comparison }) {
               </Tag>
             </header>
             <dl className="sl-compare-mobile-grid">
-              {fields.map(row => (
-                <div key={row.key}>
-                  <dt>{row.label}</dt>
-                  <dd>{row.value(item)}</dd>
-                </div>
-              ))}
+              {fields.map(row => {
+                const best = bestByKey(row);
+                const rawNum = row.numeric ? row.numeric(item) : null;
+                const isBest = best != null && rawNum === best && creators.length > 1;
+                return (
+                  <div key={row.key} className={isBest ? 'is-best' : undefined}>
+                    <dt>{row.label}</dt>
+                    <dd>{row.value(item)}</dd>
+                  </div>
+                );
+              })}
             </dl>
           </article>
         ))}

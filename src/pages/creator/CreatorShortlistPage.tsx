@@ -178,6 +178,68 @@ export default function CreatorShortlistPage() {
               </div>
               <Button icon={<ArrowLeftOutlined />} onClick={backToDiscovery}>Thêm từ Khám phá</Button>
             </section>
+            {(() => {
+              const activeRecords = (evaluation.data?.records ?? list.data?.items ?? []).filter(r => r.status !== 'REMOVED');
+              const savedCount = list.status === 'success' ? (list.data?.totalElements ?? activeRecords.length) : activeRecords.length;
+              const targetCount = campaign.targetCreatorCount;
+              const isTargetMet = typeof targetCount === 'number' && targetCount > 0 && savedCount >= targetCount;
+
+              const erValues = activeRecords.map(r => r.engagementRate).filter((v): v is number => typeof v === 'number' && Number.isFinite(v));
+              const avgErText = erValues.length > 0
+                ? `${((erValues.reduce((sum, v) => sum + v, 0) / erValues.length) * 100).toLocaleString('vi-VN', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}%`
+                : '—';
+
+              const feeValues = activeRecords.map(r => r.actualFee ?? r.estimatedFeeMax ?? r.estimatedFeeMin).filter((v): v is number => typeof v === 'number' && Number.isFinite(v) && v > 0);
+              const totalEstimatedCost = feeValues.reduce((sum, v) => sum + v, 0);
+              const campaignBudget = campaign.totalBudget ?? campaign.budgetMax ?? campaign.budgetMin;
+              const isOverBudget = typeof campaignBudget === 'number' && campaignBudget > 0 && totalEstimatedCost > campaignBudget;
+
+              const remainingToTarget = typeof targetCount === 'number' && targetCount > 0 ? Math.max(0, targetCount - savedCount) : 0;
+              const isReadyForAi = savedCount > 0 && remainingToTarget === 0;
+
+              return (
+                <section className="sl-kpi-strip" aria-label="Tổng quan danh sách đã chọn">
+                  <div className={`sl-kpi-tile ${isTargetMet ? 'is-emerald' : ''}`}>
+                    <span className="sl-kpi-lbl">ĐÃ CHỌN LỌC</span>
+                    <strong className="sl-kpi-val">
+                      {savedCount} / {targetCount ?? '—'} kênh
+                    </strong>
+                    <span className="sl-kpi-sub">
+                      {isTargetMet ? 'Đã đạt đủ chỉ tiêu' : targetCount ? `Cần thêm ${remainingToTarget} kênh` : 'Đang thu thập kênh'}
+                    </span>
+                  </div>
+                  <div className="sl-kpi-tile is-violet">
+                    <span className="sl-kpi-lbl">TƯƠNG TÁC TRUNG BÌNH</span>
+                    <strong className="sl-kpi-val">{avgErText}</strong>
+                    <span className="sl-kpi-sub">
+                      {erValues.length > 0 ? `Tính trên ${erValues.length} kênh có dữ liệu` : 'Chưa có dữ liệu ER'}
+                    </span>
+                  </div>
+                  <div className={`sl-kpi-tile ${isOverBudget ? 'is-warning' : feeValues.length > 0 ? 'is-rose' : ''}`}>
+                    <span className="sl-kpi-lbl">TỔNG CHI PHÍ ƯỚC TÍNH</span>
+                    <strong className={`sl-kpi-val ${feeValues.length === 0 ? 'is-muted' : ''}`}>
+                      {feeValues.length > 0 ? `${totalEstimatedCost.toLocaleString('vi-VN')} ₫` : 'Chưa có báo giá'}
+                    </strong>
+                    <span className="sl-kpi-sub">
+                      {isOverBudget && campaignBudget
+                        ? `Vượt ngân sách (${campaignBudget.toLocaleString('vi-VN')} ₫)`
+                        : campaignBudget
+                          ? `Ngân sách: ${campaignBudget.toLocaleString('vi-VN')} ₫`
+                          : 'Ước tính từ các kênh đã lưu'}
+                    </span>
+                  </div>
+                  <div className={`sl-kpi-tile ${isReadyForAi ? 'is-emerald' : ''}`}>
+                    <span className="sl-kpi-lbl">TRẠNG THÁI SẴN SÀNG</span>
+                    <strong className="sl-kpi-val">
+                      {isReadyForAi ? 'Đủ điều kiện AI' : savedCount > 0 ? 'Có thể đánh giá AI' : 'Chưa có kênh'}
+                    </strong>
+                    <span className="sl-kpi-sub">
+                      {isReadyForAi ? 'Sẵn sàng chạy gợi ý & so sánh' : 'Lưu thêm kênh để tối ưu kết quả'}
+                    </span>
+                  </div>
+                </section>
+              );
+            })()}
             <div className="sl-workspace-card">
             <div className="sl-list-header">
               <div>
@@ -223,7 +285,13 @@ export default function CreatorShortlistPage() {
               </Empty>
             ) : (
               <div className="sl-channel-grid">
-                {list.data.items.map(item => (
+                {[...list.data.items]
+                  .sort((a, b) => {
+                    const ta = Date.parse(a.collectedAt || a.addedAt || '');
+                    const tb = Date.parse(b.collectedAt || b.addedAt || '');
+                    return (Number.isFinite(tb) ? tb : -Infinity) - (Number.isFinite(ta) ? ta : -Infinity);
+                  })
+                  .map(item => (
                   <ShortlistCreatorCard
                     key={item.id}
                     item={item}
