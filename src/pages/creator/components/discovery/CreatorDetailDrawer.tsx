@@ -25,7 +25,7 @@ export const CreatorDetailDrawer: React.FC<CreatorDetailDrawerProps> = ({
   const hasMatch = showMatch && matchedCampaign && creator && Number.isFinite(creator.matchRate)
     && creator.matchRate > 0;
   const bio = creator?.bio?.trim();
-  const hasBio = !!bio && !/^(creator|koc|kol)$/i.test(bio);
+  const hasBio = !!bio;
   const categories = [...new Set(creator?.categories.filter(Boolean) ?? [])];
   const platformNames: Record<string, string> = { tiktok: 'TikTok', instagram: 'Instagram', youtube: 'YouTube', facebook: 'Facebook', x: 'X' };
 
@@ -54,7 +54,7 @@ export const CreatorDetailDrawer: React.FC<CreatorDetailDrawerProps> = ({
           <div className="creator-profile-fee"><span>Báo giá tham khảo</span><strong>{creator.avgPrice || 'Chưa có báo giá'}</strong>{creator.priceSource && <small>{creator.priceSource}</small>}</div>
         </section>
 
-        <section className="creator-profile-section"><h3>Giới thiệu</h3><p>{hasBio ? bio : 'Chưa có giới thiệu về kênh.'}</p></section>
+        <section className="creator-profile-section"><h3>Tiểu sử kênh</h3><p style={{ whiteSpace: 'pre-wrap' }}>{hasBio ? bio : 'Chưa có tiểu sử'}</p></section>
         <section className="creator-profile-section"><h3>Lĩnh vực nội dung</h3>{categories.length ? <div className="creator-profile-categories">{categories.map(category => <Tag key={category}>{category}</Tag>)}</div> : <p>Chưa có thông tin lĩnh vực.</p>}</section>
         <section className="creator-profile-section"><h3>Địa điểm</h3><p>{creator.location || 'Chưa có thông tin địa điểm.'}</p></section>
         {creator.isSimilarFallback && creator.matchReason && <section className="creator-profile-section"><h3>Gần phù hợp</h3><p>{creator.matchReason}</p></section>}

@@ -8,6 +8,7 @@ const { Title, Paragraph } = Typography;
 
 interface CreatorGridListProps {
   loading: boolean;
+  loadingMessage?: string;
   isMatching: boolean;
   creators: Creator[];
   paginatedCreators: Creator[];
@@ -30,6 +31,7 @@ interface CreatorGridListProps {
 
 export const CreatorGridList: React.FC<CreatorGridListProps> = ({
   loading,
+  loadingMessage,
   isMatching,
   paginatedCreators,
   totalCount,
@@ -62,7 +64,7 @@ export const CreatorGridList: React.FC<CreatorGridListProps> = ({
       >
         <Spin size="large" />
         <div style={{ marginTop: 16, color: '#64748B', fontWeight: 500, fontSize: 14 }}>
-          Đang tải danh sách Nhà sáng tạo từ hệ thống...
+          {loadingMessage || 'Đang tải danh sách Nhà sáng tạo từ hệ thống…'}
         </div>
       </Card>
     );
@@ -82,7 +84,7 @@ export const CreatorGridList: React.FC<CreatorGridListProps> = ({
       >
         <div style={{ fontSize: 44, marginBottom: 12 }}>🔍</div>
         <Title level={4} style={{ color: '#0F172A', marginBottom: 6 }}>
-          Chưa tìm thấy kênh phù hợp trong dữ liệu hiện có
+          {matchedCampaign ? 'Chưa tìm thấy kênh phù hợp đã được xác minh' : 'Chọn chiến dịch để tìm Creator phù hợp'}
         </Title>
         <Paragraph style={{ color: '#64748B', maxWidth: 440, margin: '0 auto 16px auto', fontSize: 13.5 }}>
           Bạn có thể kiểm tra từ khóa hoặc điều chỉnh bộ lọc. Không cần đổi ngành hàng sang lĩnh vực không phù hợp chỉ để có kết quả.

@@ -69,7 +69,7 @@ export const notificationService = {
     const response = await fetch(`${base}/notifications/stream`, { headers: { Accept: 'text/event-stream', Authorization: `Bearer ${token}` }, credentials: 'include', signal });
     if (!response.ok || !response.body || !response.headers.get('content-type')?.includes('text/event-stream')) {
       await response.body?.cancel();
-      throw Object.assign(new Error('Không thể kết nối thông báo realtime.'), { status: response.status });
+      throw Object.assign(new Error('Không thể kết nối nhận thông báo mới.'), { status: response.status });
     }
     const parser = createNotificationParser(emit), reader = response.body.getReader(), decoder = new TextDecoder();
     try {

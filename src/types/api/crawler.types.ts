@@ -94,6 +94,7 @@ export interface CrawlMonitorOverview {
       status: string;
       decision: string;
       primaryType?: string;
+      triggerSource?: string;
       updatedAt?: string;
     }>;
   };

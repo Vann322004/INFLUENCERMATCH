@@ -100,9 +100,7 @@ export const mapApiCreatorToUi = (item: any): Creator => {
     if (!categoriesList.some((c) => /mẹ và bé/i.test(c))) categoriesList.unshift('Mẹ và Bé');
   }
 
-  const cleanBio = (item.contentSummary && item.contentSummary.trim().toLowerCase() !== 'creator' && item.contentSummary.trim().length > 5)
-    ? item.contentSummary.trim()
-    : `Nhà sáng tạo nội dung chuyên về ${categoriesList.join(', ')}, chia sẻ trải nghiệm thực tế và truyền cảm hứng ✨`;
+  const cleanBio = typeof item.bio === 'string' ? item.bio.trim() : '';
 
   return {
     id: item.creatorId || item.id || item.creator_id || cleanUsername,
@@ -137,16 +135,10 @@ export const mapApiCreatorToUi = (item: any): Creator => {
   };
 };
 
-// Helper tạo Bio tiếng Việt tự nhiên, có chiều sâu cho KOC khi dữ liệu gốc bị thiếu
+// Display only the profile bio; missing evidence must not become generated prose.
 export const getDisplayBio = (creator: { bio?: string; categories?: string[]; name?: string; platform?: string }): string => {
   const rawBio = (creator.bio || '').trim();
-  if (!rawBio || rawBio.toLowerCase() === 'creator' || rawBio.length < 6) {
-    const cats = creator.categories && creator.categories.length > 0
-      ? creator.categories.join(', ')
-      : 'Làm đẹp & Đời sống';
-    return `Nhà sáng tạo nội dung ${cats}, chia sẻ trải nghiệm thực tế và đánh giá chất lượng ✨`;
-  }
-  return rawBio;
+  return rawBio || 'Chưa có tiểu sử';
 };
 
 // Động cơ tính toán mức độ phù hợp AI (AI Compatibility Engine)

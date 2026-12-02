@@ -403,10 +403,11 @@ export default function DataQualityPage() {
           items={[
             {
               key: 'pending',
-              label: <span style={{ fontWeight: 700, fontSize: 14 }}>Hồ sơ chờ duyệt ngành</span>,
+              label: <span style={{ fontWeight: 700, fontSize: 14 }}>Hồ sơ chờ duyệt</span>,
               children: (
                 <div style={{ padding: '24px 24px 32px' }}>
-                  <section className="quality-workspace">
+                  <CrawlerReviewList refreshKey={refreshKey + decisionRefreshKey} />
+                  <section className="quality-workspace" style={{ marginTop: 24 }}>
                     {/* Left Main Column */}
                     <div className="quality-config-main">
                       <header className="quality-config-title">

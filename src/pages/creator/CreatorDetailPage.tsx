@@ -232,6 +232,9 @@ export default function CreatorDetailPage() {
         </div>
       </div>
       <div className="creator-detail-header-bottom"><span>Hồ sơ nhà sáng tạo</span><span>{sourceLabel}</span></div>
+      <section aria-label="Tiểu sử kênh"><h3>Tiểu sử kênh</h3>
+        <p style={{ whiteSpace: 'pre-wrap' }}>{creator.bio?.trim() || 'Chưa có tiểu sử'}</p>
+      </section>
       {shortlistError && <Alert type="warning" title="Chưa kiểm tra được trạng thái danh sách chọn" action={<Button size="small" onClick={() => setRetry(value => value + 1)}>Thử lại</Button>} />}
     </Card>
     <section className="creator-detail-performance" aria-label="Chỉ số kênh">
@@ -293,7 +296,7 @@ export default function CreatorDetailPage() {
     <div className="creator-detail-tabs-card">
       <Tabs activeKey={activeTab} onChange={setActiveTab} items={[
         { key: 'profile', label: 'Tổng quan hồ sơ', children: <div className="creator-detail-overview">
-          <div className="creator-detail-overview-main"><Card title="Về nhà sáng tạo"><p className="creator-detail-live-summary">{creator.contentSummary?.trim() || 'Kênh chưa có nội dung giới thiệu được ghi nhận. Bạn có thể mở kênh để xem nội dung trực tiếp.'}</p>
+          <div className="creator-detail-overview-main"><Card title="Tóm tắt nội dung"><p className="creator-detail-live-summary">{creator.contentSummary?.trim() || 'Chưa có tóm tắt nội dung.'}</p>
             <div className="creator-detail-live-tags">{categories.map(category => <Tag key={category}>{category}</Tag>)}</div>
           </Card>
           {rateCards.length > 0 && (

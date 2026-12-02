@@ -1,4 +1,5 @@
 import { apiClient } from '../apiClient';
+import { runLiveDiscovery } from '../liveDiscovery';
 import { uploadImage, validateImageFile } from './imageUploadService';
 import { readPage } from './pageResponse';
 import { ApiResponse } from '../../types/api/common.types';
@@ -272,8 +273,7 @@ export const campaignService = {
     }
   ): Promise<any> {
     try {
-      const response = await apiClient.get(`/campaigns/${campaignId}/discovery`, { params });
-      return response.data?.data ?? response.data;
+      return runLiveDiscovery(campaignId, params);
     } catch (err) {
       console.warn('[campaignService] Lỗi khi gọi GET /campaigns/:id/discovery:', err);
       throw err;
