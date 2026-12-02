@@ -78,7 +78,7 @@ function ClaimEvidencePreview({ claimId, imageId, index }: { claimId: string; im
     let previewUrl: string | undefined;
     claimService.getEvidenceImage(claimId, imageId, controller.signal).then(image => {
       if (controller.signal.aborted) return;
-      if (!['image/png', 'image/jpeg'].includes(image.type)) throw new Error('Invalid image response');
+      if (!['image/png', 'image/jpeg'].includes(image.type)) throw new Error('Dữ liệu hình ảnh không hợp lệ.');
       previewUrl = URL.createObjectURL(image);
       setUrl(previewUrl);
     }).catch(() => {

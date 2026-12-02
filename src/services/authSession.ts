@@ -63,7 +63,7 @@ export const withAuthCookieLock = <T>(action: () => Promise<T>): Promise<T> =>
     : action();
 
 export const setAuthSession = (accessToken: string, refreshToken?: string, user?: unknown) => {
-  if (readBrowserSession()?.id !== session.id) throw new Error('Session changed in another tab.');
+  if (readBrowserSession()?.id !== session.id) throw new Error('Phiên đăng nhập đã thay đổi ở một tab khác.');
   if (!accessToken || accessToken.startsWith('mock_')) {
     throw new Error('Không nhận được phiên đăng nhập hợp lệ từ máy chủ. Vui lòng đăng nhập lại.');
   }

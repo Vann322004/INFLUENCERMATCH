@@ -2109,3 +2109,358 @@ html:has(.cdiscovery-container) {
     width: 100% !important;
   }
 }
+
+
+/* ── 3-Step Flow Stepper (Khám phá ➔ Chọn lọc ➔ Đánh giá AI) ── */
+.cflow-stepper {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-bottom: 14px;
+  padding: 10px 14px;
+  background: #FFFFFF;
+  border: 1px solid #E2E8F0;
+  border-radius: 14px;
+}
+
+.cflow-stepper-group {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.cflow-step-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  padding: 6px 12px 6px 8px;
+  border-radius: 999px;
+  border: 1px solid #E2E8F0;
+  background: #F8FAFC;
+  color: #475569;
+  font-size: 13px;
+  font-weight: 600;
+  cursor: pointer;
+  transition: background 0.15s ease, border-color 0.15s ease, color 0.15s ease, box-shadow 0.15s ease;
+}
+
+.cflow-step-btn:hover:not(:disabled) {
+  border-color: #C4B5FD;
+  color: #6D28D9;
+  background: #FAF5FF;
+}
+
+.cflow-step-btn:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+
+.cflow-step-dot {
+  width: 22px;
+  height: 22px;
+  border-radius: 999px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 11.5px;
+  font-weight: 700;
+  background: #E2E8F0;
+  color: #475569;
+  flex-shrink: 0;
+}
+
+.cflow-step-btn.is-done {
+  background: #ECFDF5;
+  border-color: #A7F3D0;
+  color: #047857;
+}
+
+.cflow-step-btn.is-done .cflow-step-dot {
+  background: #10B981;
+  color: #FFFFFF;
+}
+
+.cflow-step-btn.is-active {
+  background: #F5F3FF;
+  border-color: #C4B5FD;
+  color: #6D28D9;
+  box-shadow: 0 0 0 3px rgba(109, 40, 217, 0.08);
+}
+
+.cflow-step-btn.is-active .cflow-step-dot {
+  background: #6D28D9;
+  color: #FFFFFF;
+}
+
+.cflow-step-count {
+  padding: 2px 8px;
+  border-radius: 999px;
+  background: #FFFFFF;
+  border: 1px solid #DDD6FE;
+  color: #6D28D9;
+  font-size: 11.5px;
+  font-weight: 700;
+}
+
+.cflow-step-count.is-success {
+  background: #ECFDF5;
+  border-color: #A7F3D0;
+  color: #059669;
+}
+
+.cflow-step-connector {
+  width: 20px;
+  height: 2px;
+  border-radius: 999px;
+  background: #E2E8F0;
+}
+
+.cflow-step-connector.is-done {
+  background: #10B981;
+}
+
+/* ── Enhanced CampaignMatchBanner Thumb & KPI Pills ── */
+.cdiscovery-campaign-thumb-wrap {
+  flex-shrink: 0;
+  padding: 3px;
+  border-radius: 14px;
+  background: linear-gradient(135deg, rgba(109, 40, 217, 0.14), rgba(16, 185, 129, 0.12));
+}
+
+.cdiscovery-campaign-pills-row {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-top: 6px;
+}
+
+.cdiscovery-campaign-kpi-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 4px 10px;
+  border-radius: 999px;
+  font-size: 12px;
+  font-weight: 700;
+  border: 1px solid #E2E8F0;
+  background: #F8FAFC;
+  color: #334155;
+}
+
+.cdiscovery-campaign-kpi-pill.is-budget {
+  background: #FFF1F2;
+  border-color: #FECDD3;
+  color: #BE123C;
+}
+
+.cdiscovery-campaign-kpi-pill.is-violet {
+  background: #F5F3FF;
+  border-color: #DDD6FE;
+  color: #6D28D9;
+}
+
+.cdiscovery-campaign-kpi-pill.is-emerald {
+  background: #ECFDF5;
+  border-color: #A7F3D0;
+  color: #059669;
+}
+
+
+/* ── Discovery CreatorCard Semantic KPIs & Actions (/creators/detail style) ── */
+.cdiscovery-platform-pill {
+  display: inline-flex;
+  align-items: center;
+  padding: 2px 7px;
+  border-radius: 6px;
+  background: #0F172A;
+  color: #FFFFFF;
+  font-size: 10px;
+  font-weight: 700;
+  letter-spacing: 0.35px;
+  flex-shrink: 0;
+}
+
+.cdiscovery-card-kpi-grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 8px;
+  margin: 10px 0 12px;
+}
+
+.cdiscovery-kpi-tile {
+  background: #F8FAFC;
+  border: 1px solid #E2E8F0;
+  border-radius: 10px;
+  padding: 9px 8px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  text-align: center;
+  gap: 2px;
+  min-width: 0;
+}
+
+.cdiscovery-kpi-tile.is-emerald {
+  background: #ECFDF5;
+  border-color: #A7F3D0;
+}
+
+.cdiscovery-kpi-tile.is-violet {
+  background: #F5F3FF;
+  border-color: #DDD6FE;
+}
+
+.cdiscovery-kpi-tile.is-rose {
+  background: #FFF1F2;
+  border-color: #FECDD3;
+}
+
+.cdiscovery-kpi-val {
+  font-size: 14px;
+  font-weight: 800;
+  color: #0F172A;
+  line-height: 1.25;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  max-width: 100%;
+}
+
+.cdiscovery-kpi-tile.is-emerald .cdiscovery-kpi-val {
+  color: #059669;
+}
+
+.cdiscovery-kpi-tile.is-violet .cdiscovery-kpi-val {
+  color: #6D28D9;
+}
+
+.cdiscovery-kpi-tile.is-rose .cdiscovery-kpi-val {
+  color: #E11D48;
+}
+
+.cdiscovery-kpi-lbl {
+  font-size: 10.5px;
+  font-weight: 600;
+  color: #64748B;
+  line-height: 1.2;
+}
+
+.cdiscovery-kpi-tile.is-emerald .cdiscovery-kpi-lbl {
+  color: #047857;
+}
+
+.cdiscovery-kpi-tile.is-violet .cdiscovery-kpi-lbl {
+  color: #5B21B6;
+}
+
+.cdiscovery-kpi-tile.is-rose .cdiscovery-kpi-lbl {
+  color: #BE123C;
+}
+
+.cdiscovery-btn-profile-soft {
+  flex: 1;
+  height: 36px;
+  padding: 0 12px;
+  border-radius: 10px;
+  border: 1px solid #DDD6FE;
+  background: #F5F3FF;
+  color: #6D28D9;
+  font-size: 13px;
+  font-weight: 600;
+  cursor: pointer;
+  transition: background 0.15s ease, border-color 0.15s ease;
+}
+
+.cdiscovery-btn-profile-soft:hover {
+  background: #EDE9FE;
+  border-color: #C4B5FD;
+}
+
+.cdiscovery-btn-shortlist-pill {
+  flex: 1.15;
+  height: 36px;
+  padding: 0 12px;
+  border-radius: 10px;
+  border: 1px solid #6D28D9;
+  background: #6D28D9;
+  color: #FFFFFF;
+  font-size: 13px;
+  font-weight: 600;
+  cursor: pointer;
+  transition: background 0.15s ease, border-color 0.15s ease, color 0.15s ease;
+}
+
+.cdiscovery-btn-shortlist-pill:hover {
+  background: #5B21B6;
+  border-color: #5B21B6;
+}
+
+.cdiscovery-btn-shortlist-pill.is-saved {
+  background: #ECFDF5;
+  border-color: #A7F3D0;
+  color: #059669;
+}
+
+.cdiscovery-btn-shortlist-pill.is-saved:hover {
+  background: #D1FAE5;
+}
+
+/* ── Quick 1-Click Filter Chips Row ── */
+.cdiscovery-quick-chips-row {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 7px;
+  margin-top: 10px;
+  padding-top: 10px;
+  border-top: 1px solid #F1F5F9;
+}
+
+.cdiscovery-quick-chips-label {
+  font-size: 12px;
+  font-weight: 600;
+  color: #64748B;
+  margin-right: 2px;
+}
+
+.cdiscovery-quick-chip {
+  padding: 4px 11px;
+  border-radius: 999px;
+  border: 1px solid #E2E8F0;
+  background: #F8FAFC;
+  color: #475569;
+  font-size: 12px;
+  font-weight: 600;
+  cursor: pointer;
+  transition: background 0.15s ease, border-color 0.15s ease, color 0.15s ease;
+}
+
+.cdiscovery-quick-chip:hover {
+  border-color: #C4B5FD;
+  color: #6D28D9;
+  background: #FAF5FF;
+}
+
+.cdiscovery-quick-chip.is-active {
+  background: #F5F3FF;
+  border-color: #6D28D9;
+  color: #6D28D9;
+}
+
+.cdiscovery-quick-chip.is-emerald.is-active {
+  background: #ECFDF5;
+  border-color: #10B981;
+  color: #059669;
+}
+
+.cdiscovery-campaign-meta-line strong {
+  color: #0F172A;
+  font-weight: 700;
+}
+
+.cdiscovery-campaign-saved-ok {
+  color: #059669;
+  font-weight: 700;
+}

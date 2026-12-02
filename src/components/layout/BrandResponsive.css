@@ -43,7 +43,7 @@
   .brand-workspace .cdiscovery-cards-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .brand-workspace .history-filters { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .brand-workspace .ccreate-formats-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); }
-  .brand-workspace :is(.cdetail-metrics-grid, .cdetail-finance-grid) { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .brand-workspace .cdetail-finance-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .brand-workspace :is(.cdetail-overview-row, .cdetail-brief-grid) { grid-template-columns: minmax(0, 1fr); }
   .brand-workspace .creator-metrics-grid { grid-template-columns: repeat(3, minmax(0, 1fr)) !important; }
 }

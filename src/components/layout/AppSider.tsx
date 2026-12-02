@@ -181,6 +181,7 @@ export default function AppSider({ collapsed: initialCollapsed = false, inDrawer
     if (
       path.includes('campaign') ||
       path.includes('creator') ||
+      path.includes('discovery') ||
       path.includes('shortlist') ||
       path.includes('recommendation') ||
       path.includes('pipeline')

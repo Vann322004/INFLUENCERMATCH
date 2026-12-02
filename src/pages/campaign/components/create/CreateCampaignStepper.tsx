@@ -33,7 +33,7 @@ export const CreateCampaignStepper: React.FC<CreateCampaignStepperProps> = ({
         >
           <div className="ccreate-step-num">2</div>
           <div className="ccreate-step-info">
-            <span className="ccreate-step-title">Yêu cầu Creator</span>
+            <span className="ccreate-step-title">Yêu cầu Nhà sáng tạo</span>
             <span className="ccreate-step-desc">Đối tượng, nội dung, tiêu chí</span>
           </div>
         </div>

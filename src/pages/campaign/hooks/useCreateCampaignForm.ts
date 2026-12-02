@@ -478,7 +478,7 @@ export function useCreateCampaignForm({
   const isPlatformLocked = isEditMode && campaignStatus !== 'DRAFT';
 
   const writeDraft = async () => {
-    if (loadError || isLoadingCampaign) throw new Error('Please reload campaign data before saving.');
+    if (loadError || isLoadingCampaign) throw new Error('Vui lòng tải lại dữ liệu chiến dịch trước khi lưu.');
     if (campaignStatus !== 'DRAFT') throw new Error('Chỉ có thể sửa bản nháp.');
     if (!campaignName.trim()) throw new Error('Vui lòng nhập tên chiến dịch.');
     const payload = buildCampaignPayload();

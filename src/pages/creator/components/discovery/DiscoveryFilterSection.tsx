@@ -99,6 +99,7 @@ export const DiscoveryFilterSection: React.FC<DiscoveryFilterSectionProps> = ({
             onChange={onSortChange}
             className="cdiscovery-sort-select"
             options={[
+              { value: 'crawledAt', label: 'Ngày crawl mới nhất' },
               { value: 'match', label: 'Độ liên quan' },
               { value: 'followers', label: 'Lượt theo dõi' },
               { value: 'engagement', label: 'Tỷ lệ tương tác' },

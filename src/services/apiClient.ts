@@ -185,31 +185,87 @@ const KNOWN_ERROR_MESSAGES: Record<string, string> = {
   'Campaign is not ready for recommendation': 'Chiến dịch chưa ở trạng thái sẵn sàng để chạy gợi ý AI.',
   'Network Error': 'Không thể kết nối đến máy chủ. Vui lòng kiểm tra kết nối mạng.',
   'Access Denied': 'Bạn không có quyền thực hiện thao tác này.',
+  'Access is denied': 'Bạn không có quyền thực hiện thao tác này.',
   'Forbidden': 'Bạn không có quyền thực hiện thao tác này.',
+  'Unauthorized': 'Phiên đăng nhập đã hết hạn hoặc chưa được xác thực. Vui lòng đăng nhập lại.',
+  'Bad credentials': 'Email hoặc mật khẩu không chính xác.',
+  'Invalid credentials': 'Email hoặc mật khẩu không chính xác.',
+  'User not found': 'Không tìm thấy tài khoản người dùng.',
+  'Email already exists': 'Địa chỉ email này đã được đăng ký.',
+  'Email not verified': 'Email chưa được xác minh. Vui lòng kiểm tra hộp thư để xác nhận.',
+  'Invalid or expired OTP': 'Mã xác thực OTP không đúng hoặc đã hết hạn.',
+  'Too many requests': 'Bạn thao tác quá nhanh. Vui lòng thử lại sau ít phút.',
+  'Campaign not found': 'Không tìm thấy chiến dịch yêu cầu.',
+  'Creator not found': 'Không tìm thấy hồ sơ nhà sáng tạo.',
+  'Shortlist item not found': 'Không tìm thấy kênh trong danh sách đã chọn.',
+  'Bad Request': 'Dữ liệu gửi lên chưa hợp lệ. Vui lòng kiểm tra lại.',
+  'Conflict': 'Dữ liệu đã thay đổi trước đó. Vui lòng tải lại trang và thử lại.',
   'Not Found': 'Không tìm thấy dữ liệu yêu cầu.',
   'Internal Server Error': 'Hệ thống đang gặp sự cố. Vui lòng thử lại sau.',
 };
 
-function localizeErrorMessage(message: string): string {
+const HAS_VIETNAMESE_DIACRITIC = /[àáảãạăằắẳẵặâầấẩẫậèéẻẽẹêềếểễệìíỉĩịòóỏõọôồốổỗộơờớởỡợùúủũụưừứửữựỳýỷỹỵđ]/i;
+
+const HTTP_STATUS_MESSAGES: Record<number, string> = {
+  400: 'Thông tin gửi lên chưa hợp lệ. Vui lòng kiểm tra lại.',
+  401: 'Phiên đăng nhập đã hết hạn hoặc chưa được xác thực. Vui lòng đăng nhập lại.',
+  403: 'Bạn không có quyền thực hiện thao tác này.',
+  404: 'Không tìm thấy dữ liệu yêu cầu.',
+  409: 'Dữ liệu đã thay đổi hoặc bị trùng lặp. Vui lòng tải lại và thử lại.',
+  413: 'Tệp hoặc dữ liệu tải lên vượt quá dung lượng cho phép.',
+  422: 'Dữ liệu chưa đáp ứng điều kiện xử lý. Vui lòng kiểm tra lại.',
+  429: 'Bạn gửi quá nhiều yêu cầu. Vui lòng đợi một lát rồi thử lại.',
+  500: 'Hệ thống đang gặp sự cố. Vui lòng thử lại sau.',
+  502: 'Máy chủ tạm thời gián đoạn. Vui lòng thử lại sau.',
+  503: 'Hệ thống đang bảo trì hoặc quá tải. Vui lòng thử lại sau.',
+  504: 'Hết thời gian chờ phản hồi từ máy chủ. Vui lòng thử lại.',
+};
+
+function localizeErrorMessage(message: string, fallback?: string): string | undefined {
   const trimmed = message.trim();
+  if (!trimmed) return fallback;
   if (KNOWN_ERROR_MESSAGES[trimmed]) return KNOWN_ERROR_MESSAGES[trimmed];
+  const lower = trimmed.toLowerCase();
+  const matchedKey = Object.keys(KNOWN_ERROR_MESSAGES).find(key => key.toLowerCase() === lower);
+  if (matchedKey) return KNOWN_ERROR_MESSAGES[matchedKey];
   if (/^timeout of \d+ms exceeded$/i.test(trimmed)) return 'Hết thời gian chờ phản hồi từ máy chủ. Vui lòng thử lại.';
-  if (/^Request failed with status code 403$/i.test(trimmed)) return 'Bạn không có quyền thực hiện thao tác này.';
-  if (/^Request failed with status code 404$/i.test(trimmed)) return 'Không tìm thấy dữ liệu yêu cầu.';
-  if (/^Request failed with status code 5\d\d$/i.test(trimmed)) return 'Hệ thống đang gặp sự cố. Vui lòng thử lại sau.';
+  if (/^Request failed with status code 401$/i.test(trimmed)) return HTTP_STATUS_MESSAGES[401];
+  if (/^Request failed with status code 403$/i.test(trimmed)) return HTTP_STATUS_MESSAGES[403];
+  if (/^Request failed with status code 404$/i.test(trimmed)) return HTTP_STATUS_MESSAGES[404];
+  if (/^Request failed with status code 409$/i.test(trimmed)) return HTTP_STATUS_MESSAGES[409];
+  if (/^Request failed with status code 429$/i.test(trimmed)) return HTTP_STATUS_MESSAGES[429];
+  if (/^Request failed with status code 5\d\d$/i.test(trimmed)) return HTTP_STATUS_MESSAGES[500];
   if (/^Request failed with status code \d+$/i.test(trimmed)) return 'Yêu cầu chưa thể thực hiện. Vui lòng thử lại.';
-  return message;
+  if (HAS_VIETNAMESE_DIACRITIC.test(trimmed)) return trimmed;
+  return fallback;
 }
 
 // Helper function to extract friendly error message from API
-export const getErrorMessage = (error: unknown, defaultMessage = 'Đã có lỗi xảy ra'): string => {
+export const getErrorMessage = (error: unknown, defaultMessage = 'Đã có lỗi xảy ra. Vui lòng thử lại.'): string => {
   if (axios.isAxiosError(error)) {
-    const data = error.response?.data as ApiProblemDetails | undefined;
-    if (data?.detail) return localizeErrorMessage(data.detail);
-    if (data?.title) return localizeErrorMessage(data.title);
-    if (typeof error.response?.data === 'string') return localizeErrorMessage(error.response.data);
+    const status = error.response?.status;
+    const statusFallback = status ? HTTP_STATUS_MESSAGES[status] : undefined;
+    const data = error.response?.data as (ApiProblemDetails & { message?: string }) | undefined;
+    if (data?.detail) {
+      const localized = localizeErrorMessage(data.detail, statusFallback ?? defaultMessage);
+      if (localized) return localized;
+    }
+    if (data?.message) {
+      const localized = localizeErrorMessage(data.message, statusFallback ?? defaultMessage);
+      if (localized) return localized;
+    }
+    if (data?.title) {
+      const localized = localizeErrorMessage(data.title, statusFallback ?? defaultMessage);
+      if (localized) return localized;
+    }
+    if (typeof error.response?.data === 'string') {
+      const localized = localizeErrorMessage(error.response.data, statusFallback ?? defaultMessage);
+      if (localized) return localized;
+    }
+    if (statusFallback) return statusFallback;
+    return localizeErrorMessage(error.message, defaultMessage) ?? defaultMessage;
   }
-  if (error instanceof Error) return localizeErrorMessage(error.message);
+  if (error instanceof Error) return localizeErrorMessage(error.message, defaultMessage) ?? defaultMessage;
   return defaultMessage;
 };
 
