@@ -4,7 +4,7 @@ export type ChannelMetricStatus = 'AVAILABLE' | 'NO_DATA' | 'PERMISSION_REQUIRED
 
 export interface ChannelMetric {
   value: number | null;
-  source: 'PLATFORM_API' | null;
+  source: 'PLATFORM_API' | 'CRAWLER' | null;
   status: ChannelMetricStatus;
   updatedAt: string | null;
 }

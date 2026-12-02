@@ -455,7 +455,8 @@ export default function ChannelVerification({ canVerify, canViewClaims, linked, 
     const fallback = previous != null && previous > 0 ? previous : null;
     const value = metric?.value ?? fallback;
     const state = metricStatus[metric?.status ?? 'NO_DATA'];
-    const source = metric?.source === 'PLATFORM_API' ? 'API nền tảng' : 'Dữ liệu đã lưu';
+    const source = metric?.source === 'CRAWLER' ? 'Crawler'
+      : metric?.source === 'PLATFORM_API' ? 'API nền tảng' : 'Dữ liệu đã lưu';
     const collected = metric?.updatedAt ? new Date(metric.updatedAt).toLocaleString('vi-VN') : '';
     return value == null ? <strong>{state || metricStatus.NO_DATA}</strong> : <>
       <strong>{fmtMetric(value)}</strong>
@@ -762,10 +763,13 @@ export default function ChannelVerification({ canVerify, canViewClaims, linked, 
 
                     <div style={{ display: 'flex', alignItems: 'center', gap: 20, flexWrap: 'wrap' }}>
                       <div style={{ display: 'flex', flexWrap: 'wrap', gap: 16, fontSize: 12.5, color: '#475467' }}>
-                        <div><span style={{ color: '#667085' }}>Followers:</span> {renderMetric(synced?.followers, metrics?.followers)}</div>
+                        <div><span style={{ color: '#667085' }}>Followers:</span>{' '}
+                          {renderMetric(synced?.followers,
+                            synced?.syncAvailable && channel.platform === 'TIKTOK' ? undefined : metrics?.followers)}
+                        </div>
                         <div>
                           <span style={{ color: '#667085' }}>Views TB{synced?.videoCount ? ` · ${synced.videoCount} video` : ''}:</span>{' '}
-                          {renderMetric(synced?.views, metrics?.avgViews)}
+                          {renderMetric(synced?.views, synced?.syncAvailable ? undefined : metrics?.avgViews)}
                         </div>
                         <div><span style={{ color: '#667085' }}>ER:</span> <strong>{erVal != null ? `${erVal.toFixed(2)}%` : '—'}</strong></div>
                         {syncState === 'PENDING' && <Tag color="processing">Đang cập nhật</Tag>}
