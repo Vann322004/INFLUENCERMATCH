@@ -2,7 +2,7 @@ import React, { useState, useEffect, useCallback, useRef } from "react";
 import {
   Card, Table, Tag, Avatar, Button, Input, Select, Space,
   Drawer, Descriptions, Modal, Form, Badge, message,
-  Typography, Tooltip, Tabs, Spin, Alert, Divider, Grid, Pagination, Empty,
+  Typography, Tooltip, Tabs, Spin, Alert, Divider, Grid, Pagination, Empty, Image,
 } from "antd";
 import type { TableColumnsType } from "antd";
 import {
@@ -67,6 +67,34 @@ const STATUS_CFG: Record<ClaimStatus, { label: string; color: string; icon: Reac
   REJECTED: { label: "Từ chối",    color: "#EF4444", icon: <CloseCircleOutlined /> },
   REVOKED:  { label: "Thu hồi",    color: "#64748B", icon: <StopOutlined /> },
 };
+
+function ClaimEvidencePreview({ claimId, imageId, index }: { claimId: string; imageId: string; index: number }) {
+  const [url, setUrl] = useState<string>();
+  const [failed, setFailed] = useState(false);
+  const [retry, setRetry] = useState(0);
+
+  useEffect(() => {
+    const controller = new AbortController();
+    let previewUrl: string | undefined;
+    claimService.getEvidenceImage(claimId, imageId, controller.signal).then(image => {
+      if (controller.signal.aborted) return;
+      if (!['image/png', 'image/jpeg'].includes(image.type)) throw new Error('Invalid image response');
+      previewUrl = URL.createObjectURL(image);
+      setUrl(previewUrl);
+    }).catch(() => {
+      if (!controller.signal.aborted) setFailed(true);
+    });
+    return () => {
+      controller.abort();
+      if (previewUrl) URL.revokeObjectURL(previewUrl);
+    };
+  }, [claimId, imageId, retry]);
+
+  if (failed) return <Button onClick={() => { setFailed(false); setRetry(retry + 1); }}>Tải lại ảnh {index + 1}</Button>;
+  if (!url) return <Spin size="small" />;
+  return <Image src={url} alt={`Ảnh bằng chứng ${index + 1}`} width={120} height={90}
+    style={{ objectFit: 'contain', background: '#f8fafc', borderRadius: 6 }} />;
+}
 
 function ClaimDetailDrawer({
   claim, open, onClose, onApprove, onReject, onRevoke,
@@ -176,7 +204,7 @@ function ClaimDetailDrawer({
 
           <div>
             <Title level={5} style={{ color: "#334155", marginBottom: 10, fontSize: 13 }}>Minh chứng xác thực (Evidence)</Title>
-            {d.evidenceType || d.evidenceUrl || d.evidenceNote ? (
+            {d.evidenceType || d.evidenceUrl || d.evidenceNote || !!d.evidenceImages?.length ? (
               <div style={{ display: "flex", flexDirection: "column", gap: 10 }}>
                 {d.evidenceType && (
                   <div style={{ display: "flex", gap: 8, alignItems: "center" }}>
@@ -192,6 +220,13 @@ function ClaimDetailDrawer({
                     </a>
                   </div>
                 ))}
+                {!!(open && detail?.evidenceImages?.length) && (
+                  <Space wrap>
+                    {detail.evidenceImages.map((image, index) => (
+                      <ClaimEvidencePreview key={`${detail.id}:${image.id}`} claimId={detail.id} imageId={image.id} index={index} />
+                    ))}
+                  </Space>
+                )}
                 {d.evidenceNote && (
                   <div style={{ background: "#F8FAFC", border: "1px solid #E2E8F0", borderRadius: 8, padding: "10px 12px", fontSize: 13, color: "#334155", lineHeight: 1.6 }}>
                     {d.evidenceNote}

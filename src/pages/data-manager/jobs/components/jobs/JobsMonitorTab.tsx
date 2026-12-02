@@ -83,8 +83,6 @@ export default function JobsMonitorTab() {
 
   useEffect(() => {
     fetchRealOverview();
-    const timer = setInterval(fetchRealOverview, 15000);
-    return () => clearInterval(timer);
   }, []);
 
   const items: ActivityRecord[] = overview?.activities?.items || [];
@@ -231,7 +229,7 @@ export default function JobsMonitorTab() {
     <div>
       <header className="quality-config-title">
         <h2>Nhật ký thu thập</h2>
-        <p>Theo dõi tiến trình xử lý, kết quả sàng lọc và thời gian cập nhật của từng tác vụ. Dữ liệu tự làm mới sau mỗi 15 giây.</p>
+        <p>Theo dõi tiến trình xử lý, kết quả sàng lọc và thời gian cập nhật của từng tác vụ. Bấm “Làm mới danh sách” khi cần cập nhật dữ liệu.</p>
       </header>
       {loadError && <Alert type="error" showIcon style={{ marginBottom: 16 }}
         message="Không tải được nhật ký thu thập" description={loadError} />}
@@ -316,7 +314,7 @@ export default function JobsMonitorTab() {
           </Select>
         </Space>
 
-        <Button icon={<ReloadOutlined spin={loading} />} onClick={fetchRealOverview}>
+        <Button icon={<ReloadOutlined />} loading={loading} onClick={fetchRealOverview}>
           Làm mới danh sách
         </Button>
       </div>

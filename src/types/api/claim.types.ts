@@ -39,6 +39,7 @@ export interface ClaimResponse {
   evidenceType?: string;
   evidenceUrl?: string;
   evidenceUrls?: string[];
+  evidenceImages?: { id: string }[];
   evidenceNote?: string;
 }
 

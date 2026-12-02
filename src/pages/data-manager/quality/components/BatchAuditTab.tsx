@@ -1,30 +1,11 @@
-import React, { useEffect, useMemo, useState } from 'react';
-import {
-  Alert,
-  Avatar,
-  Button,
-  Card,
-  Checkbox,
-  Col,
-  Empty,
-  InputNumber,
-  Radio,
-  Row,
-  Select,
-  Skeleton,
-  Space,
-  Statistic,
-  Table,
-  Tag,
-  Tooltip,
-  Typography,
-  message,
-} from 'antd';
-import { ReloadOutlined } from '@ant-design/icons';
+import { useEffect, useMemo, useRef, useState } from 'react';
+import { Alert, Avatar, Button, Card, Col, Empty, Row, Select, Skeleton, Space, Statistic, Steps, Table, Tag, Typography, message } from 'antd';
 import { crawlerService } from '../../../../services/api/crawlerService';
 import { PLATFORM_COLOR_MAP } from '../types';
 import AuditEvidenceModal, { formatReason } from './AuditEvidenceModal';
-import { auditOutcome } from '../../../../services/auditPresentation';
+import { auditActionLabel, auditRecommendation } from '../../../../services/auditPresentation';
+import { auditReviewError, dataQualityService } from '../../../../services/api/dataQualityService';
+import type { QualityItem } from '../types';
 
 const { Text } = Typography;
 
@@ -41,6 +22,8 @@ export interface AuditItem {
   status: string;
   creatorType: string;
   isJunk: boolean;
+  isJunkOrShop?: boolean;
+  requiresHumanReview?: boolean;
   decision: string;
   reasonCodes: string[];
   postsChecked: number;
@@ -56,624 +39,262 @@ interface AuditReport {
   executedAt: string;
   dryRun: boolean;
   totalAudited: number;
-  validCreators: number;
-  kocCount: number;
-  kolCount: number;
-  junkOrShopCount: number;
-  needsReviewCount?: number;
-  cleanRate: number;
-  averageDataConfidence: number;
-  filter: {
-    limit: number;
-    offset: number;
-    platform: string;
-    category: string;
-  };
+  filter?: { limit: number; offset: number; platform: string; category: string };
   items: AuditItem[];
 }
 
-export function isJunkItem(r: AuditItem): boolean {
-  if (r.isJunk) return true;
-  if (r.status === 'JUNK_SHOP_CATALOG') return true;
-  if (['BRAND', 'SPAM', 'ORGANIZATION'].includes(r.creatorType?.toUpperCase() || '')) return true;
-  if (auditOutcome(r) === 'excluded') return true;
-  return false;
-}
+type ResultFilter = 'all' | 'valid' | 'excluded' | 'review' | 'pending';
+const recommendationLabels = {
+  valid: 'Đề xuất giữ lại', excluded: 'Đề xuất loại', review: 'Chưa đủ cơ sở kết luận',
+};
+const recommendationColors = { valid: 'success', excluded: 'error', review: 'warning' };
 
-export function isValidCreator(r: AuditItem): boolean {
-  if (isJunkItem(r)) return false;
-  if (r.status === 'VALID_KOC' || r.status === 'VALID_KOL') return true;
-  if (r.verdict === 'KOC' || r.verdict === 'KOL') return true;
-  if (auditOutcome(r) === 'valid') return true;
-  return false;
-}
-
-export default function BatchAuditTab() {
+export default function BatchAuditTab({ refreshKey = 0, onDecisionSaved }: { refreshKey?: number; onDecisionSaved?: () => void }) {
   const [loading, setLoading] = useState(false);
   const [initialLoading, setInitialLoading] = useState(true);
   const [limit, setLimit] = useState(50);
-  const [offset, setOffset] = useState(0);
   const [platform, setPlatform] = useState('ALL');
   const [category, setCategory] = useState('ALL');
-  const [dryRun, setDryRun] = useState(false);
-  const [autoQuarantine, setAutoQuarantine] = useState(true);
   const [report, setReport] = useState<AuditReport | null>(null);
-  const [error, setError] = useState<string>('');
+  const [error, setError] = useState('');
   const [selected, setSelected] = useState<AuditItem | null>(null);
-  const [tableFilter, setTableFilter] = useState<'all' | 'junk' | 'valid' | 'review'>('all');
-
-  // Tải báo cáo thẩm định gần nhất
-  const fetchLatestReport = async () => {
-    try {
-      const res = await crawlerService.getAuditReport();
-      if (res && res.totalAudited) {
-        setReport(res);
-        if (typeof res.filter?.offset === 'number') {
-          setOffset(res.filter.offset);
-        }
-        if (typeof res.filter?.limit === 'number') {
-          setLimit(res.filter.limit);
-        }
-      }
-      setError('');
-    } catch (err: any) {
-      setError(err.message || 'Chưa tải được báo cáo kiểm tra dữ liệu.');
-    } finally {
-      setInitialLoading(false);
-    }
-  };
+  const [tableFilter, setTableFilter] = useState<ResultFilter>('all');
+  const requestVersion = useRef(0);
+  const running = useRef(false);
+  const [reviewStatuses, setReviewStatuses] = useState<Record<string, QualityItem>>({});
+  const [statusError, setStatusError] = useState('');
+  const [statusesVersion, setStatusesVersion] = useState(0);
 
   useEffect(() => {
-    fetchLatestReport();
-  }, []);
+    let active = true;
+    setReviewStatuses({});
+    setStatusError('');
+    const ids = [...new Set((report?.items || []).map(item => item.creatorId))];
+    if (ids.length) dataQualityService.auditStatuses(ids).then(rows => {
+      if (active) setReviewStatuses(Object.fromEntries(rows.map(row => [row.creatorId, row])));
+    }).catch(error => { if (active) setStatusError(auditReviewError(error)); });
+    return () => { active = false; };
+  }, [report, statusesVersion]);
 
-  const handleRunAudit = async (targetOffset: number) => {
+  useEffect(() => {
+    const version = ++requestVersion.current;
+    setInitialLoading(true);
+    crawlerService.getAuditReport().then((res) => {
+      if (requestVersion.current !== version) return;
+      setReport(Array.isArray(res?.items) ? res : null);
+      setSelected(null);
+      setTableFilter('all');
+      setError('');
+    }).catch((err) => {
+      if (requestVersion.current === version) setError(err.message || 'Không tải được báo cáo gần nhất.');
+    }).finally(() => {
+      if (requestVersion.current === version) setInitialLoading(false);
+    });
+    return () => { if (requestVersion.current === version) requestVersion.current = version + 1; };
+  }, [refreshKey]);
+
+  const handleRunAudit = async (offset = 0) => {
+    if (running.current) return;
+    running.current = true;
+    const version = ++requestVersion.current;
+    setInitialLoading(false);
     setLoading(true);
     setError('');
     try {
       const res = await crawlerService.batchReclassify({
-        limit,
-        offset: targetOffset,
+        limit, offset,
         platform: platform === 'ALL' ? undefined : platform,
         category: category === 'ALL' ? undefined : category,
-        dry_run: dryRun,
-        auto_quarantine: autoQuarantine,
+        dry_run: true, auto_quarantine: false,
       });
-
+      if (requestVersion.current !== version) return;
+      if (!Array.isArray(res?.items)) throw new Error('Máy chủ chưa trả về chi tiết kết quả quét.');
       setReport(res);
-      setOffset(targetOffset);
-      message.success(
-        `Đã hoàn thành quét ${res.totalAudited} hồ sơ - Tỷ lệ sạch: ${res.cleanRate}% - Phát hiện ${res.junkOrShopCount || 0} tài khoản rác hoặc bán hàng`
-      );
+      setSelected(null);
+      setTableFilter('all');
+      message.success(`Đã kiểm tra ${res.items.length} hồ sơ. Xem đề xuất và bằng chứng bên dưới.`);
     } catch (err: any) {
-      const msg = err.message || 'Lỗi khi kích hoạt quét dữ liệu hệ thống.';
-      setError(msg);
-      message.error({ content: msg, key: 'batch-audit-error' });
+      if (requestVersion.current === version) setError(err.message || 'Không thể kiểm tra hồ sơ. Vui lòng thử lại.');
     } finally {
+      running.current = false;
       setLoading(false);
     }
   };
 
-  const junkCount = useMemo(() => (report?.items || []).filter(isJunkItem).length, [report]);
-  const validCount = useMemo(() => (report?.items || []).filter(isValidCreator).length, [report]);
-  const reviewCount = useMemo(
-    () => (report?.items || []).filter((r) => !isJunkItem(r) && !isValidCreator(r)).length,
-    [report]
-  );
-
-  const displayedItems = useMemo(() => {
-    if (!report?.items) return [];
-    if (tableFilter === 'junk') return report.items.filter(isJunkItem);
-    if (tableFilter === 'valid') return report.items.filter(isValidCreator);
-    if (tableFilter === 'review') return report.items.filter((r) => !isJunkItem(r) && !isValidCreator(r));
-    return report.items;
-  }, [report, tableFilter]);
+  const items = report?.items || [];
+  // Cards, filters and rows share one definition; proposals never imply approval.
+  const counts = useMemo(() => {
+    const result = { valid: 0, excluded: 0, review: 0 };
+    for (const item of report?.items || []) result[auditRecommendation(item)]++;
+    return result;
+  }, [report]);
+  const displayedItems = items.filter(item => tableFilter === 'all' || (tableFilter === 'pending'
+    ? !reviewStatuses[item.creatorId]?.qualityReviewedAt : auditRecommendation(item) === tableFilter));
+  const checkedWithPosts = items.filter(item => item.postsChecked > 0).length;
+  const reviewedItems = items.map(item => reviewStatuses[item.creatorId]).filter(item => item?.qualityReviewedAt);
+  const keptCount = reviewedItems.filter(item => ['KOC', 'KOL'].includes(item.creatorType || '')).length;
+  const excludedCount = reviewedItems.length - keptCount;
+  const verifiedItems = items.map(item => reviewStatuses[item.creatorId]).filter(item => item?.auditImpact);
+  const removedFromSearch = verifiedItems.filter(item => item.auditImpact?.decision?.beforeEligible === true && item.auditImpact?.decision?.afterEligible === false).length;
+  const addedToSearch = verifiedItems.filter(item => item.auditImpact?.decision?.beforeEligible === false && item.auditImpact?.decision?.afterEligible === true).length;
+  const searchEligible = verifiedItems.filter(item => item.auditImpact?.discoveryEligible).length;
+  const nextItem = items.find(item => reviewStatuses[item.creatorId] && !reviewStatuses[item.creatorId].qualityReviewedAt);
+  const sameScope = report?.filter?.limit === limit && report.filter.platform === platform && report.filter.category === category;
+  const canContinue = sameScope && items.length === limit;
+  const offset = report?.filter?.offset ?? 0;
+  const executedAt = report?.executedAt && !Number.isNaN(Date.parse(report.executedAt))
+    ? new Date(report.executedAt).toLocaleString('vi-VN') : 'Chưa có thời gian';
 
   const columns = [
     {
-      title: 'Nhà sáng tạo',
-      key: 'creator',
-      width: 260,
-      render: (_: any, r: AuditItem) => {
-        const plat = (r.platform || 'TIKTOK').toLowerCase();
-        const junk = isJunkItem(r);
-        const valid = isValidCreator(r);
-
-        return (
-          <Space align="center" size={10}>
-            <Avatar
-              size={36}
-              style={{
-                backgroundColor: junk ? '#ef4444' : valid ? '#22c55e' : '#f59e0b',
-                color: '#fff',
-                fontWeight: 'bold',
-              }}
-            >
-              {(r.displayName || r.username || '?').charAt(0).toUpperCase()}
-            </Avatar>
-            <div style={{ minWidth: 0 }}>
-              <Space size={4}>
-                <Text strong style={{ fontSize: 13 }}>
-                  @{r.username}
-                </Text>
-                <Tag color={PLATFORM_COLOR_MAP[plat] || 'blue'} style={{ fontSize: 10, padding: '0 4px', margin: 0 }}>
-                  {r.platform}
-                </Tag>
-              </Space>
-              <div
-                style={{
-                  color: '#64748b',
-                  fontSize: 12,
-                  maxWidth: 180,
-                  overflow: 'hidden',
-                  textOverflow: 'ellipsis',
-                  whiteSpace: 'nowrap',
-                }}
-              >
-                {r.displayName || 'Không có tên hiển thị'}
-              </div>
-            </div>
-          </Space>
-        );
+      title: 'Hồ sơ', key: 'creator', width: 240,
+      render: (_: unknown, item: AuditItem) => (
+        <Space size={10}>
+          <Avatar style={{ background: '#ede9fe', color: '#6d28d9' }}>
+            {(item.displayName || item.username || '?').charAt(0).toUpperCase()}
+          </Avatar>
+          <div>
+            <Text strong>@{item.username}</Text>
+            <div><Text type="secondary">{item.displayName || 'Chưa có tên hiển thị'}</Text></div>
+            <Tag color={PLATFORM_COLOR_MAP[(item.platform || '').toLowerCase()] || 'blue'}>{item.platform}</Tag>
+          </div>
+        </Space>
+      ),
+    },
+    {
+      title: 'Đề xuất sau kiểm tra', key: 'recommendation', width: 245,
+      render: (_: unknown, item: AuditItem) => {
+        const outcome = auditRecommendation(item);
+        return <div>
+          <Tag color={recommendationColors[outcome]}>{recommendationLabels[outcome]}</Tag>
+          <div style={{ marginTop: 6, color: '#64748b', fontSize: 12 }}>
+            {item.reasonCodes?.length ? item.reasonCodes.map(formatReason).join(' · ')
+              : outcome === 'review' ? 'Cần đối chiếu nội dung kênh trước khi quyết định.' : 'Xem nội dung đã kiểm tra để xác minh đề xuất.'}
+          </div>
+        </div>;
       },
     },
     {
-      title: 'Người theo dõi',
-      dataIndex: 'followers',
-      key: 'followers',
-      width: 120,
-      render: (followers: number) => (
-        <Text strong style={{ fontSize: 12 }}>
-          {Number(followers || 0).toLocaleString('vi-VN')}
+      title: 'Dữ liệu đã đối chiếu', key: 'evidence', width: 180,
+      render: (_: unknown, item: AuditItem) => <div>
+        <div>{Number(item.followers || 0).toLocaleString('vi-VN')} người theo dõi</div>
+        <Text type={item.postsChecked > 0 ? 'secondary' : 'warning'}>
+          {item.postsChecked > 0 ? `${item.postsChecked} bài đăng đã lưu` : 'Thiếu bài đăng để kiểm tra'}
         </Text>
-      ),
+      </div>,
     },
     {
-      title: 'Kết quả thẩm định',
-      key: 'verdict',
-      width: 200,
-      render: (_: any, r: AuditItem) => {
-        const junk = isJunkItem(r);
-        const valid = isValidCreator(r);
-        const reasonText = (r.reasonCodes || []).map(formatReason).join(', ') || 'Chưa có chi tiết';
-
-        if (junk) {
-          return (
-            <Tooltip title={`Lý do: ${reasonText}`}>
-              <Tag color="error" style={{ fontWeight: 600 }}>
-                {r.creatorType === 'BRAND'
-                  ? 'Gian hàng / Nhãn hàng'
-                  : r.creatorType === 'ORGANIZATION'
-                    ? 'Tài khoản tổ chức'
-                    : 'Rác / Kênh bán hàng'}
-              </Tag>
-            </Tooltip>
-          );
-        }
-
-        if (valid) {
-          return (
-            <Tag color="success" style={{ fontWeight: 600 }}>
-              Đạt chuẩn
-            </Tag>
-          );
-        }
-
-        return (
-          <Tooltip title={`Cần đối chiếu: ${reasonText}`}>
-            <Tag color="warning" style={{ fontWeight: 600 }}>
-              Cần xem xét
-            </Tag>
-          </Tooltip>
-        );
+      title: 'Đã xử lý gì?', key: 'action', width: 200,
+      render: (_: unknown, item: AuditItem) => {
+        const status = reviewStatuses[item.creatorId];
+        return <div>{status?.qualityReviewedAt
+          ? <Tag color={['KOC', 'KOL'].includes(status.creatorType || '') ? 'green' : 'red'}>
+            {['KOC', 'KOL'].includes(status.creatorType || '') ? 'Đã giữ lại' : 'Đã loại hồ sơ'}
+          </Tag> : <Text>{auditActionLabel(item, report?.dryRun)}</Text>}
+          {status?.auditImpact && <div style={{ fontSize: 12, color: '#64748b', marginTop: 6 }}>{status.auditImpact.visibilityReason}</div>}
+        </div>;
       },
     },
     {
-      title: 'Độ tin cậy dữ liệu',
-      key: 'confidence',
-      width: 170,
-      render: (_: any, r: AuditItem) => {
-        const oldPct = Math.round((r.oldConfidence || 0) * 100);
-        const newPct = Math.round((r.newConfidence || 0) * 100);
-        const diff = newPct - oldPct;
-        return (
-          <Space size={6}>
-            <Text type="secondary" style={{ fontSize: 12 }}>
-              {oldPct}%
-            </Text>
-            <span style={{ color: '#94a3b8' }}>→</span>
-            <Text
-              strong
-              style={{
-                fontSize: 13,
-                color: newPct >= 70 ? '#16a34a' : newPct >= 40 ? '#d97706' : '#dc2626',
-              }}
-            >
-              {newPct}%
-            </Text>
-            {diff !== 0 && (
-              <Tag
-                color={diff > 0 ? 'green' : 'red'}
-                style={{ fontSize: 10, padding: '0 4px', margin: 0 }}
-              >
-                {diff > 0 ? `+${diff}%` : `${diff}%`}
-              </Tag>
-            )}
-          </Space>
-        );
-      },
-    },
-    {
-      title: 'Mẫu bài kiểm tra',
-      dataIndex: 'postsChecked',
-      key: 'postsChecked',
-      width: 130,
-      render: (count: number) => (
-        <span style={{ fontSize: 12, color: '#475569' }}>
-          {count > 0 ? `${count} bài gần nhất` : 'Chưa có bài'}
-        </span>
-      ),
-    },
-    {
-      title: 'Trạng thái xử lý',
-      dataIndex: 'actionTaken',
-      key: 'actionTaken',
-      width: 170,
-      render: (act: string, row: AuditItem) => {
-        if (report?.dryRun) {
-          return <Tag color="purple">Chạy thử</Tag>;
-        }
-        if (act === 'QUARANTINED_IN_STAGING') {
-          return (
-            <Tag color="red" style={{ fontWeight: 600 }}>
-              Đã cách ly
-            </Tag>
-          );
-        }
-        if (act === 'UPDATED_JAVA_BACKEND') {
-          return <Tag color="cyan">Đã đồng bộ chuẩn</Tag>;
-        }
-        if (act === 'QUEUED_FOR_MANAGER_REVIEW') {
-          return <Tag color="orange">Chờ duyệt</Tag>;
-        }
-        if (act === 'PRESERVED_MANAGER_DECISION') {
-          return <Tag color="blue">Giữ quyết định cũ</Tag>;
-        }
-        return <Tag>{act || 'Đã kiểm tra'}</Tag>;
-      },
-    },
-    {
-      title: 'Thao tác',
-      key: 'actions',
-      width: 130,
-      render: (_: any, row: AuditItem) => (
-        <Button size="small" onClick={() => setSelected(row)}>
-          Xem bằng chứng
-        </Button>
-      ),
+      title: 'Xử lý', key: 'details', width: 135, fixed: 'right' as const,
+      render: (_: unknown, item: AuditItem) => <Button size="small" onClick={() => setSelected(item)}>Xem & xử lý</Button>,
     },
   ];
 
   return (
     <section className="quality-crawler-box quality-batch-audit">
-      <AuditEvidenceModal
-        item={selected}
-        runId={report?.runId || ''}
-        onClose={() => setSelected(null)}
-      />
-
-      <header
-        className="quality-config-title quality-batch-header"
-        style={{
-          marginBottom: 20,
-          display: 'flex',
-          justifyContent: 'space-between',
-          alignItems: 'flex-start',
-          flexWrap: 'wrap',
-          gap: 16,
-        }}
-      >
-        <div style={{ flex: 1, minWidth: 240 }}>
-          <h2>Thanh lọc dữ liệu</h2>
-          <p>
-            Quét lại các tài khoản đã lưu trong hệ thống để phát hiện kênh bán hàng, quảng cáo rác hoặc nội dung sao chép,
-            tự động cách ly và bảo vệ chất lượng dữ liệu trên sàn.
-          </p>
-        </div>
-        <Button icon={<ReloadOutlined />} onClick={fetchLatestReport} loading={loading} style={{ borderRadius: 8, fontWeight: 600 }}>
-          Làm mới báo cáo
-        </Button>
+      <AuditEvidenceModal item={selected} runId={report?.runId || ''} dryRun={report?.dryRun} onClose={() => setSelected(null)}
+        onReviewed={value => { setReviewStatuses(current => ({ ...current, [value.creatorId]: value })); onDecisionSaved?.(); }} />
+      <header className="quality-config-title">
+        <h2>Thanh lọc dữ liệu</h2>
+        <p>Đối chiếu nội dung đã lưu để phát hiện hồ sơ phù hợp, kênh bán hàng hoặc hồ sơ thiếu bằng chứng.</p>
       </header>
-
-      {/* Bộ điều khiển quét lọc rác */}
-      <Card
-        size="small"
-        title={<span style={{ fontWeight: 600 }}>Cấu hình đợt quét & thanh lọc dữ liệu</span>}
-        style={{
-          marginBottom: 20,
-          borderRadius: 10,
-          border: '1px solid #e2e8f0',
-          backgroundColor: '#f8fafc',
-        }}
-      >
-        <Space orientation="vertical" size="middle" style={{ width: '100%' }}>
-          <Row gutter={[16, 16]} align="middle">
-            <Col xs={24} sm={12} md={6}>
-              <div>
-                <Text type="secondary" style={{ fontSize: 12, display: 'block', marginBottom: 4 }}>
-                  Quy mô mỗi đợt quét:
-                </Text>
-                <Select size="middle" value={limit} onChange={setLimit} style={{ width: '100%' }}>
-                  <Select.Option value={20}>20 hồ sơ - Nhanh</Select.Option>
-                  <Select.Option value={50}>50 hồ sơ - Tiêu chuẩn</Select.Option>
-                  <Select.Option value={100}>100 hồ sơ - Quét sâu</Select.Option>
-                  <Select.Option value={200}>200 hồ sơ - Đợt lớn</Select.Option>
-                </Select>
-              </div>
-            </Col>
-
-            <Col xs={24} sm={12} md={6}>
-              <div>
-                <Text type="secondary" style={{ fontSize: 12, display: 'block', marginBottom: 4 }}>
-                  Vị trí bắt đầu quét:
-                </Text>
-                <Space.Compact style={{ width: '100%' }}>
-                  <InputNumber
-                    size="middle"
-                    min={0}
-                    value={offset}
-                    onChange={(v) => setOffset(v || 0)}
-                    style={{ width: '65%' }}
-                    addonBefore="Hồ sơ #"
-                  />
-                  <Button size="middle" onClick={() => setOffset(0)} style={{ width: '35%' }}>
-                    Về đầu
-                  </Button>
-                </Space.Compact>
-              </div>
-            </Col>
-
-            <Col xs={24} sm={12} md={6}>
-              <div>
-                <Text type="secondary" style={{ fontSize: 12, display: 'block', marginBottom: 4 }}>
-                  Nền tảng mục tiêu:
-                </Text>
-                <Select size="middle" value={platform} onChange={setPlatform} style={{ width: '100%' }}>
-                  <Select.Option value="ALL">Tất cả nền tảng</Select.Option>
-                  <Select.Option value="TIKTOK">TikTok</Select.Option>
-                  <Select.Option value="FACEBOOK">Facebook</Select.Option>
-                  <Select.Option value="INSTAGRAM">Instagram</Select.Option>
-                </Select>
-              </div>
-            </Col>
-
-            <Col xs={24} sm={12} md={6}>
-              <div>
-                <Text type="secondary" style={{ fontSize: 12, display: 'block', marginBottom: 4 }}>
-                  Ngành hàng cần rà soát:
-                </Text>
-                <Select size="middle" value={category} onChange={setCategory} style={{ width: '100%' }}>
-                  <Select.Option value="ALL">Tất cả ngành hàng</Select.Option>
-                  <Select.Option value="Beauty">Làm đẹp & Mỹ phẩm</Select.Option>
-                  <Select.Option value="Fashion">Thời trang & Phụ kiện</Select.Option>
-                  <Select.Option value="Food">Ẩm thực & Ăn uống</Select.Option>
-                  <Select.Option value="Tech">Công nghệ & Điện thoại</Select.Option>
-                  <Select.Option value="Lifestyle">Đời sống & Gia đình</Select.Option>
-                </Select>
-              </div>
-            </Col>
-          </Row>
-
-          <div
-            style={{
-              display: 'flex',
-              justifyContent: 'space-between',
-              alignItems: 'center',
-              flexWrap: 'wrap',
-              gap: 12,
-              paddingTop: 4,
-            }}
-          >
-            <Space wrap size="large">
-              <Checkbox
-                checked={autoQuarantine}
-                onChange={(e) => setAutoQuarantine(e.target.checked)}
-              >
-                <Tooltip title="Tài khoản bị phát hiện là kênh bán hàng, quảng cáo rác hoặc sao chép sẽ được chuyển trạng thái cách ly và ẩn khỏi sàn tìm kiếm.">
-                  <Text strong style={{ color: '#dc2626' }}>
-                    Tự động cách ly tài khoản rác
-                  </Text>
-                </Tooltip>
-              </Checkbox>
-              <Checkbox checked={dryRun} onChange={(e) => setDryRun(e.target.checked)}>
-                <Tooltip title="Chỉ phân tích và hiển thị kết quả kiểm định, không cập nhật thay đổi vào hệ thống.">
-                  <Text>Chạy thử nghiệm</Text>
-                </Tooltip>
-              </Checkbox>
-            </Space>
-
-            <Space wrap size="small" style={{ justifyContent: 'flex-end' }}>
-              <Tag color="purple" style={{ fontSize: 12, padding: '4px 10px', marginInlineEnd: 0, borderRadius: 6 }}>
-                Phạm vi: #{offset} → #{offset + limit}
-              </Tag>
-              <Button
-                type="primary"
-                loading={loading}
-                onClick={() => handleRunAudit(offset)}
-                style={{ backgroundColor: '#7C3AED', borderColor: '#7C3AED', fontWeight: 600, borderRadius: 8 }}
-              >
-                {dryRun ? `Chạy thử ${limit} hồ sơ` : `Quét & Lọc ${limit} hồ sơ`}
-              </Button>
-              <Button
-                disabled={loading}
-                onClick={() => handleRunAudit(offset + limit)}
-                style={{ borderRadius: 8 }}
-              >
-                Đợt tiếp theo
-              </Button>
-            </Space>
-          </div>
-        </Space>
-      </Card>
-
-      {error && <Alert type="error" message={error} showIcon closable style={{ marginBottom: 16 }} />}
-
-      {/* Kết quả tổng quan đợt quét */}
-      {initialLoading ? (
-        <Skeleton active paragraph={{ rows: 4 }} />
-      ) : report ? (
-        <>
-          {report.junkOrShopCount > 0 && (
-            <Alert
-              type="error"
-              showIcon
-              style={{ marginBottom: 16 }}
-              message={`Phát hiện ${report.junkOrShopCount} tài khoản rác hoặc bán hàng trong đợt quét này!`}
-              description={
-                report.dryRun
-                  ? 'Chế độ chạy thử nghiệm: Các tài khoản này chưa bị thay đổi trạng thái trong hệ thống.'
-                  : autoQuarantine
-                    ? 'Hệ thống đã tự động cách ly các tài khoản này để không hiển thị trên sàn tìm kiếm.'
-                    : 'Tùy chọn tự động cách ly đang tắt. Các tài khoản này vẫn giữ nguyên trong hệ thống.'
-              }
-            />
-          )}
-
-          <div
-            style={{
-              display: 'grid',
-              gridTemplateColumns: 'repeat(auto-fit, minmax(150px, 1fr))',
-              gap: 12,
-              marginBottom: 16,
-            }}
-          >
-            <Card size="small" style={{ borderRadius: 10, textAlign: 'center', height: '100%' }}>
-              <Statistic
-                title="Tổng đã quét"
-                value={report.totalAudited}
-                valueStyle={{ fontWeight: 700 }}
-              />
-            </Card>
-
-            <Card size="small" style={{ borderRadius: 10, textAlign: 'center', height: '100%' }}>
-              <Statistic
-                title="Tỷ lệ sạch"
-                value={report.cleanRate}
-                suffix="%"
-                valueStyle={{
-                  color: report.cleanRate >= 75 ? '#16a34a' : report.cleanRate >= 50 ? '#d97706' : '#dc2626',
-                  fontWeight: 800,
-                }}
-              />
-            </Card>
-
-            <Card size="small" style={{ borderRadius: 10, textAlign: 'center', height: '100%' }}>
-              <Statistic
-                title="Hồ sơ đạt chuẩn"
-                value={report.validCreators || (report.kocCount + report.kolCount)}
-                valueStyle={{ color: '#16a34a', fontWeight: 700 }}
-              />
-            </Card>
-
-            <Card
-              size="small"
-              style={{
-                borderRadius: 10,
-                textAlign: 'center',
-                height: '100%',
-                backgroundColor: report.junkOrShopCount > 0 ? '#fef2f2' : '#fff',
-                borderColor: report.junkOrShopCount > 0 ? '#fecaca' : undefined,
-              }}
-            >
-              <Statistic
-                title="Rác / Bán hàng"
-                value={report.junkOrShopCount}
-                valueStyle={{ color: '#dc2626', fontWeight: 800 }}
-              />
-            </Card>
-
-            <Card size="small" style={{ borderRadius: 10, textAlign: 'center', height: '100%' }}>
-              <Statistic
-                title="Cần xem xét"
-                value={report.needsReviewCount ?? reviewCount}
-                valueStyle={{ color: '#d97706', fontWeight: 700 }}
-              />
-            </Card>
-          </div>
-
-          {/* Bảng chi tiết kết quả kèm bộ lọc gọn gàng */}
-          <Card
-            title={
-              <Space wrap size="middle">
-                <span style={{ fontWeight: 600 }}>Chi tiết kết quả đợt quét:</span>
-                <Tag color="blue">{report.runId}</Tag>
-                {report.dryRun && <Tag color="purple">Chạy thử nghiệm</Tag>}
-                <span style={{ fontSize: 12, color: '#64748b' }}>
-                  Hồ sơ #{report.filter?.offset || 0} đến #{(report.filter?.offset || 0) + report.totalAudited}
-                </span>
-              </Space>
-            }
-            extra={
-              <Radio.Group
-                value={tableFilter}
-                onChange={(e) => setTableFilter(e.target.value)}
-                size="small"
-                buttonStyle="solid"
-              >
-                <Radio.Button value="all">Tất cả</Radio.Button>
-                <Radio.Button value="junk">Rác & Bán hàng</Radio.Button>
-                <Radio.Button value="valid">Đạt chuẩn</Radio.Button>
-                {reviewCount > 0 && (
-                  <Radio.Button value="review">Cần xem xét</Radio.Button>
-                )}
-              </Radio.Group>
-            }
-            size="small"
-            style={{ borderRadius: 12, overflow: 'hidden' }}
-          >
-            <Table
-              dataSource={displayedItems}
-              columns={columns}
-              rowKey="creatorId"
-              pagination={{
-                pageSize: 10,
-                showSizeChanger: true,
-                pageSizeOptions: ['10', '20', '50'],
-                locale: {
-                  items_per_page: '/ trang',
-                  jump_to: 'Đến trang',
-                  page: '',
-                  prev_page: 'Trang trước',
-                  next_page: 'Trang sau',
-                },
-              }}
-              size="middle"
-              locale={{
-                emptyText: (
-                  <Empty
-                    image={Empty.PRESENTED_IMAGE_SIMPLE}
-                    description={`Không có hồ sơ nào trong mục "${tableFilter === 'junk'
-                      ? 'Rác & Bán hàng'
-                      : tableFilter === 'valid'
-                        ? 'Đạt chuẩn'
-                        : tableFilter === 'review'
-                          ? 'Cần xem xét'
-                          : 'Tất cả'
-                      }"`}
-                  />
-                ),
-              }}
-            />
-          </Card>
-        </>
-      ) : (
-        <div className="quality-batch-empty" role="status">
-          <Empty image={Empty.PRESENTED_IMAGE_SIMPLE} description="Chưa có dữ liệu đợt quét nào" />
-          <p style={{ marginTop: 8, fontSize: 13, color: '#64748b' }}>
-            Chọn số lượng hồ sơ và nhấn <strong>Quét & Lọc rác</strong> để bắt đầu thanh lọc dữ liệu.
-          </p>
+      <Steps size="small" current={!report ? 0 : reviewedItems.length ? 2 : 1} style={{ marginBottom: 20 }} items={[
+        { title: 'Phát hiện vấn đề', description: report ? `${items.length} hồ sơ đã kiểm tra` : 'Chọn phạm vi kiểm tra' },
+        { title: 'Lưu quyết định', description: `${reviewedItems.length}/${items.length} hồ sơ đã xử lý` },
+        { title: 'Kiểm chứng hiệu quả', description: 'Đối chiếu trạng thái tìm kiếm trước và sau' },
+      ]} />
+      <Alert type="info" showIcon style={{ marginBottom: 20 }}
+        message="Kết quả là đề xuất để người quản lý kiểm tra"
+        description="Sau khi quét, mở Xem & xử lý ở từng dòng, đối chiếu bằng chứng rồi chọn Giữ lại hoặc Loại hồ sơ. Quyết định chỉ được áp dụng khi bạn bấm Lưu." />
+      <Card size="small" title="Chọn hồ sơ cần kiểm tra" style={{ marginBottom: 20, background: '#f8fafc' }}>
+        <Row gutter={[16, 16]}>
+          <Col xs={24} md={8}>
+            <label htmlFor="audit-limit">Số hồ sơ mỗi đợt</label>
+            <Select id="audit-limit" value={limit} onChange={setLimit} disabled={loading || initialLoading} style={{ width: '100%', marginTop: 6 }}
+              options={[20, 50, 100].map(value => ({ value, label: `${value} hồ sơ` }))} />
+          </Col>
+          <Col xs={24} md={8}>
+            <label htmlFor="audit-platform">Nền tảng</label>
+            <Select id="audit-platform" value={platform} onChange={setPlatform} disabled={loading || initialLoading} style={{ width: '100%', marginTop: 6 }}
+              options={[{ value: 'ALL', label: 'Tất cả nền tảng' }, { value: 'TIKTOK', label: 'TikTok' },
+                { value: 'FACEBOOK', label: 'Facebook' }, { value: 'INSTAGRAM', label: 'Instagram' }]} />
+          </Col>
+          <Col xs={24} md={8}>
+            <label htmlFor="audit-category">Ngành hàng</label>
+            <Select id="audit-category" value={category} onChange={setCategory} disabled={loading || initialLoading} style={{ width: '100%', marginTop: 6 }}
+              options={[{ value: 'ALL', label: 'Tất cả ngành hàng' }, { value: 'Beauty', label: 'Làm đẹp & Mỹ phẩm' },
+                { value: 'Fashion', label: 'Thời trang & Phụ kiện' }, { value: 'Food', label: 'Ẩm thực & Ăn uống' },
+                { value: 'Tech', label: 'Công nghệ & Điện thoại' }, { value: 'Lifestyle', label: 'Đời sống & Gia đình' }]} />
+          </Col>
+        </Row>
+        <div style={{ display: 'flex', alignItems: 'center', flexWrap: 'wrap', gap: 12, marginTop: 18 }}>
+          <Button type="primary" loading={loading} disabled={initialLoading} onClick={() => handleRunAudit(0)}>
+            Quét dữ liệu
+          </Button>
+          <Text type="secondary">Kiểm tra tối đa {limit} hồ sơ đầu tiên theo bộ lọc đã chọn.</Text>
         </div>
-      )}
+      </Card>
+      {error && <Alert type="error" showIcon message={error} description={report ? 'Kết quả bên dưới vẫn là báo cáo trước đó.' : undefined} style={{ marginBottom: 16 }} />}
+      {loading && <Alert type="info" showIcon message="Đang đối chiếu hồ sơ…" description="Kết quả sẽ xuất hiện bên dưới khi hoàn tất. Báo cáo trước vẫn được giữ để bạn tham khảo." style={{ marginBottom: 16 }} />}
+      {initialLoading ? <Skeleton active paragraph={{ rows: 4 }} /> : report ? <>
+        <div style={{ marginBottom: 16 }}>
+          <h3 style={{ marginBottom: 6 }}>Kết quả quét gần nhất</h3>
+          <Text type="secondary">{executedAt} · {items.length ? `Hồ sơ thứ ${offset + 1} đến ${offset + items.length}` : 'Không có hồ sơ trong phạm vi này'}
+            {' · '}{report.filter?.platform === 'ALL' ? 'Tất cả nền tảng' : report.filter?.platform || 'Chưa có nền tảng'}
+            {' · '}{report.filter?.category === 'ALL' ? 'Tất cả ngành hàng' : report.filter?.category || 'Chưa có ngành hàng'}</Text>
+        </div>
+        <div className="audit-result-stats">
+          {[{ title: 'Hồ sơ đã kiểm tra', value: items.length, color: '#1e293b' },
+            { title: 'Đề xuất giữ lại', value: counts.valid, color: '#16a34a' },
+            { title: 'Đề xuất loại', value: counts.excluded, color: '#dc2626' },
+            { title: 'Chưa đủ cơ sở kết luận', value: counts.review, color: '#d97706' }].map(stat => (
+            <Card key={stat.title} size="small"><Statistic title={stat.title} value={stat.value} valueStyle={{ color: stat.color, fontWeight: 700 }} /></Card>
+          ))}
+        </div>
+        {verifiedItems.length > 0 && <Card size="small" title="Hiệu quả xử lý đã kiểm chứng" style={{ marginBottom: 16 }}>
+          <div className="audit-impact-stats" data-testid="audit-impact-summary" style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(180px, 1fr))', gap: 16 }}>
+            <Statistic title="Hồ sơ không phù hợp đã chặn khỏi nguồn tìm kiếm" value={removedFromSearch} />
+            <Statistic title="Hồ sơ được xác minh và bổ sung vào nguồn tìm kiếm" value={addedToSearch} />
+            <Statistic title="Đủ điều kiện tìm kiếm hiện tại" value={searchEligible} suffix={`/ ${verifiedItems.length}`} />
+          </div>
+          <p style={{ marginBottom: 0, color: '#64748b' }}>Đếm theo quyết định đã lưu và điều kiện tìm kiếm thực tế. Hồ sơ vốn không thuộc nguồn tìm kiếm không được tính là mới bị chặn.</p>
+        </Card>}
+        {statusError && <Alert type="warning" showIcon title={statusError} action={<Button size="small" onClick={() => setStatusesVersion(value => value + 1)}>Tải lại trạng thái</Button>} style={{ marginBottom: 16 }} />}
+        <Alert type={reviewedItems.length ? 'success' : 'info'} showIcon style={{ marginBottom: 16 }}
+          message={statusError ? 'Chưa xác định được trạng thái xử lý từ backend' : reviewedItems.length ? `Đã có quyết định: ${keptCount} giữ lại · ${excludedCount} loại · ${items.length - reviewedItems.length} chưa xử lý` : 'Bước tiếp theo: mở Xem & xử lý để lưu quyết định cho từng hồ sơ'}
+          description={<>
+            <div>{checkedWithPosts}/{items.length} hồ sơ có bài đăng để đối chiếu; {items.length - checkedWithPosts} hồ sơ chưa có bài đăng trong dữ liệu kiểm tra.</div>
+            <div style={{ marginTop: 4 }}>Sau khi đối chiếu, chọn Giữ lại và xác nhận ngành hàng, hoặc Loại hồ sơ kèm lý do. Nếu thiếu dữ liệu, chọn Thu thập bổ sung.</div>
+            {nextItem && <Button type="primary" onClick={() => setSelected(nextItem)} style={{ marginTop: 12 }}>Xử lý hồ sơ tiếp theo</Button>}
+          </>} />
+        <Card size="small" title="Chi tiết từng hồ sơ" style={{ borderRadius: 10 }}>
+          <div style={{ marginBottom: 16 }}>
+            <Select aria-label="Lọc kết quả quét" value={tableFilter} onChange={setTableFilter} style={{ width: '100%', maxWidth: 340 }} options={[
+              { value: 'all', label: `Tất cả (${items.length})` },
+              { value: 'pending', label: `Chưa xử lý (${items.length - reviewedItems.length})` },
+              ...(['valid', 'excluded', 'review'] as const).map(value => ({ value, label: `${recommendationLabels[value]} (${counts[value]})` })),
+            ]} />
+          </div>
+          <Table dataSource={displayedItems} columns={columns} rowKey={item => `${item.platform}:${item.creatorId}:${item.username}`}
+            scroll={{ x: 1000 }} size="middle" pagination={{ pageSize: 10, showSizeChanger: false, showTotal: total => `${total} hồ sơ` }}
+            locale={{ emptyText: <Empty image={Empty.PRESENTED_IMAGE_SIMPLE} description="Không có hồ sơ trong nhóm này" /> }} />
+          {canContinue && <div style={{ display: 'flex', justifyContent: 'flex-end', marginTop: 16 }}>
+            <Button disabled={loading} onClick={() => handleRunAudit(offset + items.length)}>Kiểm tra {limit} hồ sơ tiếp theo</Button>
+          </div>}
+          {!sameScope && items.length > 0 && <p style={{ color: '#64748b', marginBottom: 0 }}>Báo cáo thuộc bộ lọc trước đó. Bấm “Quét dữ liệu” để kiểm tra theo lựa chọn hiện tại.</p>}
+        </Card>
+      </> : <Empty image={Empty.PRESENTED_IMAGE_SIMPLE} description="Chưa có báo cáo. Chọn phạm vi và bấm Quét dữ liệu." />}
     </section>
   );
 }

@@ -1,10 +1,12 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { Alert, Avatar, Button, Card, Descriptions, Empty, Modal, Skeleton, Space, Table, Tag, Typography } from 'antd';
 import { GlobalOutlined, LinkOutlined } from '@ant-design/icons';
 import { crawlerService } from '../../../../services/api/crawlerService';
-import { auditHttpUrl, auditProfileUrl } from '../../../../services/auditPresentation';
+import { auditActionLabel, auditHttpUrl, auditProfileUrl, auditRecommendation } from '../../../../services/auditPresentation';
 import { PLATFORM_COLOR_MAP } from '../types';
 import type { AuditItem } from './BatchAuditTab';
+import type { QualityItem } from '../types';
+import AuditDecisionPanel from './AuditDecisionPanel';
 
 const { Text } = Typography;
 
@@ -21,6 +23,20 @@ const REASON_LABELS: Record<string, string> = {
   TIER0_AUTO_ACCEPT_KOC: 'Đạt chuẩn KOC',
   TIER0_AUTO_ACCEPT_KOL: 'Đạt chuẩn KOL',
   TIER0_KOL_MET: 'Đạt tiêu chuẩn KOL có uy tín hoặc chứng nhận',
+  BR05_AUTO_ACCEPT_KOC: 'Nội dung và tương tác có tín hiệu phù hợp KOC',
+  BR05_AUTO_ACCEPT_KOL: 'Nội dung và độ phủ có tín hiệu phù hợp KOL',
+  BR05_DUAL_KOC_KOL_AMBIGUITY: 'Chưa phân biệt rõ KOC và KOL',
+  BR06_SELECTIVE_REVIEW_CREATOR_WITH_SHOP: 'Nhà sáng tạo có hoạt động bán hàng, cần đối chiếu nội dung',
+  BR06_SELECTIVE_REVIEW_KOC_POTENTIAL: 'Có tiềm năng KOC, cần người quản lý xác minh',
+  BR06_SELECTIVE_REVIEW_KOL_POTENTIAL: 'Có tiềm năng KOL, cần người quản lý xác minh',
+  KOC_03_PASSED: 'Phần lớn bài đăng có nội dung trải nghiệm',
+  KOC_04_PASSED: 'Có nhận xét ưu và nhược điểm cụ thể',
+  KOC_05_PASSED: 'Có bằng chứng trải nghiệm độc lập',
+  KOL_03_PASSED: 'Có nội dung chuyên môn nhất quán',
+  KOL_MEGA_INFLUENCER: 'Có độ phủ người theo dõi lớn',
+  KOL_EXPERTISE_PASSED: 'Có bằng chứng chuyên môn',
+  KOL_INFLUENCE_PASSED: 'Có bằng chứng về tầm ảnh hưởng',
+  INSUFFICIENT_POST_PREVIEWS: 'Chưa đủ bài đăng để tự động kết luận',
 };
 
 export function formatReason(code: string): string {
@@ -31,19 +47,30 @@ export default function AuditEvidenceModal({
   item,
   runId,
   onClose,
+  dryRun = false,
+  onReviewed,
 }: {
   item: AuditItem | null;
   runId: string;
   onClose: () => void;
+  dryRun?: boolean;
+  onReviewed?: (value: QualityItem) => void;
 }) {
   const [evidence, setEvidence] = useState<any>(null);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState('');
+  const [decisionOpen, setDecisionOpen] = useState(false);
+  const scrollRef = useRef<HTMLDivElement>(null);
+
+  useEffect(() => {
+    scrollRef.current?.scrollTo({ top: 0 });
+  }, [decisionOpen, item?.creatorId]);
 
   useEffect(() => {
     if (!item) return;
     let active = true;
     setEvidence(null);
+    setDecisionOpen(false);
     setError('');
     setLoading(true);
 
@@ -71,14 +98,20 @@ export default function AuditEvidenceModal({
   if (!item) return null;
 
   const profileUrl = auditProfileUrl({ ...item, profileUrl: evidence?.profileUrl || item?.profileUrl });
-  const isJunk =
-    item.isJunk ||
-    item.status === 'JUNK_SHOP_CATALOG' ||
-    ['BRAND', 'SPAM', 'ORGANIZATION'].includes(item.creatorType?.toUpperCase() || '');
-  const isValid = !isJunk && (item.status === 'VALID_KOC' || item.status === 'VALID_KOL');
+  const recommendation = auditRecommendation(item);
+  const isJunk = recommendation === 'excluded';
+  const isValid = recommendation === 'valid';
 
   return (
     <Modal
+      rootClassName="audit-evidence-dialog"
+      centered
+      styles={{
+        container: { height: 'min(840px, calc(100dvh - 32px))', display: 'flex', flexDirection: 'column', overflow: 'hidden' },
+        header: { flexShrink: 0 },
+        body: { flex: 1, minHeight: 0, display: 'flex', flexDirection: 'column', overflow: 'hidden' },
+        footer: { flexShrink: 0 },
+      }}
       open={!!item}
       title={
         <Space align="center" size={10}>
@@ -105,7 +138,7 @@ export default function AuditEvidenceModal({
       onCancel={onClose}
       width={850}
       footer={
-        <Space>
+        <Space wrap>
           {profileUrl && (
             <Button
               icon={<GlobalOutlined />}
@@ -116,18 +149,22 @@ export default function AuditEvidenceModal({
               Mở kênh gốc
             </Button>
           )}
-          <Button type="primary" onClick={onClose}>
+          {onReviewed && <Button type="primary" onClick={() => setDecisionOpen(value => !value)}>
+            {decisionOpen ? 'Quay lại bằng chứng' : 'Xử lý hồ sơ'}
+          </Button>}
+          <Button onClick={onClose}>
             Đóng
           </Button>
         </Space>
       }
     >
-      <div style={{ marginTop: 12 }}>
+      <div ref={scrollRef} className="audit-modal-scroll">
+      <div style={{ marginTop: 12, display: decisionOpen ? 'none' : undefined }}>
         {isJunk ? (
           <Alert
             type="error"
             showIcon
-            message="Tài khoản này được xác định là Rác hoặc Kênh bán hàng"
+            message="Đề xuất loại hồ sơ: có dấu hiệu bán hàng hoặc nội dung không phù hợp"
             description={
               <div>
                 <p style={{ margin: '4px 0' }}>
@@ -139,7 +176,7 @@ export default function AuditEvidenceModal({
                   </strong>
                 </p>
                 <span style={{ fontSize: 12, color: '#64748b' }}>
-                  Hồ sơ này sẽ được cách ly và ẩn khỏi sàn tìm kiếm để bảo vệ chất lượng dữ liệu.
+                  Đây là đề xuất từ nội dung đã lưu. Đối chiếu kênh gốc trước khi quyết định loại hồ sơ.
                 </span>
               </div>
             }
@@ -149,8 +186,8 @@ export default function AuditEvidenceModal({
           <Alert
             type="success"
             showIcon
-            message="Hồ sơ đạt chuẩn nhà sáng tạo"
-            description="Tài khoản có lượng tương tác và nội dung phù hợp tiêu chuẩn nhà sáng tạo."
+            message="Đề xuất giữ lại hồ sơ nhà sáng tạo"
+            description="Nội dung đã lưu có tín hiệu phù hợp. Đề xuất này chưa phải quyết định duyệt hồ sơ."
             style={{ marginBottom: 16 }}
           />
         ) : (
@@ -189,7 +226,7 @@ export default function AuditEvidenceModal({
             },
             {
               key: 'confidence',
-              label: 'Độ tin cậy dữ liệu',
+              label: 'Điểm dữ liệu ước tính',
               children: (
                 <Text
                   style={{
@@ -206,13 +243,7 @@ export default function AuditEvidenceModal({
               label: 'Trạng thái xử lý',
               children: (
                 <Tag color={isJunk ? 'red' : isValid ? 'green' : 'orange'}>
-                  {item.actionTaken === 'QUARANTINED_IN_STAGING'
-                    ? 'Đã cách ly khỏi sàn'
-                    : item.actionTaken === 'UPDATED_JAVA_BACKEND'
-                    ? 'Đã đồng bộ chuẩn'
-                    : item.actionTaken === 'QUEUED_FOR_MANAGER_REVIEW'
-                    ? 'Chờ duyệt'
-                    : item.actionTaken || 'Đã kiểm tra'}
+                  {auditActionLabel(item, dryRun)}
                 </Tag>
               ),
             },
@@ -305,6 +336,8 @@ export default function AuditEvidenceModal({
             />
           )}
         </div>
+      </div>
+      {onReviewed && decisionOpen && <AuditDecisionPanel key={item.creatorId} item={item} onReviewed={onReviewed} />}
       </div>
     </Modal>
   );

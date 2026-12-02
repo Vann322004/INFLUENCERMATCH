@@ -133,6 +133,7 @@ export default function DataQualityPage() {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
   const [refreshKey, setRefreshKey] = useState(0);
+  const [decisionRefreshKey, setDecisionRefreshKey] = useState(0);
   const [selected, setSelected] = useState<QualityItem | null>(null);
   const [decision, setDecision] = useState<'approve' | 'reject'>('approve');
   const [saving, setSaving] = useState(false);
@@ -189,7 +190,7 @@ export default function DataQualityPage() {
     return () => {
       active = false;
     };
-  }, [page, pageSize, refreshKey]);
+  }, [page, pageSize, refreshKey, decisionRefreshKey]);
 
   const normalizedQuery = searchQuery.trim().toLowerCase().replace(/^@+/, '');
   const visibleItems = useMemo(
@@ -759,7 +760,7 @@ export default function DataQualityPage() {
               label: <span style={{ fontWeight: 700, fontSize: 14 }}>Thanh lọc dữ liệu</span>,
               children: (
                 <div style={{ padding: '24px 24px 32px' }}>
-                  <BatchAuditTab />
+                  <BatchAuditTab refreshKey={refreshKey} onDecisionSaved={() => setDecisionRefreshKey(value => value + 1)} />
                 </div>
               ),
             },

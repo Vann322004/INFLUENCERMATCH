@@ -63,6 +63,17 @@ export default function AutoHunterTab({ mode = 'category' }: { mode?: 'category'
   const location = useLocation();
 
   useEffect(() => {
+    if (mode !== 'custom') return;
+    const params = new URLSearchParams(location.search);
+    const username = params.get('username')?.trim();
+    if (!username) return;
+    setCustomUsernames(username);
+    const targetPlatform = (params.get('platform') || 'TIKTOK').toUpperCase();
+    if (['TIKTOK', 'FACEBOOK', 'INSTAGRAM'].includes(targetPlatform)) setPlatform(targetPlatform);
+    setMaxKocs(1);
+  }, [location.search, mode]);
+
+  useEffect(() => {
     if (mode !== 'category') { setTopicsLoading(false); return; }
     let active = true;
     nicheService.list().then(rows => {

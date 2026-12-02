@@ -11,6 +11,16 @@ export interface QualityItem {
   contentSummary: string;
   dataConfidence: number; // 0.0 -> 1.0
   collectedAt: string;
+  qualityReviewedAt?: string | null;
+  qualityReviewedBy?: string | null;
+  auditImpact?: {
+    discoveryEligible: boolean;
+    visibilityReason: string;
+    decision?: {
+      action: string; reason: string; reviewedBy: string; reviewedAt: string;
+      beforeType: string; beforeNiche: string; beforeEligible: boolean | null; afterEligible: boolean | null;
+    } | null;
+  };
 }
 
 export interface ConflictProfile {

@@ -22,6 +22,7 @@ function normalize(raw: any): ClaimResponse {
     reviewEvidenceType: raw.reviewEvidenceType, reviewVerificationNote: raw.reviewVerificationNote,
     evidenceUrl: raw.evidenceUrls?.[0] ?? raw.evidenceUrl,
     evidenceUrls: Array.isArray(raw.evidenceUrls) ? raw.evidenceUrls : [],
+    evidenceImages: Array.isArray(raw.evidenceImages) ? raw.evidenceImages : [],
     evidenceNote: raw.note ?? raw.evidenceNote, evidenceType: raw.evidenceType,
   };
 }
@@ -50,9 +51,24 @@ const revokeClaim = async (id: string, payload: RevokeRequest): Promise<ClaimRes
   const response = await apiClient.post('/data/creator-claims/' + encodeURIComponent(id) + '/revoke', payload);
   return normalize(response.data?.data ?? response.data);
 };
-const submitClaim = async (creatorId: string, payload: SubmitClaimRequest): Promise<ClaimResponse> => {
-  const response = await apiClient.post('/creators/' + encodeURIComponent(creatorId) + '/claim', payload);
+const submitClaim = async (creatorId: string, payload: SubmitClaimRequest, images: File[] = []): Promise<ClaimResponse> => {
+  const path = '/creators/' + encodeURIComponent(creatorId) + '/claim';
+  if (!images.length) {
+    const response = await apiClient.post(path, payload);
+    return normalize(response.data?.data ?? response.data);
+  }
+  const body = new FormData();
+  body.append('claim', new Blob([JSON.stringify(payload)], { type: 'application/json' }));
+  for (const image of images) body.append('images', image);
+  const response = await apiClient.post(path, body, { headers: { 'Content-Type': undefined }, timeout: 60000 });
   return normalize(response.data?.data ?? response.data);
+};
+const getEvidenceImage = async (claimId: string, imageId: string, signal: AbortSignal): Promise<Blob> => {
+  const response = await apiClient.get<Blob>(
+    '/data/creator-claims/' + encodeURIComponent(claimId) + '/evidence/images/' + encodeURIComponent(imageId),
+    { responseType: 'blob', signal }
+  );
+  return response.data;
 };
 const getMyClaims = async (page: number, signal?: AbortSignal) => {
   const response = await apiClient.get('/creator-claims/me', { params: { page, size: 10 }, signal });
@@ -76,4 +92,4 @@ const lookupChannels = async (platform: string, q: string, signal?: AbortSignal)
   return items;
 };
 
-export const claimService = { getClaims, getClaimById, reviewClaim, revokeClaim, submitClaim, getMyClaims, lookupChannels };
+export const claimService = { getClaims, getClaimById, reviewClaim, revokeClaim, submitClaim, getMyClaims, lookupChannels, getEvidenceImage };
