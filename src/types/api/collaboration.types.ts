@@ -34,6 +34,16 @@ export interface CollaborationDetail extends Omit<CollaborationSummary, 'hasOutc
   outcome?: LegacyOutcome | null;
 }
 
+export interface SubmissionComment {
+  id: string;
+  submissionId: string;
+  timestampSeconds: number;
+  content: string;
+  actorRole: 'BRAND' | 'CREATOR';
+  authorName?: string | null;
+  createdAt: string;
+}
+
 export interface DeliverableSubmission {
   id: string;
   revision: number;
@@ -44,6 +54,7 @@ export interface DeliverableSubmission {
   sourceDescription?: string | null;
   createdAt: string;
   receivedAt?: string;
+  comments?: SubmissionComment[];
 }
 
 export interface ContentDecision {

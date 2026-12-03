@@ -1,11 +1,11 @@
 import { Alert, Button, Card, Empty, Select, Space, Spin, Table, Tag, Typography } from 'antd';
-import { useCallback, useState } from 'react';
+import { useCallback, useEffect, useState } from 'react';
 import { BarChart3, Copy, FileText, PieChart as PieChartIcon, Users } from 'lucide-react';
 import { Link, useSearchParams } from 'react-router-dom';
 import { campaignService } from '../../services/api/campaignService';
 import { campaignHistoryService } from '../../services/api/campaignHistoryService';
 import { collaborationService } from '../../services/api/collaborationService';
-import type { CollaborationSummary } from '../../types/api/collaboration.types';
+import type { CollaborationSummary, ExecutionSnapshot } from '../../types/api/collaboration.types';
 import { StatusTag, RetryAlert, collaborationReadError } from '../collaboration/CollaborationExecutionPanel';
 import { channelLabel, formatMoney } from '../collaboration/ExecutionForms';
 import { FeesOverview } from '../collaboration/OperationsTables';
@@ -119,6 +119,45 @@ function CampaignReport({ campaignId }: { campaignId: string }) {
   const [activeTab, setActiveTab] = useState<'overview' | 'metrics' | 'collaborations' | 'brief'>('overview');
   const [copy, setCopy] = useState<{ contextId?: string; version?: number | null }>();
   const canDuplicate = permissions.has('CREATE_CAMPAIGN');
+  const canManageCollaborations = permissions.has('MANAGE_OWN_COLLABORATION');
+  const [collaborations, setCollaborations] = useState<CollaborationSummary[]>([]);
+  const [snapshots, setSnapshots] = useState<Record<string, ExecutionSnapshot>>({});
+  const [insightsLoading, setInsightsLoading] = useState(false);
+
+  useEffect(() => {
+    if (!canManageCollaborations) return;
+    const controller = new AbortController();
+    const { signal } = controller;
+    setCollaborations([]);
+    setSnapshots({});
+    setInsightsLoading(true);
+
+    async function loadInsights() {
+      try {
+        const list = await collaborationService.listBrand(campaignId, signal);
+        if (signal.aborted) return;
+        setCollaborations(list);
+        const targets = list.filter(row => row.hasOutcome || ['COMPLETED', 'AWAITING_REVIEW'].includes(row.status));
+        const loaded: Record<string, ExecutionSnapshot> = {};
+        for (let i = 0; i < targets.length && !signal.aborted; i += 5) {
+          const batch = await Promise.allSettled(
+            targets.slice(i, i + 5).map(row => collaborationService.execution(row.id, signal)),
+          );
+          for (const res of batch) {
+            if (res.status === 'fulfilled') loaded[res.value.id] = res.value;
+          }
+        }
+        if (!signal.aborted) setSnapshots(loaded);
+      } catch {
+        // Non-blocking: overview charts still render from HistoryDetail.
+      } finally {
+        if (!signal.aborted) setInsightsLoading(false);
+      }
+    }
+
+    void loadInsights();
+    return () => controller.abort();
+  }, [campaignId, canManageCollaborations]);
 
   const tabs = [
     { key: 'overview' as const, label: 'Tổng quan & Biểu đồ', icon: <PieChartIcon size={15} /> },
@@ -167,7 +206,13 @@ function CampaignReport({ campaignId }: { campaignId: string }) {
     {activeTab === 'overview' && (
       result.status === 'ready' ? (
         <div className="history-stack perf-report-stack">
-          <PerformanceOverviewSection detail={result.data} />
+          <PerformanceOverviewSection
+            detail={result.data}
+            collaborations={collaborations}
+            snapshots={snapshots}
+            insightsLoading={insightsLoading}
+            onDuplicateBrief={canDuplicate ? () => setCopy({}) : undefined}
+          />
           <CampaignOutcomeReport
             detail={result.data}
             mode="financial"

@@ -54,6 +54,7 @@ function ExecutionDeliverable({ unit, channels, campaignId, collaborationId }: {
           {submission.sourceDescription && <p>{submission.sourceDescription}</p>}
           {submission.videoFileName
             ? <DraftVideoPlayer name={submission.videoFileName} size={submission.videoSizeBytes}
+              initialComments={submission.comments}
               request={signal => campaignHistoryService.collaborationVideo(campaignId, collaborationId, unit.id, submission.id, signal)} />
             : <EvidenceLink url={submission.url} label="Mở bản nháp" />}
         </div>
