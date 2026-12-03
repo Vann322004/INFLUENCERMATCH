@@ -1,6 +1,7 @@
 import React from 'react';
 import { Select, Tag } from 'antd';
 import { CompassOutlined } from '@ant-design/icons';
+import { DOWNWARD_SELECT_PLACEMENTS } from '../../../../utils/selectPlacements';
 import CampaignImage from '../../../../components/common/CampaignImage';
 import type { BrandCampaignItem } from './types';
 
@@ -74,6 +75,8 @@ export const CampaignMatchBanner: React.FC<CampaignMatchBannerProps> = ({
             <Select
               value={selectedCampaignId || undefined}
               onChange={onSelectCampaign}
+              placement="bottomLeft"
+              builtinPlacements={DOWNWARD_SELECT_PLACEMENTS}
               style={{ width: 230 }}
               options={campaignsList.map((c) => ({ value: c.id, label: c.name }))}
             />
@@ -111,6 +114,8 @@ export const CampaignMatchBanner: React.FC<CampaignMatchBannerProps> = ({
           <span style={{ fontSize: 12.5, color: '#64748B', fontWeight: 500 }}>Chiến dịch mục tiêu:</span>
           <Select
             placeholder="Chọn chiến dịch..."
+            placement="bottomLeft"
+            builtinPlacements={DOWNWARD_SELECT_PLACEMENTS}
             style={{ width: 230 }}
             value={selectedCampaignId || undefined}
             onChange={onSelectCampaign}

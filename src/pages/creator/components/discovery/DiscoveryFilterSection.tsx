@@ -1,5 +1,6 @@
 import React, { useState } from 'react';
 import { Input, Button, Select } from 'antd';
+import { DOWNWARD_SELECT_PLACEMENTS } from '../../../../utils/selectPlacements';
 import {
   SearchOutlined,
   DownOutlined,
@@ -97,6 +98,8 @@ export const DiscoveryFilterSection: React.FC<DiscoveryFilterSectionProps> = ({
           <Select
             value={sortBy}
             onChange={onSortChange}
+            placement="bottomLeft"
+            builtinPlacements={DOWNWARD_SELECT_PLACEMENTS}
             className="cdiscovery-sort-select"
             options={[
               { value: 'crawledAt', label: 'Ngày crawl mới nhất' },
@@ -136,6 +139,8 @@ export const DiscoveryFilterSection: React.FC<DiscoveryFilterSectionProps> = ({
             {campaignPlatforms?.length !== 1 && <div className="cdiscovery-filter-field"><span className="cdiscovery-filter-field-label">Nền tảng</span><Select
               value={selectedPlatform}
               onChange={onPlatformChange}
+              placement="bottomLeft"
+              builtinPlacements={DOWNWARD_SELECT_PLACEMENTS}
               className={`cdiscovery-pill-select ${selectedPlatform !== 'all' ? 'has-value' : ''}`}
               popupMatchSelectWidth
               suffixIcon={<DownOutlined style={{ fontSize: 10, color: selectedPlatform !== 'all' ? '#6D28D9' : '#94A3B8' }} />}
@@ -153,6 +158,8 @@ export const DiscoveryFilterSection: React.FC<DiscoveryFilterSectionProps> = ({
             <div className="cdiscovery-filter-field"><span className="cdiscovery-filter-field-label">Ngành hàng</span><Select
               value={selectedCategory}
               onChange={onCategoryChange}
+              placement="bottomLeft"
+              builtinPlacements={DOWNWARD_SELECT_PLACEMENTS}
               className={`cdiscovery-pill-select ${selectedCategory !== 'all' ? 'has-value' : ''}`}
               popupMatchSelectWidth={false}
               suffixIcon={<DownOutlined style={{ fontSize: 10, color: selectedCategory !== 'all' ? '#6D28D9' : '#94A3B8' }} />}
@@ -166,6 +173,8 @@ export const DiscoveryFilterSection: React.FC<DiscoveryFilterSectionProps> = ({
             <div className="cdiscovery-filter-field"><span className="cdiscovery-filter-field-label">Người theo dõi</span><Select
               value={followerTier}
               onChange={onFollowerTierChange}
+              placement="bottomLeft"
+              builtinPlacements={DOWNWARD_SELECT_PLACEMENTS}
               className={`cdiscovery-pill-select ${followerTier !== 'all' ? 'has-value' : ''}`}
               popupMatchSelectWidth={false}
               suffixIcon={<DownOutlined style={{ fontSize: 10, color: followerTier !== 'all' ? '#6D28D9' : '#94A3B8' }} />}
@@ -182,6 +191,8 @@ export const DiscoveryFilterSection: React.FC<DiscoveryFilterSectionProps> = ({
             <div className="cdiscovery-filter-field"><span className="cdiscovery-filter-field-label">Tỷ lệ tương tác</span><Select
               value={engagementTier}
               onChange={onEngagementTierChange}
+              placement="bottomLeft"
+              builtinPlacements={DOWNWARD_SELECT_PLACEMENTS}
               className={`cdiscovery-pill-select ${engagementTier !== 'all' ? 'has-value' : ''}`}
               popupMatchSelectWidth={false}
               suffixIcon={<DownOutlined style={{ fontSize: 10, color: engagementTier !== 'all' ? '#6D28D9' : '#94A3B8' }} />}

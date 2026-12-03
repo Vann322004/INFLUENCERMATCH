@@ -52,7 +52,7 @@ export const DiscoveryResultsToolbar: React.FC<DiscoveryResultsToolbarProps> = (
         value={quickQuery}
         onChange={event => setQuickQuery(event.target.value)}
       />
-      <div style={{ maxHeight: 260, overflowY: 'auto', display: 'flex', flexDirection: 'column', gap: 6 }}>
+      <div style={{ maxHeight: 220, overflowY: 'auto', display: 'flex', flexDirection: 'column', gap: 6 }}>
         {quickList.map(creator => (
           <Checkbox
             key={creator.id}
@@ -108,6 +108,7 @@ export const DiscoveryResultsToolbar: React.FC<DiscoveryResultsToolbarProps> = (
             open={quickOpen}
             onOpenChange={setQuickOpen}
             placement="bottomLeft"
+            autoAdjustOverflow={false}
           >
             <Button size="small" type="text" icon={<UnorderedListOutlined />} style={{ color: '#6D28D9', fontWeight: 600 }}>
               Chọn qua các trang

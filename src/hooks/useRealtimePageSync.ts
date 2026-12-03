@@ -4,7 +4,8 @@ import { consumeAccountLogout } from '../services/authSession';
 
 /**
  * Keeps page data in sync across parallel browser sessions by refreshing
- * whenever a live SSE notification arrives or the window regains focus.
+ * only when a live SSE notification event actually arrives (avoiding unnecessary
+ * reloads on ordinary window focus / tab switches).
  */
 export function useRealtimePageSync(onSync: () => void, enabled = true) {
   const callbackRef = useRef(onSync);
@@ -24,19 +25,11 @@ export function useRealtimePageSync(onSync: () => void, enabled = true) {
       }, 200);
     };
 
-    const onVisibility = () => {
-      if (document.visibilityState === 'visible') trigger();
-    };
-
     const unsubscribe = notificationStore.subscribeEvents(trigger);
-    window.addEventListener('focus', trigger);
-    document.addEventListener('visibilitychange', onVisibility);
 
     return () => {
       clearTimeout(timer);
       unsubscribe();
-      window.removeEventListener('focus', trigger);
-      document.removeEventListener('visibilitychange', onVisibility);
     };
   }, [enabled]);
 }

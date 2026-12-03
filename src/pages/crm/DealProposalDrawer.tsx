@@ -1,4 +1,5 @@
 import { writeKey } from './cooperationWriteKey';
+import CounterofferAdvisor from './CounterofferAdvisor';
 import ProposalFields from './ProposalFields';
 import { dealLabel } from './cooperationDisplay';
 import { proposalPayload, localDate } from './proposalForm';
@@ -28,7 +29,7 @@ export default function DealProposalDrawer({ campaignId, dealId, readOnly, onSav
     return { deal, delivery, history };
   }, [campaignId, dealId]);
   const resource = useAsyncResource(query);
-  return resource.status === 'loading' ? <Skeleton active /> : resource.status === 'error' || !resource.data ? <Alert type="error" title="Không tải được thỏa thuận" description={resource.error} action={<Button onClick={() => void resource.reload()}>Thử lại</Button>} /> : <ProposalEditor key={resource.data.deal.revision} campaignId={campaignId} deal={resource.data.deal} initialDelivery={resource.data.delivery} history={resource.data.history} readOnly={readOnly} reusableDeals={reusableDeals} contactChannel={contactChannel} onSaved={() => { onSaved(); void resource.reload(); }} />;
+  return resource.status === 'loading' ? <Skeleton active /> : resource.status === 'error' || !resource.data ? <Alert type="error" title="Không tải được thỏa thuận" description={resource.error} action={<Button onClick={() => void resource.reload()}>Thử lại</Button>} /> : <ProposalEditor key={[campaignId, dealId, resource.data.deal.revision].join(':')} campaignId={campaignId} deal={resource.data.deal} initialDelivery={resource.data.delivery} history={resource.data.history} readOnly={readOnly} reusableDeals={reusableDeals} contactChannel={contactChannel} onSaved={() => { onSaved(); void resource.reload(); }} />;
 }
 
 function ProposalEditor({ campaignId, deal, initialDelivery, history, readOnly, onSaved, reusableDeals }: { campaignId: string; deal: Deal; initialDelivery: Delivery | null; history: DealHistory; readOnly: boolean; onSaved: () => void; reusableDeals: Deal[]; contactChannel?: string }) {
@@ -187,6 +188,7 @@ function ProposalEditor({ campaignId, deal, initialDelivery, history, readOnly, 
         </div>
       </dl>}
     />}
+    {counteroffer && <CounterofferAdvisor campaignId={campaignId} channels={deal.channels} proposal={counteroffer} previous={previousOffer} cards={rateCards} />}
     <div className="contact-route-summary"><strong>Cách gửi lời mời</strong>{mutable && <Select aria-label="Cách gửi lời mời" value={deliveryMethod} placeholder="Chọn cách gửi" disabled={busy || (!!delivery && delivery.active !== false && !dirty)} onChange={setDeliveryMethod} options={availableMethods.map(value => ({ value, label: deliveryMethodLabels[value] }))} style={{ width: '100%', marginTop: 10 }} />}<p>{channelDescription}</p></div>
     {error && <Alert type="error" title={error} action={<Button onClick={onSaved}>Tải lại trạng thái</Button>} />}
     {mutable && rateCards.length > 0 && (
