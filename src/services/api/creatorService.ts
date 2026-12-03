@@ -2,7 +2,7 @@ import { uploadImage } from './imageUploadService';
 import { apiClient } from '../apiClient';
 import { shortlistService } from './shortlistService';
 import { createAdminQuery } from '../adminCache';
-import { runLiveDiscovery, type LiveDiscoveryOptions } from '../liveDiscovery';
+import { runDiscovery, type DiscoveryOptions } from '../liveDiscovery';
 import type { ApiResponse } from '../../types/api/common.types';
 import type {
   CreatorItem,
@@ -52,9 +52,9 @@ export const creatorService = {
   async discoverCreators(
     campaignId: string,
     params?: DiscoverCreatorsParams,
-    options?: LiveDiscoveryOptions
+    options?: DiscoveryOptions
   ): Promise<CreatorDiscoveryPageResponse> {
-    return runLiveDiscovery(campaignId, params, options);
+    return runDiscovery(campaignId, params, options);
   },
   /**
    * Lấy danh sách toàn bộ creator công khai

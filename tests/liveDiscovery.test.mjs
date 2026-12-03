@@ -7,61 +7,61 @@ import vm from 'node:vm';
 const source = readFileSync(new URL('../src/services/liveDiscovery.ts', import.meta.url), 'utf8')
   .replace(/^import .*;\r?\n/gm, '').replace(/export /g, '');
 
-function harness(states) {
+function harness(payload, error) {
   const calls = [];
   const apiClient = {
-    post: async (...args) => { calls.push(['post', ...args]); return { data: { data: states.shift() } }; },
-    get: async (...args) => { calls.push(['get', ...args]); return { data: { data: states.shift() } }; },
+    get: async (...args) => {
+      calls.push(['get', ...args]);
+      if (error) throw error;
+      return { data: payload };
+    },
+    post: async () => { throw new Error('Discovery must not start a crawler job'); },
   };
-  const context = vm.createContext({ apiClient, crypto, DOMException, Date,
-    setTimeout: (fn) => { queueMicrotask(fn); return 1; }, clearTimeout: () => {},
+  const context = vm.createContext({ apiClient,
     assertContextFilteredDiscovery: (page) => {
       if (!Array.isArray(page?.content)) throw new Error('Invalid discovery result');
     },
   });
-  vm.runInContext(stripTypeScriptTypes(source) + '\nglobalThis.run = runLiveDiscovery;', context);
+  vm.runInContext(stripTypeScriptTypes(source) + '\nglobalThis.run = runDiscovery;', context);
   return { run: context.run, calls };
 }
 
-test('waits through queued progress and exposes only the completed fresh result', async () => {
-  const { run, calls } = harness([
-    { jobId: 'job', status: 'RUNNING', processed: 0, total: 2 },
-    { jobId: 'job', status: 'RUNNING', processed: 1, total: 2 },
-    { jobId: 'job', status: 'COMPLETED', hidden: 1, unverified: 0, total: 2, inactiveDays: 90,
-      result: { content: [{ creatorId: 'fresh', followers: 45678 }] } },
-  ]);
-  const progress = [];
-  const page = await run('campaign', { keyword: 'review' }, { onProgress: (text) => progress.push(text) });
-  assert.equal(calls.filter(c => c[0] === 'post').length, 1);
-  assert.equal(calls.filter(c => c[0] === 'get').length, 2);
-  assert.equal(calls[0][1], '/campaigns/campaign/discovery/jobs');
-  assert.ok(calls[0][3].headers['Idempotency-Key']);
-  assert.equal(page.content[0].followers, 45678);
-  assert.equal(page.liveVerification.hidden, 1);
-  assert.ok(progress.some(text => text.includes('1/2')));
-});
-
-test('failed verification never falls back to the old discovery list', async () => {
-  const { run, calls } = harness([{ jobId: 'job', status: 'FAILED' }]);
-  await assert.rejects(run('campaign'), /Chưa xác minh/);
+test('returns stored campaign matches in one GET without waiting for crawling', async () => {
+  const page = { content: [{ creatorId: 'stored', followers: 45678 }], totalPages: 3 };
+  const { run, calls } = harness({ success: true, data: page });
+  const params = { keyword: 'review', platform: 'TIKTOK', minFollowers: 1000, page: 1, size: 20 };
+  const controller = new AbortController();
+  const result = await run('campaign', params, { signal: controller.signal });
+  assert.equal(result, page);
+  assert.equal(result.liveVerification, undefined);
   assert.equal(calls.length, 1);
+  assert.equal(calls[0][1], '/campaigns/campaign/discovery');
+  assert.equal(calls[0][2].params, params);
+  assert.equal(calls[0][2].signal, controller.signal);
 });
 
-test('empty verified result completes without extra polling', async () => {
-  const { run, calls } = harness([{ jobId: 'job', status: 'COMPLETED', result: { content: [] } }]);
+test('empty stored result completes without polling', async () => {
+  const { run, calls } = harness({ data: { content: [] } });
   assert.equal((await run('campaign')).content.length, 0);
   assert.equal(calls.length, 1);
 });
 
-test('leaving the screen stops polling instead of displaying a stale response', async () => {
-  const { run, calls } = harness([{ jobId: 'job', status: 'RUNNING' }]);
+test('leaving the screen cancels before a request is sent', async () => {
+  const { run, calls } = harness({ data: { content: [] } });
   const controller = new AbortController();
   controller.abort();
   await assert.rejects(run('campaign', {}, { signal: controller.signal }), { name: 'AbortError' });
-  assert.equal(calls.filter(c => c[0] === 'get').length, 0);
+  assert.equal(calls.length, 0);
 });
 
-test('malformed completed payload is rejected', async () => {
-  const { run } = harness([{ jobId: 'job', status: 'COMPLETED', result: {} }]);
-  await assert.rejects(run('campaign'), /Invalid discovery result/);
+test('failed discovery is surfaced without starting a crawler or returning fake cards', async () => {
+  const error = new Error('API unavailable');
+  const { run, calls } = harness(null, error);
+  await assert.rejects(run('campaign'), error);
+  assert.equal(calls.length, 1);
+});
+
+test('malformed payload and unsuccessful envelopes are rejected', async () => {
+  await assert.rejects(harness({ data: {} }).run('campaign'), /Invalid discovery result/);
+  await assert.rejects(harness({ success: false, data: { content: [] } }).run('campaign'));
 });

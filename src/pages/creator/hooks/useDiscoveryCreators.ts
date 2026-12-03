@@ -108,7 +108,7 @@ export function useDiscoveryCreators({
     setIsMatching(!!matchedCampaign);
     setLoadError('');
     setVerificationMessage('');
-    setLoadingMessage('Đang kiểm tra và cập nhật danh sách Creator…');
+    setLoadingMessage('Đang tìm Nhà sáng tạo phù hợp với chiến dịch…');
     setCreators([]);
 
     const load = async () => {
@@ -150,7 +150,7 @@ export function useDiscoveryCreators({
               minFollowers: requestedRange?.minFollowers,
               maxFollowers: requestedRange?.maxFollowers,
               page, size: limit,
-            });
+            }, { signal: controller.signal });
             const nextPayload: any = next?.data && !Array.isArray(next) ? next.data : next;
             const nextRows = Array.isArray(nextPayload) ? nextPayload : nextPayload?.content ?? nextPayload?.items ?? nextPayload?.candidates;
             if (!Array.isArray(nextRows)) throw new Error('Dữ liệu danh sách khám phá không hợp lệ.');
@@ -180,7 +180,7 @@ export function useDiscoveryCreators({
         } else {
           result = [];
           if (active && version === requestVersion.current)
-            setVerificationMessage('Chọn chiến dịch để hệ thống kiểm tra và cập nhật Creator trước khi gợi ý.');
+            setVerificationMessage('Chọn chiến dịch để tìm Nhà sáng tạo phù hợp.');
         }
 
         if (!active || version !== requestVersion.current) return;
