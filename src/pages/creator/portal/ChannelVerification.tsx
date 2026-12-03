@@ -432,19 +432,20 @@ export default function ChannelVerification({ canVerify, canViewClaims, linked, 
     if (n >= 1_000) return `${(n / 1_000).toFixed(1)}K`;
     return n.toLocaleString('vi-VN');
   };
-  const renderMetric = (metric?: ChannelMetric, previous?: number | null) => {
+  const renderMetric = (metric?: ChannelMetric, previous?: number | null, emptyLabel = metricStatus.NO_DATA) => {
     const fallback = previous != null && previous > 0 ? previous : null;
     const value = metric?.value ?? fallback;
-    const state = metricStatus[metric?.status ?? 'NO_DATA'];
+    const state = !metric || metric.status === 'NO_DATA' ? emptyLabel : metricStatus[metric.status];
     const source = metric?.source === 'CRAWLER' ? 'Crawler'
       : metric?.source === 'PLATFORM_API' ? 'API nền tảng' : 'Dữ liệu đã lưu';
     const collected = metric?.updatedAt ? new Date(metric.updatedAt).toLocaleString('vi-VN') : '';
-    return value == null ? <strong>{state || metricStatus.NO_DATA}</strong> : <>
+    return value == null ? <strong>{state || emptyLabel}</strong> : <>
       <strong>{fmtMetric(value)}</strong>
       <small style={{ display: 'block', color: '#667085' }}>
         {[source, collected].filter(Boolean).join(' · ')}
       </small>
-      {metric && metric.status !== 'AVAILABLE' && state && <small style={{ display: 'block' }}>{state}</small>}
+      {metric && metric.status !== 'AVAILABLE' && (metric.status !== 'NO_DATA' || emptyLabel === metricStatus.NO_DATA)
+        && state && <small style={{ display: 'block' }}>{state}</small>}
     </>;
   };
 
@@ -744,7 +745,7 @@ export default function ChannelVerification({ canVerify, canViewClaims, linked, 
                         </div>
                         <div>
                           <span style={{ color: '#667085' }}>Views TB{synced?.videoCount ? ` · ${synced.videoCount} video` : ''}:</span>{' '}
-                          {renderMetric(synced?.views, synced?.syncAvailable ? undefined : metrics?.avgViews)}
+                          {renderMetric(synced?.views, synced?.syncAvailable ? undefined : metrics?.avgViews, '0')}
                         </div>
                         <div><span style={{ color: '#667085' }}>ER:</span> <strong>{erVal != null ? `${erVal.toFixed(2)}%` : '—'}</strong></div>
                         {syncState === 'PENDING' && <Tag color="processing">Đang cập nhật</Tag>}
