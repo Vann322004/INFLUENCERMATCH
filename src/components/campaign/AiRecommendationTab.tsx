@@ -1,4 +1,6 @@
 import ShortlistQuickPicker from './ShortlistQuickPicker';
+import BudgetOptimizerPanel from './BudgetOptimizerPanel';
+import RecommendationCompareModal from './RecommendationCompareModal';
 import CampaignImage from '../common/CampaignImage';
 import { getErrorMessage } from '../../services/apiClient';
 import { useCallback, useEffect, useRef, useState, useSyncExternalStore } from 'react';
@@ -13,6 +15,7 @@ import {
   DownOutlined,
   UpOutlined,
   InfoCircleOutlined,
+  SwapOutlined,
 } from '@ant-design/icons';
 import { aiRecommendationService } from '../../services/api/aiRecommendationService';
 import { campaignService } from '../../services/api/campaignService';
@@ -157,6 +160,7 @@ export default function AiRecommendationTab({
   const [tab, setTab] = useState('main');
   const [archOpen, setArchOpen] = useState(false);
   const [historyOpen, setHistoryOpen] = useState(false);
+  const [compareOpen, setCompareOpen] = useState(false);
   const [resultScope, setResultScope] = useState<string | null>(null);
   const [running, setRunning] = useState(false);
   const runningLock = useRef(false);
@@ -184,7 +188,7 @@ export default function AiRecommendationTab({
 
   const campaignId = providedCampaign?.id ?? '';
   useEffect(() => {
-    setRunning(false); setDetail(null); setPhase('idle'); setResult(null); setResultMode(null); setViewedRun(null); setError(null); setMissingFields([]); setServerCampaign(null); setStatusWarning(null); setResultScope(null); setHistoryOpen(false); setTab('main'); setFeedbackMarks({});
+    setRunning(false); setDetail(null); setPhase('idle'); setResult(null); setResultMode(null); setViewedRun(null); setError(null); setMissingFields([]); setServerCampaign(null); setStatusWarning(null); setResultScope(null); setHistoryOpen(false); setCompareOpen(false); setTab('main'); setFeedbackMarks({});
     return () => { activeRun.current?.abort(); activeRun.current = null; runningLock.current = false; savedRequest.current = null; };
   }, [campaignId, sessionId]);
   const historyQuery = useCallback(() => aiRecommendationService.getRecommendationRuns(campaignId), [campaignId]);
@@ -937,6 +941,20 @@ export default function AiRecommendationTab({
         );
       })()}
 
+      {!running && candidates != null && (main.length > 0 || reference.length > 0) && (
+        <BudgetOptimizerPanel
+          campaign={campaign}
+          candidates={[...main, ...reference]}
+          activeCreatorIds={activeCreatorIds}
+          contactSelection={contactSelection}
+          disabled={running || !canSave || membership.status !== 'success'}
+          onApplySelection={ids => {
+            setContactSelection(ids);
+            message.success(`Đã chọn ${ids.length} kênh theo tổ hợp tối ưu ngân sách.`);
+          }}
+        />
+      )}
+
       <section className="rec-results rec-workspace-card" aria-label="Kết quả đánh giá">
         {newerIncompleteAttempt && <Alert type="warning" showIcon title="Lần đánh giá mới nhất chưa hoàn tất. Bạn đang xem kết quả đã lưu trước đó." />}
         {membership.status === 'error' && <Alert type="warning" title="Chưa kiểm tra được các kênh đang lưu. Tải lại trước khi chọn liên hệ." action={<Button onClick={() => void membership.reload()}>Thử lại</Button>} />}
@@ -957,6 +975,11 @@ export default function AiRecommendationTab({
               {archOpen ? 'Ẩn cách chấm điểm' : 'Cách AI chấm điểm'}
             </Button>
             <Button disabled={running} onClick={() => setHistoryOpen(true)}>Lịch sử đánh giá</Button>
+            {canView && (history.data?.some(r => r.status === 'COMPLETED' && (r.scoringSnapshot?.length ?? 0) > 0) ?? false) && (
+              <Button disabled={running} icon={<SwapOutlined />} onClick={() => setCompareOpen(true)}>
+                So sánh Before – After
+              </Button>
+            )}
           </div>
         </header>
         <div className="rec-workspace-body">
@@ -1051,6 +1074,21 @@ export default function AiRecommendationTab({
           </tr>)}</tbody>
         </table></div>}
       </Drawer>
+
+      <RecommendationCompareModal
+        open={compareOpen}
+        campaignName={campaign.name}
+        runs={completedRuns(history.data ?? [], campaign.id)}
+        formatDate={formatRecommendationDate}
+        onSelectRun={run => {
+          setDetail(null);
+          setViewedRun(run);
+          setResult(null);
+          const saved = run.scoringSnapshot ?? [];
+          setTab(saved.some(item => item.isProvisional !== true && !['LIMITED_HISTORY', 'LIMITED_STABILITY'].includes(item.recommendationTier ?? '')) ? 'main' : saved.length ? 'reference' : 'main');
+        }}
+        onClose={() => setCompareOpen(false)}
+      />
       {!running && !invalidSelection && (
         <section className={contactSelection.length > 0 ? 'rec-next-action is-floating' : 'rec-next-action'} aria-label="Tiếp tục sau khi xem kết quả">
           <div>
