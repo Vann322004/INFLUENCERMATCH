@@ -50,17 +50,18 @@ export const CreatorCard: React.FC<CreatorCardProps> = ({
       {/* Hàng 1: Checkbox + Avatar + Tên + Badge Phù hợp + Menu ⋮ */}
       <div className="cdiscovery-card-top-row">
         <div className="cdiscovery-card-left-group">
-          <input
-            type="checkbox"
-            disabled={creator.saved}
-            title={creator.saved ? 'Đã lưu trong chiến dịch này' : 'Chọn kênh'}
-            checked={isSelected}
-            onChange={(e) => {
-              e.stopPropagation();
-              onToggleSelect(creator.id);
-            }}
-            className="cdiscovery-checkbox"
-          />
+          {!creator.saved && (
+            <input
+              type="checkbox"
+              title="Chọn kênh"
+              checked={isSelected}
+              onChange={(e) => {
+                e.stopPropagation();
+                onToggleSelect(creator.id);
+              }}
+              className="cdiscovery-checkbox"
+            />
+          )}
           <div
             className="cdiscovery-card-avatar-wrap"
             onClick={() => onOpenCreator(creator)}
@@ -215,7 +216,7 @@ export const CreatorCard: React.FC<CreatorCardProps> = ({
         <p style={{ color: '#9A3412', fontSize: 12, margin: '0 0 8px' }}>{creator.matchReason}</p>
       )}
 
-      {/* Hàng 5: 2 Nút hành động cân đối ở chân thẻ */}
+      {/* Hàng 5: Nút hành động ở chân thẻ */}
       <div className="cdiscovery-card-actions-row">
         <button
           type="button"
@@ -224,13 +225,19 @@ export const CreatorCard: React.FC<CreatorCardProps> = ({
         >
           Xem hồ sơ
         </button>
-        <button
-          type="button"
-          className={`cdiscovery-btn-shortlist-pill ${creator.saved ? 'is-saved' : ''}`}
-          onClick={(e) => onOpenShortlist(creator, e)}
-        >
-          {creator.saved ? '✓ Đã chọn' : '+ Chọn lọc'}
-        </button>
+        {creator.saved ? (
+          <Tag color="success" style={{ margin: 0, padding: '6px 12px', borderRadius: 10, fontWeight: 600 }}>
+            ✓ Đã lưu
+          </Tag>
+        ) : (
+          <button
+            type="button"
+            className="cdiscovery-btn-shortlist-pill"
+            onClick={(e) => onOpenShortlist(creator, e)}
+          >
+            + Chọn lọc
+          </button>
+        )}
       </div>
     </div>
   );
