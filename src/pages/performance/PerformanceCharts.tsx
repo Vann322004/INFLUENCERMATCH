@@ -12,8 +12,10 @@ import {
   XAxis,
   YAxis,
 } from 'recharts';
+import type { CollaborationSummary, ExecutionSnapshot } from '../../types/api/collaboration.types';
 import type { HistoryDetail, HistoryMetric } from '../../types/api/campaignHistory.types';
 import { historyMoney, historyNumber } from '../history/historyView';
+import { WinningInsightCard } from './WinningInsightCard';
 
 function availableNumber(metric?: HistoryMetric): number | null {
   return metric && metric.availability === 'AVAILABLE' && metric.value != null ? metric.value : null;
@@ -31,7 +33,19 @@ function formatRatio(metric?: HistoryMetric, suffix = '×'): string {
   return val == null ? '—' : `${historyNumber(val)}${suffix}`;
 }
 
-export function PerformanceOverviewSection({ detail }: { detail: HistoryDetail }) {
+export function PerformanceOverviewSection({
+  detail,
+  collaborations = [],
+  snapshots = {},
+  insightsLoading = false,
+  onDuplicateBrief,
+}: {
+  detail: HistoryDetail;
+  collaborations?: CollaborationSummary[];
+  snapshots?: Record<string, ExecutionSnapshot>;
+  insightsLoading?: boolean;
+  onDuplicateBrief?: () => void;
+}) {
   const { currentCampaign, report } = detail;
   const m = report.metrics;
 
@@ -122,6 +136,15 @@ export function PerformanceOverviewSection({ detail }: { detail: HistoryDetail }
           </div>
         </div>
       </div>
+
+      {/* Winning Insight & Next Campaign Bridge (right above Recharts) */}
+      <WinningInsightCard
+        detail={detail}
+        collaborations={collaborations}
+        snapshots={snapshots}
+        loading={insightsLoading}
+        onDuplicateBrief={onDuplicateBrief}
+      />
 
       {/* Charts Grid */}
       <div className="perf-charts-grid">
