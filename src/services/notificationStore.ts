@@ -15,7 +15,7 @@ const empty = (): Snapshot => ({ session: '', canView: false, canManage: false, 
   listStatus: 'idle', unreadCount: null, countStatus: 'idle', stream: 'offline', pending: [], markingAll: false, mutationError: null });
 interface Run { scope: string; userId: string; token: string; controller: AbortController }
 let state = empty(), run: Run | null = null;
-const listeners = new Set<() => void>(), seen = new Set<string>(), toastKeys = new Set<string>();
+const listeners = new Set<() => void>(), eventListeners = new Set<(item: NotificationDto) => void>(), seen = new Set<string>(), toastKeys = new Set<string>();
 let unwatch: (() => void) | undefined;
 let reconnectTimer: ReturnType<typeof setTimeout> | undefined, syncTimer: ReturnType<typeof setTimeout> | undefined;
 let stableTimer: ReturnType<typeof setTimeout> | undefined;
@@ -69,6 +69,7 @@ function connect(active: Run, attempt = 0) {
       const key = `personal-notification:${item.id}`; toastKeys.add(key);
       notification.open({ key, message: item.title, description: item.message, className: 'notification-live-toast',
         onClose: () => toastKeys.delete(key) });
+      eventListeners.forEach(listener => listener(item));
     }
     scheduleSync(active);
   }).catch(async error => {
@@ -104,6 +105,10 @@ function onExternalSession() { reconcile(); }
 
 export const notificationStore = {
   getSnapshot: () => state,
+  subscribeEvents(listener: (item: NotificationDto) => void) {
+    eventListeners.add(listener);
+    return () => { eventListeners.delete(listener); };
+  },
   subscribe(listener: () => void) {
     listeners.add(listener);
     if (listeners.size === 1) {

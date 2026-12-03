@@ -12,6 +12,7 @@ import {
   UserOutlined, ReloadOutlined,
 } from "@ant-design/icons";
 import { claimService } from "../../../services/api/claimService";
+import { useRealtimePageSync } from "../../../hooks/useRealtimePageSync";
 import type { ClaimResponse, ClaimStatus, ReviewRequest, ReviewEvidenceType } from "../../../types/api/claim.types";
 import { getErrorMessage } from "../../../services/apiClient";
 import "./CreatorClaimReviewPage.css";
@@ -424,6 +425,8 @@ export default function CreatorClaimReviewPage() {
   }, [tab, statusFilter, serverSearch]);
 
   useEffect(() => { setPage(1); void fetchClaims(1); }, [fetchClaims]);
+
+  useRealtimePageSync(() => { void fetchClaims(page); });
 
   const handleActionDone = (updated: ClaimResponse) => {
     void fetchClaims(page);

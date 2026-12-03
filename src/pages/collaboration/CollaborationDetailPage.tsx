@@ -6,6 +6,7 @@ import { authService } from '../../services/api/authService';
 import { collaborationService } from '../../services/api/collaborationService';
 import type { CollaborationDetail } from '../../types/api/collaboration.types';
 import CollaborationExecutionPanel, { collaborationReadError, RetryAlert } from './CollaborationExecutionPanel';
+import { useRealtimePageSync } from '../../hooks/useRealtimePageSync';
 import { useCollaborationPermissions } from './useCollaborationPermissions';
 import './CollaborationPage.css';
 
@@ -96,6 +97,8 @@ function Detail({ id, brand }: { id: string; brand: boolean }) {
       .catch(cause => { if (active) setError(collaborationReadError(cause)); });
     return () => { active = false; };
   }, [id, roleAllowed, canRead, validId, refresh]);
+
+  useRealtimePageSync(() => setRefresh(value => value + 1), roleAllowed && canRead && validId);
 
   return <main ref={page} className="collaboration-page-container collab-detail-page">
     <div className="collab-detail-nav">

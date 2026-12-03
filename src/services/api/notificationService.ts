@@ -1,4 +1,4 @@
-import { apiClient, getAccessToken } from '../apiClient';
+import { apiClient, getAccessToken, resolveStreamBaseUrl } from '../apiClient';
 import { readPage } from './pageResponse';
 import type { PageResponse } from '../../types/api/common.types';
 
@@ -63,7 +63,7 @@ export const notificationService = {
     return count(dataOf(response.data)?.markedCount);
   },
   async stream(signal: AbortSignal, emit: (event: string, data: unknown) => void): Promise<void> {
-    const base = String(apiClient.defaults.baseURL ?? '/api/v1').replace(/\/$/, '');
+    const base = resolveStreamBaseUrl();
     const token = getAccessToken();
     if (!token) throw new Error('Chưa đăng nhập.');
     const response = await fetch(`${base}/notifications/stream`, { headers: { Accept: 'text/event-stream', Authorization: `Bearer ${token}` }, credentials: 'include', signal });

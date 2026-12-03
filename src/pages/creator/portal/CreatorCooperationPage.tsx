@@ -7,6 +7,7 @@ import type { Deal } from '../../../services/api/dealService';
 import { getAuthSessionId, getStoredUser, subscribeAuthSession } from '../../../services/authSession';
 import { getErrorMessage } from '../../../services/apiClient';
 import { useAsyncResource } from '../../../hooks/useAsyncResource';
+import { useRealtimePageSync } from '../../../hooks/useRealtimePageSync';
 import { CreatorCollaborations } from '../../collaboration/CollaborationPage';
 import ProposalFields from '../../crm/ProposalFields';
 import { localDate, proposalPayload } from '../../crm/proposalForm';
@@ -66,6 +67,7 @@ function CreatorOffers() {
   const canRespond = (getStoredUser()?.permissions ?? []).includes('RESPOND_OWN_COOPERATION');
   const query = useCallback(() => { if (getAuthSessionId() !== session) throw new Error('Phiên đã thay đổi.'); return dealService.portalList(); }, [session]);
   const resource = useAsyncResource(query, canRespond);
+  useRealtimePageSync(() => { void resource.reload(); }, canRespond);
   const [selected, setSelected] = useState<string | null>(null);
   const requested = typeof location.state?.cooperationDealId === 'string' ? location.state.cooperationDealId : null;
   // The detail API verifies ownership, including invitations beyond the first list page.
@@ -181,6 +183,7 @@ function CreatorOffers() {
 function CreatorOffer({ id, onSaved }: { id: string; onSaved: () => void }) {
   const query = useCallback(() => dealService.portalDetail(id), [id]);
   const resource = useAsyncResource(query);
+  useRealtimePageSync(() => { void resource.reload(); });
   return resource.status === 'loading' ? <Skeleton active /> : resource.status === 'error' || !resource.data ? <Alert type="error" title={resource.error} action={<Button onClick={() => void resource.reload()}>Thử lại</Button>} /> : <CreatorResponse key={resource.data.revision + ':' + resource.data.acceptedRevision} deal={resource.data} onSaved={() => { onSaved(); void resource.reload(); }} />;
 }
 function CreatorResponse({ deal, onSaved }: { deal: Deal; onSaved: () => void }) {

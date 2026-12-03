@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
-import { apiClient } from '../services/apiClient';
+import { resolveStreamBaseUrl } from '../services/apiClient';
 import { getAccessToken, getAuthSessionId, getStoredUser, subscribeAuthSession, consumeAccountLogout } from '../services/authSession';
 
 export interface ShortlistRealtimeEvent { campaignId: string; eventType: string; creatorId?: string; metricId?: string; timestamp?: string }
@@ -19,7 +19,7 @@ export function useShortlistRealtime(campaignId?: string | null, onUpdated?: (ev
       setStatus(attempt ? 'reconnecting' : 'connecting');
       let reader: ReadableStreamDefaultReader<Uint8Array> | undefined;
       try {
-        const base = String(apiClient.defaults.baseURL ?? '/api/v1').replace(/\/$/, '');
+        const base = resolveStreamBaseUrl();
         const response = await fetch(`${base}/campaigns/${encodeURIComponent(campaignId)}/shortlist/events`, {
           signal: abort.signal, credentials: 'include', headers: { Authorization: `Bearer ${getAccessToken()}`, Accept: 'text/event-stream' },
         });
