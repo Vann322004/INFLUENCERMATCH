@@ -218,7 +218,7 @@ export default function CreatorDetailPage() {
         <div className="cd-dm-bio-box">
           <span className="cd-dm-bio-label">TIỂU SỬ KÊNH</span>
           <p className="cd-dm-bio-text">
-            {creator.contentSummary?.trim() || 'Kênh chưa có mô tả giới thiệu được ghi nhận.'}
+            {creator.bio?.trim() || 'Chưa có tiểu sử'}
           </p>
         </div>
 

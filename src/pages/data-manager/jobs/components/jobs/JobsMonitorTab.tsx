@@ -1,4 +1,5 @@
 import { collectionOutcome, collectionOutcomeLabel } from '../../../../../services/collectionDecision';
+import { crawlTriggerSource } from '../../../../../services/crawlTriggerSource';
 import React, { useState, useEffect } from 'react';
 import { Card, Table, Tag, Input, Select, Row, Col, Button, Space, message, Alert, Grid, Pagination, Empty } from 'antd';
 import type { TableColumnsType } from 'antd';
@@ -18,6 +19,7 @@ interface ActivityRecord {
   decision: string;
   primaryType?: string;
   sources?: string[];
+  triggerSource?: string;
   updatedAt?: string;
 }
 
@@ -144,19 +146,15 @@ export default function JobsMonitorTab() {
       ),
     },
     {
-      title: 'Nguồn',
-      dataIndex: 'sources',
-      key: 'sources',
-      width: 135,
-      render: (sources?: string[]) => {
-        const isManual = Array.isArray(sources) && sources.includes('manual');
-        const hasSource = Array.isArray(sources) && sources.length > 0;
-        if (!hasSource) {
-          return <Tag style={{ borderRadius: 6, marginInlineEnd: 0 }}>Hệ thống</Tag>;
-        }
+      title: 'Nguồn chạy',
+      dataIndex: 'triggerSource',
+      key: 'triggerSource',
+      width: 210,
+      render: (source?: string) => {
+        const origin = crawlTriggerSource(source);
         return (
-          <Tag color={isManual ? 'blue' : 'purple'} style={{ borderRadius: 6, fontWeight: 600, marginInlineEnd: 0 }}>
-            {isManual ? 'Thu thập thủ công' : 'Thu thập tự động'}
+          <Tag color={origin.color} title="Nguồn kích hoạt lần chạy gần nhất" style={{ borderRadius: 6, fontWeight: 600, marginInlineEnd: 0, whiteSpace: 'normal' }}>
+            {origin.label}
           </Tag>
         );
       },
@@ -334,6 +332,7 @@ export default function JobsMonitorTab() {
                   ? { color: 'warning', label: collectionOutcomeLabel(outcome) }
                   : DECISION_COLOR_MAP[r.decision] || { color: 'default', label: r.decision || 'Chờ đánh giá' };
               const type = (r.primaryType || '').toUpperCase();
+              const origin = crawlTriggerSource(r.triggerSource);
               return (
                 <div key={r.id} style={{ border: '1px solid #E2E8F0', borderRadius: 12, padding: 12, background: '#FAF8FF' }}>
                   <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', gap: 8, marginBottom: 8 }}>
@@ -345,6 +344,7 @@ export default function JobsMonitorTab() {
                   </div>
                   <div style={{ display: 'flex', flexWrap: 'wrap', gap: 6 }}>
                     <Tag color="geekblue" style={{ borderRadius: 6, fontWeight: 700, marginInlineEnd: 0 }}>{r.platform}</Tag>
+                    <Tag color={origin.color} title="Nguồn kích hoạt lần chạy gần nhất" style={{ borderRadius: 6, fontWeight: 600, marginInlineEnd: 0, whiteSpace: 'normal' }}>{origin.label}</Tag>
                     <Tag color={stConf.color} style={{ borderRadius: 6, fontWeight: 600, marginInlineEnd: 0 }}>{stConf.label}</Tag>
                     <Tag color={decConf.color} style={{ borderRadius: 6, fontWeight: 700, marginInlineEnd: 0 }}>{decConf.label}</Tag>
                     <Tag color={type === 'KOL' ? 'purple' : type === 'KOC' ? 'cyan' : 'default'} style={{ borderRadius: 6, fontWeight: 700, marginInlineEnd: 0 }}>

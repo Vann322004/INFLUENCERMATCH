@@ -13,6 +13,7 @@ export interface CrawledRecentPost {
 }
 
 export interface LiveCrawlResult {
+  candidate_id?: string;
   status: 'success' | 'error';
   platform: CrawlPlatform | string;
   username: string;
@@ -94,6 +95,7 @@ export interface CrawlMonitorOverview {
       status: string;
       decision: string;
       primaryType?: string;
+      triggerSource?: string;
       updatedAt?: string;
     }>;
   };

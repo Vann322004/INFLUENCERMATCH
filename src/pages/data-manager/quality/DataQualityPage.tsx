@@ -1,4 +1,4 @@
-import CrawlerReviewList from './CrawlerReviewList';
+import { crawlerService } from '../../../services/api/crawlerService';
 import BatchAuditTab from './components/BatchAuditTab';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
@@ -105,6 +105,7 @@ function CreatorIdentity({ item, showRole = false }: { item: QualityItem; showRo
       </Avatar>
       <div>
         <strong>{item.displayName || item.userName}</strong>
+        {item.staging && <Tag color="orange">Cần thu thập bổ sung</Tag>}
         <div className="quality-creator-meta">
           <span>@{handle}</span>
           {item.platform && (
@@ -167,9 +168,26 @@ export default function DataQualityPage() {
     const version = ++requestVersion.current;
     setLoading(true);
     setError('');
-    dataQualityService
-      .pending(page - 1, pageSize)
-      .then((result) => {
+    const loadUnifiedQueue = async () => {
+      const [first, queued] = await Promise.all([dataQualityService.pending(0, 100), crawlerService.getReviewCandidates()]);
+      const stored = [...first.items];
+      for (let index = 1; index < first.totalPages; index++) stored.push(...(await dataQualityService.pending(index, 100)).items);
+      const identity = (platform: string, username: string) => `${platform.toUpperCase()}:${username.replace(/^@/, '').toLowerCase()}`;
+      const seen = new Set(stored.map(item => identity(item.platform, item.userName)));
+      const merged: QualityItem[] = [...stored];
+      for (const row of queued.items) {
+        const key = identity(row.platform, row.username);
+        if (seen.has(key)) continue;
+        seen.add(key);
+        merged.push({ metricId: `staging:${key}`, creatorId: '', staging: true, candidateId: row.candidate_id,
+          platform: row.platform, userName: row.username, displayName: row.display_name || row.username,
+          profileUrl: row.profile_url || '', avatarUrl: row.avatar_url, niche: '', dataConfidence: 0,
+          contentSummary: row.bio || row.recent_posts?.map(post => post.caption).filter(Boolean).join(' | ') || '',
+          collectedAt: row.collected_at || '', creatorType: row.primary_type });
+      }
+      return { items: merged, totalElements: merged.length, totalPages: Math.ceil(merged.length / pageSize) };
+    };
+    loadUnifiedQueue().then((result) => {
         if (!active || version !== requestVersion.current) return;
         if (!result.items.length && result.totalElements > 0 && page > result.totalPages) {
           setPage(Math.max(1, result.totalPages));
@@ -206,8 +224,8 @@ export default function DataQualityPage() {
           reviewedNiche(item.niche).toLowerCase().includes(normalizedQuery) ||
           parseNiches(item.niche).some((n) => n.toLowerCase().includes(normalizedQuery))
         );
-      }),
-    [items, platformFilter, normalizedQuery]
+      }).slice((page - 1) * pageSize, page * pageSize),
+    [items, platformFilter, normalizedQuery, page, pageSize]
   );
 
   useEffect(() => {
@@ -280,11 +298,18 @@ export default function DataQualityPage() {
     savingRef.current = true;
     setSaving(true);
     try {
-      if (decision === 'approve') await dataQualityService.approve(selected.metricId, joinNiches(values.niches));
+      if (selected.staging) {
+        if (!selected.candidateId) throw new Error('Dịch vụ thu thập chưa trả mã hồ sơ. Cần cập nhật dịch vụ trước khi xử lý.');
+        await crawlerService.reviewCandidate(selected.candidateId,
+          decision === 'approve' ? 'APPROVE_KOC' : 'REJECT',
+          decision === 'approve' ? joinNiches(values.niches) : values.reason);
+      }
+      else if (decision === 'approve') await dataQualityService.approve(selected.metricId, joinNiches(values.niches));
       else await dataQualityService.reject(selected.metricId, values.reason, values.reclassifiedType);
       message.success(
         decision === 'approve'
-          ? `Đã duyệt hồ sơ @${selected.userName} với ngành hàng: ${joinNiches(values.niches)}.`
+          ? selected.staging ? `Đã gửi @${selected.userName} đi thu thập bổ sung; hồ sơ chưa được duyệt chính thức.`
+            : `Đã duyệt hồ sơ @${selected.userName} với ngành hàng: ${joinNiches(values.niches)}.`
           : `Đã ghi nhận kết quả kiểm định hồ sơ @${selected.userName}.`
       );
       setSelected(null);
@@ -403,10 +428,10 @@ export default function DataQualityPage() {
           items={[
             {
               key: 'pending',
-              label: <span style={{ fontWeight: 700, fontSize: 14 }}>Hồ sơ chờ duyệt ngành</span>,
+              label: <span style={{ fontWeight: 700, fontSize: 14 }}>Hồ sơ chờ duyệt</span>,
               children: (
                 <div style={{ padding: '24px 24px 32px' }}>
-                  <section className="quality-workspace">
+                  <section className="quality-workspace" style={{ marginTop: 24 }}>
                     {/* Left Main Column */}
                     <div className="quality-config-main">
                       <header className="quality-config-title">

@@ -20,8 +20,16 @@ import { getAuthSessionId, getErrorMessage } from '../../../services/apiClient';
 import { consentUrl } from '../../../services/channelOAuthContract';
 import type { ClaimResponse, ClaimStatus } from '../../../types/api/claim.types';
 import ManualChannelClaim, { httpUrl } from './ManualChannelClaim';
+import { useChannelMetrics } from './useChannelMetrics';
+import type { ChannelMetric } from '../../../services/api/channelMetricsService';
 
 const storageKey = 'creator.channel-oauth';
+const metricStatus = {
+  AVAILABLE: '',
+  NO_DATA: 'Chưa có dữ liệu',
+  PERMISSION_REQUIRED: 'Cần cấp quyền',
+  FAILED: 'Đồng bộ thất bại',
+};
 const instagramChoices = [
   { flow: 'INSTAGRAM_LOGIN', label: 'Đăng nhập trực tiếp bằng Instagram',
     description: 'Dùng tài khoản Instagram chuyên nghiệp. Không cần liên kết Facebook Page.' },
@@ -148,6 +156,7 @@ export default function ChannelVerification({ canVerify, canViewClaims, linked, 
   const invitationTarget = pendingCooperationTarget();
   const [options, setOptions] = useState<ConnectionOption[] | null>(null);
   const [showInstagram, setShowInstagram] = useState(false);
+  const [instagramTarget, setInstagramTarget] = useState<string>();
   const [optionsError, setOptionsError] = useState('');
   const [optionsRetry, setOptionsRetry] = useState(0);
   const [pending, setPending] = useState(readPendingOAuth);
@@ -165,6 +174,7 @@ export default function ChannelVerification({ canVerify, canViewClaims, linked, 
   const [manual, setManual] = useState<{ platform?: OAuthPlatform; query?: string } | null>(null);
   const [historyVersion, setHistoryVersion] = useState(0);
   const [reachMap, setReachMap] = useState<Record<string, ChannelReachItem>>({});
+  const channelMetrics = useChannelMetrics(canVerify, linked);
   useEffect(() => {
     if (!canVerify) return;
     const controller = new AbortController();
@@ -305,7 +315,16 @@ export default function ChannelVerification({ canVerify, canViewClaims, linked, 
       : instagramOption?.oauthFlow === choice.flow ? instagramOption : undefined,
   }));
 
-  async function start(option: ConnectionOption) {
+  function reauthorizationTarget(platform: string) {
+    if (invitationToken) return undefined;
+    const channels = (linked ?? []).filter(channel => channel.platform.toUpperCase() === platform);
+    if (channels.length !== 1) return undefined;
+    const snapshot = channelMetrics.byChannel[channels[0].id];
+    return snapshot?.syncAvailable && ['NOT_AUTHORIZED', 'REAUTH_REQUIRED'].includes(snapshot.syncStatus)
+      ? channels[0].id : undefined;
+  }
+
+  async function start(option: ConnectionOption, existingChannelId?: string) {
     const flow = option.oauthFlow;
     if (busy.current || !option.available || !flow || !canUsePlatform(option.platform)) return;
     busy.current = true;
@@ -320,7 +339,7 @@ export default function ChannelVerification({ canVerify, canViewClaims, linked, 
       }
       const startContext = invitationToken && targetChannel
         ? { creatorId: targetChannel.creatorId, cooperationInvitationToken: invitationToken }
-        : {};
+        : { creatorId: existingChannelId };
       const result = await verification.start({ ...option, oauthFlow: flow }, startContext);
       if (getAuthSessionId() !== authSessionId) return;
       const url = consentUrl(result.authorizationUrl, flow, window.location.origin);
@@ -328,7 +347,7 @@ export default function ChannelVerification({ canVerify, canViewClaims, linked, 
         throw new Error('Phiên xác minh mới không hợp lệ.');
       }
       sessionStorage.setItem(storageKey, JSON.stringify({ id: result.sessionId, expiresAt: result.expiresAt,
-        authSessionId, flow, targetCreatorId: targetChannel?.creatorId ?? null }));
+        authSessionId, flow, targetCreatorId: startContext.creatorId ?? null }));
       window.location.assign(url);
     } catch (cause) {
       setError(getErrorMessage(cause, 'Không bắt đầu được xác minh.'));
@@ -432,6 +451,21 @@ export default function ChannelVerification({ canVerify, canViewClaims, linked, 
     if (n >= 1_000) return `${(n / 1_000).toFixed(1)}K`;
     return n.toLocaleString('vi-VN');
   };
+  const renderMetric = (metric?: ChannelMetric, previous?: number | null) => {
+    const fallback = previous != null && previous > 0 ? previous : null;
+    const value = metric?.value ?? fallback;
+    const state = metricStatus[metric?.status ?? 'NO_DATA'];
+    const source = metric?.source === 'CRAWLER' ? 'Crawler'
+      : metric?.source === 'PLATFORM_API' ? 'API nền tảng' : 'Dữ liệu đã lưu';
+    const collected = metric?.updatedAt ? new Date(metric.updatedAt).toLocaleString('vi-VN') : '';
+    return value == null ? <strong>{state || metricStatus.NO_DATA}</strong> : <>
+      <strong>{fmtMetric(value)}</strong>
+      <small style={{ display: 'block', color: '#667085' }}>
+        {[source, collected].filter(Boolean).join(' · ')}
+      </small>
+      {metric && metric.status !== 'AVAILABLE' && state && <small style={{ display: 'block' }}>{state}</small>}
+    </>;
+  };
 
   return (
     <div className="creator-admin-rate-page" style={{ display: 'flex', flexDirection: 'column', gap: 18 }}>
@@ -509,6 +543,7 @@ export default function ChannelVerification({ canVerify, canViewClaims, linked, 
             <Button disabled={!!working || !canOpenManual} onClick={() => setManual({})}>Xác minh thủ công</Button>
             {!pending && options?.filter(option => !invitationToken || option.platform === targetChannel?.platform).map(option => {
               const alreadyVerified = verifiedPlatforms.includes(option.platform);
+              const existingChannel = reauthorizationTarget(option.platform);
               return (
                 <Button key={optionLabel(option)} type={alreadyVerified ? 'default' : 'primary'}
                   icon={alreadyVerified ? <CheckCircleFilled style={{ color: '#10B981' }} /> : undefined}
@@ -520,12 +555,15 @@ export default function ChannelVerification({ canVerify, canViewClaims, linked, 
                   onClick={() => {
                     if (option.platform === 'INSTAGRAM') {
                       setError('');
+                      setInstagramTarget(existingChannel);
                       setShowInstagram(true);
                     } else {
-                      void start(option);
+                      void start(option, existingChannel);
                     }
                   }}>
-                  {alreadyVerified ? `Đã xác minh ${optionLabel(option)} · Liên kết thêm` : `Xác minh ${optionLabel(option)}`}
+                  {existingChannel ? `Xác minh lại ${optionLabel(option)}`
+                    : alreadyVerified ? `Đã xác minh ${optionLabel(option)} · Liên kết thêm`
+                      : `Xác minh ${optionLabel(option)}`}
                 </Button>
               );
             })}
@@ -674,7 +712,10 @@ export default function ChannelVerification({ canVerify, canViewClaims, linked, 
       </Card>}
       {!canVerify && <Alert type="info" showIcon title="Tài khoản chưa có quyền xác minh kênh." />}
       {canVerify && <Card className="creator-admin-rate-table" styles={{ header: { background: '#f8fafc', borderBottom: '1px solid #e2e8f0' } }} title="Kênh đã liên kết"
-        extra={<Button size="small" icon={<ReloadOutlined />} onClick={() => void reloadLinked()}>Tải lại</Button>}>
+        extra={<Button size="small" icon={<ReloadOutlined />} onClick={() => {
+          channelMetrics.reload();
+          void reloadLinked();
+        }}>Tải lại</Button>}>
         {linkedError ? <Alert type="error" showIcon title={linkedError} /> : !linked ? <Spin /> :
           linked.length === 0 ? <Empty image={Empty.PRESENTED_IMAGE_SIMPLE} description="Chưa có kênh đã liên kết." /> :
             <Space orientation="vertical" size={12} style={{ width: '100%' }}>
@@ -683,7 +724,9 @@ export default function ChannelVerification({ canVerify, canViewClaims, linked, 
               {linked.map(channel => {
                 const profile = httpUrl(channel.profileUrl);
                 const metrics = reachMap[channel.id];
-                const erVal = metrics?.engagementRate != null
+                const synced = channelMetrics.byChannel[channel.id];
+                const syncState = synced?.syncAvailable ? synced.syncStatus : null;
+                const erVal = metrics?.engagementRate != null && (metrics.engagementRate > 0 || (metrics.followers ?? 0) > 0)
                   ? (metrics.engagementRate <= 1 ? metrics.engagementRate * 100 : metrics.engagementRate)
                   : null;
                 const verifiedAt = channel.verification?.verifiedAt;
@@ -719,10 +762,19 @@ export default function ChannelVerification({ canVerify, canViewClaims, linked, 
                     </div>
 
                     <div style={{ display: 'flex', alignItems: 'center', gap: 20, flexWrap: 'wrap' }}>
-                      <div style={{ display: 'flex', gap: 16, fontSize: 12.5, color: '#475467' }}>
-                        <div><span style={{ color: '#667085' }}>Followers:</span> <strong>{fmtMetric(metrics?.followers)}</strong></div>
-                        <div><span style={{ color: '#667085' }}>Views TB:</span> <strong>{fmtMetric(metrics?.avgViews)}</strong></div>
+                      <div style={{ display: 'flex', flexWrap: 'wrap', gap: 16, fontSize: 12.5, color: '#475467' }}>
+                        <div><span style={{ color: '#667085' }}>Followers:</span>{' '}
+                          {renderMetric(synced?.followers,
+                            synced?.syncAvailable && channel.platform === 'TIKTOK' ? undefined : metrics?.followers)}
+                        </div>
+                        <div>
+                          <span style={{ color: '#667085' }}>Views TB{synced?.videoCount ? ` · ${synced.videoCount} video` : ''}:</span>{' '}
+                          {renderMetric(synced?.views, synced?.syncAvailable ? undefined : metrics?.avgViews)}
+                        </div>
                         <div><span style={{ color: '#667085' }}>ER:</span> <strong>{erVal != null ? `${erVal.toFixed(2)}%` : '—'}</strong></div>
+                        {syncState === 'PENDING' && <Tag color="processing">Đang cập nhật</Tag>}
+                        {(syncState === 'NOT_AUTHORIZED' || syncState === 'REAUTH_REQUIRED')
+                          && <Tag color="warning">Cần cấp lại quyền · Xác minh lại kênh</Tag>}
                       </div>
                       <Space size={6} wrap>
                         <Tag
@@ -770,7 +822,7 @@ export default function ChannelVerification({ canVerify, canViewClaims, linked, 
                 style={{ whiteSpace: 'normal', height: 'auto', minHeight: 32 }}
                 onClick={() => void start({
                   platform: 'INSTAGRAM', oauthFlow: flow, supported: true, available: option?.available === true,
-                })}>{label}</Button>
+                }, instagramTarget)}>{label}</Button>
               <Typography.Text type="secondary">{description}</Typography.Text>
               {!option?.available && <Typography.Text type="secondary">
                 {option?.unavailableReason === 'NOT_CONFIGURED'

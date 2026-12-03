@@ -90,6 +90,8 @@ export default function CreatorDiscoveryPage() {
     loading,
     isMatching,
     loadError,
+    loadingMessage,
+    verificationMessage,
     setRequestKey,
     categoriesList,
     isRefreshingCreator,
@@ -316,8 +318,12 @@ export default function CreatorDiscoveryPage() {
           />
         )}
 
+        {verificationMessage && !loading && !loadError && (
+          <Alert type="info" showIcon message={verificationMessage} style={{ marginBottom: 16 }} />
+        )}
         {!loadError && (
           <CreatorGridList
+            loadingMessage={loadingMessage}
             loading={loading || loadingCampaigns}
             isMatching={isMatching}
             creators={creators}

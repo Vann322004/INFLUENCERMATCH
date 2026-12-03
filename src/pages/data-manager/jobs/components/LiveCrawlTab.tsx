@@ -123,9 +123,9 @@ export default function LiveCrawlTab({ onImportSuccess, onDismiss, defaultInput 
     setApproving(true);
     message.loading({ content: `Đang duyệt và đưa @${result.username} vào kiểm định...`, key: 'approve_audit' });
     try {
-      await crawlerService.enqueueCandidate((result.platform || 'TIKTOK') as CrawlPlatform, result.username, true);
+      await crawlerService.submitForReview(result);
       message.success({
-        content: `Đã duyệt @${result.username}. Hồ sơ đã được chuyển sang danh sách chờ kiểm định.`,
+        content: `Đã lưu @${result.username} vào danh sách chờ kiểm định.`,
         key: 'approve_audit',
       });
       if (onImportSuccess) onImportSuccess(result);

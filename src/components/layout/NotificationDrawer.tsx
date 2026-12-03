@@ -49,8 +49,12 @@ export default function NotificationDrawer({ onClose }: { onClose: () => void })
         {state.canManage && <Button type="link" loading={state.markingAll} disabled={state.unreadCount === null || state.unreadCount === 0 || state.pending.length > 0}
           onClick={() => void notificationStore.markAll()}>Đọc tất cả</Button>}
       </div>
-      <p className="notification-connection" role="status">{state.stream === 'live' ? 'Đang kết nối realtime'
-        : state.stream === 'denied' ? 'Chưa có quyền kết nối realtime' : 'Realtime đang kết nối lại…'}</p>
+      {state.stream !== 'live' && state.stream !== 'offline' && (
+        <p className="notification-connection" role="status">{state.stream === 'denied'
+          ? 'Chưa thể nhận thông báo mới do quyền truy cập.'
+          : state.stream === 'connecting' ? 'Đang kết nối nhận thông báo mới…'
+            : 'Đang kết nối lại để nhận thông báo mới…'}</p>
+      )}
       {(state.countStatus === 'error' || state.stream === 'denied') && <Button className="notification-retry" onClick={() => notificationStore.retry()}>Thử lại kết nối</Button>}
       {state.mutationError && <p className="notification-state" role="alert">{state.mutationError}</p>}
       <div className="notification-list">

@@ -1,4 +1,6 @@
 export interface QualityItem {
+  candidateId?: string;
+  staging?: boolean;
   metricId: string;
   creatorType?: 'KOC' | 'KOL' | string;
   creatorId: string;

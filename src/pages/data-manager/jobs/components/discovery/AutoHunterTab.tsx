@@ -401,7 +401,9 @@ export default function AutoHunterTab({ mode = 'category' }: { mode?: 'category'
               { title: 'Kết quả', key: 'outcome', render: (_, row) => {
                 const outcome = collectionOutcome(row.decision, row.primary_type);
                 return <Tag color={row.status === 'error' || outcome === 'rejected' ? 'red' : outcome === 'accepted' ? 'green' : 'orange'}>
-                  {row.status === 'error' ? 'Lỗi thu thập' : collectionOutcomeLabel(outcome)}</Tag>;
+                  {row.status === 'error' ? 'Lỗi thu thập'
+                    : row.reason_codes?.includes('INSUFFICIENT_VIETNAM_EVIDENCE') ? 'Chờ xác minh thị trường'
+                      : collectionOutcomeLabel(outcome)}</Tag>;
               } },
               { title: 'Lý do / chi tiết', key: 'reason', render: (_, row) =>
                 row.error || row.sync_error || (row.reason_codes?.length ? row.reason_codes.join(', ') :

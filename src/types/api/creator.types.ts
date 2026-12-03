@@ -1,6 +1,7 @@
 // Types for Creator and Shortlist APIs based on OpenAPI specification
 
 export interface CreatorItem {
+  bio?: string | null;
   externalId?: string;
   id: string;
   creatorId: string;
@@ -30,6 +31,7 @@ export interface CreatorVectorSearchItem {
 }
 
 export interface CreatorDetail {
+  bio?: string | null;
   previousFollowers?: number | null;
   followerChange7d?: number | null;
   followerGrowthRate?: number | null;
@@ -132,6 +134,7 @@ export interface DiscoverCreatorsParams {
 }
 
 export interface CreatorDiscoveryCandidate {
+  bio?: string | null;
   creatorId?: string;
   id?: string;
   platform?: string;

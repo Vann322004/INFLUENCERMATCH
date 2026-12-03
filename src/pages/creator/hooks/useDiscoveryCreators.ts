@@ -8,6 +8,15 @@ import { creatorService } from '../../../services/api/creatorService';
 import { shortlistService } from '../../../services/api/shortlistService';
 import { getErrorMessage } from '../../../services/apiClient';
 
+interface DiscoveryCacheEntry {
+  creators: Creator[];
+  verificationMessage: string;
+  timestamp: number;
+}
+
+const DISCOVERY_CACHE_TTL_MS = 5 * 60 * 1000;
+const discoveryCache = new Map<string, DiscoveryCacheEntry>();
+
 interface UseDiscoveryCreatorsOptions {
   loadingCampaigns: boolean;
   selectedCampaignId: string | null;
@@ -33,6 +42,8 @@ export function useDiscoveryCreators({
   const [loading, setLoading] = useState(true);
   const [isMatching, setIsMatching] = useState(false);
   const [loadError, setLoadError] = useState('');
+  const [loadingMessage, setLoadingMessage] = useState('');
+  const [verificationMessage, setVerificationMessage] = useState('');
   const [requestKey, setRequestKey] = useState(0);
   const requestVersion = useRef(0);
 
@@ -42,6 +53,21 @@ export function useDiscoveryCreators({
 
   // Load categories taxonomy
   useEffect(() => {
+    const cacheKey = matchedCampaign
+      ? `${matchedCampaign.id}|${submittedSearch}|${selectedCategory}|${followerTier}`
+      : '';
+    if (matchedCampaign && requestKey === 0) {
+      const cached = discoveryCache.get(cacheKey);
+      if (cached && Date.now() - cached.timestamp < DISCOVERY_CACHE_TTL_MS) {
+        setCreators(cached.creators);
+        setVerificationMessage(cached.verificationMessage);
+        setIsMatching(false);
+        setLoadError('');
+        setLoading(false);
+        return;
+      }
+    }
+
     let active = true;
     creatorService.getNiches().then((names) => {
       if (active) setCategoriesList(names);
@@ -60,11 +86,29 @@ export function useDiscoveryCreators({
       return;
     }
 
+    const cacheKey = matchedCampaign
+      ? `${matchedCampaign.id}|${submittedSearch}|${selectedCategory}|${followerTier}`
+      : '';
+    if (matchedCampaign && requestKey === 0) {
+      const cached = discoveryCache.get(cacheKey);
+      if (cached && Date.now() - cached.timestamp < DISCOVERY_CACHE_TTL_MS) {
+        setCreators(cached.creators);
+        setVerificationMessage(cached.verificationMessage);
+        setIsMatching(false);
+        setLoadError('');
+        setLoading(false);
+        return;
+      }
+    }
+
     let active = true;
+    const controller = new AbortController();
     const version = ++requestVersion.current;
     setLoading(true);
     setIsMatching(!!matchedCampaign);
     setLoadError('');
+    setVerificationMessage('');
+    setLoadingMessage('Đang kiểm tra và cập nhật danh sách Creator…');
     setCreators([]);
 
     const load = async () => {
@@ -82,7 +126,15 @@ export function useDiscoveryCreators({
             maxFollowers: requestedRange?.maxFollowers,
             page: 0,
             size: limit,
-          });
+          }, { signal: controller.signal, onProgress: (text) => {
+            if (active && version === requestVersion.current) setLoadingMessage(text);
+          } });
+          const verification = response.liveVerification;
+          if (active && version === requestVersion.current && verification) {
+            setVerificationMessage(`Đã kiểm tra ${verification.total} tài khoản. `
+              + `${verification.hidden} tài khoản ngừng đăng bài từ ${verification.inactiveDays} ngày được ẩn; `
+              + `${verification.unverified} tài khoản chưa xác minh được không đưa vào gợi ý.`);
+          }
           const raw: any = response;
           const payload: any = raw?.data && !Array.isArray(raw) ? raw.data : raw;
           const rows = Array.isArray(payload) ? payload : payload?.content ?? payload?.items ?? payload?.candidates;
@@ -116,9 +168,19 @@ export function useDiscoveryCreators({
               matchReason: item.reason || item.summary || item.matchReason || '',
             };
           });
+          if (cacheKey) {
+            discoveryCache.set(cacheKey, {
+              creators: result,
+              verificationMessage: verification
+                ? `Đã kiểm tra ${verification.total} tài khoản. ${verification.hidden} tài khoản ngừng đăng bài từ ${verification.inactiveDays} ngày được ẩn; ${verification.unverified} tài khoản chưa xác minh được không đưa vào gợi ý.`
+                : '',
+              timestamp: Date.now(),
+            });
+          }
         } else {
-          const rows = await creatorService.getCreators();
-          result = rows.map(mapApiCreatorToUi);
+          result = [];
+          if (active && version === requestVersion.current)
+            setVerificationMessage('Chọn chiến dịch để hệ thống kiểm tra và cập nhật Creator trước khi gợi ý.');
         }
 
         if (!active || version !== requestVersion.current) return;
@@ -145,6 +207,7 @@ export function useDiscoveryCreators({
     void load();
     return () => {
       active = false;
+      controller.abort();
     };
   }, [loadingCampaigns, matchedCampaign, requestKey, submittedSearch, selectedCategory, followerTier]);
 
@@ -177,6 +240,8 @@ export function useDiscoveryCreators({
     loading,
     isMatching,
     loadError,
+    loadingMessage,
+    verificationMessage,
     requestKey,
     setRequestKey,
     categoriesList,
