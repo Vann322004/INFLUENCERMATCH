@@ -67,6 +67,14 @@ function PostCardMedia({ src, views, platform }: { src?: string | null; views?: 
   return (
     <div className="cd-dm-post-cover">
       <img
+        className="cd-dm-post-cover-backdrop"
+        src={validUrl}
+        alt=""
+        aria-hidden="true"
+        referrerPolicy="no-referrer"
+      />
+      <img
+        className="cd-dm-post-cover-img"
         src={validUrl}
         alt="Ảnh bài đăng"
         referrerPolicy="no-referrer"
