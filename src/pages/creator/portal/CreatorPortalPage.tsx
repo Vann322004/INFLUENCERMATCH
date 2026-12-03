@@ -1,6 +1,7 @@
 import ImageUploadButton from '../../../components/common/ImageUploadButton';
 import CreatorAvatar from '../components/discovery/CreatorAvatar';
 import { creatorService } from '../../../services/api/creatorService';
+import { useRealtimePageSync } from '../../../hooks/useRealtimePageSync';
 import React, { useCallback, useState, useEffect, useRef } from 'react';
 import {
   Alert,
@@ -167,6 +168,8 @@ export default function CreatorPortalPage() {
     });
     return () => controller.abort();
   }, [canVerify, user?.id, reloadLinked]);
+
+  useRealtimePageSync(() => { void reloadLinked(); }, canVerify);
 
   const handleOpenClaimModal = () => navigate('/creator/social-accounts?claim=new');
 

@@ -4,6 +4,7 @@ import { ArrowLeftOutlined, ReloadOutlined, ThunderboltOutlined } from '@ant-des
 import { useLocation, useNavigate } from 'react-router-dom';
 import CampaignImage from '../../components/common/CampaignImage';
 import { useAsyncResource } from '../../hooks/useAsyncResource';
+import { useRealtimePageSync } from '../../hooks/useRealtimePageSync';
 import { getAuthSessionId, getStoredUser, subscribeAuthSession } from '../../services/authSession';
 import { activeCampaignId, rememberCampaign } from '../../services/campaignContext';
 import { assessmentItems } from '../../services/contactContext';
@@ -84,6 +85,7 @@ function OutreachWorkspace({ campaignId, initialIds, assessment, campaignSelecto
     return { campaign, records: records.filter(item => item.status !== 'REMOVED'), deals, runs };
   }, [campaignId, canSelect, canViewAI]);
   const resource = useAsyncResource(load, uuid.test(campaignId) && canManage);
+  useRealtimePageSync(() => { void resource.reload(); }, uuid.test(campaignId) && canManage);
   useEffect(() => {
     if (resource.data?.campaign.id === campaignId) rememberCampaign(campaignId);
   }, [resource.data?.campaign.id, campaignId]);

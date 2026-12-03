@@ -23,6 +23,18 @@ function resolveApiBaseUrl(): string {
 
 const BASE_URL = resolveApiBaseUrl();
 
+/**
+ * SSE streams bypass Vercel Serverless `/api/proxy` (which has a 60s timeout)
+ * and connect directly to `VITE_API_BASE_URL` when configured.
+ */
+export function resolveStreamBaseUrl(): string {
+  const envUrl = (import.meta.env.VITE_API_BASE_URL || '').trim().replace(/\/$/, '');
+  if (envUrl && /^https?:\/\//i.test(envUrl)) {
+    return envUrl;
+  }
+  return String(BASE_URL || '/api/v1').replace(/\/$/, '');
+}
+
 export const apiClient = axios.create({
   baseURL: BASE_URL,
   timeout: 30000,
