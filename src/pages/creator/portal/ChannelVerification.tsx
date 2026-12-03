@@ -701,6 +701,9 @@ export default function ChannelVerification({ canVerify, canViewClaims, linked, 
                 const profile = httpUrl(channel.profileUrl);
                 const metrics = reachMap[channel.id];
                 const synced = channelMetrics.byChannel[channel.id];
+                const views = synced?.views;
+                const hasCrawlerViews = views?.status === 'AVAILABLE' && views.source === 'CRAWLER'
+                  && typeof views.value === 'number' && Number.isFinite(views.value) && views.value >= 0;
                 const syncState = synced?.syncAvailable ? synced.syncStatus : null;
                 const erVal = metrics?.engagementRate != null && (metrics.engagementRate > 0 || (metrics.followers ?? 0) > 0)
                   ? (metrics.engagementRate <= 1 ? metrics.engagementRate * 100 : metrics.engagementRate)
@@ -744,8 +747,8 @@ export default function ChannelVerification({ canVerify, canViewClaims, linked, 
                             synced?.syncAvailable && channel.platform === 'TIKTOK' ? undefined : metrics?.followers)}
                         </div>
                         <div>
-                          <span style={{ color: '#667085' }}>Views TB{synced?.videoCount ? ` · ${synced.videoCount} video` : ''}:</span>{' '}
-                          {renderMetric(synced?.views, synced?.syncAvailable ? undefined : metrics?.avgViews, '0')}
+                          <span style={{ color: '#667085' }}>Views TB{hasCrawlerViews && synced?.videoCount ? ` · ${synced.videoCount} video` : ''}:</span>{' '}
+                          {hasCrawlerViews ? renderMetric(views) : <strong>Chưa hiện dữ liệu</strong>}
                         </div>
                         <div><span style={{ color: '#667085' }}>ER:</span> <strong>{erVal != null ? `${erVal.toFixed(2)}%` : '—'}</strong></div>
                         {syncState === 'PENDING' && <Tag color="processing">Đang cập nhật</Tag>}
