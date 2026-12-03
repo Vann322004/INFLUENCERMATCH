@@ -79,9 +79,16 @@ export const channelVerificationService = {
     const items: ConnectionOption[] = data.data;
     return (['FACEBOOK', 'INSTAGRAM', 'TIKTOK'] as const).map(platform => {
       const matches = items.filter(option => option.supported && option.platform === platform);
-      if (matches.length === 1) return matches[0];
-      return { platform, oauthFlow: null, supported: false, available: false,
+      const unavailable = { platform, oauthFlow: null, supported: false, available: false,
         unavailableReason: 'NOT_CONFIGURED' };
+      if (matches.length !== 1) return unavailable;
+      const option = matches[0];
+      if (platform !== 'INSTAGRAM') return option;
+
+      const direct = option.methods
+        ? option.methods.find(method => method.oauthFlow === 'INSTAGRAM_LOGIN')
+        : option.oauthFlow === 'INSTAGRAM_LOGIN' ? option : undefined;
+      return direct ? { ...option, ...direct } : unavailable;
     });
   },
   async start(option: ConnectionOption & { oauthFlow: OAuthFlow }, context: OAuthStartContext = {}): Promise<{ sessionId: string; authorizationUrl: string; expiresAt: string }> {

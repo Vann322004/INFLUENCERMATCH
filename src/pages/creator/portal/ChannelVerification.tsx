@@ -30,14 +30,6 @@ const metricStatus = {
   PERMISSION_REQUIRED: 'Cần cấp quyền',
   FAILED: 'Đồng bộ thất bại',
 };
-const instagramChoices = [
-  { flow: 'INSTAGRAM_LOGIN', label: 'Đăng nhập trực tiếp bằng Instagram',
-    description: 'Dùng tài khoản Instagram chuyên nghiệp. Không cần liên kết Facebook Page.' },
-  { flow: 'FACEBOOK_LOGIN', label: 'Qua Facebook Page',
-    description: 'Dùng Trang Facebook đã liên kết với tài khoản Instagram.' },
-  { flow: 'INSTAGRAM_UNIFIED_LOGIN', label: 'Qua Meta Business Portfolio',
-    description: 'Chọn tài khoản Instagram trong danh mục doanh nghiệp bạn quản lý.' },
-] as const;
 const claimLabels: Record<ClaimStatus, { label: string; color: string }> = {
   PENDING: { label: 'Chờ duyệt', color: 'warning' },
   APPROVED: { label: 'Đã duyệt', color: 'success' },
@@ -155,8 +147,6 @@ export default function ChannelVerification({ canVerify, canViewClaims, linked, 
   const invitationToken = pendingCooperation();
   const invitationTarget = pendingCooperationTarget();
   const [options, setOptions] = useState<ConnectionOption[] | null>(null);
-  const [showInstagram, setShowInstagram] = useState(false);
-  const [instagramTarget, setInstagramTarget] = useState<string>();
   const [optionsError, setOptionsError] = useState('');
   const [optionsRetry, setOptionsRetry] = useState(0);
   const [pending, setPending] = useState(readPendingOAuth);
@@ -295,7 +285,6 @@ export default function ChannelVerification({ canVerify, canViewClaims, linked, 
     return () => controller.abort();
   }, [canVerify, invitationToken, navigate, pending, reloadLinked, statusRetry]);
 
-  const instagramOption = options?.find(option => option.platform === 'INSTAGRAM');
   const canUsePlatform = (platform: OAuthPlatform) => !invitationToken
     || (targetChannel?.platform === platform && invitationContext?.status === 'NEEDS_CHANNEL_VERIFICATION');
   const checkingInvitation = !!invitationToken && !invitationContext && !invitationContextError;
@@ -306,14 +295,6 @@ export default function ChannelVerification({ canVerify, canViewClaims, linked, 
     : [];
   const selectedAccount = selection && selection.sessionId === session?.sessionId
     ? selectableAccounts.find(account => account.accountId === selection.accountId) : undefined;
-  const instagramDialogOpen = showInstagram && canVerify && !pending
-    && !!instagramOption && canUsePlatform('INSTAGRAM');
-  const instagramMethods = instagramChoices.map(choice => ({
-    ...choice,
-    option: instagramOption?.methods
-      ? instagramOption.methods.find(method => method.oauthFlow === choice.flow)
-      : instagramOption?.oauthFlow === choice.flow ? instagramOption : undefined,
-  }));
 
   function reauthorizationTarget(platform: string) {
     if (invitationToken) return undefined;
@@ -328,7 +309,7 @@ export default function ChannelVerification({ canVerify, canViewClaims, linked, 
     const flow = option.oauthFlow;
     if (busy.current || !option.available || !flow || !canUsePlatform(option.platform)) return;
     busy.current = true;
-    setWorking(option.platform === 'INSTAGRAM' ? flow : optionLabel(option));
+    setWorking(optionLabel(option));
     setNotice('');
     setError('');
     const authSessionId = getAuthSessionId();
@@ -518,7 +499,7 @@ export default function ChannelVerification({ canVerify, canViewClaims, linked, 
               ) : undefined}
             />
           )}
-          {error && !instagramDialogOpen && <Alert showIcon type="error" title={error} />}
+          {error && <Alert showIcon type="error" title={error} />}
           {optionsError && <Alert showIcon type="error" title={optionsError} action={
             <Button onClick={() => setOptionsRetry(value => value + 1)}>Thử lại</Button>
           } />}
@@ -544,34 +525,28 @@ export default function ChannelVerification({ canVerify, canViewClaims, linked, 
             {!pending && options?.filter(option => !invitationToken || option.platform === targetChannel?.platform).map(option => {
               const alreadyVerified = verifiedPlatforms.includes(option.platform);
               const existingChannel = reauthorizationTarget(option.platform);
+              const label = optionLabel(option);
               return (
-                <Button key={optionLabel(option)} type={alreadyVerified ? 'default' : 'primary'}
+                <Button key={option.platform} type={alreadyVerified ? 'default' : 'primary'}
                   icon={alreadyVerified ? <CheckCircleFilled style={{ color: '#10B981' }} /> : undefined}
-                  loading={working === optionLabel(option)}
-                  disabled={(option.platform !== 'INSTAGRAM' && !option.available) || !!working || !canUsePlatform(option.platform)}
-                  title={option.platform === 'INSTAGRAM' || option.available ? undefined
+                  loading={working === label}
+                  disabled={!option.available || !!working || !canUsePlatform(option.platform)}
+                  title={option.available ? undefined
                     : option.unavailableReason === 'NOT_CONFIGURED' ? 'Phương thức này chưa được cấu hình đầy đủ'
                     : 'Phương thức này chưa được bật trong môi trường hiện tại'}
-                  onClick={() => {
-                    if (option.platform === 'INSTAGRAM') {
-                      setError('');
-                      setInstagramTarget(existingChannel);
-                      setShowInstagram(true);
-                    } else {
-                      void start(option, existingChannel);
-                    }
-                  }}>
-                  {existingChannel ? `Xác minh lại ${optionLabel(option)}`
-                    : alreadyVerified ? `Đã xác minh ${optionLabel(option)} · Liên kết thêm`
-                      : `Xác minh ${optionLabel(option)}`}
+                  onClick={() => void start(option, existingChannel)}>
+                  {existingChannel ? `Xác minh lại ${label}`
+                    : option.platform === 'INSTAGRAM' ? 'Đăng nhập trực tiếp bằng Instagram'
+                      : alreadyVerified ? `Đã xác minh ${label} · Liên kết thêm`
+                        : `Xác minh ${label}`}
                 </Button>
               );
             })}
             {!options && !optionsError && <Spin size="small" />}
           </Space>
-          {!pending && options?.some(option => option.available || option.methods?.some(method => method.available)) &&
+          {!pending && options?.some(option => option.available) &&
             <Typography.Text type="secondary">Nền tảng sẽ kiểm tra quyền của tài khoản và kênh trong bước cấp quyền.</Typography.Text>}
-          {!pending && options && !options.some(option => option.available || option.methods?.some(method => method.available)) &&
+          {!pending && options && !options.some(option => option.available) &&
             <Typography.Text type="secondary">Xác minh qua nền tảng hiện chưa khả dụng.</Typography.Text>}
           {pending && <>
             {checking && <Spin size="small" />}
@@ -808,35 +783,6 @@ export default function ChannelVerification({ canVerify, canViewClaims, linked, 
         <p>Gỡ liên kết với <strong>{unlinkTarget?.displayName || unlinkTarget?.userName || unlinkTarget?.externalId}</strong>?
           Bạn sẽ cần xác minh lại nếu muốn liên kết kênh này.</p>
         {unlinkError && <Alert showIcon type="error" title={unlinkError} />}
-      </Modal>
-      <Modal title="Chọn cách xác minh Instagram" open={instagramDialogOpen} footer={null}
-        closable={!working} mask={{ closable: !working }} keyboard={!working}
-        onCancel={() => { setShowInstagram(false); setError(''); }}>
-        <Space orientation="vertical" size="middle" style={{ width: '100%' }}>
-          {error && <Alert showIcon type="error" title={error} />}
-          {instagramMethods.map(({ flow, label, description, option }) => (
-            <Space key={flow} orientation="vertical" size={4} style={{ width: '100%' }}>
-              {flow === 'INSTAGRAM_LOGIN' && <Tag color="blue">Khuyên dùng</Tag>}
-              <Button block disabled={!option?.available || !!working} loading={working === flow}
-                type={flow === 'INSTAGRAM_LOGIN' ? 'primary' : 'default'}
-                style={{ whiteSpace: 'normal', height: 'auto', minHeight: 32 }}
-                onClick={() => void start({
-                  platform: 'INSTAGRAM', oauthFlow: flow, supported: true, available: option?.available === true,
-                }, instagramTarget)}>{label}</Button>
-              <Typography.Text type="secondary">{description}</Typography.Text>
-              {!option?.available && <Typography.Text type="secondary">
-                {option?.unavailableReason === 'NOT_CONFIGURED'
-                  ? 'Phương thức này chưa được cấu hình đầy đủ.'
-                  : 'Phương thức này chưa được bật trong môi trường hiện tại.'}
-              </Typography.Text>}
-            </Space>
-          ))}
-          {!instagramMethods.some(({ option }) => option?.available) && canOpenManual && (
-            <Button onClick={() => { setShowInstagram(false); setError(''); setManual({ platform: 'INSTAGRAM' }); }}>
-              Xác minh thủ công
-            </Button>
-          )}
-        </Space>
       </Modal>
       {manual && canVerify && canOpenManual && <ManualChannelClaim
         key={manualInvitation?.target.creatorId ?? 'portal-claim'}
