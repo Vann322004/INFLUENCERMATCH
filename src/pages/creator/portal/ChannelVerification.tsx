@@ -6,6 +6,7 @@ import {
   cooperationPath, pendingCooperation, pendingCooperationTarget,
 } from '../../../services/cooperationContinuation';
 import { dealService } from '../../../services/api/dealService';
+import { formatVietnamDate, formatVietnamDateTime } from '../../../utils/dateUtils';
 import { claimService } from '../../../services/api/claimService';
 import {
   creatorPortalService,
@@ -120,7 +121,7 @@ function ClaimHistory() {
               <Space orientation="vertical" size={4} style={{ overflowWrap: 'anywhere' }}>
                 <span>{claim.creatorName || claim.creatorHandle || 'Mã kênh: ' + claim.creatorId}</span>
                 {claim.submittedAt && <Typography.Text type="secondary">
-                  {new Date(claim.submittedAt).toLocaleString('vi-VN')}
+                  {formatVietnamDateTime(claim.submittedAt)}
                 </Typography.Text>}
                 {(claim.revokeReason || claim.reason) && <span>Lý do: {claim.revokeReason ?? claim.reason}</span>}
               </Space>
@@ -438,7 +439,7 @@ export default function ChannelVerification({ canVerify, canViewClaims, linked, 
     const state = !metric || metric.status === 'NO_DATA' ? emptyLabel : metricStatus[metric.status];
     const source = metric?.source === 'CRAWLER' ? 'Crawler'
       : metric?.source === 'PLATFORM_API' ? 'API nền tảng' : 'Dữ liệu đã lưu';
-    const collected = metric?.updatedAt ? new Date(metric.updatedAt).toLocaleString('vi-VN') : '';
+    const collected = metric?.updatedAt ? formatVietnamDateTime(metric.updatedAt) : '';
     return value == null ? <strong>{state || emptyLabel}</strong> : <>
       <strong>{fmtMetric(value)}</strong>
       <small style={{ display: 'block', color: '#667085' }}>
@@ -735,7 +736,7 @@ export default function ChannelVerification({ canVerify, canViewClaims, linked, 
                         </div>
                         <div style={{ fontSize: 12.5, color: '#667085', marginTop: 2 }}>
                           {channel.userName ? `@${channel.userName.replace(/^@+/, '')}` : channel.externalId}
-                          {verifiedAt && ` · Xác minh lúc ${new Date(verifiedAt).toLocaleDateString('vi-VN')}`}
+                          {verifiedAt && ` · Xác minh lúc ${formatVietnamDate(verifiedAt) ?? verifiedAt}`}
                         </div>
                       </div>
                     </div>

@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
-import { Alert, Avatar, Button, Card, Descriptions, Empty, Modal, Skeleton, Space, Table, Tag, Typography } from 'antd';
-import { GlobalOutlined, LinkOutlined } from '@ant-design/icons';
+import { Alert, Avatar, Button, Card, Descriptions, Modal, Skeleton, Space, Tag, Typography } from 'antd';
+import { GlobalOutlined } from '@ant-design/icons';
+import LiveCrawlVideoGrid from '../../jobs/components/live/LiveCrawlVideoGrid';
 import { crawlerService } from '../../../../services/api/crawlerService';
 import { auditActionLabel, auditHttpUrl, auditProfileUrl, auditRecommendation } from '../../../../services/auditPresentation';
 import { PLATFORM_COLOR_MAP } from '../types';
@@ -209,6 +210,8 @@ export default function AuditEvidenceModal({
           size="small"
           column={{ xs: 1, sm: 2, md: 3 }}
           items={[
+            { key: 'creator-id', label: 'Mã hồ sơ', children: <Text copyable>{item.creatorId}</Text> },
+            { key: 'external-id', label: 'External ID', children: <Text copyable>{evidence?.externalId || item.externalId || 'Chưa có'}</Text> },
             {
               key: 'platform',
               label: 'Nền tảng',
@@ -255,88 +258,39 @@ export default function AuditEvidenceModal({
           ]}
         />
 
-        {(evidence?.bio || item.bio || evidence?.contentSummary || item.contentSummary) && (
+        {(
           <Card
             size="small"
             title="Tiểu sử kênh"
             style={{ marginTop: 16, backgroundColor: '#f8fafc', borderRadius: 8 }}
           >
             <Typography.Paragraph style={{ margin: 0, whiteSpace: 'pre-wrap', fontSize: 13 }}>
-              {evidence?.bio || item.bio || evidence?.contentSummary || item.contentSummary}
+              {evidence?.bio || item.bio || <Text type="secondary">Chưa có tiểu sử kênh trong dữ liệu đã lưu.</Text>}
             </Typography.Paragraph>
           </Card>
         )}
 
         <div style={{ marginTop: 20 }}>
-          <Text strong style={{ fontSize: 14, display: 'block', marginBottom: 8 }}>
-            Danh sách bài đăng trích xuất dùng để đánh giá: {evidence?.posts?.length || 0} bài
-          </Text>
-
           {loading ? (
             <Skeleton active paragraph={{ rows: 3 }} />
           ) : error ? (
             <Alert type="error" message={error} />
           ) : (
-            <Table
-              dataSource={evidence?.posts || []}
-              size="small"
-              pagination={{ pageSize: 5 }}
-              rowKey={(row: any, idx) => row.platformPostId || row.postUrl || `post-${idx}`}
-              locale={{
-                emptyText: <Empty image={Empty.PRESENTED_IMAGE_SIMPLE} description="Chưa có dữ liệu bài đăng trích xuất" />,
-              }}
-              columns={[
-                {
-                  title: 'Nội dung bài đăng',
-                  dataIndex: 'caption',
-                  render: (text: string) => (
-                    <div
-                      style={{
-                        whiteSpace: 'pre-wrap',
-                        overflowWrap: 'anywhere',
-                        maxHeight: 90,
-                        overflowY: 'auto',
-                        fontSize: 12,
-                      }}
-                    >
-                      {text || <Text type="secondary">Chưa có nội dung mô tả</Text>}
-                    </div>
-                  ),
-                },
-                {
-                  title: 'Lượt xem',
-                  dataIndex: 'views',
-                  width: 120,
-                  render: (v: number) => (
-                    <span style={{ fontSize: 12 }}>
-                      {v != null ? Number(v).toLocaleString('vi-VN') : '—'}
-                    </span>
-                  ),
-                },
-                {
-                  title: 'Bài gốc',
-                  width: 100,
-                  render: (_: any, row: any) =>
-                    auditHttpUrl(row.postUrl) ? (
-                      <Button
-                        type="link"
-                        size="small"
-                        icon={<LinkOutlined />}
-                        href={auditHttpUrl(row.postUrl)}
-                        target="_blank"
-                        rel="noopener noreferrer"
-                      >
-                        Xem
-                      </Button>
-                    ) : (
-                      <Text type="secondary" style={{ fontSize: 11 }}>Không có liên kết</Text>
-                    ),
-                },
-              ]}
-            />
+            <LiveCrawlVideoGrid context="audit" result={{ status: 'success', platform: item.platform,
+              username: item.username, recent_posts: (evidence?.posts || []).map((post: any) => ({
+                ...post,
+                coverUrl: auditHttpUrl(post.coverUrl || post.thumbnailUrl),
+                postUrl: auditHttpUrl(post.postUrl) || '',
+              })) }} />
           )}
         </div>
       </div>
+      {(evidence?.duplicateAccounts || item.duplicateAccounts)?.length > 1 && <Alert type="warning" showIcon
+        style={{ marginTop: 12 }} title="Có nhiều hồ sơ cùng kênh nhưng khác external ID"
+        description={<div>Đối chiếu kênh gốc và thời điểm thu thập trước khi giữ hoặc loại từng hồ sơ.
+          {(evidence?.duplicateAccounts || item.duplicateAccounts).map((account: { creatorId: string; externalId: string }) =>
+            <div key={account.creatorId}><Text copyable>{account.externalId}</Text> · <Text copyable>{account.creatorId}</Text></div>)}
+        </div>} />}
       {onReviewed && decisionOpen && <AuditDecisionPanel key={item.creatorId} item={item} onReviewed={onReviewed} />}
       </div>
     </Modal>

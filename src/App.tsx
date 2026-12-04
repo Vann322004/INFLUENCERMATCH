@@ -223,6 +223,7 @@ export default function App() {
           {/* Public Landing Page / Homepage */}
           <Route path="/" element={<LandingPage />} />
           <Route path="/landing" element={<LandingPage />} />
+          <Route path="/contracts/sign" element={<p>Link ký bằng OTP đã đóng. Hãy đăng nhập Creator Portal để kiểm tra hợp đồng ký tay.</p>} />
           <Route path="/cooperation-invitations" element={<CooperationInvitationPage />} />
           <Route path="/auth/creator/register" element={<AuthLayout><CreatorRegisterPage /></AuthLayout>} />
 

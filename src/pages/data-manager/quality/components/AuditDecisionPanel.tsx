@@ -13,6 +13,7 @@ export default function AuditDecisionPanel({ item, onReviewed }: { item: AuditIt
   const [current, setCurrent] = useState<QualityItem | null>(null);
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
+  const [reviewAgain, setReviewAgain] = useState(false);
   const [error, setError] = useState('');
   const [version, setVersion] = useState(0);
   const [action, setAction] = useState<'KEEP' | 'EXCLUDE'>(auditRecommendation(item) === 'excluded' ? 'EXCLUDE' : 'KEEP');
@@ -23,6 +24,7 @@ export default function AuditDecisionPanel({ item, onReviewed }: { item: AuditIt
   useEffect(() => {
     let active = true;
     setLoading(true);
+    setReviewAgain(false);
     setError('');
     dataQualityService.auditStatuses([item.creatorId]).then(rows => {
       if (!active) return;
@@ -41,22 +43,24 @@ export default function AuditDecisionPanel({ item, onReviewed }: { item: AuditIt
   }, [item.creatorId, form, version]);
 
   useEffect(() => {
-    if (!current || loading || current.qualityReviewedAt) return;
+    if (!current || loading || (current.qualityReviewedAt && !reviewAgain)) return;
     const valid = (current.niche || '').split(',').map(value => value.trim()).filter(value => niches.includes(value));
     form.setFieldsValue({ niches: valid, creatorType: ['KOC', 'KOL'].includes(current.creatorType || '') ? current.creatorType : 'KOC' });
-  }, [current, niches, loading, form]);
+  }, [current, niches, loading, form, reviewAgain]);
 
   const save = async (values: { creatorType: string; excludedType: string; niches: string[]; reason: string }) => {
-    if (!current || saving || current.qualityReviewedAt) return;
+    if (!current || saving || (current.qualityReviewedAt && !reviewAgain)) return;
     setSaving(true);
     setError('');
     try {
       const updated = await dataQualityService.reviewAuditedCreator(item.creatorId, {
         expectedMetricId: current.metricId, expectedCollectedAt: current.collectedAt,
+        expectedQualityReviewedAt: current.qualityReviewedAt || null,
         action, creatorType: action === 'KEEP' ? values.creatorType : values.excludedType,
         niche: action === 'KEEP' ? values.niches.join(', ') : undefined, reason: values.reason.trim(),
       });
       setCurrent(updated);
+      setReviewAgain(false);
       onReviewed(updated);
     } catch (err: any) {
       setError(auditReviewError(err));
@@ -69,7 +73,13 @@ export default function AuditDecisionPanel({ item, onReviewed }: { item: AuditIt
       {current?.qualityReviewedAt ? <Alert type="success" showIcon
         title={['KOC', 'KOL'].includes(current.creatorType || '') ? 'Đã lưu quyết định giữ lại hồ sơ' : 'Đã lưu quyết định loại hồ sơ'}
         description={`${new Date(current.qualityReviewedAt).toLocaleString('vi-VN')} · Phân loại: ${current.creatorType}${current.niche ? ` · Ngành: ${current.niche}` : ''}. Quyết định đã được lưu tại máy chủ.`} />
-        : current && <>
+        : null}
+      {current?.qualityReviewedAt && !reviewAgain && <Button style={{ marginTop: 12 }}
+        onClick={() => { form.resetFields(); setReviewAgain(true); }}>Đánh giá lại hồ sơ</Button>}
+      {current && (!current.qualityReviewedAt || reviewAgain) && <>
+          {reviewAgain && <Alert type="warning" showIcon style={{ marginBottom: 12 }}
+            title="Đang đánh giá lại quyết định trước"
+            description="Quyết định mới cần lý do và được ghi thêm vào lịch sử. Bài đăng, số liệu và lịch sử hợp tác được giữ lại." />}
           <Typography.Paragraph type="secondary">Dữ liệu hiện tại: {current.creatorType || 'Chưa phân loại'} · {current.niche || 'Chưa có ngành'} · Thu thập {new Date(current.collectedAt).toLocaleString('vi-VN')}. Đối chiếu ở bước xem bằng chứng trước khi lưu.</Typography.Paragraph>
           <Radio.Group aria-label="Quyết định xử lý hồ sơ" value={action} onChange={event => setAction(event.target.value)} disabled={saving} style={{ marginBottom: 16 }}>
             <Radio.Button value="KEEP">Giữ lại hồ sơ</Radio.Button>
@@ -87,7 +97,7 @@ export default function AuditDecisionPanel({ item, onReviewed }: { item: AuditIt
               {nicheError && <Alert type="warning" title={nicheError} style={{ marginBottom: 12 }} />}
             </> : <>
               <Form.Item name="excludedType" label="Lý do phân loại lại" rules={[{ required: true }]}>
-                <Select options={[{ value: 'BRAND', label: 'Gian hàng / Nhãn hàng' }, { value: 'REJECTED', label: 'Không phù hợp nhà sáng tạo (spam, sao chép, tổ chức…)' }]} />
+                <Select options={[{ value: 'BRAND', label: 'Gian hàng / Nhãn hàng' }, { value: 'REJECTED', label: 'Trùng hồ sơ / sai ID / không phù hợp' }]} />
               </Form.Item>
               <Alert type="info" title="Hồ sơ sẽ được đổi phân loại và không còn thuộc nhóm KOC/KOL trong tìm kiếm nhà sáng tạo. Dữ liệu gốc vẫn được lưu." style={{ marginBottom: 12 }} />
             </>}
@@ -97,6 +107,7 @@ export default function AuditDecisionPanel({ item, onReviewed }: { item: AuditIt
             <Button type="primary" danger={action === 'EXCLUDE'} htmlType="submit" loading={saving} disabled={action === 'KEEP' && (nichesLoading || !niches.length)}>
               {action === 'KEEP' ? 'Lưu quyết định giữ lại' : 'Lưu quyết định loại hồ sơ'}
             </Button>
+            {reviewAgain && <Button style={{ marginLeft: 8 }} disabled={saving} onClick={() => setReviewAgain(false)}>Hủy đánh giá lại</Button>}
           </Form>
         </>}
       <Space wrap style={{ marginTop: 14 }}>

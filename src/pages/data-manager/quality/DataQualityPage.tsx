@@ -1,4 +1,5 @@
 import { crawlerService } from '../../../services/api/crawlerService';
+import { mergeQualityQueue } from '../../../services/qualityQueue';
 import BatchAuditTab from './components/BatchAuditTab';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
@@ -172,27 +173,12 @@ export default function DataQualityPage() {
       const [first, queued] = await Promise.all([dataQualityService.pending(0, 100), crawlerService.getReviewCandidates()]);
       const stored = [...first.items];
       for (let index = 1; index < first.totalPages; index++) stored.push(...(await dataQualityService.pending(index, 100)).items);
-      const identity = (platform: string, username: string) => `${platform.toUpperCase()}:${username.replace(/^@/, '').toLowerCase()}`;
-      const seen = new Set(stored.map(item => identity(item.platform, item.userName)));
-      const merged: QualityItem[] = [...stored];
-      for (const row of queued.items) {
-        const key = identity(row.platform, row.username);
-        if (seen.has(key)) continue;
-        seen.add(key);
-        merged.push({ metricId: `staging:${key}`, creatorId: '', staging: true, candidateId: row.candidate_id,
-          platform: row.platform, userName: row.username, displayName: row.display_name || row.username,
-          profileUrl: row.profile_url || '', avatarUrl: row.avatar_url, niche: '', dataConfidence: 0,
-          contentSummary: row.bio || row.recent_posts?.map(post => post.caption).filter(Boolean).join(' | ') || '',
-          collectedAt: row.collected_at || '', creatorType: row.primary_type });
-      }
+      const merged = mergeQualityQueue(stored, queued.items);
       return { items: merged, totalElements: merged.length, totalPages: Math.ceil(merged.length / pageSize) };
     };
     loadUnifiedQueue().then((result) => {
         if (!active || version !== requestVersion.current) return;
-        if (!result.items.length && result.totalElements > 0 && page > result.totalPages) {
-          setPage(Math.max(1, result.totalPages));
-          return;
-        }
+        setPage(current => Math.min(current, Math.max(1, result.totalPages)));
         setItems(result.items);
         setTotal(result.totalElements);
       })
@@ -208,10 +194,10 @@ export default function DataQualityPage() {
     return () => {
       active = false;
     };
-  }, [page, pageSize, refreshKey, decisionRefreshKey]);
+  }, [pageSize, refreshKey, decisionRefreshKey]);
 
   const normalizedQuery = searchQuery.trim().toLowerCase().replace(/^@+/, '');
-  const visibleItems = useMemo(
+  const filteredItems = useMemo(
     () =>
       items.filter((item) => {
         if (platformFilter !== 'ALL' && (item.platform || '').toUpperCase() !== platformFilter) {
@@ -224,9 +210,11 @@ export default function DataQualityPage() {
           reviewedNiche(item.niche).toLowerCase().includes(normalizedQuery) ||
           parseNiches(item.niche).some((n) => n.toLowerCase().includes(normalizedQuery))
         );
-      }).slice((page - 1) * pageSize, page * pageSize),
-    [items, platformFilter, normalizedQuery, page, pageSize]
+      }),
+    [items, platformFilter, normalizedQuery]
   );
+  const visibleItems = useMemo(() => filteredItems.slice((page - 1) * pageSize, page * pageSize),
+    [filteredItems, page, pageSize]);
 
   useEffect(() => {
     if (loading) return;
@@ -446,7 +434,7 @@ export default function DataQualityPage() {
                         <Select
                           aria-label="Lọc nền tảng"
                           value={platformFilter}
-                          onChange={setPlatformFilter}
+                          onChange={(value) => { setPlatformFilter(value); setPage(1); }}
                           size="large"
                           className="quality-filter-platform"
                           options={[
@@ -462,7 +450,7 @@ export default function DataQualityPage() {
                           prefix={<SearchOutlined style={{ color: '#94a3b8' }} />}
                           placeholder="Tìm theo tên, @username hoặc ngành hàng…"
                           value={searchQuery}
-                          onChange={(event) => setSearchQuery(event.target.value)}
+                          onChange={(event) => { setSearchQuery(event.target.value); setPage(1); }}
                           disabled={loading && !items.length}
                           className="quality-filter-search"
                         />
@@ -557,7 +545,7 @@ export default function DataQualityPage() {
                             className="quality-pagination"
                             current={page}
                             pageSize={pageSize}
-                            total={total}
+                            total={filteredItems.length}
                             showSizeChanger={false}
                             disabled={loading || saving}
                             onChange={setPage}

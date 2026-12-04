@@ -11,6 +11,8 @@ const { Text } = Typography;
 
 export interface AuditItem {
   creatorId: string;
+  externalId?: string;
+  duplicateAccounts?: { creatorId: string; externalId: string }[];
   platform: string;
   username: string;
   displayName: string;
@@ -155,6 +157,9 @@ export default function BatchAuditTab({ refreshKey = 0, onDecisionSaved }: { ref
           </Avatar>
           <div>
             <Text strong>@{item.username}</Text>
+            {item.duplicateAccounts && item.duplicateAccounts.length > 1 && <div>
+              <Tag color="warning">Trùng kênh · {item.duplicateAccounts.length} hồ sơ</Tag>
+            </div>}
             <div><Text type="secondary">{item.displayName || 'Chưa có tên hiển thị'}</Text></div>
             <Tag color={PLATFORM_COLOR_MAP[(item.platform || '').toLowerCase()] || 'blue'}>{item.platform}</Tag>
           </div>
@@ -197,7 +202,8 @@ export default function BatchAuditTab({ refreshKey = 0, onDecisionSaved }: { ref
     },
     {
       title: 'Xử lý', key: 'details', width: 135, fixed: 'right' as const,
-      render: (_: unknown, item: AuditItem) => <Button size="small" onClick={() => setSelected(item)}>Xem & xử lý</Button>,
+      render: (_: unknown, item: AuditItem) => <Button size="small" onClick={() => setSelected(item)}>
+        {reviewStatuses[item.creatorId]?.qualityReviewedAt ? 'Xem & đánh giá lại' : 'Xem & xử lý'}</Button>,
     },
   ];
 
