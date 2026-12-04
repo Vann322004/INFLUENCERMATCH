@@ -23,10 +23,11 @@ interface Props {
   activeInvitation?: boolean;
   send?: (signedDocumentId: string) => Promise<void>;
   onConfirmed?: () => void;
+  onRefresh?: () => void;
   onPresence?: (sent: boolean) => void;
 }
 
-export default function HandSignedContract({ deal, brand, disabled, legacy, canSend, activeInvitation, send, onConfirmed, onPresence }: Props) {
+export default function HandSignedContract({ deal, brand, disabled, legacy, canSend, activeInvitation, send, onConfirmed, onRefresh, onPresence }: Props) {
   const root = brand ? `/campaigns/${deal.campaignId}/deals/${deal.id}/contract`
     : `/creators/portal/cooperation-deals/${deal.id}/contract`;
   const editable = !disabled;
@@ -137,7 +138,9 @@ export default function HandSignedContract({ deal, brand, disabled, legacy, canS
 
   return <Card title="Hợp đồng" size="small" style={{ marginBlock: 12 }}>
     <Space orientation="vertical" style={{ width: '100%' }}>
-      {error && <Alert type="error" title={error} />}
+      {error && <Alert type="error" title={error} action={!brand && onRefresh
+        ? <Button size="small" disabled={busy} onClick={onRefresh}>Tải lại lời mời</Button>
+        : undefined} />}
       {legacy && brand && !signed && <Alert type="info" title="Chờ Brand tải bản ký tay." />}
       {brand && disabled && !state?.sent && <div>Lưu đề xuất hiện tại để chuẩn bị hợp đồng.</div>}
       {brand && !draft && !state?.sent && <Button disabled={inactive} onClick={() => void generate()}>Tạo và xem hợp đồng</Button>}

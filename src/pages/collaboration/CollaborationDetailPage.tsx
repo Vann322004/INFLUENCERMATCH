@@ -1,7 +1,7 @@
 import ContractSectionCard from './ContractSectionCard';
 import { Alert, Spin } from 'antd';
 import { ArrowLeftOutlined } from '@ant-design/icons';
-import { useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { Link, Navigate, useLocation, useNavigate, useParams } from 'react-router-dom';
 import { authService } from '../../services/api/authService';
 import { collaborationService } from '../../services/api/collaborationService';
@@ -65,6 +65,8 @@ function Detail({ id, brand }: { id: string; brand: boolean }) {
   const permissions = useCollaborationPermissions();
   const page = useRef<HTMLElement>(null);
   const [detail, setDetail] = useState<CollaborationDetail>();
+  const [signedContractId, setSignedContractId] = useState('');
+  const trackContract = useCallback((_available: boolean, ready: boolean) => setSignedContractId(ready ? id : ''), [id]);
   const [error, setError] = useState<ReturnType<typeof collaborationReadError>>();
   const [refresh, setRefresh] = useState(0);
   const roleAllowed = authService.getCurrentUser()?.role === (brand ? 'BRAND' : 'CREATOR');
@@ -110,7 +112,7 @@ function Detail({ id, brand }: { id: string; brand: boolean }) {
         : error ? (error.retryable
           ? <RetryAlert error={error.message} retry={() => setRefresh(value => value + 1)} />
           : <Alert showIcon type="error" title={error.message} />)
-          : detail ? <><ContractSectionCard id={id} brand={brand} completed={detail.status === 'COMPLETED'} /><CollaborationExecutionPanel summary={detail} brand={brand} permissions={permissions} showResults={showResults}
+          : detail ? <><ContractSectionCard id={id} brand={brand} completed={detail.status === 'COMPLETED'} onAvailability={trackContract} /><CollaborationExecutionPanel contractReady={signedContractId === id} summary={detail} brand={brand} permissions={permissions} showResults={showResults}
             onReviewCompleted={returnAfterReview} /></>
             : <Spin />}
   </main>;

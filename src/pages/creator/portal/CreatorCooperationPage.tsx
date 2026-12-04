@@ -208,7 +208,7 @@ function CreatorResponse({ deal, onSaved }: { deal: Deal; onSaved: () => void })
       const body = action === 'counteroffers' && values ? proposalPayload(values, deal) : { expectedRevision: deal.revision };
       await dealService.portalRespond(deal.id, action, body, action === 'counteroffers' ? await writeKey(deal.id + ':counteroffers', body) : undefined);
       if (getAuthSessionId() !== session) return;
-      message.success(action === 'accept' ? 'Đã ghi nhận đồng ý. Chờ thương hiệu xác nhận hợp tác.' : action === 'decline' ? 'Đã từ chối lời mời.' : 'Đã gửi đề xuất thay đổi.'); onSaved();
+      message.success(action === 'accept' ? (deal.econtractInvitation ? 'Đã xác nhận hợp tác. Hai bên có thể bổ sung thông tin hợp đồng.' : 'Đã ghi nhận đồng ý. Chờ thương hiệu xác nhận hợp tác.') : action === 'decline' ? 'Đã từ chối lời mời.' : 'Đã gửi đề xuất thay đổi.'); onSaved();
     } catch (error) {
       if (getAuthSessionId() === session) {
         const msg = getErrorMessage(error, 'Đề xuất có thể đã thay đổi. Tải lại trước khi phản hồi.');
@@ -221,8 +221,8 @@ function CreatorResponse({ deal, onSaved }: { deal: Deal; onSaved: () => void })
   };
   if (!deal.proposal) return <Empty description="Thương hiệu chưa phát hành đề xuất" />;
   return <div className="contact-proposal">
-    {!deal.collaborationId && !counter && deal.proposal.kind === 'OFFER' && <HandSignedContract deal={deal} brand={false} disabled={!mutable || busy}
-      onPresence={setHandSignedFlow} onConfirmed={() => { message.success('Đã xác nhận hợp tác.'); onSaved(); }} />}
+    {!deal.econtractInvitation && !deal.collaborationId && !counter && deal.proposal.kind === 'OFFER' && <HandSignedContract deal={deal} brand={false} disabled={!mutable || busy}
+      onPresence={setHandSignedFlow} onRefresh={onSaved} onConfirmed={() => { message.success('Đã xác nhận hợp tác.'); onSaved(); }} />}
     {deal.collaborationId && <ContractSectionCard key={deal.collaborationId} id={deal.collaborationId} brand={false} completed={deal.collaborationStatus === 'COMPLETED'} />}
     <div style={{
       display: 'flex',
@@ -248,7 +248,7 @@ function CreatorResponse({ deal, onSaved }: { deal: Deal; onSaved: () => void })
     <ProposalFields form={form} deal={deal} initialValues={{ fee: deal.proposal.fee, terms: deal.proposal.terms, kpiType: deal.proposal.kpiType ?? undefined, kpiTarget: deal.proposal.kpiTarget ?? null, units: deal.proposal.deliverables.map(unit => ({ ...unit, dueAt: localDate(unit.dueAt), checklist: unit.acceptanceChecklist.join('\n') })) }} mutable={counter && !!mutable && !accepted} busy={busy} onDirty={() => {}} onFinish={values => void perform('counteroffers', values)} />
     {mutable && !accepted && <div className="contact-proposal-footer">{counter ? <><Button disabled={busy} onClick={() => { form.resetFields(); setCounter(false); }}>Quay lại</Button><Button type="primary" loading={busy} onClick={() => form.submit()}>Gửi đề xuất thay đổi</Button></> : <>
       <Button disabled={busy} onClick={() => Modal.confirm({ title: 'Từ chối lời mời này?', okText: 'Từ chối', cancelText: 'Để sau', onOk: () => perform('decline') })}>Từ chối</Button><Button disabled={busy} onClick={() => setCounter(true)}>Đề xuất thay đổi</Button>
-      {handSignedFlow === false && !deal.handSignatureRequired && <Button type="primary" disabled={busy} onClick={() => Modal.confirm({ title: 'Đồng ý với bản đề xuất ' + deal.proposal!.revision + '?', content: 'Bạn đồng ý phí, công việc, hạn bàn giao và điều khoản của bản đang xem.', okText: 'Đồng ý', cancelText: 'Kiểm tra lại', onOk: () => perform('accept') })}>Đồng ý đề xuất</Button>}
+      {(deal.econtractInvitation || handSignedFlow === false) && !deal.handSignatureRequired && <Button type="primary" disabled={busy} onClick={() => Modal.confirm({ title: 'Đồng ý với bản đề xuất ' + deal.proposal!.revision + '?', content: 'Bạn đồng ý phí, công việc, hạn bàn giao và điều khoản của bản đang xem.', okText: 'Đồng ý', cancelText: 'Kiểm tra lại', onOk: () => perform('accept') })}>{deal.econtractInvitation ? 'Xác nhận hợp tác' : 'Đồng ý đề xuất'}</Button>}
     </>}</div>}
   </div>;
 }

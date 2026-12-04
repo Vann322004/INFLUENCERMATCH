@@ -295,12 +295,13 @@ const tabs = [
 
 type CollaborationTab = typeof tabs[number]['value'];
 
-export default function CollaborationExecutionPanel({ summary, brand, permissions, onReviewCompleted, showResults }: {
+export default function CollaborationExecutionPanel({ summary, brand, permissions, onReviewCompleted, showResults, contractReady }: {
   summary: CollaborationDetail;
   brand: boolean;
   permissions: ReadonlySet<string>;
   onReviewCompleted: (campaignId: string) => void;
   showResults?: boolean;
+  contractReady?: boolean;
 }) {
   const id = summary.id;
   const { message } = App.useApp();
@@ -366,7 +367,8 @@ export default function CollaborationExecutionPanel({ summary, brand, permission
   const planned = snapshot?.status === 'PLANNED';
   const brandManaged = brand && snapshot?.managementMode === 'BRAND_MANAGED';
   const canCancel = planned && canReadDeal && !!snapshot?.dealId && snapshot.dealRevision != null;
-  const canStart = canCancel && snapshot.campaignStatus === 'ACTIVE' && (brandManaged || snapshot.assignmentStatus === 'READY');
+  const contractPending = snapshot?.econtractPending === true && !contractReady;
+  const canStart = canCancel && !contractPending && snapshot.campaignStatus === 'ACTIVE' && (brandManaged || snapshot.assignmentStatus === 'READY');
   const publishedUnits = snapshot?.deliverables.filter(unit => !!currentPublication(unit)) ?? [];
   const canSaveFinance = !!latest?.payload.posts.length && latest.payload.posts.every(post =>
     publishedUnits.some(unit => unit.id === post.deliverableId && unit.submissionRevision === post.submissionRevision));
@@ -653,7 +655,8 @@ export default function CollaborationExecutionPanel({ summary, brand, permission
     };
     if (planned) {
       title = 'Hợp tác chưa bắt đầu';
-      if (!brand) description = 'Thương hiệu sẽ bắt đầu hợp tác sau khi chiến dịch và người thực hiện đủ điều kiện.';
+      if (contractPending) { title = 'Chờ hợp đồng'; description = 'Cần lưu hợp đồng đã ký đủ hai bên trước khi bắt đầu.'; }
+      else if (!brand) description = 'Thương hiệu sẽ bắt đầu hợp tác sau khi chiến dịch và người thực hiện đủ điều kiện.';
       else if (!brandManaged && snapshot.assignmentStatus !== 'READY') { description = snapshot.assignmentStatus === 'WAITING_FOR_ACCEPTANCE' ? 'Đang chờ Creator xác nhận nhận việc theo điều khoản đã chốt.' : 'Cần kiểm tra xác minh và quyền của Creator trước khi bắt đầu.'; control = <Button onClick={() => setTab('progress')}>Xem điều kiện bắt đầu</Button>; }
       else if (snapshot.campaignStatus !== 'ACTIVE') { description = 'Chiến dịch cần được kích hoạt trước khi bắt đầu thực hiện.'; control = <Button onClick={() => navigate('/campaigns/detail', { state: { campaignId: snapshot.campaignId } })}>Xem chiến dịch</Button>; }
       else if (canStart) { title = 'Đã sẵn sàng thực hiện'; description = brandManaged ? 'Bắt đầu để Brand ghi nhận nội dung nhận bên ngoài.' : 'Bắt đầu để Creator có thể nộp bản nháp.'; control = <Button type="primary" disabled={busy || loading} onClick={() => startAction({ kind: 'start' })}>Bắt đầu hợp tác</Button>; }

@@ -1,3 +1,4 @@
+import ContractSectionCard from '../collaboration/ContractSectionCard';
 import HandSignedContract from './HandSignedContract';
 import { writeKey } from './cooperationWriteKey';
 import CounterofferAdvisor from './CounterofferAdvisor';
@@ -137,14 +138,18 @@ function ProposalEditor({ campaignId, deal, initialDelivery, history, readOnly, 
     if (dirty || deal.proposal) Modal.confirm({ title: 'Dùng nội dung lời mời khác?', content: 'Phí và điều khoản hiện tại sẽ được thay thế. Hạng mục được sao chép khi các kênh tương thích. Thao tác này chưa lưu hoặc gửi lời mời.', okText: 'Dùng nội dung', cancelText: 'Hủy', onOk: apply });
     else void apply();
   };
-  const reviewAndSend = async (signedDocumentId: string) => {
+  const reviewAndSend = async (signedDocumentId?: string) => {
     try {
       if (!deliveryMethod || !availableMethods.includes(deliveryMethod)) { setError('Chọn một cách gửi khả dụng trước khi tiếp tục.'); return; }
       const values = await form.validateFields();
       const proposal = proposalPayload(values, deal);
       Modal.confirm({ title: manual ? 'Tạo liên kết lời mời hợp tác?' : 'Gửi lời mời hợp tác?', content: <><p>{deal.channels.map(channel => '@' + channel.username).join(', ')}</p><p>{proposal.fee.toLocaleString('vi-VN')} ₫ · {proposal.deliverables.reduce((sum, item) => sum + item.quantity, 0)} ấn phẩm</p><p>{channelDescription}</p><p>Phí, điều khoản và ấn phẩm được xem trên trang lời mời. Chưa ghi nhận Nhà sáng tạo đồng ý ở bước này.</p></>, okText: manual ? 'Tạo lời mời' : 'Xác nhận gửi', cancelText: 'Kiểm tra lại', onOk: () => perform(async () => {
-        if (dirty || deal.proposal?.kind !== 'OFFER') throw new Error('Lưu và ký bản đề xuất hiện tại trước khi gửi.');
-        const body = { expectedRevision: deal.revision, deliveryMethod, signedDocumentId };
+        let current = deal;
+        if (dirty || current.proposal?.kind !== 'OFFER') {
+          if (signedDocumentId) throw new Error('Lưu và ký bản đề xuất hiện tại trước khi gửi.');
+          current = await dealService.write(campaignId, deal.id, 'proposals', proposal, await writeKey(deal.id + ':proposals', proposal)) as Deal;
+        }
+        const body = { expectedRevision: current.revision, deliveryMethod, signedDocumentId };
         const result = await dealService.write(campaignId, deal.id, 'invitations', body, await writeKey(deal.id + ':invitations:' + (delivery?.invitationId ?? 'first'), body)) as Delivery;
         if (getAuthSessionId() !== sessionId) return;
         setDelivery(result); onSaved();
@@ -242,9 +247,14 @@ function ProposalEditor({ campaignId, deal, initialDelivery, history, readOnly, 
     </Modal>
     {deal.collaborationId && <Button type="primary" onClick={() => navigate('/collaboration')}>Đi đến quản lý bàn giao</Button>}
     {mutable && <div className="contact-proposal-footer"><Button loading={busy} disabled={busy || (!dirty && !!deal.proposal && deal.proposal.kind === 'OFFER')} onClick={() => form.submit()}>Lưu bản nháp</Button>
-      {canConfirm && accepted && !deal.handSignatureRequired && deal.proposal && <Button type={accepted ? 'primary' : 'default'} disabled={busy || dirty} onClick={() => setConfirmOpen(true)}>Xác nhận hợp tác</Button>}
+      {deal.econtractAvailable && <Button type="primary" loading={busy}
+        disabled={!deliveryMethod || !availableMethods.includes(deliveryMethod) || (!!delivery && delivery.active !== false && !dirty && deal.proposal?.kind === 'OFFER')}
+        onClick={() => void reviewAndSend()}>Gửi lời mời</Button>}
+      {canConfirm && accepted && !deal.econtractInvitation && !deal.handSignatureRequired && deal.proposal && <Button type={accepted ? 'primary' : 'default'} disabled={busy || dirty} onClick={() => setConfirmOpen(true)}>Xác nhận hợp tác</Button>}
     </div>}
-    {deal.proposal?.kind === 'OFFER' && (mutable || !!deal.collaborationId) &&
+    {deal.econtractInvitation && deal.collaborationId && <ContractSectionCard key={deal.collaborationId}
+      id={deal.collaborationId} brand completed={deal.collaborationStatus === 'COMPLETED'} />}
+    {!deal.econtractAvailable && deal.proposal?.kind === 'OFFER' && (mutable || !!deal.collaborationId) &&
       <HandSignedContract deal={deal} brand disabled={!mutable || busy || dirty}
         canSend={!!deliveryMethod && availableMethods.includes(deliveryMethod)}
         activeInvitation={!!delivery && delivery.active !== false}

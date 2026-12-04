@@ -39,6 +39,7 @@ try {
   const page = await browser.newPage();
   let status = { draftId: null, brandSignedId: null, bothSignedId: null, wordAvailable: false, extraTerms: '', sent: false, history: [] };
   const requests = [];
+  let confirmationAttempts = 0;
   await page.route('**/api/v1/**', async route => {
     const request = route.request();
     const path = new URL(request.url()).pathname;
@@ -54,6 +55,10 @@ try {
       if (path.endsWith('/confirm')) {
         assert.deepEqual(request.postDataJSON(), { revision: 2, documentId: 'two-scans' });
         assert.ok(request.headers()['idempotency-key']);
+        if (++confirmationAttempts === 1) return route.fulfill({
+          status: 409,
+          json: { code: 'DEAL_BUDGET_EXCEEDED', detail: 'Confirmation would exceed Campaign budget' },
+        });
       }
     }
     return route.fulfill({ json: { success: true, data: status } });
@@ -89,6 +94,9 @@ try {
   const confirm = page.getByRole('button', { name: 'Xác nhận hợp tác' });
   assert.equal(await confirm.isDisabled(), true);
   await page.getByRole('checkbox', { name: 'Tôi đã kiểm tra bản tải lên có đủ hai chữ ký.' }).check();
+  await confirm.click();
+  await page.getByText('Ngân sách còn lại không đủ để xác nhận hợp tác.', { exact: false }).waitFor();
+  await page.getByRole('button', { name: 'Tải bản ký hai bên' }).waitFor();
   await confirm.click();
   await page.getByText('Collaboration confirmed').waitFor();
   console.log('Hand-signed contract controls passed in Edge');

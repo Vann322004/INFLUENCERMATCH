@@ -1,11 +1,13 @@
-import { useEffect, useState } from 'react';
+import { useCallback, useEffect, useState } from 'react';
 import { Alert, Button, Card, Input, Modal, Space, Tag } from 'antd';
 import { contractService as api, type Contract } from '../../services/api/contractService';
 import apiClient, { getErrorMessage } from '../../services/apiClient';
 import type { Deal } from '../../services/api/dealService';
+import EContractPanel from './EContractPanel';
 import HandSignedContract from '../crm/HandSignedContract';
 
-export default function ContractSectionCard({ id, brand, completed }: { id: string; brand: boolean; completed: boolean }) {
+export default function ContractSectionCard({ id, brand, completed, onAvailability }: { id: string; brand: boolean; completed: boolean;
+  onAvailability?: (available: boolean, ready: boolean) => void }) {
   const [contract, setContract] = useState<Contract | null>();
   const [legacyDeal, setLegacyDeal] = useState<Deal>();
   const [error, setError] = useState('');
@@ -51,14 +53,16 @@ export default function ContractSectionCard({ id, brand, completed }: { id: stri
     finally { setBusy(false); }
   }
 
-  if (!contract && !legacyDeal && !(brand && completed) && !error) return null;
-  return <Card size="small" title="Hợp đồng và biên bản" style={{ marginBlock: 16 }}>
+  const reloadFinal = useCallback(() => setReload(value => value + 1), []);
+  const workflow = <EContractPanel key={id} id={id} brand={brand} onAvailability={onAvailability} onCompleted={reloadFinal} />;
+  if (!contract && !legacyDeal && !(brand && completed) && !error) return workflow;
+  return <>{workflow}<Card size="small" title="Hợp đồng và biên bản" style={{ marginBlock: 16 }}>
     {error && <Alert type="error" title={error} />}
     {legacyDeal && <HandSignedContract deal={legacyDeal} brand={brand} legacy canSend
-      onConfirmed={() => setReload(value => value + 1)} />}
+      onRefresh={() => setReload(value => value + 1)} onConfirmed={() => setReload(value => value + 1)} />}
     <Space wrap>
       {contract && <>
-        <Tag>{contract.signingMethod === 'HAND_SIGNED' ? 'Đã ký tay hai bên' : 'Hợp đồng đã lưu'}</Tag>
+        <Tag>{contract.signingMethod === 'HAND_SIGNED' ? 'Đã ký tay hai bên' : contract.signingMethod === 'ECONTRACT' ? 'Đã ký điện tử hai bên' : 'Hợp đồng đã lưu'}</Tag>
         <Button disabled={busy} onClick={() => void open(false)}>Xem PDF hợp đồng</Button>
       </>}
       {brand && completed && <Button disabled={busy} onClick={() => void open(true)}>Xuất biên bản nghiệm thu PDF</Button>}
@@ -72,5 +76,5 @@ export default function ContractSectionCard({ id, brand, completed }: { id: stri
       {preview && <><iframe title="Xem trước PDF" src={preview} style={{ width: '100%', height: '60vh', border: 0 }} />
         <a href={preview} download="tai-lieu-hop-tac.pdf">Tải PDF</a></>}
     </Modal>
-  </Card>;
+  </Card></>;
 }
