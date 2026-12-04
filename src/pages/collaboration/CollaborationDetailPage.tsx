@@ -1,3 +1,4 @@
+import ContractSectionCard from './ContractSectionCard';
 import { Alert, Spin } from 'antd';
 import { ArrowLeftOutlined } from '@ant-design/icons';
 import { useEffect, useRef, useState } from 'react';
@@ -109,8 +110,8 @@ function Detail({ id, brand }: { id: string; brand: boolean }) {
         : error ? (error.retryable
           ? <RetryAlert error={error.message} retry={() => setRefresh(value => value + 1)} />
           : <Alert showIcon type="error" title={error.message} />)
-          : detail ? <CollaborationExecutionPanel summary={detail} brand={brand} permissions={permissions} showResults={showResults}
-            onReviewCompleted={returnAfterReview} />
+          : detail ? <><ContractSectionCard id={id} brand={brand} completed={detail.status === 'COMPLETED'} /><CollaborationExecutionPanel summary={detail} brand={brand} permissions={permissions} showResults={showResults}
+            onReviewCompleted={returnAfterReview} /></>
             : <Spin />}
   </main>;
 }

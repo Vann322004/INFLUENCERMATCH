@@ -1,3 +1,4 @@
+import ContractSectionCard from '../../collaboration/ContractSectionCard';
 import { useCallback, useRef, useState, useSyncExternalStore } from 'react';
 import { Alert, App, Button, Card, Drawer, Empty, Form, Modal, Skeleton, Space, Tabs, Tag } from 'antd';
 import { CarryOutOutlined, MailOutlined, ReloadOutlined } from '@ant-design/icons';
@@ -218,6 +219,7 @@ function CreatorResponse({ deal, onSaved }: { deal: Deal; onSaved: () => void })
   };
   if (!deal.proposal) return <Empty description="Thương hiệu chưa phát hành đề xuất" />;
   return <div className="contact-proposal">
+    {deal.collaborationId && <ContractSectionCard key={deal.collaborationId} id={deal.collaborationId} brand={false} completed={deal.collaborationStatus === 'COMPLETED'} />}
     <div style={{
       display: 'flex',
       alignItems: 'center',

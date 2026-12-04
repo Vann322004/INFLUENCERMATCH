@@ -247,6 +247,11 @@ function ProposalEditor({ campaignId, deal, initialDelivery, history, readOnly, 
     </div>}
     <Modal title="Xác nhận hợp tác" open={confirmOpen} onCancel={() => { if (!busy) setConfirmOpen(false); }} okText="Xác nhận hợp tác" cancelText="Để sau" confirmLoading={busy} onOk={() => confirmForm.submit()} destroyOnHidden>
       <Form form={confirmForm} layout="vertical" onFinish={values => void confirm(values)} disabled={busy}>
+        <Form.Item name="contractPolicy" label="Yêu cầu hợp đồng trước khi bắt đầu" initialValue="NONE"><Select options={[
+          { value: "NONE", label: "Không yêu cầu hợp đồng" },
+          { value: "DOCUMENT_REQUIRED", label: "Yêu cầu có hợp đồng" },
+          { value: "VERIFIED_SIGNATURE_REQUIRED", label: "Yêu cầu chữ ký đã xác thực" },
+        ]} /></Form.Item>
         <Form.Item name="agreementSource" label="Hai bên đã đồng ý bằng cách nào?" rules={[{ required: true }]}><Select options={[{ value: 'PORTAL', label: 'Nhà sáng tạo đã đồng ý trên InfluencerMatch', disabled: !accepted }, { value: 'EXTERNAL', label: 'Đã thỏa thuận ngoài hệ thống' }]} /></Form.Item>
         {agreementSource === 'PORTAL' && <p>Xác nhận bản {deal.proposal?.revision} đã được Nhà sáng tạo đồng ý. Chưa bắt đầu công việc hoặc thực hiện thanh toán.</p>}
         {agreementSource === 'EXTERNAL' && <><Form.Item name="agreedAt" label="Thời điểm đồng ý (giờ Việt Nam)" rules={[{ required: true }]}><Input type="datetime-local" /></Form.Item>
