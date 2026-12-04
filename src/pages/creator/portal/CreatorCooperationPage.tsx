@@ -1,3 +1,4 @@
+import HandSignedContract from '../../crm/HandSignedContract';
 import ContractSectionCard from '../../collaboration/ContractSectionCard';
 import { useCallback, useRef, useState, useSyncExternalStore } from 'react';
 import { Alert, App, Button, Card, Drawer, Empty, Form, Modal, Skeleton, Space, Tabs, Tag } from 'antd';
@@ -191,6 +192,7 @@ function CreatorResponse({ deal, onSaved }: { deal: Deal; onSaved: () => void })
   const { message } = App.useApp();
   const [form] = Form.useForm<ProposalForm>();
   const [counter, setCounter] = useState(false);
+  const [handSignedFlow, setHandSignedFlow] = useState<boolean>();
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
   const session = getAuthSessionId();
@@ -219,6 +221,8 @@ function CreatorResponse({ deal, onSaved }: { deal: Deal; onSaved: () => void })
   };
   if (!deal.proposal) return <Empty description="Thương hiệu chưa phát hành đề xuất" />;
   return <div className="contact-proposal">
+    {!deal.collaborationId && !counter && deal.proposal.kind === 'OFFER' && <HandSignedContract deal={deal} brand={false} disabled={!mutable || busy}
+      onPresence={setHandSignedFlow} onConfirmed={() => { message.success('Đã xác nhận hợp tác.'); onSaved(); }} />}
     {deal.collaborationId && <ContractSectionCard key={deal.collaborationId} id={deal.collaborationId} brand={false} completed={deal.collaborationStatus === 'COMPLETED'} />}
     <div style={{
       display: 'flex',
@@ -236,14 +240,15 @@ function CreatorResponse({ deal, onSaved }: { deal: Deal; onSaved: () => void })
       </strong>
       <Tag color="purple" style={{ margin: 0, fontWeight: 600 }}>Bản đề xuất {deal.proposal.revision}</Tag>
     </div>
-    {accepted && <Alert type="success" showIcon title="Bạn đã đồng ý. Hợp tác chỉ được tạo sau khi thương hiệu xác nhận." />}
+    {deal.status === 'CONFIRMED' ? <Alert type="success" showIcon title="Hợp tác đã được xác nhận." />
+      : accepted && <Alert type="success" showIcon title="Bạn đã đồng ý. Hợp tác chỉ được tạo sau khi thương hiệu xác nhận." />}
     {counter && !accepted && <Alert type="info" showIcon title="Chế độ đề xuất thay đổi" description="Chỉnh sửa ngân sách, KPI, điều khoản hoặc ấn phẩm bên dưới rồi bấm Gửi đề xuất thay đổi." />}
     {deal.proposal.kind === 'COUNTEROFFER' && <Alert type="info" showIcon title="Đang chờ thương hiệu phản hồi đề xuất thay đổi của bạn." description={<>Phí bạn đã đề xuất <strong>{deal.proposal.fee.toLocaleString('vi-VN')} ₫</strong></>} />}
     {error && <div ref={errorRef}><Alert type="error" showIcon title={error} action={<Button onClick={onSaved}>Tải lại</Button>} /></div>}
     <ProposalFields form={form} deal={deal} initialValues={{ fee: deal.proposal.fee, terms: deal.proposal.terms, kpiType: deal.proposal.kpiType ?? undefined, kpiTarget: deal.proposal.kpiTarget ?? null, units: deal.proposal.deliverables.map(unit => ({ ...unit, dueAt: localDate(unit.dueAt), checklist: unit.acceptanceChecklist.join('\n') })) }} mutable={counter && !!mutable && !accepted} busy={busy} onDirty={() => {}} onFinish={values => void perform('counteroffers', values)} />
     {mutable && !accepted && <div className="contact-proposal-footer">{counter ? <><Button disabled={busy} onClick={() => { form.resetFields(); setCounter(false); }}>Quay lại</Button><Button type="primary" loading={busy} onClick={() => form.submit()}>Gửi đề xuất thay đổi</Button></> : <>
       <Button disabled={busy} onClick={() => Modal.confirm({ title: 'Từ chối lời mời này?', okText: 'Từ chối', cancelText: 'Để sau', onOk: () => perform('decline') })}>Từ chối</Button><Button disabled={busy} onClick={() => setCounter(true)}>Đề xuất thay đổi</Button>
-      <Button type="primary" disabled={busy} onClick={() => Modal.confirm({ title: 'Đồng ý với bản đề xuất ' + deal.proposal!.revision + '?', content: 'Bạn đồng ý phí, công việc, hạn bàn giao và điều khoản của bản đang xem.', okText: 'Đồng ý', cancelText: 'Kiểm tra lại', onOk: () => perform('accept') })}>Đồng ý đề xuất</Button>
+      {handSignedFlow === false && !deal.handSignatureRequired && <Button type="primary" disabled={busy} onClick={() => Modal.confirm({ title: 'Đồng ý với bản đề xuất ' + deal.proposal!.revision + '?', content: 'Bạn đồng ý phí, công việc, hạn bàn giao và điều khoản của bản đang xem.', okText: 'Đồng ý', cancelText: 'Kiểm tra lại', onOk: () => perform('accept') })}>Đồng ý đề xuất</Button>}
     </>}</div>}
   </div>;
 }
