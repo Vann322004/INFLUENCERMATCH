@@ -123,12 +123,17 @@ export default function LiveCrawlTab({ onImportSuccess, onDismiss, defaultInput 
     setApproving(true);
     message.loading({ content: `Đang duyệt và đưa @${result.username} vào kiểm định...`, key: 'approve_audit' });
     try {
-      await crawlerService.submitForReview(result);
+      const saved = await crawlerService.submitForReview(result);
+      const queued: LiveCrawlResult = { ...result, candidate_id: saved.candidateId,
+        decision: 'NEEDS_MANAGER_REVIEW',
+        reason_codes: [...new Set([...(result.reason_codes || []), 'MANUAL_REVIEW_REQUESTED'])] };
+      setResult(queued);
+      saveCollectionResults([queued], 'manual');
       message.success({
         content: `Đã lưu @${result.username} vào danh sách chờ kiểm định.`,
         key: 'approve_audit',
       });
-      if (onImportSuccess) onImportSuccess(result);
+      if (onImportSuccess) onImportSuccess(queued);
     } catch (err: any) {
       message.error({ content: err.message || 'Lỗi khi đưa hồ sơ vào kiểm định', key: 'approve_audit' });
     } finally {

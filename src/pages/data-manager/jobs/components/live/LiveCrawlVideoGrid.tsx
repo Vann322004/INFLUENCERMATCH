@@ -14,6 +14,7 @@ const { Text, Paragraph } = Typography;
 
 interface LiveCrawlVideoGridProps {
   result: LiveCrawlResult;
+  context?: 'crawl' | 'audit';
 }
 
 function formatPostDate(iso?: string): string | null {
@@ -100,7 +101,7 @@ function VideoCover({
   );
 }
 
-export default function LiveCrawlVideoGrid({ result }: LiveCrawlVideoGridProps) {
+export default function LiveCrawlVideoGrid({ result, context = 'crawl' }: LiveCrawlVideoGridProps) {
   // Sắp xếp bài đăng mới nhất lên đầu nếu có trường ngày đăng (postedAt)
   const posts = useMemo(() => {
     const list = [...(result.recent_posts || [])];
@@ -114,10 +115,10 @@ export default function LiveCrawlVideoGrid({ result }: LiveCrawlVideoGridProps) 
     <div>
       <div style={{ marginBottom: 12, display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: 6 }}>
         <div style={{ fontSize: 15, fontWeight: 800, color: '#0F172A' }}>
-          Danh sách nội dung trích xuất: {posts.length} bài đăng
+          {context === 'audit' ? 'Bài đăng đã lưu dùng để kiểm định' : 'Danh sách nội dung trích xuất'}: {posts.length} bài đăng
         </div>
         <Text type="secondary" style={{ fontSize: 12 }}>
-          Trích xuất từ trang cá nhân - bao gồm video ghim và bài mới
+          {context === 'audit' ? 'Bằng chứng của đợt kiểm định; ảnh hiển thị khi đã được lưu' : 'Trích xuất từ trang cá nhân - bao gồm video ghim và bài mới'}
         </Text>
       </div>
 
@@ -126,8 +127,8 @@ export default function LiveCrawlVideoGrid({ result }: LiveCrawlVideoGridProps) 
           type="warning"
           showIcon
           style={{ borderRadius: 8, marginBottom: 16 }}
-          message="Chưa trích xuất được bài viết từ kênh này"
-          description="Kênh này có thể chưa có video công khai hoặc nền tảng tạm thời giới hạn đọc bài viết. Bạn vẫn có thể đối chiếu thông tin tiểu sử và lượt theo dõi ở trên để đưa ra quyết định Duyệt hoặc Loại bỏ."
+          message={context === 'audit' ? 'Chưa có bài đăng trong bằng chứng kiểm định' : 'Chưa trích xuất được bài viết từ kênh này'}
+          description={context === 'audit' ? 'Cần thu thập bổ sung để có nội dung đối chiếu.' : 'Kênh này có thể chưa có video công khai hoặc nền tảng tạm thời giới hạn đọc bài viết. Bạn vẫn có thể đối chiếu thông tin tiểu sử và lượt theo dõi ở trên để đưa ra quyết định Duyệt hoặc Loại bỏ.'}
         />
       )}
       <Row gutter={[12, 12]} style={{ marginLeft: 0, marginRight: 0 }}>
