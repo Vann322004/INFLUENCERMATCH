@@ -33,6 +33,10 @@ export interface LiveCrawlResult {
   primary_type?: 'KOL' | 'KOC' | 'COMMERCE' | 'OTHER' | string;
   database_synced?: boolean;
   sync_error?: string | null;
+  crawl_run_id?: string;
+  ingestion_status?: 'SAVED' | 'FAILED' | 'UNCONFIRMED' | 'REJECTED' | 'NOT_REQUESTED';
+  ingestion?: { status: string; error_code?: string | null; http_status?: number | null;
+    creator_id?: string | null; metric_id?: string | null };
   reason_codes?: string[];
   latency_ms?: number;
   recent_posts?: CrawledRecentPost[];
