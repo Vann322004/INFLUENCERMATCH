@@ -19,6 +19,7 @@ const server = await createServer({
             import EContractPanel from '/src/pages/collaboration/EContractPanel.tsx';
             createRoot(document.getElementById('root')).render(React.createElement(EContractPanel, {
               id: 'test-collaboration', brand: location.search.includes('brand'), onClose: () => {},
+              onProfile: () => {}, onDelivery: () => { document.body.dataset.delivery = 'opened'; },
             }));
           </script>`));
       });
@@ -30,44 +31,51 @@ try {
   await server.listen();
   browser = await chromium.launch({ channel: 'msedge', headless: true });
   const page = await browser.newPage();
-  let role = 'brand';
   let state = {
-    revision: 1, state: 'WAITING_DETAILS', attemptId: null, editable: true, prepareReady: true,
-    brandSigned: false, finalReady: false, released: false, email: 'demo@example.test',
+    revision: 1, state: 'WAITING_DETAILS', attemptId: null, editable: true, prepareReady: false,
+    missingParties: ['BRAND', 'CREATOR'], brandSigned: false, finalReady: false, released: false,
   };
-  const brand = {
-    client_name: 'Brand', client_address: 'Đà Nẵng', client_tax_code: '123', client_rep: 'Brand test',
-    client_rep_title: 'Giám đốc', sign_place: 'Đà Nẵng',
-  };
-  const creator = {
-    contractor_name: 'Creator test', contractor_birth_date: '2000-01-01', contractor_id_no: '12345',
-    contractor_id_issue: 'Đà Nẵng', contractor_address: 'Hà Nội',
-    contractor_bank_account: '1234 test', contractor_tax_code: '234',
-  };
+  let draftCount = 0;
+  let finalPdfLoads = 0;
   await page.route('**/api/v1/**', async route => {
     const relative = new URL(route.request().url()).pathname.split('/econtract')[1];
-    if (relative.endsWith('/file') || relative === '/document')
+    if (relative.endsWith('/file') || relative === '/document') {
+      if (state.finalReady) finalPdfLoads++;
       return route.fulfill({ contentType: 'application/pdf', body: '%PDF-1.4\n%%EOF' });
-    if (relative === '/party') {
-      const form = route.request().postDataJSON();
-      assert.equal(form.fields.contractor_address, 'Đà Nẵng');
-      assert.ok(!('client_name' in form.fields));
-      creator.contractor_address = form.fields.contractor_address;
     }
-    if (relative === '/draft') state = { ...state, state: 'DRAFT', attemptId: 'draft-one' };
+    assert.notEqual(relative, '/party');
+    if (relative === '/draft')
+      state = { ...state, state: 'DRAFT', attemptId: 'draft-' + ++draftCount, draftNeedsRefresh: false };
     if (relative === '/submit') {
-      assert.deepEqual(route.request().postDataJSON(), { revision: 1, attemptId: 'draft-one' });
+      assert.deepEqual(route.request().postDataJSON(), { revision: 1, attemptId: 'draft-2' });
       state = { ...state, state: 'SIGNING', editable: false };
     }
     if (relative === '/signing-link')
       return route.fulfill({ json: { success: true, data: { url: 'https://econtract.online/sign/test' } } });
-    return route.fulfill({ json: { success: true, data: { ...state, fields: role === 'brand' ? brand : creator } } });
+    return route.fulfill({ json: { success: true, data: state } });
   });
   await page.context().route('https://econtract.online/sign/test', route => route.fulfill({ body: 'Fixture signing page' }));
 
   const url = `http://127.0.0.1:${server.httpServer.address().port}/__econtract_ui`;
+  const pdf = page.locator('iframe[title="Nội dung hợp đồng PDF"]');
   await page.goto(url + '?brand');
-  await page.locator('iframe[title="Nội dung hợp đồng PDF"]').waitFor();
+  await page.getByText('Cả hai bên chưa đủ thông tin hợp đồng').waitFor();
+  await page.getByRole('button', { name: 'Đi đến hồ sơ' }).waitFor();
+  state = { ...state, missingParties: ['BRAND'] };
+  await page.getByText('Brand chưa đủ thông tin hợp đồng', { exact: true }).waitFor();
+  state = { ...state, missingParties: ['CREATOR'] };
+  await page.getByText('Creator chưa đủ thông tin hợp đồng', { exact: true }).waitFor();
+  assert.equal(await page.getByRole('button', { name: 'Đi đến hồ sơ' }).count(), 0);
+  state = { ...state, prepareReady: true, missingParties: [] };
+  await pdf.waitFor();
+  const originalSrc = await pdf.getAttribute('src');
+  state = { ...state, draftNeedsRefresh: true };
+  await page.waitForFunction(src => {
+    const frame = document.querySelector('iframe[title="Nội dung hợp đồng PDF"]');
+    return frame && frame.getAttribute('src') !== src;
+  }, originalSrc);
+  assert.equal(draftCount, 2);
+  assert.equal(await page.getByRole('button', { name: 'Chỉnh sửa thông tin' }).count(), 0);
   const [signingPage] = await Promise.all([
     page.context().waitForEvent('page'),
     page.getByRole('button', { name: 'Ký hợp đồng', exact: true }).click(),
@@ -75,26 +83,41 @@ try {
   await signingPage.waitForURL('https://econtract.online/sign/test');
   state = { ...state, brandSigned: true, released: true };
   await signingPage.close();
-  await page.getByText('Bạn đã ký. Hợp đồng đã được gửi cho Creator', { exact: true }).waitFor();
+  await page.getByText('Brand đã ký · Chờ Creator ký', { exact: true }).waitFor();
+  await pdf.waitFor();
+  const delivery = page.getByRole('button', { name: 'Quản lý bàn giao' });
+  await delivery.click();
+  assert.equal(await page.locator('body').getAttribute('data-delivery'), 'opened');
 
-  role = 'creator';
   await page.goto(url + '?creator');
-  await page.getByRole('button', { name: 'Chỉnh sửa thông tin' }).click();
-  const editor = page.getByRole('dialog', { name: 'Chỉnh sửa thông tin của tôi' });
-  assert.equal(await editor.getByLabel('Tên doanh nghiệp').count(), 0);
-  await editor.getByLabel('Địa chỉ', { exact: true }).fill('Đà Nẵng');
-  await editor.getByRole('button', { name: 'Lưu thông tin' }).click();
-  await editor.waitFor({ state: 'hidden' });
-  await page.getByText('Đã lưu thông tin cho hợp đồng sau. Bản hiện tại giữ nguyên.').waitFor();
+  assert.equal(await page.getByRole('button', { name: 'Chỉnh sửa thông tin' }).count(), 0);
+  await page.getByRole('button', { name: 'Hủy hợp đồng' }).click();
+  await page.getByRole('button', { name: 'Từ chối hợp đồng' }).waitFor();
+  assert.equal(await page.getByRole('dialog').count(), 1);
+  await page.getByRole('button', { name: 'Giữ hợp đồng' }).click();
 
   const [creatorSigning] = await Promise.all([
     page.context().waitForEvent('page'),
     page.getByRole('button', { name: 'Ký hợp đồng', exact: true }).click(),
   ]);
   await creatorSigning.waitForURL('https://econtract.online/sign/test');
-  state = { ...state, creatorSigned: true, state: 'COMPLETED', finalReady: true };
+  state = { ...state, creatorSigned: true };
   await creatorSigning.close();
-  await page.getByText('Hợp đồng đã được ký', { exact: true }).waitFor();
+  await page.getByText('Đang cập nhật bản đã ký', { exact: true }).waitFor();
+  assert.equal(await delivery.isDisabled(), true);
+  const pendingSrc = await pdf.getAttribute('src');
+  state = { ...state, state: 'COMPLETED', finalReady: true };
+  await page.getByText('Hợp đồng đã ký', { exact: true }).waitFor();
+  await page.waitForFunction(src => {
+    const frame = document.querySelector('iframe[title="Nội dung hợp đồng PDF"]');
+    return frame && frame.getAttribute('src') !== src;
+  }, pendingSrc);
+  await delivery.click();
+  assert.equal(await page.locator('body').getAttribute('data-delivery'), 'opened');
+  await page.goto(url + '?brand');
+  await page.getByText('Hợp đồng đã ký', { exact: true }).waitFor();
+  await pdf.waitFor();
+  assert.equal(finalPdfLoads, 2);
   console.log('eContract popup and sequential signing passed in Edge');
 } finally {
   await browser?.close();

@@ -1,10 +1,9 @@
 import HandSignedContract from '../../crm/HandSignedContract';
-import ContractProfileEditor from '../../collaboration/ContractProfileEditor';
 import EContractPanel from '../../collaboration/EContractPanel';
 import { useCallback, useRef, useState, useSyncExternalStore } from 'react';
 import { Alert, App, Button, Card, Drawer, Empty, Form, Modal, Skeleton, Space, Tabs, Tag } from 'antd';
 import { CarryOutOutlined, MailOutlined, ReloadOutlined } from '@ant-design/icons';
-import { useLocation, useSearchParams } from 'react-router-dom';
+import { useLocation, useNavigate, useSearchParams } from 'react-router-dom';
 import { dealService } from '../../../services/api/dealService';
 import type { Deal } from '../../../services/api/dealService';
 import { getAuthSessionId, getStoredUser, subscribeAuthSession } from '../../../services/authSession';
@@ -65,6 +64,7 @@ export default function CreatorCooperationPage() {
 }
 
 function CreatorOffers() {
+  const navigate = useNavigate();
   const session = useSyncExternalStore(subscribeAuthSession, getAuthSessionId);
   const location = useLocation();
   const canRespond = (getStoredUser()?.permissions ?? []).includes('RESPOND_OWN_COOPERATION');
@@ -73,9 +73,18 @@ function CreatorOffers() {
   useRealtimePageSync(() => { void resource.reload(); }, canRespond);
   const [contract, setContract] = useState<{ id: string; readOnly?: boolean }>();
   const [selected, setSelected] = useState<string | null>(null);
+  const [dismissedLocation, setDismissedLocation] = useState('');
   const requested = typeof location.state?.cooperationDealId === 'string' ? location.state.cooperationDealId : null;
+  function closeInvitation() {
+    setSelected(null);
+    setDismissedLocation(location.key);
+  }
+  function openContract(id: string, readOnly: boolean) {
+    closeInvitation();
+    setContract({ id, readOnly });
+  }
   // The detail API verifies ownership, including invitations beyond the first list page.
-  const id = selected ?? (requested && /^[a-f0-9-]{36}$/i.test(requested) ? requested : null);
+  const id = selected ?? (dismissedLocation !== location.key && requested && /^[a-f0-9-]{36}$/i.test(requested) ? requested : null);
   if (!canRespond) return <Alert type="warning" showIcon title="Bạn chưa có quyền phản hồi lời mời hợp tác." />;
 
   const deals = resource.data ?? [];
@@ -170,7 +179,7 @@ function CreatorOffers() {
 
                   <Button type="primary" onClick={() => {
                     if (deal.collaborationId && ['WAITING_CREATOR','SIGNED'].includes(deal.contractStatus ?? ''))
-                      setContract({ id: deal.collaborationId, readOnly: deal.contractStatus === 'SIGNED' });
+                      openContract(deal.collaborationId, deal.contractStatus === 'SIGNED');
                     else setSelected(deal.id);
                   }}>
                     {deal.contractStatus === 'SIGNED' ? 'Xem hợp đồng' : deal.contractStatus === 'WAITING_CREATOR'
@@ -183,24 +192,37 @@ function CreatorOffers() {
         )}
       </Card>
 
-      {contract && <EContractPanel key={contract.id} id={contract.id} brand={false} readOnly={contract.readOnly}
-        onClose={() => { setContract(undefined); void resource.reload(); }} onChange={() => void resource.reload()} />}
-      <Drawer title="Chi tiết lời mời" open={!!id} onClose={() => setSelected('')} destroyOnHidden size="min(700px, 100vw)" rootClassName="contact-proposal-drawer">
-        {requested && id === requested && deals.some(deal => deal.id === id && deal.contractStatus === 'WAITING_CREATOR') &&
-          <Button type="primary" onClick={() => {
-            const deal = deals.find(item => item.id === id);
-            if (deal?.collaborationId) setContract({ id: deal.collaborationId });
-          }}>Ký hợp đồng</Button>}
-        {id && <CreatorOffer key={session + id} id={id} onSaved={() => void resource.reload()} />}
-      </Drawer>
+      {contract ? <EContractPanel key={contract.id} id={contract.id} brand={false} readOnly={contract.readOnly}
+        onClose={() => { setContract(undefined); void resource.reload(); }} onChange={() => void resource.reload()}
+        onProfile={() => navigate('/creator/profile')}
+        onDelivery={() => navigate('/creator/bookings/detail', { state: { collaborationId: contract.id } })} />
+        : <Drawer title="Chi tiết lời mời" open={!!id} onClose={closeInvitation} destroyOnHidden size="min(700px, 100vw)" rootClassName="contact-proposal-drawer">
+          {id && <CreatorOffer key={session + id} id={id} onSaved={() => void resource.reload()} onOpenContract={openContract} />}
+        </Drawer>}
     </div>
   );
 }
-function CreatorOffer({ id, onSaved }: { id: string; onSaved: () => void }) {
+function CreatorOffer({ id, onSaved, onOpenContract }: {
+  id: string; onSaved: () => void; onOpenContract: (id: string, readOnly: boolean) => void;
+}) {
   const query = useCallback(() => dealService.portalDetail(id), [id]);
   const resource = useAsyncResource(query);
   useRealtimePageSync(() => { void resource.reload(); });
-  return resource.status === 'loading' ? <Skeleton active /> : resource.status === 'error' || !resource.data ? <Alert type="error" title={resource.error} action={<Button onClick={() => void resource.reload()}>Thử lại</Button>} /> : <CreatorResponse key={resource.data.revision + ':' + resource.data.acceptedRevision} deal={resource.data} onSaved={() => { onSaved(); void resource.reload(); }} />;
+  if (resource.status === 'loading') return <Skeleton active />;
+  const deal = resource.data;
+  if (resource.status === 'error' || !deal)
+    return <Alert type="error" title={resource.error} action={<Button onClick={() => void resource.reload()}>Thử lại</Button>} />;
+  const signed = deal.contractStatus === 'SIGNED';
+  const collaborationId = deal.collaborationId;
+  const waitingForBrand = deal.contractStatus === 'WAITING_BRAND' && deal.status === 'CONFIRMED';
+  return <>
+    {collaborationId && (signed || waitingForBrand || deal.contractStatus === 'WAITING_CREATOR') &&
+      <Button type="primary" onClick={() => onOpenContract(collaborationId, signed)}>
+        {signed ? 'Xem hợp đồng' : waitingForBrand ? 'Xem trạng thái hợp đồng' : 'Ký hợp đồng'}
+      </Button>}
+    <CreatorResponse key={deal.revision + ':' + deal.acceptedRevision} deal={deal}
+      onSaved={() => { onSaved(); void resource.reload(); }} />
+  </>;
 }
 function CreatorResponse({ deal, onSaved }: { deal: Deal; onSaved: () => void }) {
   const { message } = App.useApp();
@@ -253,7 +275,6 @@ function CreatorResponse({ deal, onSaved }: { deal: Deal; onSaved: () => void })
       </strong>
       <Tag color="purple" style={{ margin: 0, fontWeight: 600 }}>Bản đề xuất {deal.proposal.revision}</Tag>
     </div>
-    {deal.contractStatus === 'WAITING_BRAND' && <ContractProfileEditor brand={false} name={getStoredUser()?.fullName ?? ''} />}
     {deal.status === 'CONFIRMED' ? <Alert type="success" showIcon title="Hợp tác đã được xác nhận." />
       : accepted && <Alert type="success" showIcon title="Bạn đã đồng ý. Hợp tác chỉ được tạo sau khi thương hiệu xác nhận." />}
     {counter && !accepted && <Alert type="info" showIcon title="Chế độ đề xuất thay đổi" description="Chỉnh sửa ngân sách, KPI, điều khoản hoặc ấn phẩm bên dưới rồi bấm Gửi đề xuất thay đổi." />}
