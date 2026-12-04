@@ -1,3 +1,4 @@
+import ContractProfileEditor from '../collaboration/ContractProfileEditor';
 import { useEffect, useState } from 'react';
 import { App, Button, Card, Form, Input, Space, Tag } from 'antd';
 import { LockOutlined, ShopOutlined, UserOutlined } from '@ant-design/icons';
@@ -129,6 +130,7 @@ export default function UserProfilePage() {
           </Button>
         </Form>
       </Card>
+      {user && (role === 'BRAND' || role === 'CREATOR') && <ContractProfileEditor brand={role === 'BRAND'} name={user.fullName} />}
 
       <Card
         style={{ borderRadius: 14, border: '1px solid #E2E8F0' }}

@@ -402,12 +402,17 @@ export function CreatorCollaborations() {
         <strong style={{ color: '#7C3AED' }}>{formatMoney(row.agreedFee, row.currency)}</strong>
       ),
     },
-    { title: 'Trạng thái', key: 'status', render: (_, row) => <StatusTag status={row.status} /> },
+    { title: 'Trạng thái', key: 'status', render: (_, row) => {
+      if (row.contractStatus === 'WAITING_BRAND' && row.status !== 'CANCELLED') return <Tag>Chưa có hợp đồng</Tag>;
+      if (row.contractStatus === 'WAITING_CREATOR') return <Tag color="gold">Chưa ký hợp đồng</Tag>;
+      if (row.contractStatus === 'DECLINED') return <Tag color="red">Hợp đồng bị từ chối</Tag>;
+      return <StatusTag status={row.status} />;
+    } },
     {
       title: 'Thao tác',
       key: 'actions',
       align: 'right',
-      render: (_, row) => (
+      render: (_, row) => (!row.contractStatus || row.contractStatus === 'SIGNED') && (
         <Button
           type="primary"
           size="small"
@@ -421,7 +426,8 @@ export function CreatorCollaborations() {
 
   if (!canView) return <Alert type="warning" showIcon title="Bạn chưa có quyền xem hợp tác." />;
 
-  const activeCount = (rows ?? []).filter(r => ['PLANNED', 'IN_PROGRESS', 'ACTIVE'].includes(String(r.status).toUpperCase())).length + assignments.length;
+  const activeCount = (rows ?? []).filter(r => (!r.contractStatus || r.contractStatus === 'SIGNED') &&
+    ['PLANNED', 'IN_PROGRESS', 'ACTIVE'].includes(String(r.status).toUpperCase())).length + assignments.length;
   const completedCount = (rows ?? []).filter(r => String(r.status).toUpperCase() === 'COMPLETED').length;
 
   return <div className="creator-studio-stack">

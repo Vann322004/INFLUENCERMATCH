@@ -1,9 +1,8 @@
-import { useCallback, useEffect, useState } from 'react';
+import { useEffect, useState } from 'react';
 import { Alert, Button, Card, Input, Modal, Space, Tag } from 'antd';
 import { contractService as api, type Contract } from '../../services/api/contractService';
 import apiClient, { getErrorMessage } from '../../services/apiClient';
 import type { Deal } from '../../services/api/dealService';
-import EContractPanel from './EContractPanel';
 import HandSignedContract from '../crm/HandSignedContract';
 
 export default function ContractSectionCard({ id, brand, completed, onAvailability }: { id: string; brand: boolean; completed: boolean;
@@ -53,10 +52,12 @@ export default function ContractSectionCard({ id, brand, completed, onAvailabili
     finally { setBusy(false); }
   }
 
-  const reloadFinal = useCallback(() => setReload(value => value + 1), []);
-  const workflow = <EContractPanel key={id} id={id} brand={brand} onAvailability={onAvailability} onCompleted={reloadFinal} />;
-  if (!contract && !legacyDeal && !(brand && completed) && !error) return workflow;
-  return <>{workflow}<Card size="small" title="Hợp đồng và biên bản" style={{ marginBlock: 16 }}>
+  useEffect(() => {
+    if (contract !== undefined) onAvailability?.(!!contract || !!legacyDeal, contract?.status === 'SIGNED'
+      || contract?.status === 'EXTERNAL_UPLOADED');
+  }, [contract, legacyDeal, onAvailability]);
+  if (!contract && !legacyDeal && !(brand && completed) && !error) return null;
+  return <><Card size="small" title="Hợp đồng và biên bản" style={{ marginBlock: 16 }}>
     {error && <Alert type="error" title={error} />}
     {legacyDeal && <HandSignedContract deal={legacyDeal} brand={brand} legacy canSend
       onRefresh={() => setReload(value => value + 1)} onConfirmed={() => setReload(value => value + 1)} />}

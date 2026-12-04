@@ -1,3 +1,4 @@
+import ContractProfileFields from '../collaboration/ContractProfileFields';
 import { useEffect, useRef, useState } from 'react';
 import { Alert, Button, Checkbox, Form, Input, Modal } from 'antd';
 import { CheckCircleFilled } from '@ant-design/icons';
@@ -13,6 +14,7 @@ type RegistrationFields = {
   password: string;
   confirmPassword: string;
   accepted: boolean;
+  contractProfile: Record<string,string>;
 };
 
 export default function GoogleRegistrationModal({ registration, sessionId, onClose, onSuccess }: {
@@ -58,6 +60,7 @@ export default function GoogleRegistrationModal({ registration, sessionId, onClo
         fullName: values.fullName.trim(),
         phoneNumber: values.phoneNumber.trim(),
         password: values.password,
+        contractProfile: { ...values.contractProfile, client_rep: values.fullName.trim() },
         policyAcceptance: { ...policies, acceptedTerms: true, acceptedPrivacy: true },
       }, sessionId);
       if (result.status === 'AUTHENTICATED') onSuccess(result);
@@ -133,6 +136,7 @@ export default function GoogleRegistrationModal({ registration, sessionId, onClo
           <Input.Password size="large" autoComplete="new-password" placeholder="Nhập lại mật khẩu" />
         </Form.Item>
       </div>
+      <ContractProfileFields brand register />
       <Form.Item name="accepted" valuePropName="checked" className="google-reg-terms" rules={[{
         validator: (_, checked) => checked ? Promise.resolve() : Promise.reject(new Error('Bạn cần đồng ý trước khi tạo tài khoản.')),
       }]}>

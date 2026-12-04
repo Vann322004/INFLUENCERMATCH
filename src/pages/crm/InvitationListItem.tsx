@@ -95,7 +95,7 @@ export default function InvitationListItem({ deal, name, readOnly, onOpen }: { d
     <dl className="contact-invitation-status-grid">
       <div><dt>Cách gửi</dt><dd><Tag>{loaded ? view.route : status.status === 'error' ? 'Chưa tải được cách gửi' : 'Đang kiểm tra…'}</Tag></dd></div>
       <div><dt>Trạng thái gửi</dt><dd>{loaded ? view.dispatch : status.status === 'error' ? 'Chưa tải được trạng thái' : 'Đang kiểm tra…'}</dd></div>
-      <div><dt>Phản hồi</dt><dd><Tag color={responseTagColor}>{view.response}</Tag></dd></div>
+      <div><dt>Phản hồi</dt><dd><Tag color={responseTagColor}>{deal.contractStatus === 'DECLINED' ? 'Hợp đồng bị từ chối' : view.response}</Tag></dd></div>
     </dl>
     {loaded && !deal.plannedContactChannel && !deal.masterId && !status.data && <small className="contact-invitation-hint">API chưa cung cấp cách gửi cho bản nháp này. Chưa có lời mời được gửi.</small>}
     {loaded ? <small className="contact-invitation-hint">{view.hint}</small> : status.status === 'error' && <Button size="small" type="link" onClick={() => void status.reload()}>Thử tải lại trạng thái</Button>}

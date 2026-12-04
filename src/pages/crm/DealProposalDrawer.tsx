@@ -1,4 +1,4 @@
-import ContractSectionCard from '../collaboration/ContractSectionCard';
+import EContractPanel from '../collaboration/EContractPanel';
 import HandSignedContract from './HandSignedContract';
 import { writeKey } from './cooperationWriteKey';
 import CounterofferAdvisor from './CounterofferAdvisor';
@@ -22,7 +22,7 @@ import type { DealHistory } from '../../services/api/dealService';
 
 const deliveryLabel = (status: string) => ({ QUEUED: 'Email đang chờ gửi', PROCESSING: 'Đang gửi email', SENT: 'Email đã gửi', FAILED: 'Gửi email chưa thành công', MANUAL_REQUIRED: 'Cần chia sẻ lời mời trực tiếp', CANCELLED: 'Email đã hủy' }[status] ?? 'Chưa xác định trạng thái gửi');
 
-export default function DealProposalDrawer({ campaignId, dealId, readOnly, onSaved, reusableDeals = [], contactChannel }: { campaignId: string; dealId: string; readOnly: boolean; onSaved: () => void; reusableDeals?: Deal[]; contactChannel?: string }) {
+export default function DealProposalDrawer({ campaignId, dealId, readOnly, onSaved, onClose, reusableDeals = [], contactChannel }: { campaignId: string; dealId: string; readOnly: boolean; onSaved: () => void; onClose: () => void; reusableDeals?: Deal[]; contactChannel?: string }) {
   const query = useCallback(async () => {
     const [deal, history] = await Promise.all([dealService.detail(campaignId, dealId), dealService.history(campaignId, dealId)]);
     const invitation = history.events.filter(event => event.action === 'INVITATION_CREATED' && event.revision === deal.proposal?.revision && event.metadata?.invitationId)
@@ -31,10 +31,10 @@ export default function DealProposalDrawer({ campaignId, dealId, readOnly, onSav
     return { deal, delivery, history };
   }, [campaignId, dealId]);
   const resource = useAsyncResource(query);
-  return resource.status === 'loading' ? <Skeleton active /> : resource.status === 'error' || !resource.data ? <Alert type="error" title="Không tải được thỏa thuận" description={resource.error} action={<Button onClick={() => void resource.reload()}>Thử lại</Button>} /> : <ProposalEditor key={[campaignId, dealId, resource.data.deal.revision].join(':')} campaignId={campaignId} deal={resource.data.deal} initialDelivery={resource.data.delivery} history={resource.data.history} readOnly={readOnly} reusableDeals={reusableDeals} contactChannel={contactChannel} onSaved={() => { onSaved(); void resource.reload(); }} />;
+  return resource.status === 'loading' ? <Skeleton active /> : resource.status === 'error' || !resource.data ? <Alert type="error" title="Không tải được thỏa thuận" description={resource.error} action={<Button onClick={() => void resource.reload()}>Thử lại</Button>} /> : <ProposalEditor key={[campaignId, dealId, resource.data.deal.revision].join(':')} campaignId={campaignId} deal={resource.data.deal} initialDelivery={resource.data.delivery} history={resource.data.history} onClose={onClose} readOnly={readOnly} reusableDeals={reusableDeals} contactChannel={contactChannel} onSaved={() => { onSaved(); void resource.reload(); }} />;
 }
 
-function ProposalEditor({ campaignId, deal, initialDelivery, history, readOnly, onSaved, reusableDeals }: { campaignId: string; deal: Deal; initialDelivery: Delivery | null; history: DealHistory; readOnly: boolean; onSaved: () => void; reusableDeals: Deal[]; contactChannel?: string }) {
+function ProposalEditor({ campaignId, deal, initialDelivery, history, readOnly, onClose, onSaved, reusableDeals }: { campaignId: string; deal: Deal; initialDelivery: Delivery | null; history: DealHistory; readOnly: boolean; onClose: () => void; onSaved: () => void; reusableDeals: Deal[]; contactChannel?: string }) {
   const { message } = App.useApp();
   const [form] = Form.useForm<ProposalForm>();
   const [confirmForm] = Form.useForm();
@@ -43,6 +43,7 @@ function ProposalEditor({ campaignId, deal, initialDelivery, history, readOnly, 
   const [cancelForm] = Form.useForm<{ reason: string }>();
   const agreementSource = Form.useWatch('agreementSource', confirmForm);
   const navigate = useNavigate();
+  const [contractOpen, setContractOpen] = useState(false);
   const [busy, setBusy] = useState(false);
   const [dirty, setDirty] = useState(false);
   const [delivery, setDelivery] = useState(initialDelivery);
@@ -245,15 +246,22 @@ function ProposalEditor({ campaignId, deal, initialDelivery, history, readOnly, 
       {error && <Alert type="error" title={error} />}
       <Form form={cancelForm} layout="vertical" disabled={busy} onFinish={values => void cancel(values)}><Form.Item name="reason" label="Lý do dừng hợp tác" rules={[{ required: true, whitespace: true, message: 'Nhập lý do hủy.' }]}><Input.TextArea rows={3} maxLength={1000} showCount /></Form.Item></Form>
     </Modal>
-    {deal.collaborationId && <Button type="primary" onClick={() => navigate('/collaboration')}>Đi đến quản lý bàn giao</Button>}
+    {deal.collaborationId && deal.econtractInvitation && deal.status === 'CONFIRMED' &&
+      <Button type="primary" onClick={() => setContractOpen(true)}>
+        {deal.contractStatus === 'SIGNED' ? 'Xem hợp đồng' : deal.contractStatus === 'WAITING_CREATOR' ? 'Xem trạng thái hợp đồng' : 'Tạo hợp đồng'}
+      </Button>}
+    {deal.collaborationId && (!deal.econtractInvitation || deal.contractStatus === 'SIGNED') &&
+      <Button onClick={() => navigate('/collaboration')}>Đi đến quản lý bàn giao</Button>}
+    {deal.collaborationId && contractOpen && <EContractPanel key={deal.collaborationId}
+      id={deal.collaborationId} brand readOnly={deal.contractStatus === 'SIGNED'}
+      onClose={() => { setContractOpen(false); onClose(); onSaved(); }} />}
+    {deal.contractStatus === 'DECLINED' && <Alert type="warning" title="Hợp đồng bị từ chối" />}
     {mutable && <div className="contact-proposal-footer"><Button loading={busy} disabled={busy || (!dirty && !!deal.proposal && deal.proposal.kind === 'OFFER')} onClick={() => form.submit()}>Lưu bản nháp</Button>
       {deal.econtractAvailable && <Button type="primary" loading={busy}
         disabled={!deliveryMethod || !availableMethods.includes(deliveryMethod) || (!!delivery && delivery.active !== false && !dirty && deal.proposal?.kind === 'OFFER')}
         onClick={() => void reviewAndSend()}>Gửi lời mời</Button>}
       {canConfirm && accepted && !deal.econtractInvitation && !deal.handSignatureRequired && deal.proposal && <Button type={accepted ? 'primary' : 'default'} disabled={busy || dirty} onClick={() => setConfirmOpen(true)}>Xác nhận hợp tác</Button>}
     </div>}
-    {deal.econtractInvitation && deal.collaborationId && <ContractSectionCard key={deal.collaborationId}
-      id={deal.collaborationId} brand completed={deal.collaborationStatus === 'COMPLETED'} />}
     {!deal.econtractAvailable && deal.proposal?.kind === 'OFFER' && (mutable || !!deal.collaborationId) &&
       <HandSignedContract deal={deal} brand disabled={!mutable || busy || dirty}
         canSend={!!deliveryMethod && availableMethods.includes(deliveryMethod)}

@@ -1,3 +1,4 @@
+import ContractProfileFields from '../collaboration/ContractProfileFields';
 import React, { useState } from 'react';
 import { Form, Input, Button, Checkbox, Row, Col, message } from 'antd';
 import { ArrowRightOutlined } from '@ant-design/icons';
@@ -31,6 +32,8 @@ export default function RegisterPage() {
         email: values.email?.trim(),
         phoneNumber: values.phone?.trim(),
         password: values.password,
+        businessName: values.contractProfile.client_name.trim(),
+        contractProfile: { ...values.contractProfile, client_rep: values.fullName.trim() },
         policyAcceptance: {
           acceptedTerms: values.agreement === true,
           acceptedPrivacy: values.agreement === true,
@@ -265,6 +268,7 @@ export default function RegisterPage() {
         </Row>
 
         {/* Checkbox đồng ý điều khoản */}
+        <ContractProfileFields brand register />
         <Form.Item
           name="agreement"
           valuePropName="checked"

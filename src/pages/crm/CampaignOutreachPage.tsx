@@ -340,7 +340,7 @@ function OutreachWorkspace({ campaignId, initialIds, assessment, campaignSelecto
       </div>
     </footer>
     <Modal title="Soạn lời mời hợp tác" className="contact-compose-modal" centered width={920} open={!!edit} onCancel={() => setEdit(null)} footer={null} destroyOnHidden maskClosable={false}>
-      {edit && <DealProposalDrawer key={edit.id} campaignId={campaignId} dealId={edit.id} readOnly={terminal} reusableDeals={deals} contactChannel={eligible?.items.find(item => edit.channels.some(channel => channel.creatorId === item.creatorId))?.contactChannel ?? undefined} onSaved={() => { void resource.reload(); setWorkspaceTab('invitations'); }} />}
+      {edit && <DealProposalDrawer key={edit.id} campaignId={campaignId} dealId={edit.id} readOnly={terminal} onClose={() => setEdit(null)} reusableDeals={deals} contactChannel={eligible?.items.find(item => edit.channels.some(channel => channel.creatorId === item.creatorId))?.contactChannel ?? undefined} onSaved={() => { void resource.reload(); setWorkspaceTab('invitations'); }} />}
     </Modal>
   </div >;
 }

@@ -12,6 +12,7 @@ export interface CollaborationChannel {
 }
 
 export interface CollaborationSummary {
+  contractStatus?: 'WAITING_BRAND' | 'WAITING_CREATOR' | 'SIGNED' | 'DECLINED';
   id: string;
   campaignId: string;
   campaignName?: string;
