@@ -29,6 +29,7 @@ export const dataQualityService = {
   },
   async reviewAuditedCreator(creatorId: string, request: {
     expectedMetricId: string; expectedCollectedAt: string;
+    expectedQualityReviewedAt?: string | null;
     action: 'KEEP' | 'EXCLUDE'; creatorType: string; niche?: string; reason: string;
   }): Promise<QualityItem> {
     const response = await apiClient.put(`/data/quality/creators/${encodeURIComponent(creatorId)}/audit-review`, request);

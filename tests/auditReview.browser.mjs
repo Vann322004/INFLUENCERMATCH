@@ -68,7 +68,7 @@ try {
   assert.deepEqual(await stats.allTextContents(), ['3', '1', '1', '1']);
   assert.equal(await page.getByRole('checkbox').count(), 0);
   assert.equal(await page.getByText('Hồ sơ thứ 1 đến 3', { exact: false }).count(), 1);
-  await page.getByRole('button', { name: 'Xem & xử lý' }).nth(1).click();
+  await page.getByRole('button', { name: /Xem & (?:xử lý|đánh giá lại)/ }).nth(1).click();
   const dialog = page.getByRole('dialog');
   await dialog.waitFor();
   const checkModalFrame = async () => {
@@ -111,7 +111,7 @@ try {
   await page.reload();
   await page.getByText('Đã loại hồ sơ', { exact: true }).waitFor();
   assert.equal(savedReviews.get('creator-1').creatorType, 'BRAND');
-  await page.getByRole('button', { name: 'Xem & xử lý' }).first().click();
+  await page.getByRole('button', { name: /Xem & (?:xử lý|đánh giá lại)/ }).first().click();
   await dialog.getByRole('button', { name: 'Xử lý hồ sơ', exact: true }).click();
   await dialog.getByPlaceholder('Nội dung đã đối chiếu và lý do giữ hoặc loại hồ sơ').fill('Đã xác minh nội dung sáng tạo');
   await dialog.getByRole('button', { name: 'Lưu quyết định giữ lại', exact: true }).click();
@@ -119,7 +119,7 @@ try {
   await dialog.getByRole('button', { name: 'Đóng', exact: true }).click();
   await page.getByText('Đã giữ lại', { exact: true }).waitFor();
   reviewConflict = true;
-  await page.getByRole('button', { name: 'Xem & xử lý' }).nth(2).click();
+  await page.getByRole('button', { name: /Xem & (?:xử lý|đánh giá lại)/ }).nth(2).click();
   await dialog.getByRole('button', { name: 'Xử lý hồ sơ', exact: true }).click();
   await dialog.getByPlaceholder('Nội dung đã đối chiếu và lý do giữ hoặc loại hồ sơ').fill('Cần xác minh thêm');
   await dialog.getByRole('button', { name: 'Lưu quyết định giữ lại', exact: true }).click();
