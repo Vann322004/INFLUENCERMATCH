@@ -190,6 +190,7 @@ const KNOWN_ERROR_MESSAGES: Record<string, string> = {
   'Unauthorized': 'Phiên đăng nhập đã hết hạn hoặc chưa được xác thực. Vui lòng đăng nhập lại.',
   'Bad credentials': 'Email hoặc mật khẩu không chính xác.',
   'Invalid credentials': 'Email hoặc mật khẩu không chính xác.',
+  'Invalid email or password': 'Email hoặc mật khẩu không chính xác.',
   'User not found': 'Không tìm thấy tài khoản người dùng.',
   'Email already exists': 'Địa chỉ email này đã được đăng ký.',
   'Email not verified': 'Email chưa được xác minh. Vui lòng kiểm tra hộp thư để xác nhận.',
