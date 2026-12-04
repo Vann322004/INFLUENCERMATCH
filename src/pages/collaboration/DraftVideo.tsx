@@ -1,11 +1,19 @@
-import { CaretRightOutlined, ClockCircleOutlined, PlusOutlined } from '@ant-design/icons';
-import { Alert, Button, Input, Progress, Space, Tag } from 'antd';
+import { Alert, Button, Input, Progress, Space } from 'antd';
+import {
+  Film,
+  MessageSquarePlus,
+  Pause,
+  Play,
+  RotateCcw,
+  RotateCw,
+} from 'lucide-react';
 import { useEffect, useRef, useState } from 'react';
 import { getErrorMessage } from '../../services/apiClient';
 import type { SubmissionComment, VideoPlayback } from '../../types/api/collaboration.types';
 import { formatVideoTimestamp, mergeSubmissionComments, sortSubmissionComments } from './videoFeedbackUtils';
 
 const MAX_DRAFT_VIDEO_BYTES = 100_000_000;
+const PLAYBACK_RATES = [1, 1.25, 1.5, 0.75] as const;
 
 function formatSize(bytes: number) {
   return new Intl.NumberFormat('vi-VN', { maximumFractionDigits: 2 }).format(bytes / 1_000_000) + ' MB';
@@ -32,17 +40,16 @@ export function DraftVideoField({ file, disabled, percent, onChange }: {
   percent?: number;
   onChange: (file?: File) => void;
 }) {
-  const [preview, setPreview] = useState<string>();
+  const [preview, setPreview] = useState<{ forFile: File; url: string }>();
   const [error, setError] = useState('');
   useEffect(() => {
-    if (!file) {
-      setPreview(undefined);
-      return;
-    }
+    if (!file) return;
     const url = URL.createObjectURL(file);
-    setPreview(url);
+    setPreview({ forFile: file, url });
     return () => URL.revokeObjectURL(url);
   }, [file]);
+
+  const activePreview = file && preview?.forFile === file ? preview.url : undefined;
 
   return <div className="execution-draft-video">
     <label htmlFor="collaboration-draft-file"><strong>Video bản nháp</strong></label>
@@ -63,7 +70,7 @@ export function DraftVideoField({ file, disabled, percent, onChange }: {
       <span>{file.name} · {formatSize(file.size)}</span>
       <Button type="link" disabled={disabled} onClick={() => { onChange(undefined); setError(''); }}>Bỏ video</Button>
     </Space>}
-    {preview && <video key={preview} src={preview} controls playsInline preload="metadata" aria-label="Xem trước video đã chọn" />}
+    {activePreview && <video key={activePreview} src={activePreview} controls playsInline preload="metadata" aria-label="Xem trước video đã chọn" />}
     {percent != null && <>
       <Progress percent={percent} status="active" />
       <small>{percent === 100 ? 'Đang xác nhận bản nộp…' : 'Đang tải video…'}</small>
@@ -93,7 +100,11 @@ export function DraftVideoPlayer({
   const [playback, setPlayback] = useState<VideoPlayback>();
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
+  const [playing, setPlaying] = useState(false);
+  const [duration, setDuration] = useState(0);
   const [currentSeconds, setCurrentSeconds] = useState(0);
+  const [playheadProgress, setPlayheadProgress] = useState(0);
+  const [playbackRate, setPlaybackRate] = useState<number>(1);
   const [localComments, setLocalComments] = useState<SubmissionComment[]>([]);
   const [composing, setComposing] = useState(false);
   const [pinnedSeconds, setPinnedSeconds] = useState(0);
@@ -102,6 +113,7 @@ export function DraftVideoPlayer({
   const [submitting, setSubmitting] = useState(false);
   const [commentError, setCommentError] = useState('');
   const [activeCommentId, setActiveCommentId] = useState<string>();
+  const [roleFilter, setRoleFilter] = useState<'ALL' | 'BRAND' | 'CREATOR'>('ALL');
 
   const videoRef = useRef<HTMLVideoElement>(null);
   const load = useRef<AbortController>(null);
@@ -165,6 +177,14 @@ export function DraftVideoPlayer({
   }
 
   function pinAtCurrentTime() {
+    if (!playback || error) {
+      setPinnedSeconds(0);
+      setComposing(true);
+      setFocusSeed(seed => seed + 1);
+      setCommentError('');
+      void open(undefined, false);
+      return;
+    }
     const raw = videoRef.current?.currentTime ?? position.current ?? currentSeconds;
     const sec = Math.max(0, Math.floor(Number.isFinite(raw) ? raw : 0));
     videoRef.current?.pause();
@@ -174,6 +194,37 @@ export function DraftVideoPlayer({
     setComposing(true);
     setFocusSeed(seed => seed + 1);
     setCommentError('');
+  }
+
+  function togglePlayPause() {
+    const el = videoRef.current;
+    if (!el || !playback) return;
+    if (!isPlaybackFresh(playback.expiresAt)) {
+      void open(el, true);
+      return;
+    }
+    if (el.paused) void el.play().catch(() => {});
+    else el.pause();
+  }
+
+  function stepBySeconds(delta: number) {
+    const el = videoRef.current;
+    if (!el || !playback) return;
+    const rawMax = Number.isFinite(el.duration) && el.duration > 0 ? el.duration : 86400;
+    const next = Math.min(rawMax, Math.max(0, (el.currentTime || 0) + delta));
+    el.currentTime = next;
+    position.current = next;
+    setCurrentSeconds(Math.floor(next));
+    if (rawMax > 0 && Number.isFinite(el.duration)) {
+      setPlayheadProgress(Math.min(100, Math.max(0, (next / el.duration) * 100)));
+    }
+  }
+
+  function cyclePlaybackRate() {
+    const idx = PLAYBACK_RATES.indexOf(playbackRate as typeof PLAYBACK_RATES[number]);
+    const next = PLAYBACK_RATES[(idx + 1) % PLAYBACK_RATES.length];
+    setPlaybackRate(next);
+    if (videoRef.current) videoRef.current.playbackRate = next;
   }
 
   function seekToTimestamp(seconds: number, commentId?: string) {
@@ -187,7 +238,11 @@ export function DraftVideoPlayer({
         const maxTime = Number.isFinite(el.duration) && el.duration > 0
           ? Math.max(0, el.duration - 0.05)
           : target;
-        el.currentTime = Math.min(target, maxTime);
+        const clamped = Math.min(target, maxTime);
+        el.currentTime = clamped;
+        if (Number.isFinite(el.duration) && el.duration > 0) {
+          setPlayheadProgress(Math.min(100, Math.max(0, (clamped / el.duration) * 100)));
+        }
         void el.play().catch(() => {});
       } else {
         resume.current = { time: target, play: true };
@@ -216,6 +271,7 @@ export function DraftVideoPlayer({
       setLocalComments(merged);
       onCommentsChangeRef.current?.(merged);
       setActiveCommentId(created.id);
+      setRoleFilter('ALL');
       setDraftText('');
       setComposing(false);
     } catch (cause) {
@@ -225,199 +281,410 @@ export function DraftVideoPlayer({
     }
   }
 
-  const showFeedbackPanel = comments.length > 0 || (!!playback && !error && canComment && !!addComment);
+  const hasMixedRoles = comments.some(c => c.actorRole === 'BRAND') && comments.some(c => c.actorRole === 'CREATOR');
+  const visibleComments = roleFilter === 'ALL'
+    ? comments
+    : comments.filter(item => item.actorRole === roleFilter);
+  const showFeedbackRail = comments.length > 0 || (canComment && !!addComment);
 
-  return <div className="execution-draft-video">
-    <span className="execution-draft-video-meta">{name}{size != null && <> · {formatSize(size)}</>}</span>
+  return <div
+    className="execution-draft-video ux-video-studio-wrap"
+    onKeyDown={event => {
+      if (!canComment || !addComment) return;
+      const target = event.target as HTMLElement | null;
+      if (target && ['INPUT', 'TEXTAREA', 'SELECT'].includes(target.tagName)) return;
+      if ((event.key === 'm' || event.key === 'M') && !event.metaKey && !event.ctrlKey && !event.altKey) {
+        event.preventDefault();
+        pinAtCurrentTime();
+      }
+    }}
+  >
     {error && <Alert type="error" showIcon title={error} />}
-    {(!playback || error) && <div><Button size="small" loading={busy} onClick={() => void open()}>
-      {error ? 'Thử mở lại video' : 'Xem video bản nháp'}
-    </Button></div>}
-    {playback && !error && <div className="video-player-stage">
-      <video
-        ref={videoRef}
-        key={playback.url}
-        src={playback.url}
-        controls
-        playsInline
-        preload="metadata"
-        aria-label={name}
-        onLoadedMetadata={event => {
-          const video = event.currentTarget;
-          if (resume.current.time != null) {
-            const maxTime = Number.isFinite(video.duration) && video.duration > 0
-              ? Math.max(0, video.duration - 0.05)
-              : resume.current.time;
-            video.currentTime = Math.min(resume.current.time, maxTime);
-            const sec = Math.max(0, Math.floor(video.currentTime));
-            position.current = sec;
-            setCurrentSeconds(sec);
-          }
-          if (resume.current.play) void video.play().catch(() => {});
-          resume.current = { time: null, play: false };
-        }}
-        onTimeUpdate={event => {
-          const raw = event.currentTarget.currentTime;
-          position.current = raw;
-          const sec = Math.max(0, Math.floor(raw || 0));
-          setCurrentSeconds(prev => (prev === sec ? prev : sec));
-        }}
-        onSeeked={event => {
-          const sec = Math.max(0, Math.floor(event.currentTarget.currentTime || 0));
-          position.current = event.currentTarget.currentTime;
-          setCurrentSeconds(sec);
-        }}
-        onPlay={event => {
-          if (!isPlaybackFresh(playback.expiresAt)) void open(event.currentTarget, true);
-        }}
-        onSeeking={event => {
-          if (!isPlaybackFresh(playback.expiresAt)) void open(event.currentTarget);
-        }}
-        onError={event => {
-          if (!isPlaybackFresh(playback.expiresAt)) void open(event.currentTarget);
-          else setError('Không phát được video. Hãy thử lại hoặc đề nghị Creator gửi video MP4 với H.264/AAC.');
-        }}
-      />
-      {canComment && addComment && <div className="video-player-toolbar">
-        <span className="video-playhead-indicator" aria-live="off">
-          <ClockCircleOutlined />
-          <span>Mốc đang xem: <strong>{formatVideoTimestamp(currentSeconds)}</strong></span>
-        </span>
-        <Button
-          size="small"
-          type={composing ? 'default' : 'primary'}
-          icon={<PlusOutlined />}
-          onClick={pinAtCurrentTime}
-        >
-          Gắn góp ý tại giây hiện tại ({formatVideoTimestamp(currentSeconds)})
-        </Button>
-      </div>}
-    </div>}
+    <div className={'ux-video-studio' + (showFeedbackRail ? ' has-feedback-rail' : '')}>
+      {/* Left Column: Cinema Theater Stage */}
+      <div className="ux-cinema-shell">
+        <div className="ux-cinema-topbar">
+          <span className="ux-cinema-file" title={name}>
+            <Film size={14} aria-hidden="true" />
+            <span className="ux-cinema-file-name">{name}</span>
+          </span>
+          <span className="ux-cinema-badge">
+            MP4{size != null ? ` · ${formatSize(size)}` : ''}
+          </span>
+        </div>
 
-    {showFeedbackPanel && <div className="video-feedback-panel">
-      {composing && canComment && addComment && <div className="video-feedback-composer">
-        <div className="video-feedback-composer-head">
-          <span className="video-feedback-pin-badge">{formatVideoTimestamp(pinnedSeconds)}</span>
-          <span className="video-feedback-dash" aria-hidden="true">—</span>
-          <span className="video-feedback-composer-label">Góp ý tại cảnh {formatVideoTimestamp(pinnedSeconds)}</span>
-          <div className="video-feedback-nudge">
+        {(!playback || error) ? (
+          <div className="ux-cinema-launchpad">
             <button
               type="button"
-              className="video-feedback-nudge-btn"
-              disabled={submitting || pinnedSeconds <= 0}
-              onClick={() => setPinnedSeconds(sec => Math.max(0, sec - 1))}
-              aria-label="Lùi 1 giây"
+              className="ux-launchpad-play-btn"
+              disabled={busy}
+              onClick={() => void open(undefined, true)}
             >
-              -1s
+              <Play size={16} fill="currentColor" aria-hidden="true" />
+              <span>{busy ? 'Đang mở trình phát…' : error ? 'Thử mở lại video' : 'Xem video bản nháp'}</span>
             </button>
-            <button
-              type="button"
-              className="video-feedback-nudge-btn"
-              disabled={submitting || pinnedSeconds >= 86400}
-              onClick={() => setPinnedSeconds(sec => Math.min(86400, sec + 1))}
-              aria-label="Tiến 1 giây"
-            >
-              +1s
-            </button>
+            <p className="ux-launchpad-hint">
+              {comments.length > 0
+                ? `Có ${comments.length} mốc góp ý đã gắn — bấm vào mốc giờ bất kỳ để mở và nhảy đúng cảnh.`
+                : canComment
+                  ? 'Mở trình phát để duyệt nội dung và gắn góp ý chính xác tới từng giây.'
+                  : 'Mở trình phát để xem bản nháp MP4 trực tiếp trên trình duyệt.'}
+            </p>
           </div>
-        </div>
-        {commentError && <Alert type="error" showIcon title={commentError} />}
-        <Input.TextArea
-          key={focusSeed}
-          autoFocus
-          value={draftText}
-          disabled={submitting}
-          maxLength={2000}
-          autoSize={{ minRows: 2, maxRows: 4 }}
-          placeholder={`${formatVideoTimestamp(pinnedSeconds)} — Mô tả chi tiết cảnh cần chỉnh sửa (Enter để lưu, Shift+Enter xuống dòng)…`}
-          onChange={event => setDraftText(event.target.value)}
-          onKeyDown={event => {
-            if (event.key === 'Enter' && !event.shiftKey) {
-              event.preventDefault();
-              void submitComment();
-            } else if (event.key === 'Escape' && !submitting) {
-              setComposing(false);
-              setCommentError('');
-            }
-          }}
-        />
-        <div className="video-feedback-composer-actions">
-          <Button
-            size="small"
-            disabled={submitting}
-            onClick={() => {
-              setComposing(false);
-              setCommentError('');
-            }}
-          >
-            Hủy
-          </Button>
-          <Button
-            size="small"
-            type="primary"
-            loading={submitting}
-            disabled={!draftText.trim()}
-            onClick={() => void submitComment()}
-          >
-            Lưu góp ý ({formatVideoTimestamp(pinnedSeconds)})
-          </Button>
-        </div>
-      </div>}
+        ) : (
+          <>
+            <div className="ux-cinema-viewport">
+              <video
+                ref={videoRef}
+                key={playback.url}
+                src={playback.url}
+                controls
+                playsInline
+                preload="metadata"
+                aria-label={name}
+                onLoadedMetadata={event => {
+                  const video = event.currentTarget;
+                  video.playbackRate = playbackRate;
+                  const total = Number.isFinite(video.duration) && video.duration > 0 ? video.duration : 0;
+                  setDuration(total);
+                  if (resume.current.time != null) {
+                    const maxTime = total > 0 ? Math.max(0, total - 0.05) : resume.current.time;
+                    video.currentTime = Math.min(resume.current.time, maxTime);
+                    const sec = Math.max(0, Math.floor(video.currentTime));
+                    position.current = sec;
+                    setCurrentSeconds(sec);
+                    if (total > 0) setPlayheadProgress(Math.min(100, Math.max(0, (video.currentTime / total) * 100)));
+                  }
+                  if (resume.current.play) void video.play().catch(() => {});
+                  resume.current = { time: null, play: false };
+                }}
+                onDurationChange={event => {
+                  const total = event.currentTarget.duration;
+                  if (Number.isFinite(total) && total > 0) setDuration(total);
+                }}
+                onTimeUpdate={event => {
+                  const raw = event.currentTarget.currentTime || 0;
+                  const total = event.currentTarget.duration;
+                  position.current = raw;
+                  const sec = Math.max(0, Math.floor(raw));
+                  setCurrentSeconds(prev => (prev === sec ? prev : sec));
+                  if (Number.isFinite(total) && total > 0) {
+                    setPlayheadProgress(Math.min(100, Math.max(0, (raw / total) * 100)));
+                  }
+                }}
+                onSeeked={event => {
+                  const raw = event.currentTarget.currentTime || 0;
+                  const total = event.currentTarget.duration;
+                  position.current = raw;
+                  setCurrentSeconds(Math.max(0, Math.floor(raw)));
+                  if (Number.isFinite(total) && total > 0) {
+                    setPlayheadProgress(Math.min(100, Math.max(0, (raw / total) * 100)));
+                  }
+                }}
+                onPlay={event => {
+                  setPlaying(true);
+                  if (!isPlaybackFresh(playback.expiresAt)) void open(event.currentTarget, true);
+                }}
+                onPause={() => setPlaying(false)}
+                onEnded={() => setPlaying(false)}
+                onSeeking={event => {
+                  if (!isPlaybackFresh(playback.expiresAt)) void open(event.currentTarget);
+                }}
+                onError={event => {
+                  if (!isPlaybackFresh(playback.expiresAt)) void open(event.currentTarget);
+                  else setError('Không phát được video. Hãy thử lại hoặc đề nghị Creator gửi video MP4 với H.264/AAC.');
+                }}
+              />
+            </div>
 
-      <div className="video-feedback-header">
-        <div className="video-feedback-title-wrap">
-          <strong>Góp ý theo mốc thời gian</strong>
-          <span className="collab-tab-count">{comments.length}</span>
-        </div>
-        {comments.length > 0 && (
-          <span className="video-feedback-hint">Bấm mốc giờ để nhảy tới đúng cảnh trên video</span>
+            <div className="ux-scrubber-bar">
+              {duration > 0 && (
+                <div
+                  className="ux-timeline-track-hit"
+                  role="slider"
+                  tabIndex={0}
+                  aria-label="Thanh thời gian và mốc góp ý trên video"
+                  aria-valuemin={0}
+                  aria-valuemax={Math.floor(duration)}
+                  aria-valuenow={currentSeconds}
+                  onClick={event => {
+                    const rect = event.currentTarget.getBoundingClientRect();
+                    if (rect.width <= 0 || !videoRef.current) return;
+                    const ratio = Math.min(1, Math.max(0, (event.clientX - rect.left) / rect.width));
+                    const targetTime = ratio * duration;
+                    videoRef.current.currentTime = targetTime;
+                    position.current = targetTime;
+                    setCurrentSeconds(Math.floor(targetTime));
+                    setPlayheadProgress(ratio * 100);
+                  }}
+                  onKeyDown={event => {
+                    if (event.key === 'ArrowLeft') { event.preventDefault(); stepBySeconds(-5); }
+                    else if (event.key === 'ArrowRight') { event.preventDefault(); stepBySeconds(5); }
+                  }}
+                >
+                  <div className="ux-timeline-track">
+                    <div className="ux-timeline-fill" style={{ width: `${playheadProgress}%` }} />
+                    {comments.map(item => {
+                      const pct = Math.min(99, Math.max(1, (item.timestampSeconds / duration) * 100));
+                      const formatted = formatVideoTimestamp(item.timestampSeconds);
+                      const isMarkerActive = activeCommentId === item.id || Math.abs(currentSeconds - item.timestampSeconds) <= 1;
+                      return (
+                        <button
+                          key={item.id}
+                          type="button"
+                          className={
+                            'ux-timeline-marker'
+                            + (item.actorRole === 'CREATOR' ? ' is-creator' : '')
+                            + (isMarkerActive ? ' is-active' : '')
+                          }
+                          style={{ left: `${pct}%` }}
+                          title={`${formatted} — ${item.content}`}
+                          aria-label={`Nhảy tới mốc góp ý ${formatted}`}
+                          onClick={event => {
+                            event.stopPropagation();
+                            seekToTimestamp(item.timestampSeconds, item.id);
+                          }}
+                        />
+                      );
+                    })}
+                  </div>
+                </div>
+              )}
+
+              <div className="ux-studio-controls">
+                <div className="ux-transport-group">
+                  <button
+                    type="button"
+                    className="ux-ctrl-btn"
+                    onClick={togglePlayPause}
+                    aria-label={playing ? 'Tạm dừng video' : 'Phát video'}
+                    title={playing ? 'Tạm dừng' : 'Phát'}
+                  >
+                    {playing ? <Pause size={13} aria-hidden="true" /> : <Play size={13} fill="currentColor" aria-hidden="true" />}
+                  </button>
+                  <button
+                    type="button"
+                    className="ux-ctrl-btn"
+                    onClick={() => stepBySeconds(-5)}
+                    aria-label="Tua lùi 5 giây"
+                    title="Lùi 5 giây"
+                  >
+                    <RotateCcw size={12} aria-hidden="true" />
+                    <span>5s</span>
+                  </button>
+                  <button
+                    type="button"
+                    className="ux-ctrl-btn"
+                    onClick={() => stepBySeconds(5)}
+                    aria-label="Tua tiến 5 giây"
+                    title="Tiến 5 giây"
+                  >
+                    <RotateCw size={12} aria-hidden="true" />
+                    <span>5s</span>
+                  </button>
+                  <span className="ux-timecode-readout">
+                    <span>{formatVideoTimestamp(currentSeconds)}</span>
+                    {duration > 0 && <span className="ux-timecode-total">/ {formatVideoTimestamp(duration)}</span>}
+                  </span>
+                  <button
+                    type="button"
+                    className="ux-ctrl-btn"
+                    onClick={cyclePlaybackRate}
+                    aria-label={`Tốc độ phát ${playbackRate}x`}
+                    title="Đổi tốc độ phát"
+                  >
+                    {playbackRate}x
+                  </button>
+                </div>
+
+                {canComment && addComment && (
+                  <button
+                    type="button"
+                    className={'ux-pin-trigger-btn' + (composing ? ' is-open' : '')}
+                    onClick={pinAtCurrentTime}
+                  >
+                    <MessageSquarePlus size={14} aria-hidden="true" />
+                    <span>Gắn góp ý tại giây hiện tại ({formatVideoTimestamp(currentSeconds)})</span>
+                    <span className="ux-kbd" aria-hidden="true">M</span>
+                  </button>
+                )}
+              </div>
+            </div>
+          </>
         )}
       </div>
 
-      {comments.length > 0 ? (
-        <ul className="video-feedback-list" aria-label="Danh sách góp ý theo mốc thời gian">
-          {comments.map(item => {
-            const formatted = formatVideoTimestamp(item.timestampSeconds);
-            const isNear = !!playback && Math.abs(currentSeconds - item.timestampSeconds) <= 1;
-            const isSelected = activeCommentId === item.id;
-            return (
-              <li
-                key={item.id}
-                className={'video-feedback-item' + (isNear || isSelected ? ' is-active' : '')}
-              >
-                <button
-                  type="button"
-                  className="video-feedback-timestamp"
-                  disabled={busy}
-                  onClick={() => seekToTimestamp(item.timestampSeconds, item.id)}
-                  aria-label={`Phát video tại ${formatted}`}
-                  title={`Phát đúng đoạn ${formatted}`}
-                >
-                  <CaretRightOutlined aria-hidden="true" />
-                  <span>{formatted}</span>
-                </button>
-                <div className="video-feedback-content-wrap">
-                  <div className="video-feedback-body">
-                    <span className="video-feedback-dash" aria-hidden="true">—</span>
-                    <span className="video-feedback-text">{item.content}</span>
-                  </div>
-                  <div className="video-feedback-meta">
-                    <Tag className="video-feedback-role-tag" color={item.actorRole === 'BRAND' ? 'purple' : 'blue'}>
-                      {item.actorRole === 'BRAND' ? 'Thương hiệu' : 'Creator'}
-                    </Tag>
-                    {item.authorName && <span>{item.authorName}</span>}
-                    {item.createdAt && <span>{formatCommentTime(item.createdAt)}</span>}
-                  </div>
+      {/* Right Column: Timestamp Feedback Stream */}
+      {showFeedbackRail && (
+        <aside className="ux-feedback-rail" aria-label="Góp ý theo mốc thời gian">
+          <div className="ux-feedback-rail-head">
+            <span className="ux-feedback-rail-title">
+              <span>Góp ý theo mốc giờ</span>
+              <span className="collab-tab-count">{comments.length}</span>
+            </span>
+            {hasMixedRoles ? (
+              <div className="ux-role-filter-pills" role="tablist" aria-label="Lọc người góp ý">
+                {([
+                  ['ALL', 'Tất cả'],
+                  ['BRAND', 'Brand'],
+                  ['CREATOR', 'Creator'],
+                ] as const).map(([val, text]) => (
+                  <button
+                    key={val}
+                    type="button"
+                    role="tab"
+                    aria-selected={roleFilter === val}
+                    className={'ux-role-filter-btn' + (roleFilter === val ? ' active' : '')}
+                    onClick={() => setRoleFilter(val)}
+                  >
+                    {text}
+                  </button>
+                ))}
+              </div>
+            ) : canComment && addComment && !composing && !playback ? (
+              <Button size="small" type="link" onClick={pinAtCurrentTime}>
+                + Gắn góp ý
+              </Button>
+            ) : null}
+          </div>
+
+          {composing && canComment && addComment && (
+            <div className="video-feedback-composer">
+              <div className="video-feedback-composer-head">
+                <span className="video-feedback-pin-badge">{formatVideoTimestamp(pinnedSeconds)}</span>
+                <span className="video-feedback-dash" aria-hidden="true">—</span>
+                <span className="video-feedback-composer-label">Cảnh {formatVideoTimestamp(pinnedSeconds)}</span>
+                <div className="video-feedback-nudge">
+                  <button
+                    type="button"
+                    className="video-feedback-nudge-btn"
+                    disabled={submitting || pinnedSeconds <= 0}
+                    onClick={() => setPinnedSeconds(sec => Math.max(0, sec - 1))}
+                    aria-label="Lùi 1 giây"
+                  >
+                    -1s
+                  </button>
+                  <button
+                    type="button"
+                    className="video-feedback-nudge-btn"
+                    disabled={submitting || pinnedSeconds >= 86400}
+                    onClick={() => setPinnedSeconds(sec => Math.min(86400, sec + 1))}
+                    aria-label="Tiến 1 giây"
+                  >
+                    +1s
+                  </button>
+                  {playback && currentSeconds !== pinnedSeconds && (
+                    <button
+                      type="button"
+                      className="video-feedback-nudge-btn"
+                      disabled={submitting}
+                      onClick={() => setPinnedSeconds(currentSeconds)}
+                    >
+                      Lấy {formatVideoTimestamp(currentSeconds)}
+                    </button>
+                  )}
                 </div>
-              </li>
-            );
-          })}
-        </ul>
-      ) : (
-        <p className="video-feedback-empty">
-          Chưa có góp ý theo giây. Dừng tại cảnh cần lưu ý và bấm <strong>Gắn góp ý tại giây hiện tại</strong> để đánh dấu chính xác cho Creator.
-        </p>
+              </div>
+              {commentError && <Alert type="error" showIcon title={commentError} />}
+              <Input.TextArea
+                key={focusSeed}
+                autoFocus
+                value={draftText}
+                disabled={submitting}
+                maxLength={2000}
+                autoSize={{ minRows: 2, maxRows: 4 }}
+                placeholder={`${formatVideoTimestamp(pinnedSeconds)} — Ghi rõ điểm cần chỉnh sửa tại cảnh này…`}
+                onChange={event => setDraftText(event.target.value)}
+                onKeyDown={event => {
+                  if (event.key === 'Enter' && !event.shiftKey) {
+                    event.preventDefault();
+                    void submitComment();
+                  } else if (event.key === 'Escape' && !submitting) {
+                    setComposing(false);
+                    setCommentError('');
+                  }
+                }}
+              />
+              <div className="video-feedback-composer-actions">
+                <span className="video-feedback-composer-shortcut">Enter lưu · Shift+Enter xuống dòng</span>
+                <Space size={6}>
+                  <Button
+                    size="small"
+                    disabled={submitting}
+                    onClick={() => {
+                      setComposing(false);
+                      setCommentError('');
+                    }}
+                  >
+                    Hủy
+                  </Button>
+                  <Button
+                    size="small"
+                    type="primary"
+                    loading={submitting}
+                    disabled={!draftText.trim()}
+                    onClick={() => void submitComment()}
+                  >
+                    Lưu ({formatVideoTimestamp(pinnedSeconds)})
+                  </Button>
+                </Space>
+              </div>
+            </div>
+          )}
+
+          {visibleComments.length > 0 ? (
+            <ul className="video-feedback-list" aria-label="Danh sách góp ý theo mốc thời gian">
+              {visibleComments.map(item => {
+                const formatted = formatVideoTimestamp(item.timestampSeconds);
+                const isNear = !!playback && Math.abs(currentSeconds - item.timestampSeconds) <= 1;
+                const isSelected = activeCommentId === item.id;
+                return (
+                  <li
+                    key={item.id}
+                    className={'video-feedback-item' + (isNear || isSelected ? ' is-active' : '')}
+                    onClick={() => seekToTimestamp(item.timestampSeconds, item.id)}
+                  >
+                    <button
+                      type="button"
+                      className="video-feedback-timestamp"
+                      disabled={busy}
+                      onClick={event => {
+                        event.stopPropagation();
+                        seekToTimestamp(item.timestampSeconds, item.id);
+                      }}
+                      aria-label={`Phát video tại ${formatted}`}
+                      title={`Nhảy tới ${formatted} và phát`}
+                    >
+                      <Play size={11} fill="currentColor" aria-hidden="true" />
+                      <span>{formatted}</span>
+                    </button>
+                    <div className="video-feedback-content-wrap">
+                      <div className="video-feedback-body">
+                        <span className="video-feedback-dash" aria-hidden="true">—</span>
+                        <span className="video-feedback-text">{item.content}</span>
+                      </div>
+                      <div className="video-feedback-meta">
+                        <span className={'video-feedback-role-pill ' + (item.actorRole === 'BRAND' ? 'is-brand' : 'is-creator')}>
+                          {item.actorRole === 'BRAND' ? 'Thương hiệu' : 'Creator'}
+                        </span>
+                        {item.authorName && <span>{item.authorName}</span>}
+                        {item.createdAt && <span>{formatCommentTime(item.createdAt)}</span>}
+                      </div>
+                    </div>
+                  </li>
+                );
+              })}
+            </ul>
+          ) : (
+            <p className="video-feedback-empty">
+              {playback
+                ? <>Chưa có góp ý theo giây. Dừng tại cảnh cần sửa và bấm <strong>Gắn góp ý tại giây hiện tại</strong> (hoặc phím <strong>M</strong>) để đánh dấu cho Creator.</>
+                : <>Bấm <strong>Xem video bản nháp</strong> ở khung bên trái để kiểm tra từng cảnh và gắn mốc góp ý theo giây.</>}
+            </p>
+          )}
+        </aside>
       )}
-    </div>}
+    </div>
   </div>;
 }

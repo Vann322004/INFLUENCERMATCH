@@ -1,10 +1,11 @@
 import EvidenceImages from './EvidenceImages';
-import { Alert, App, Button, Card, Checkbox, Collapse, Descriptions, Empty, Form, Input, Modal, Select, Space, Spin, Tag, Typography } from 'antd';
+import { Alert, App, Button, Card, Checkbox, Collapse, Descriptions, Form, Input, Modal, Space, Spin, Tag, Typography } from 'antd';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import type { ReactNode } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { outcomeSourceLabel } from './lifecyclePresentation';
-import { BarChartOutlined, CheckCircleOutlined, DownloadOutlined, FileDoneOutlined, LinkOutlined, ReloadOutlined, VideoCameraOutlined } from '@ant-design/icons';
+import { BarChartOutlined, DownloadOutlined, FileDoneOutlined, LinkOutlined, ReloadOutlined, VideoCameraOutlined } from '@ant-design/icons';
+import { AlertCircle, Calendar, CheckCircle2, Layers, Sparkles } from 'lucide-react';
 import axios from 'axios';
 import { collaborationService, uploadDraftVideo, type VideoUploadGrant } from '../../services/api/collaborationService';
 import { getErrorMessage } from '../../services/apiClient';
@@ -241,49 +242,124 @@ function DeliverableHistory({
   canComment: boolean;
   onSubmissionCommentsChange?: (submissionId: string, comments: SubmissionComment[]) => void;
 }) {
-  if (!unit.submissions.length) return <Typography.Text type="secondary">Chưa có bản nháp</Typography.Text>;
+  const [selectedSubId, setSelectedSubId] = useState<string>();
+  if (!unit.submissions.length) {
+    return (
+      <div className="ux-empty-draft">
+        <span>Chưa có bản nháp nào được nộp cho hạng mục này.</span>
+      </div>
+    );
+  }
   const sortedSubmissions = [...unit.submissions].sort((a, b) => b.revision - a.revision);
-  const latestSubmissionId = sortedSubmissions[0]?.id;
-  const entries = sortedSubmissions.map(submission => {
-    const decision = unit.reviews.find(r => r.submissionRevision === submission.revision);
-    const publication = unit.publications.find(p => p.submissionRevision === submission.revision);
-    const allowPinning = canComment && submission.id === latestSubmissionId;
-    return {
-      key: submission.id,
-      label: `Bản ${submission.revision} · ${submission.source === 'CREATOR_PORTAL' ? 'Creator nộp' : 'Brand ghi nhận bên ngoài'} · ${formatDate(submission.createdAt)}`,
-      children: <Space orientation="vertical" style={{ width: '100%' }}>
-        {submission.videoFileName
-          ? <DraftVideoPlayer
-            name={submission.videoFileName}
-            size={submission.videoSizeBytes}
-            request={signal => collaborationService.video(collaborationId, unit.id, submission.id, signal)}
-            initialComments={submission.comments}
-            loadComments={signal => collaborationService.submissionComments(collaborationId, unit.id, submission.id, signal)}
-            addComment={(body, key) => collaborationService.addSubmissionComment(collaborationId, unit.id, submission.id, body, key)}
-            canComment={allowPinning}
-            onCommentsChange={updated => onSubmissionCommentsChange?.(submission.id, updated)}
-          />
-          : submission.url && <HttpsLink url={submission.url}>Mở bản nháp</HttpsLink>}
-        {submission.sourceDescription && <span>{submission.sourceDescription}</span>}
-        {submission.source === 'BRAND_EXTERNAL' && <span>Nhận nội dung · {submission.receivedAt ? formatDate(submission.receivedAt) : 'Chưa ghi nhận'}</span>}
-        {decision && <div>
-          <strong>{decision.decision === 'APPROVE' ? 'Đã duyệt' : 'Yêu cầu chỉnh sửa'}</strong>
-          {' · '}{formatDate(decision.createdAt)}{decision.reason && <> · {decision.reason}</>}
-          {!!decision.checklist.length && <ul>{decision.checklist.map(check => <li key={check}>{check}</li>)}</ul>}
-        </div>}
-        {publication && <Space wrap>
-          <HttpsLink url={publication.url}>Mở bài đăng</HttpsLink>
-          {publication.source === 'BRAND_EXTERNAL' && <span>Brand ghi nhận bên ngoài · {publication.sourceDescription}
-            {' · '}{publication.receivedAt ? formatDate(publication.receivedAt) : 'Chưa ghi nhận'}</span>}
-          {publication.earlyPublication && <Tag color={publication.exceptionAcknowledged ? 'default' : 'warning'}>
-            {publication.exceptionAcknowledged ? 'Ngoại lệ đã xác nhận' : 'Đăng trước khi duyệt'}
-          </Tag>}
-          {publication.exceptionReason && <span>{publication.exceptionReason}</span>}
-        </Space>}
-      </Space>,
-    };
-  });
-  return <div className="execution-stack"><section className="execution-current-submission"><strong>Bản hiện hành · {entries[0].label}</strong>{entries[0].children}</section>{entries.length > 1 && <Collapse items={[{ key: 'history', label: `Lịch sử ${entries.length - 1} bản trước`, children: <Collapse items={entries.slice(1)} /> }]} />}</div>;
+  const latestSubmission = sortedSubmissions[0];
+  const activeSubmission = sortedSubmissions.find(sub => sub.id === selectedSubId) ?? latestSubmission;
+  const decision = unit.reviews.find(r => r.submissionRevision === activeSubmission.revision);
+  const publication = unit.publications.find(p => p.submissionRevision === activeSubmission.revision);
+  const allowPinning = canComment && activeSubmission.id === latestSubmission.id;
+
+  return (
+    <div className="ux-submission-section">
+      <div className="ux-version-bar">
+        <div className="ux-version-pills" role="tablist" aria-label="Phiên bản bản nháp">
+          {sortedSubmissions.map(sub => {
+            const subDecision = unit.reviews.find(r => r.submissionRevision === sub.revision);
+            const dotClass = subDecision
+              ? subDecision.decision === 'APPROVE' ? 'is-approved' : 'is-changes'
+              : 'is-pending';
+            const commentCount = sub.comments?.length ?? 0;
+            const isSelected = sub.id === activeSubmission.id;
+            return (
+              <button
+                key={sub.id}
+                type="button"
+                role="tab"
+                aria-selected={isSelected}
+                className={'ux-version-pill' + (isSelected ? ' active' : '')}
+                onClick={() => setSelectedSubId(sub.id)}
+              >
+                <span className={`ux-version-dot ${dotClass}`} aria-hidden="true" />
+                <span>Bản {sub.revision}{sub.id === latestSubmission.id ? ' · Hiện hành' : ''}</span>
+                {commentCount > 0 && <span className="ux-version-comment-count">{commentCount}</span>}
+              </button>
+            );
+          })}
+        </div>
+
+        <div className="ux-submission-provenance">
+          <span>
+            {activeSubmission.source === 'CREATOR_PORTAL' ? 'Creator nộp' : 'Brand ghi nhận bên ngoài'}
+            {' · '}
+            {formatDate(activeSubmission.createdAt)}
+          </span>
+          {publication && <HttpsLink url={publication.url}>Mở bài đăng chính thức</HttpsLink>}
+        </div>
+      </div>
+
+      {activeSubmission.videoFileName ? (
+        <DraftVideoPlayer
+          key={activeSubmission.id}
+          name={activeSubmission.videoFileName}
+          size={activeSubmission.videoSizeBytes}
+          request={signal => collaborationService.video(collaborationId, unit.id, activeSubmission.id, signal)}
+          initialComments={activeSubmission.comments}
+          loadComments={signal => collaborationService.submissionComments(collaborationId, unit.id, activeSubmission.id, signal)}
+          addComment={(body, key) => collaborationService.addSubmissionComment(collaborationId, unit.id, activeSubmission.id, body, key)}
+          canComment={allowPinning}
+          onCommentsChange={updated => onSubmissionCommentsChange?.(activeSubmission.id, updated)}
+        />
+      ) : activeSubmission.url ? (
+        <div><HttpsLink url={activeSubmission.url}>Mở link bản nháp</HttpsLink></div>
+      ) : null}
+
+      {(activeSubmission.sourceDescription || activeSubmission.source === 'BRAND_EXTERNAL') && (
+        <div className="ux-submission-provenance">
+          {activeSubmission.sourceDescription && <span>Nguồn: {activeSubmission.sourceDescription}</span>}
+          {activeSubmission.source === 'BRAND_EXTERNAL' && (
+            <span>Nhận nội dung · {activeSubmission.receivedAt ? formatDate(activeSubmission.receivedAt) : 'Chưa ghi nhận'}</span>
+          )}
+        </div>
+      )}
+
+      {decision && (
+        <div className={'ux-decision-banner ' + (decision.decision === 'APPROVE' ? 'is-approved' : 'is-changes')}>
+          {decision.decision === 'APPROVE'
+            ? <CheckCircle2 size={18} style={{ marginTop: 2, flexShrink: 0 }} aria-hidden="true" />
+            : <AlertCircle size={18} style={{ marginTop: 2, flexShrink: 0 }} aria-hidden="true" />}
+          <div className="ux-decision-banner-body">
+            <div>
+              <strong>{decision.decision === 'APPROVE' ? 'Đã phê duyệt bản nháp' : 'Yêu cầu chỉnh sửa'}</strong>
+              {' · '}
+              <span>{formatDate(decision.createdAt)}</span>
+            </div>
+            {decision.reason && <p className="ux-decision-reason">{decision.reason}</p>}
+            {decision.decision === 'APPROVE' && decision.checklist.length > 0 && (
+              <Space wrap size={4}>
+                {decision.checklist.map(check => (
+                  <Tag key={check} color="success" style={{ margin: 0 }}>{check}</Tag>
+                ))}
+              </Space>
+            )}
+          </div>
+        </div>
+      )}
+
+      {publication && (publication.earlyPublication || publication.source === 'BRAND_EXTERNAL' || publication.exceptionReason) && (
+        <Space wrap>
+          {publication.source === 'BRAND_EXTERNAL' && (
+            <span className="collab-muted">
+              Brand ghi nhận bên ngoài · {publication.sourceDescription} · {publication.receivedAt ? formatDate(publication.receivedAt) : 'Chưa ghi nhận'}
+            </span>
+          )}
+          {publication.earlyPublication && (
+            <Tag color={publication.exceptionAcknowledged ? 'default' : 'warning'}>
+              {publication.exceptionAcknowledged ? 'Ngoại lệ đã xác nhận' : 'Đăng trước khi duyệt'}
+            </Tag>
+          )}
+          {publication.exceptionReason && <span className="collab-muted">{publication.exceptionReason}</span>}
+        </Space>
+      )}
+    </div>
+  );
 }
 
 const tabs = [
@@ -677,8 +753,10 @@ export default function CollaborationExecutionPanel({ summary, brand, permission
       else { title = 'Đang chờ thương hiệu xử lý'; description = 'Bạn có thể xem lại bản nộp và kết quả đã khai báo bên dưới.'; }
     }
     return <section className="collab-next-action">
+      <span className="collab-next-action-icon" aria-hidden="true">
+        <Sparkles size={17} />
+      </span>
       <div className="collab-next-action-body">
-        <span className="collab-next-action-eyebrow">Việc cần làm tiếp theo</span>
         <strong>{title}</strong>
         {description && <p>{description}</p>}
       </div>
@@ -714,31 +792,46 @@ export default function CollaborationExecutionPanel({ summary, brand, permission
       </Space>
     );
 
-    return <section key={unit.id} className={splitView ? 'review-main-card execution-unit' : 'execution-unit'}>
-      <div className={splitView ? 'review-player-top' : 'execution-unit-header'}>
+    return <section key={unit.id} className="ux-deliverable-workspace">
+      <div className="ux-deliverable-head">
         <div>
-          <Space wrap><strong className={splitView ? 'review-content-title' : 'execution-unit-title'}>{label(unit)}</strong><ColoredStatus style={unitStatuses[unit.status] ?? [unit.status, 'gray']} /></Space>
-          <p className={splitView ? 'review-meta-row' : 'execution-unit-due'}>Hạn nộp {formatDate(unit.dueAt)} · Đã dùng {unit.revisionRounds}/{unit.maxRevisionRounds} vòng sửa</p>
+          <div className="ux-deliverable-title-row">
+            <strong className="ux-deliverable-title">{label(unit)}</strong>
+            <ColoredStatus style={unitStatuses[unit.status] ?? [unit.status, 'gray']} />
+          </div>
+          <div className="ux-deliverable-submeta">
+            <span className="ux-submeta-item">
+              <Calendar size={13} aria-hidden="true" />
+              <span>Hạn nộp {formatDate(unit.dueAt)}</span>
+            </span>
+            <span className="ux-submeta-item">
+              <Layers size={13} aria-hidden="true" />
+              <span>Đã dùng {unit.revisionRounds}/{unit.maxRevisionRounds} vòng sửa</span>
+            </span>
+          </div>
         </div>
         {splitView && buttons}
       </div>
-      <div className="collab-checklist-block">
-        <strong className="collab-checklist-title">Tiêu chí duyệt nội dung</strong>
-        <ul className="collab-checklist">
+
+      {unit.acceptanceChecklist.length > 0 && (
+        <div className="ux-criteria-strip" aria-label="Tiêu chí duyệt nội dung">
+          <span className="ux-criteria-label">Tiêu chí duyệt:</span>
           {unit.acceptanceChecklist.map(item => (
-            <li key={item}><CheckCircleOutlined className="collab-checklist-icon" /><span>{item}</span></li>
+            <span key={item} className="ux-criteria-chip">
+              <CheckCircle2 size={13} aria-hidden="true" />
+              <span>{item}</span>
+            </span>
           ))}
-        </ul>
-      </div>
-      <div className={splitView ? 'execution-unit-history-stack' : 'execution-unit-footer'}>
-        <DeliverableHistory
-          collaborationId={id}
-          unit={unit}
-          canComment={!!canPost}
-          onSubmissionCommentsChange={(submissionId, updated) => handleSubmissionCommentsChange(unit.id, submissionId, updated)}
-        />
-        {!splitView && buttons}
-      </div>
+        </div>
+      )}
+
+      <DeliverableHistory
+        collaborationId={id}
+        unit={unit}
+        canComment={!!canPost}
+        onSubmissionCommentsChange={(submissionId, updated) => handleSubmissionCommentsChange(unit.id, submissionId, updated)}
+      />
+      {!splitView && <div className="execution-unit-footer">{buttons}</div>}
     </section>;
   }
 
@@ -834,60 +927,102 @@ export default function CollaborationExecutionPanel({ summary, brand, permission
           </button>)}
         </nav>
         <div className="collab-tab-content-wrap">
-      {tab === 'progress' && <Card className="collab-progress-card" title="Tiến độ thực hiện">
-        <div className="collab-progress-summary">
-          <div className="collab-progress-stat">
-            <span className="collab-progress-label">Ấn phẩm đã duyệt</span>
-            <strong className="collab-progress-value">
-              {ordered.length ? `${ordered.filter(unit => unit.status === 'APPROVED').length}/${ordered.length}` : '—'}
-            </strong>
-          </div>
-          <div className="collab-progress-stat">
-            <span className="collab-progress-label">Ấn phẩm đã có bài đăng</span>
-            <strong className="collab-progress-value">
-              {ordered.length ? `${publishedUnits.length}/${ordered.length}` : '—'}
-            </strong>
-          </div>
-          <div className="collab-progress-stat">
-            <span className="collab-progress-label">Hạn nộp sớm nhất</span>
-            <strong className="collab-progress-value">{formatDate(ordered[0]?.dueAt)}</strong>
-          </div>
-        </div>
-        {planned && canReadDeal && !loading && <>
-          {!snapshot.dealId && <p>Chưa có Deal liên kết để bắt đầu hợp tác.</p>}
-          {!brandManaged && snapshot.assignmentStatus === 'WAITING_FOR_VERIFICATION' && <p>Chờ Creator xác minh kênh.</p>}
-          {!brandManaged && snapshot.assignmentStatus === 'WAITING_FOR_ACCEPTANCE' && <p>Chờ Creator xác nhận điều khoản.</p>}
-          {snapshot.assignmentStatus === 'NO_CONFIRMED_PROPOSAL' && <p>Hợp tác chưa có proposal đã chốt.</p>}
-          {(brandManaged || snapshot.assignmentStatus === 'READY') && snapshot.campaignStatus !== 'ACTIVE' && <p>Chờ chiến dịch hoạt động.</p>}
-        </>}
-        {canSetup &&
-          <Button className="execution-actions" disabled={loading || busy}
-            onClick={() => startAction({ kind: 'setup' })}>Ghi kế hoạch thực thi</Button>}
-      </Card>}
+      {tab === 'progress' && (() => {
+        const approvedCount = ordered.filter(unit => unit.status === 'APPROVED').length;
+        const approvedPct = ordered.length ? Math.round((approvedCount / ordered.length) * 100) : 0;
+        const publishedPct = ordered.length ? Math.round((publishedUnits.length / ordered.length) * 100) : 0;
+        return (
+          <>
+            <section className="ux-ops-strip" aria-label="Tiến độ thực hiện">
+              <div className="ux-ops-cell">
+                <div className="ux-ops-cell-main">
+                  <span className="ux-ops-label">Ấn phẩm đã duyệt</span>
+                  <strong className="ux-ops-val">{ordered.length ? `${approvedCount}/${ordered.length}` : '—'}</strong>
+                </div>
+                {ordered.length > 0 && (
+                  <div className="ux-ops-meter" aria-hidden="true">
+                    <div
+                      className={'ux-ops-meter-fill' + (approvedPct === 100 ? ' is-complete' : '')}
+                      style={{ width: `${approvedPct}%` }}
+                    />
+                  </div>
+                )}
+              </div>
+              <div className="ux-ops-cell">
+                <div className="ux-ops-cell-main">
+                  <span className="ux-ops-label">Ấn phẩm đã có bài đăng</span>
+                  <strong className="ux-ops-val">{ordered.length ? `${publishedUnits.length}/${ordered.length}` : '—'}</strong>
+                </div>
+                {ordered.length > 0 && (
+                  <div className="ux-ops-meter" aria-hidden="true">
+                    <div
+                      className={'ux-ops-meter-fill' + (publishedPct === 100 ? ' is-complete' : '')}
+                      style={{ width: `${publishedPct}%` }}
+                    />
+                  </div>
+                )}
+              </div>
+              <div className="ux-ops-cell">
+                <div className="ux-ops-cell-main">
+                  <span className="ux-ops-label">Hạn nộp sớm nhất</span>
+                  <strong className="ux-ops-val">{formatDate(ordered[0]?.dueAt)}</strong>
+                </div>
+              </div>
+            </section>
+
+            {planned && canReadDeal && !loading && (
+              <>
+                {!snapshot.dealId && <Alert type="info" showIcon title="Chưa có Deal liên kết để bắt đầu hợp tác." />}
+                {!brandManaged && snapshot.assignmentStatus === 'WAITING_FOR_VERIFICATION' && <Alert type="info" showIcon title="Chờ Creator xác minh kênh." />}
+                {!brandManaged && snapshot.assignmentStatus === 'WAITING_FOR_ACCEPTANCE' && <Alert type="info" showIcon title="Chờ Creator xác nhận điều khoản." />}
+                {snapshot.assignmentStatus === 'NO_CONFIRMED_PROPOSAL' && <Alert type="warning" showIcon title="Hợp tác chưa có proposal đã chốt." />}
+                {(brandManaged || snapshot.assignmentStatus === 'READY') && snapshot.campaignStatus !== 'ACTIVE' && <Alert type="info" showIcon title="Chờ chiến dịch hoạt động." />}
+              </>
+            )}
+            {canSetup && (
+              <div>
+                <Button disabled={loading || busy} onClick={() => startAction({ kind: 'setup' })}>
+                  Ghi kế hoạch thực thi
+                </Button>
+              </div>
+            )}
+          </>
+        );
+      })()}
       {tab === 'progress' && (
-        !ordered.length ? <Card title="Ấn phẩm và lịch sử duyệt">
-          <Empty image={Empty.PRESENTED_IMAGE_SIMPLE} description="Chưa có ấn phẩm" />
-        </Card> : brand && selectedUnit ? <div ref={deliverablesRef} className="collab-review-grid">
-          <aside className="review-sidebar-card" aria-label="Danh sách ấn phẩm">
-            <strong className="sidebar-header-title">Danh sách ấn phẩm</strong>
-            <div className="deliverable-items-list">
-              {ordered.map(unit => (
-                <button key={unit.id} type="button"
-                  className={'deliverable-card-item' + (unit.id === selectedUnit.id ? ' active' : '')}
-                  aria-pressed={unit.id === selectedUnit.id} onClick={() => setSelectedUnitId(unit.id)}>
-                  <span className="item-title-preview">{label(unit)}</span>
-                  <span className="item-bottom-meta">
-                    <span>{unit.submissionRevision > 0 ? 'Bản ' + unit.submissionRevision : 'Chưa có bản nháp'}</span>
-                    <ColoredStatus style={unitStatuses[unit.status] ?? [unit.status, 'gray']} />
-                  </span>
-                </button>
-              ))}
-            </div>
-          </aside>
-          {renderDeliverable(selectedUnit, true)}
-        </div> : <Card className="collab-deliverables-card" title="Ấn phẩm và lịch sử duyệt">
-          <div className="execution-stack">{ordered.map(unit => renderDeliverable(unit, false))}</div>
-        </Card>
+        !ordered.length ? (
+          <div className="ux-empty-draft">
+            <span>Chưa có ấn phẩm nào trong kế hoạch thực hiện.</span>
+          </div>
+        ) : brand && ordered.length > 1 && selectedUnit ? (
+          <div ref={deliverablesRef} className="collab-review-grid">
+            <aside className="review-sidebar-card" aria-label="Danh sách ấn phẩm">
+              <strong className="sidebar-header-title">Danh sách ấn phẩm ({ordered.length})</strong>
+              <div className="deliverable-items-list">
+                {ordered.map(unit => (
+                  <button
+                    key={unit.id}
+                    type="button"
+                    className={'deliverable-card-item' + (unit.id === selectedUnit.id ? ' active' : '')}
+                    aria-pressed={unit.id === selectedUnit.id}
+                    onClick={() => setSelectedUnitId(unit.id)}
+                  >
+                    <span className="item-title-preview">{label(unit)}</span>
+                    <span className="item-bottom-meta">
+                      <span>{unit.submissionRevision > 0 ? 'Bản ' + unit.submissionRevision : 'Chưa có bản nháp'}</span>
+                      <ColoredStatus style={unitStatuses[unit.status] ?? [unit.status, 'gray']} />
+                    </span>
+                  </button>
+                ))}
+              </div>
+            </aside>
+            {renderDeliverable(selectedUnit, true)}
+          </div>
+        ) : (
+          <div ref={deliverablesRef} className="execution-stack">
+            {ordered.map(unit => renderDeliverable(unit, true))}
+          </div>
+        )
       )}
       {['kpi', 'finance', 'history'].includes(tab) && <>
         {reviewUnavailable && <Alert showIcon type="warning" title={reviewUnavailable} />}
