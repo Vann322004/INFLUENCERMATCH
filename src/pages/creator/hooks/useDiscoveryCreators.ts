@@ -28,6 +28,24 @@ interface UseDiscoveryCreatorsOptions {
   cachedCategories?: string[];
 }
 
+function buildSavedMatcher(shortlist: any[]) {
+  const savedIds = new Set<string>();
+  const savedHandles = new Set<string>();
+  for (const item of shortlist) {
+    if (!item || item.status === 'REMOVED') continue;
+    if (item.creatorId) savedIds.add(String(item.creatorId));
+    const handle = String(item.userName ?? item.username ?? item.creatorUsername ?? '').replace(/^@+/, '').trim().toLowerCase();
+    const platform = String(item.platform ?? '').trim().toLowerCase();
+    if (handle) savedHandles.add(`${platform}:${handle}`);
+  }
+  return (creator: Creator) => {
+    if (savedIds.has(creator.id)) return true;
+    const handle = String(creator.username ?? '').replace(/^@+/, '').trim().toLowerCase();
+    const platform = String(creator.platforms?.[0] ?? '').trim().toLowerCase();
+    return !!handle && (savedHandles.has(`${platform}:${handle}`) || savedHandles.has(`:${handle}`));
+  };
+}
+
 export function useDiscoveryCreators({
   loadingCampaigns,
   selectedCampaignId,
@@ -64,7 +82,15 @@ export function useDiscoveryCreators({
         setIsMatching(false);
         setLoadError('');
         setLoading(false);
-        return;
+        let activeCache = true;
+        void shortlistService.all(matchedCampaign.id).then((shortlist) => {
+          if (!activeCache) return;
+          const isSaved = buildSavedMatcher(shortlist);
+          const refreshed = cached.creators.map(creator => ({ ...creator, saved: isSaved(creator) }));
+          discoveryCache.set(cacheKey, { ...cached, creators: refreshed });
+          setCreators(refreshed);
+        }).catch(() => {});
+        return () => { activeCache = false; };
       }
     }
 
@@ -97,7 +123,15 @@ export function useDiscoveryCreators({
         setIsMatching(false);
         setLoadError('');
         setLoading(false);
-        return;
+        let activeCache = true;
+        void shortlistService.all(matchedCampaign.id).then((shortlist) => {
+          if (!activeCache) return;
+          const isSaved = buildSavedMatcher(shortlist);
+          const refreshed = cached.creators.map(creator => ({ ...creator, saved: isSaved(creator) }));
+          discoveryCache.set(cacheKey, { ...cached, creators: refreshed });
+          setCreators(refreshed);
+        }).catch(() => {});
+        return () => { activeCache = false; };
       }
     }
 
@@ -168,30 +202,34 @@ export function useDiscoveryCreators({
               matchReason: item.reason || item.summary || item.matchReason || '',
             };
           });
+          let verificationMsg = '';
+          if (verification) {
+            verificationMsg = `Đã kiểm tra ${verification.total} tài khoản. ${verification.hidden} tài khoản ngừng đăng bài từ ${verification.inactiveDays} ngày được ẩn; ${verification.unverified} tài khoản chưa xác minh được không đưa vào gợi ý.`;
+          }
+          if (!active || version !== requestVersion.current) return;
+          if (matchedCampaign) {
+            const shortlist = await shortlistService.all(matchedCampaign.id);
+            if (!active || version !== requestVersion.current) return;
+            const isSaved = buildSavedMatcher(shortlist);
+            result = result.map(creator => ({ ...creator, saved: isSaved(creator) }));
+          }
+          const deduped = [...new Map(result.map(creator => [creator.id, creator])).values()];
           if (cacheKey) {
             discoveryCache.set(cacheKey, {
-              creators: result,
-              verificationMessage: verification
-                ? `Đã kiểm tra ${verification.total} tài khoản. ${verification.hidden} tài khoản ngừng đăng bài từ ${verification.inactiveDays} ngày được ẩn; ${verification.unverified} tài khoản chưa xác minh được không đưa vào gợi ý.`
-                : '',
+              creators: deduped,
+              verificationMessage: verificationMsg,
               timestamp: Date.now(),
             });
           }
+          setCreators(deduped);
+          if (onResetPagination) onResetPagination();
         } else {
           result = [];
           if (active && version === requestVersion.current)
             setVerificationMessage('Chọn chiến dịch để tìm Nhà sáng tạo phù hợp.');
+          setCreators([]);
+          if (onResetPagination) onResetPagination();
         }
-
-        if (!active || version !== requestVersion.current) return;
-        if (matchedCampaign) {
-          const shortlist = await shortlistService.all(matchedCampaign.id);
-          if (!active || version !== requestVersion.current) return;
-          const saved = new Set(shortlist.filter(item => item.status !== 'REMOVED').map(item => item.creatorId));
-          result = result.map(creator => ({ ...creator, saved: saved.has(creator.id) }));
-        }
-        setCreators([...new Map(result.map(creator => [creator.id, creator])).values()]);
-        if (onResetPagination) onResetPagination();
       } catch (error: any) {
         if (!active || version !== requestVersion.current) return;
         setCreators([]);

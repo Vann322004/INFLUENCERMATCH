@@ -279,6 +279,7 @@ export default function CreatorDiscoveryPage() {
           isMatching={isMatching}
           matchedCampaign={matchedCampaign}
           filteredCount={filteredCreators.length}
+          savedCount={creators.filter((c) => c.saved).length}
           availableCreators={filteredCreators}
           selectedCreatorIds={selectedCreatorIds}
           onQuickSelect={(ids, selected) => setSelectedCreatorIds(previous => {

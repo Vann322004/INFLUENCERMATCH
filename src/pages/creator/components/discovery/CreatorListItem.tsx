@@ -32,17 +32,18 @@ export const CreatorListItem: React.FC<CreatorListItemProps> = ({
       <Row align="middle" gutter={[16, 16]}>
         <Col xs={24} sm={10} md={9}>
           <div style={{ display: 'flex', gap: 12, alignItems: 'center' }}>
-            <input
-              type="checkbox"
-              disabled={creator.saved}
-              title={creator.saved ? 'Đã lưu trong chiến dịch này' : 'Chọn kênh'}
-              checked={isSelected}
-              onChange={(e) => {
-                e.stopPropagation();
-                onToggleSelect(creator.id);
-              }}
-              className="cdiscovery-checkbox"
-            />
+            {!creator.saved && (
+              <input
+                type="checkbox"
+                title="Chọn kênh"
+                checked={isSelected}
+                onChange={(e) => {
+                  e.stopPropagation();
+                  onToggleSelect(creator.id);
+                }}
+                className="cdiscovery-checkbox"
+              />
+            )}
             <div
               style={{ display: 'flex', gap: 12, alignItems: 'center', cursor: 'pointer' }}
               onClick={() => onOpenCreator(creator)}
@@ -126,13 +127,19 @@ export const CreatorListItem: React.FC<CreatorListItemProps> = ({
             >
               Xem hồ sơ
             </Button>
-            <Button
-              type="primary"
-              className="cdiscovery-btn-shortlist-card"
-              onClick={(e) => onOpenShortlist(creator, e)}
-            >
-              {creator.saved ? 'Xem trong danh sách chọn' : '+ Lưu vào danh sách'}
-            </Button>
+            {creator.saved ? (
+              <Tag color="success" style={{ margin: 0, padding: '5px 12px', borderRadius: 8, fontWeight: 600 }}>
+                ✓ Đã lưu
+              </Tag>
+            ) : (
+              <Button
+                type="primary"
+                className="cdiscovery-btn-shortlist-card"
+                onClick={(e) => onOpenShortlist(creator, e)}
+              >
+                + Lưu vào danh sách
+              </Button>
+            )}
           </Space>
         </Col>
       </Row>

@@ -22,6 +22,7 @@ import { activeCampaignId } from '../../services/campaignContext';
 import { getStoredUser } from '../../services/authSession';
 import type { CreatorDetail } from '../../types/api/creator.types';
 import CreatorAvatar from './components/discovery/CreatorAvatar';
+import { formatVietnamDate } from '../../utils/dateUtils';
 import AddToShortlistModal from '../../components/discovery/AddToShortlistModal';
 import './CreatorDetailPage.css';
 
@@ -41,9 +42,7 @@ const safeLink = (value: unknown) => {
 };
 const formatPostDate = (value?: string | null) => {
   if (!value) return null;
-  const date = new Date(value);
-  if (Number.isNaN(date.getTime())) return value.replace('T', ' ').replace(/\.\d+/, '');
-  return date.toLocaleDateString('vi-VN');
+  return formatVietnamDate(value) ?? value.replace('T', ' ').replace(/\.\d+/, '');
 };
 function PostCardMedia({ src, views, platform }: { src?: string | null; views?: number | null; platform?: string | null }) {
   const validUrl = safeLink(src);
@@ -68,6 +67,14 @@ function PostCardMedia({ src, views, platform }: { src?: string | null; views?: 
   return (
     <div className="cd-dm-post-cover">
       <img
+        className="cd-dm-post-cover-backdrop"
+        src={validUrl}
+        alt=""
+        aria-hidden="true"
+        referrerPolicy="no-referrer"
+      />
+      <img
+        className="cd-dm-post-cover-img"
         src={validUrl}
         alt="Ảnh bài đăng"
         referrerPolicy="no-referrer"

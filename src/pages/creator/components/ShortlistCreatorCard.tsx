@@ -3,6 +3,7 @@ import { App, Button, Checkbox, Dropdown } from 'antd';
 import CreatorAvatar from './discovery/CreatorAvatar';
 import { CheckCircleFilled, CheckOutlined, EditOutlined, MoreOutlined } from '@ant-design/icons';
 import type { ShortlistRecord } from '../../../types/api/shortlist.types';
+import { formatVietnamDate } from '../../../utils/dateUtils';
 import { shortlistLabel, shortlistNumber } from './shortlistDisplay';
 import '../CreatorShortlistPage.css';
 
@@ -57,8 +58,7 @@ export default function ShortlistCreatorCard({
   const hasBio = !!bio && !/^(creator|koc|kol)$/i.test(bio);
   const longBio = hasBio && bio.length > 96;
   const removed = item.status === 'REMOVED';
-  const date = item.addedAt ? new Date(item.addedAt) : null;
-  const addedDate = date && !Number.isNaN(date.getTime()) ? date.toLocaleDateString('vi-VN') : null;
+  const addedDate = formatVietnamDate(item.addedAt);
   const sourceLabel = item.source === 'MANUAL_DISCOVERY' ? 'Khám phá' : ['AI_RECOMMENDATION', 'AI_RECOMMENDED'].includes(item.source ?? '') ? 'Gợi ý AI' : null;
   const priorityKey = (item.priority || 'MEDIUM').toLowerCase();
 

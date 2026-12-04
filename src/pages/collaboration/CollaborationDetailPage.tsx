@@ -1,3 +1,4 @@
+import ContractSectionCard from './ContractSectionCard';
 import { Alert, Spin } from 'antd';
 import { ArrowLeftOutlined } from '@ant-design/icons';
 import { useEffect, useRef, useState } from 'react';
@@ -6,6 +7,7 @@ import { authService } from '../../services/api/authService';
 import { collaborationService } from '../../services/api/collaborationService';
 import type { CollaborationDetail } from '../../types/api/collaboration.types';
 import CollaborationExecutionPanel, { collaborationReadError, RetryAlert } from './CollaborationExecutionPanel';
+import { useRealtimePageSync } from '../../hooks/useRealtimePageSync';
 import { useCollaborationPermissions } from './useCollaborationPermissions';
 import './CollaborationPage.css';
 
@@ -97,6 +99,8 @@ function Detail({ id, brand }: { id: string; brand: boolean }) {
     return () => { active = false; };
   }, [id, roleAllowed, canRead, validId, refresh]);
 
+  useRealtimePageSync(() => setRefresh(value => value + 1), roleAllowed && canRead && validId);
+
   return <main ref={page} className="collaboration-page-container collab-detail-page">
     <div className="collab-detail-nav">
       <Link className="collab-back-link" aria-label="Quay lại danh sách" to={back.to} state={back.state}><ArrowLeftOutlined /> Quay lại danh sách</Link>
@@ -106,8 +110,8 @@ function Detail({ id, brand }: { id: string; brand: boolean }) {
         : error ? (error.retryable
           ? <RetryAlert error={error.message} retry={() => setRefresh(value => value + 1)} />
           : <Alert showIcon type="error" title={error.message} />)
-          : detail ? <CollaborationExecutionPanel summary={detail} brand={brand} permissions={permissions} showResults={showResults}
-            onReviewCompleted={returnAfterReview} />
+          : detail ? <><ContractSectionCard id={id} brand={brand} completed={detail.status === 'COMPLETED'} /><CollaborationExecutionPanel summary={detail} brand={brand} permissions={permissions} showResults={showResults}
+            onReviewCompleted={returnAfterReview} /></>
             : <Spin />}
   </main>;
 }

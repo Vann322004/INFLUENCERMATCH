@@ -5,7 +5,7 @@ import type { ApiResponse, PageResponse } from '../../types/api/common.types';
 import type { CampaignResponse } from '../../types/api/campaign.types';
 import type {
   CollaborationDetail, CollaborationSummary, ExecutionSnapshot,
-  LegacyPlan, Measurement, OutcomeValues, PendingAssignment, ReviewValues, VideoPlayback,
+  LegacyPlan, Measurement, OutcomeValues, PendingAssignment, ReviewValues, SubmissionComment, VideoPlayback,
 } from '../../types/api/collaboration.types';
 
 export interface EvidenceImage {
@@ -130,6 +130,21 @@ export const collaborationService = {
   },
   video: (id: string, unit: string, submission: string, signal?: AbortSignal) =>
     get<VideoPlayback>(`/collaborations/${id}/deliverables/${unit}/submissions/${submission}/video`, undefined, signal),
+  submissionComments: (id: string, unit: string, submission: string, signal?: AbortSignal) =>
+    get<SubmissionComment[]>(`/collaborations/${id}/deliverables/${unit}/submissions/${submission}/comments`, undefined, signal),
+  async addSubmissionComment(
+    id: string,
+    unit: string,
+    submission: string,
+    body: { timestampSeconds: number; content: string },
+    key: string,
+  ) {
+    return (await apiClient.post<ApiResponse<SubmissionComment>>(
+      `/collaborations/${id}/deliverables/${unit}/submissions/${submission}/comments`,
+      body,
+      { headers: { 'Idempotency-Key': key } },
+    )).data.data;
+  },
   submit: deliverableWriter<Submission>('submissions'),
   decide: deliverableWriter<Decision>('review'),
   publish: deliverableWriter<Publication>('publication'),

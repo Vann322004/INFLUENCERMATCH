@@ -10,7 +10,7 @@ import { collaborationService, uploadDraftVideo, type VideoUploadGrant } from '.
 import { getErrorMessage } from '../../services/apiClient';
 import type {
   CollaborationDetail, CollaborationStatus, Deliverable, ExecutionSnapshot,
-  Acceptance, OutcomeRevision, RatioName, ReviewValues,
+  Acceptance, OutcomeRevision, RatioName, ReviewValues, SubmissionComment,
 } from '../../types/api/collaboration.types';
 import {
   channelLabel, currentPublication, formatDate, formatMoney, formatNumber, httpsRule, initialOutcome, initialFinance, financePayload, FinanceFields,
@@ -21,6 +21,7 @@ import type { FinanceForm, LegacyPlanForm, OutcomeForm } from './ExecutionForms'
 import { FeesOverview, HttpsLink, OutcomeTable } from './OperationsTables';
 import { acceptanceReadiness, sortDeliverables } from './collaborationProgress';
 import { DraftVideoField, DraftVideoPlayer } from './DraftVideo';
+import { formatTimestampFeedbackReason, sortSubmissionComments } from './videoFeedbackUtils';
 import { OutcomeCollectionPicker, PostMetricsPanel } from './PostMetricsPanel';
 import { FlexibleLifecycleControls } from './FlexibleLifecycleControls';
 import { exportCollaborationXlsx } from './exportCollaborationXlsx';
@@ -210,18 +211,58 @@ function OutcomeHistory({ snapshot, brand, label }: {
   }]} />;
 }
 
-function DeliverableHistory({ collaborationId, unit }: { collaborationId: string; unit: Deliverable }) {
+function InsertTimestampFeedbackHelper({ comments }: { comments: SubmissionComment[] }) {
+  const form = Form.useFormInstance<ActionValues>();
+  if (!comments.length) return null;
+  const sorted = sortSubmissionComments(comments);
+  return <div className="video-feedback-reason-helper">
+    <span>Đã gắn <strong>{sorted.length}</strong> góp ý theo mốc giờ trên bản nháp hiện hành.</span>
+    <Button
+      size="small"
+      type="link"
+      onClick={() => {
+        const current = form.getFieldValue('reason') as string | undefined;
+        form.setFieldsValue({ reason: formatTimestampFeedbackReason(sorted, current) });
+      }}
+    >
+      Chèn các mốc góp ý vào lý do
+    </Button>
+  </div>;
+}
+
+function DeliverableHistory({
+  collaborationId,
+  unit,
+  canComment,
+  onSubmissionCommentsChange,
+}: {
+  collaborationId: string;
+  unit: Deliverable;
+  canComment: boolean;
+  onSubmissionCommentsChange?: (submissionId: string, comments: SubmissionComment[]) => void;
+}) {
   if (!unit.submissions.length) return <Typography.Text type="secondary">Chưa có bản nháp</Typography.Text>;
-  const entries = [...unit.submissions].sort((a, b) => b.revision - a.revision).map(submission => {
+  const sortedSubmissions = [...unit.submissions].sort((a, b) => b.revision - a.revision);
+  const latestSubmissionId = sortedSubmissions[0]?.id;
+  const entries = sortedSubmissions.map(submission => {
     const decision = unit.reviews.find(r => r.submissionRevision === submission.revision);
     const publication = unit.publications.find(p => p.submissionRevision === submission.revision);
+    const allowPinning = canComment && submission.id === latestSubmissionId;
     return {
       key: submission.id,
       label: `Bản ${submission.revision} · ${submission.source === 'CREATOR_PORTAL' ? 'Creator nộp' : 'Brand ghi nhận bên ngoài'} · ${formatDate(submission.createdAt)}`,
-      children: <Space orientation="vertical">
+      children: <Space orientation="vertical" style={{ width: '100%' }}>
         {submission.videoFileName
-          ? <DraftVideoPlayer name={submission.videoFileName} size={submission.videoSizeBytes}
-            request={signal => collaborationService.video(collaborationId, unit.id, submission.id, signal)} />
+          ? <DraftVideoPlayer
+            name={submission.videoFileName}
+            size={submission.videoSizeBytes}
+            request={signal => collaborationService.video(collaborationId, unit.id, submission.id, signal)}
+            initialComments={submission.comments}
+            loadComments={signal => collaborationService.submissionComments(collaborationId, unit.id, submission.id, signal)}
+            addComment={(body, key) => collaborationService.addSubmissionComment(collaborationId, unit.id, submission.id, body, key)}
+            canComment={allowPinning}
+            onCommentsChange={updated => onSubmissionCommentsChange?.(submission.id, updated)}
+          />
           : submission.url && <HttpsLink url={submission.url}>Mở bản nháp</HttpsLink>}
         {submission.sourceDescription && <span>{submission.sourceDescription}</span>}
         {submission.source === 'BRAND_EXTERNAL' && <span>Nhận nội dung · {submission.receivedAt ? formatDate(submission.receivedAt) : 'Chưa ghi nhận'}</span>}
@@ -553,7 +594,23 @@ export default function CollaborationExecutionPanel({ summary, brand, permission
     setAction(undefined);
   }
 
+  const handleSubmissionCommentsChange = useCallback((unitId: string, submissionId: string, updated: SubmissionComment[]) => {
+    setSnapshot(prev => {
+      if (!prev) return prev;
+      return {
+        ...prev,
+        deliverables: prev.deliverables.map(item => item.id !== unitId ? item : {
+          ...item,
+          submissions: item.submissions.map(sub => sub.id !== submissionId ? sub : { ...sub, comments: updated }),
+        }),
+      };
+    });
+  }, []);
+
   const reviewUnit = action?.unit && snapshot?.deliverables.find(item => item.id === action.unit?.id);
+  const latestReviewComments = reviewUnit?.submissions.length
+    ? [...reviewUnit.submissions].sort((a, b) => b.revision - a.revision)[0]?.comments ?? []
+    : [];
 
   const ordered = sortDeliverables(snapshot?.deliverables ?? []);
   const selectedUnit = ordered.find(unit => unit.id === selectedUnitId) ?? ordered[0];
@@ -674,7 +731,12 @@ export default function CollaborationExecutionPanel({ summary, brand, permission
         </ul>
       </div>
       <div className={splitView ? 'execution-unit-history-stack' : 'execution-unit-footer'}>
-        <DeliverableHistory collaborationId={id} unit={unit} />
+        <DeliverableHistory
+          collaborationId={id}
+          unit={unit}
+          canComment={!!canPost}
+          onSubmissionCommentsChange={(submissionId, updated) => handleSubmissionCommentsChange(unit.id, submissionId, updated)}
+        />
         {!splitView && buttons}
       </div>
     </section>;
@@ -1023,7 +1085,10 @@ export default function CollaborationExecutionPanel({ summary, brand, permission
         {action.kind === 'start' && <p>Chuyển hợp tác sang đang thực hiện để bắt đầu nhận bản nháp.</p>}
         {action.kind === 'setup' && <LegacyPlanFields channels={channels} />}
         {['cancel', 'changes', 'exception', 'reopen'].includes(action.kind) && (
-          <Form.Item name="reason" label="Lý do" rules={[requiredText]}><Input.TextArea maxLength={action.kind === 'cancel' ? 1000 : 2000} /></Form.Item>
+          <>
+            {action.kind === 'changes' && <InsertTimestampFeedbackHelper comments={latestReviewComments} />}
+            <Form.Item name="reason" label="Lý do" rules={[requiredText]}><Input.TextArea maxLength={action.kind === 'cancel' ? 1000 : 2000} /></Form.Item>
+          </>
         )}
         {videoSubmission && <DraftVideoField file={videoFile} disabled={busy} percent={uploadPercent}
           onChange={file => { setVideoFile(file); setFailure(''); videoUpload.current = null; }} />}
