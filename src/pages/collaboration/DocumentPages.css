@@ -1,0 +1,37 @@
+.document-pages {
+  margin-block: 12px;
+  overflow: hidden;
+  border: 1px solid #e2e5ee;
+  border-radius: 12px;
+  background: #f1f3f8;
+}
+
+.document-pages-tools {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 8px;
+  padding: 8px 12px;
+  background: #fff;
+  color: #475569;
+  border-bottom: 1px solid #e2e5ee;
+}
+
+.document-pages-scroll { max-height: 62vh; overflow: auto; padding: 12px; }
+.document-pages-stack { margin-inline: auto; }
+.document-pages-paper { margin: 0 auto 16px; }
+.document-pages-paper canvas {
+  width: 100%;
+  height: auto;
+  background: #fff;
+  box-shadow: 0 2px 8px rgb(30 41 59 / 12%);
+}
+.document-pages-caption { color: #475569; text-align: center; margin-top: 6px; }
+.document-pages-placeholder {
+  display: grid;
+  place-items: center;
+  aspect-ratio: 210 / 297;
+  background: #fff;
+  color: #475569;
+}
+.document-pages-loading { display: flex; gap: 8px; align-items: center; padding-block: 14px; }

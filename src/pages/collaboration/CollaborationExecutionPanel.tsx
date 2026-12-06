@@ -442,9 +442,10 @@ export default function CollaborationExecutionPanel({ summary, brand, permission
   const canSendReview = canReview && awaitingReview && !!acceptedOutcome && !snapshot?.review;
   const planned = snapshot?.status === 'PLANNED';
   const brandManaged = brand && snapshot?.managementMode === 'BRAND_MANAGED';
-  const canCancel = planned && canReadDeal && !!snapshot?.dealId && snapshot.dealRevision != null;
+  const canManagePlannedDeal = planned && canReadDeal && !!snapshot?.dealId && snapshot.dealRevision != null;
+  const canCancel = canManagePlannedDeal && !snapshot?.hasFinalContract && !contractReady;
   const contractPending = snapshot?.econtractPending === true && !contractReady;
-  const canStart = canCancel && !contractPending && snapshot.campaignStatus === 'ACTIVE' && (brandManaged || snapshot.assignmentStatus === 'READY');
+  const canStart = canManagePlannedDeal && !contractPending && snapshot.campaignStatus === 'ACTIVE' && (brandManaged || snapshot.assignmentStatus === 'READY');
   const publishedUnits = snapshot?.deliverables.filter(unit => !!currentPublication(unit)) ?? [];
   const canSaveFinance = !!latest?.payload.posts.length && latest.payload.posts.every(post =>
     publishedUnits.some(unit => unit.id === post.deliverableId && unit.submissionRevision === post.submissionRevision));

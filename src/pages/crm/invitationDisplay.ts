@@ -18,7 +18,10 @@ export function emailResendState(deal: Deal, delivery: Delivery | null, readOnly
   else if (delivery.resendUnavailableReason === 'COOLDOWN') reason = 'Đang trong thời gian chờ sau lần gửi trước. Hệ thống sẽ tự kiểm tra lại.';
   else if (delivery.active !== true || delivery.canResend === undefined) reason = 'Chưa xác nhận được điều kiện gửi lại. Hãy tải lại trạng thái.';
   else if (!delivery.canResend) reason = 'Máy chủ chưa cho phép gửi lại. Hệ thống sẽ kiểm tra lại trạng thái; chưa xác định được lý do cụ thể.';
-  return { visible, reason, enabled: visible && !reason && delivery?.canResend === true };
+  const closed = readOnly || ['CONFIRMED', 'ACTIVE', 'COMPLETED', 'DECLINED', 'CANCELLED'].includes(deal.status)
+    || (!!deal.proposal && deal.acceptedRevision === deal.proposal.revision) || delivery?.active === false
+    || ['PAYLOAD_UNAVAILABLE', 'PROPOSAL_ACCEPTED', 'STATE_UNAVAILABLE'].includes(delivery?.resendUnavailableReason ?? '');
+  return { visible: visible && !closed, reason, enabled: visible && !closed && !reason && delivery?.canResend === true };
 }
 
 export function invitationDisplay(deal: Deal, delivery: Delivery | null) {

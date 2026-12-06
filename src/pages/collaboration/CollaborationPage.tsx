@@ -62,6 +62,15 @@ function CreatorName({ row }: { row: CollaborationSummary }) {
   </Space>;
 }
 
+function BrandContractStatus({ row }: { row: BrandCollaborationRow }) {
+  if (row.status === 'PLANNED') {
+    if (row.contractStatus === 'WAITING_BRAND') return <Tag>Chưa có hợp đồng</Tag>;
+    if (row.contractStatus === 'WAITING_CREATOR') return <Tag color="gold">Chờ Creator ký</Tag>;
+  }
+  if (row.contractStatus === 'DECLINED') return <Tag color="red">Hợp đồng bị từ chối</Tag>;
+  return <StatusTag status={row.status} />;
+}
+
 function ProgressTable({ rows, snapshots, returnTo, returnToState, emptyLabel }: {
   rows: BrandCollaborationRow[];
   snapshots: Record<string, ExecutionSnapshot>;
@@ -82,7 +91,7 @@ function ProgressTable({ rows, snapshots, returnTo, returnToState, emptyLabel }:
             <td><strong>{row.campaignName}</strong></td>
             <td><CreatorName row={row} /></td>
             <td>{units?.length ? [...new Set(units.map(unit => unit.contentType))].join(', ') : 'Chưa có dữ liệu'}</td>
-            <td><StatusTag status={row.status} /></td>
+            <td><BrandContractStatus row={row} /></td>
             <td>{units?.length ? <Space size={6}>
               <Progress type="line" percent={Math.round((approved ?? 0) / units.length * 100)}
                 size={[64, 5]} showInfo={false} aria-hidden />
@@ -107,7 +116,7 @@ function ProgressTable({ rows, snapshots, returnTo, returnToState, emptyLabel }:
           <article key={row.id} className="collab-mobile-card">
             <div className="collab-mobile-card-head">
               <CreatorName row={row} />
-              <StatusTag status={row.status} />
+              <BrandContractStatus row={row} />
             </div>
             <div className="collab-mobile-card-campaign">
               <span className="collab-mobile-label">Chiến dịch</span>

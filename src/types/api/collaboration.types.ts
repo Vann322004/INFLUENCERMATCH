@@ -206,6 +206,7 @@ export interface FinalReview extends ReviewValues {
 
 export interface ExecutionSnapshot {
   econtractPending?: boolean;
+  hasFinalContract?: boolean;
   managementMode?: 'COLLABORATIVE' | 'BRAND_MANAGED';
   completionMethod?: 'WITH_REVIEW' | 'WITHOUT_REVIEW' | null;
   terminatedAt?: string;

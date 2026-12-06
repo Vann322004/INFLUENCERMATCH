@@ -21,7 +21,7 @@ import type { DealHistory } from '../../services/api/dealService';
 
 const deliveryLabel = (status: string) => ({ QUEUED: 'Email đang chờ gửi', PROCESSING: 'Đang gửi email', SENT: 'Email đã gửi', FAILED: 'Gửi email chưa thành công', MANUAL_REQUIRED: 'Cần chia sẻ lời mời trực tiếp', CANCELLED: 'Email đã hủy' }[status] ?? 'Chưa xác định trạng thái gửi');
 
-export default function DealProposalDrawer({ campaignId, dealId, readOnly, onSaved, onOpenContract, reusableDeals = [], contactChannel }: { campaignId: string; dealId: string; readOnly: boolean; onSaved: () => void; onOpenContract: (id: string, readOnly: boolean) => void; reusableDeals?: Deal[]; contactChannel?: string }) {
+export default function DealProposalDrawer({ campaignId, dealId, readOnly, onSaved, reusableDeals = [], contactChannel }: { campaignId: string; dealId: string; readOnly: boolean; onSaved: () => void; reusableDeals?: Deal[]; contactChannel?: string }) {
   const query = useCallback(async () => {
     const [deal, history] = await Promise.all([dealService.detail(campaignId, dealId), dealService.history(campaignId, dealId)]);
     const invitation = history.events.filter(event => event.action === 'INVITATION_CREATED' && event.revision === deal.proposal?.revision && event.metadata?.invitationId)
@@ -30,10 +30,10 @@ export default function DealProposalDrawer({ campaignId, dealId, readOnly, onSav
     return { deal, delivery, history };
   }, [campaignId, dealId]);
   const resource = useAsyncResource(query);
-  return resource.status === 'loading' ? <Skeleton active /> : resource.status === 'error' || !resource.data ? <Alert type="error" title="Không tải được thỏa thuận" description={resource.error} action={<Button onClick={() => void resource.reload()}>Thử lại</Button>} /> : <ProposalEditor key={[campaignId, dealId, resource.data.deal.revision].join(':')} campaignId={campaignId} deal={resource.data.deal} initialDelivery={resource.data.delivery} history={resource.data.history} onOpenContract={onOpenContract} readOnly={readOnly} reusableDeals={reusableDeals} contactChannel={contactChannel} onSaved={() => { onSaved(); void resource.reload(); }} />;
+  return resource.status === 'loading' ? <Skeleton active /> : resource.status === 'error' || !resource.data ? <Alert type="error" title="Không tải được thỏa thuận" description={resource.error} action={<Button onClick={() => void resource.reload()}>Thử lại</Button>} /> : <ProposalEditor key={[campaignId, dealId, resource.data.deal.revision].join(':')} campaignId={campaignId} deal={resource.data.deal} initialDelivery={resource.data.delivery} history={resource.data.history} readOnly={readOnly} reusableDeals={reusableDeals} contactChannel={contactChannel} onSaved={() => { onSaved(); void resource.reload(); }} />;
 }
 
-function ProposalEditor({ campaignId, deal, initialDelivery, history, readOnly, onOpenContract, onSaved, reusableDeals }: { campaignId: string; deal: Deal; initialDelivery: Delivery | null; history: DealHistory; readOnly: boolean; onOpenContract: (id: string, readOnly: boolean) => void; onSaved: () => void; reusableDeals: Deal[]; contactChannel?: string }) {
+function ProposalEditor({ campaignId, deal, initialDelivery, history, readOnly, onSaved, reusableDeals }: { campaignId: string; deal: Deal; initialDelivery: Delivery | null; history: DealHistory; readOnly: boolean; onSaved: () => void; reusableDeals: Deal[]; contactChannel?: string }) {
   const { message } = App.useApp();
   const [form] = Form.useForm<ProposalForm>();
   const [confirmForm] = Form.useForm();
@@ -93,7 +93,7 @@ function ProposalEditor({ campaignId, deal, initialDelivery, history, readOnly, 
     return !latest || proposal.revision > latest.revision ? proposal : latest;
   }, null);
   const canConfirm = (getStoredUser()?.permissions ?? []).includes('MANAGE_OWN_COLLABORATION');
-  const canCancel = !readOnly && canConfirm && (mutable || (deal.status === 'CONFIRMED' && deal.collaborationStatus === 'PLANNED'));
+  const canCancel = !readOnly && canConfirm && !deal.hasFinalContract && deal.contractStatus !== 'SIGNED' && (mutable || (deal.status === 'CONFIRMED' && deal.collaborationStatus === 'PLANNED'));
   const cancelLabel = deal.collaborationId ? 'Hủy hợp tác trước khi bắt đầu' : delivery ? 'Rút lời mời' : 'Hủy hồ sơ tiếp cận';
   const resendState = emailResendState(deal, delivery, readOnly);
   const manual = deliveryMethod === 'MANUAL_LINK';
@@ -244,10 +244,6 @@ function ProposalEditor({ campaignId, deal, initialDelivery, history, readOnly, 
       {error && <Alert type="error" title={error} />}
       <Form form={cancelForm} layout="vertical" disabled={busy} onFinish={values => void cancel(values)}><Form.Item name="reason" label="Lý do dừng hợp tác" rules={[{ required: true, whitespace: true, message: 'Nhập lý do hủy.' }]}><Input.TextArea rows={3} maxLength={1000} showCount /></Form.Item></Form>
     </Modal>
-    {deal.collaborationId && deal.econtractInvitation && deal.status === 'CONFIRMED' &&
-      <Button type="primary" onClick={() => onOpenContract(deal.collaborationId!, deal.contractStatus === 'SIGNED')}>
-        {deal.contractStatus === 'SIGNED' ? 'Xem hợp đồng' : deal.contractStatus === 'WAITING_CREATOR' ? 'Xem trạng thái hợp đồng' : 'Tạo hợp đồng'}
-      </Button>}
     {deal.collaborationId && (!deal.econtractInvitation || deal.contractStatus === 'SIGNED') &&
       <Button onClick={() => navigate('/collaboration')}>Đi đến quản lý bàn giao</Button>}
     {deal.contractStatus === 'DECLINED' && <Alert type="warning" title="Hợp đồng bị từ chối" />}

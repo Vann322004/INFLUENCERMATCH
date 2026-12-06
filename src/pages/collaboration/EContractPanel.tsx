@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import { Alert, Button, Modal, Space, Spin } from 'antd';
+import DocumentPages from './DocumentPages';
 import apiClient, { getErrorMessage, resolveStreamBaseUrl } from '../../services/apiClient';
 
 type Status = {
@@ -182,8 +183,10 @@ export default function EContractPanel({ id, brand, readOnly, onClose, onChange,
     {finalizing && <Alert type="info" title="Đang cập nhật bản đã ký" />}
     {!brand && signing && state.released && !finalizing && <p>Brand đã ký</p>}
     {previewKey && preview?.key !== previewKey && !error && <div role="status"><Spin size="small" /> Đang tải PDF</div>}
-    {previewKey && preview?.key === previewKey && <iframe key={previewKey} title="Nội dung hợp đồng PDF" src={preview.url}
-      onLoad={() => setDisplayed(previewKey)} style={{ width: '100%', height: '62vh', border: 0, marginBlock: 12 }} />}
+    {previewKey && preview?.key === previewKey && <>
+      <DocumentPages key={previewKey} src={preview.url} onReady={() => setDisplayed(previewKey)} />
+      {finalReady && <a href={preview.url} download="hop-dong-da-ky.pdf">Tải bản gốc</a>}
+    </>}
     {!readOnly && !brand && signing && state.released && !state.creatorSigned && (confirmDecline ? <>
       <Alert type="warning" title="Từ chối hợp đồng?" description="Hồ sơ hợp tác sẽ đóng và phần ngân sách đã giữ sẽ được giải phóng." />
       <Space wrap>

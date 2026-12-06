@@ -153,7 +153,9 @@ function CreatorOffers() {
                     <div style={{ display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
                       <strong style={{ color: '#0f172a', fontSize: 14.5 }}>{headline}</strong>
                       <Tag color={STATUS_TAG_COLORS[deal.status] ?? 'default'} style={{ margin: 0, fontWeight: 600 }}>
-                        {deal.contractStatus === 'WAITING_CREATOR' ? 'Chưa ký hợp đồng' : deal.contractStatus === 'DECLINED' ? 'Hợp đồng bị từ chối' : dealLabel(deal.status)}
+                        {deal.contractStatus === 'WAITING_BRAND' && deal.status === 'CONFIRMED' ? 'Chưa có hợp đồng' :
+                          deal.contractStatus === 'WAITING_CREATOR' ? 'Chưa ký hợp đồng' :
+                          deal.contractStatus === 'DECLINED' ? 'Hợp đồng bị từ chối' : dealLabel(deal.status)}
                       </Tag>
                       {acceptedThisRevision && (
                         <Tag color="success" style={{ margin: 0 }}>Bạn đã đồng ý bản này</Tag>
@@ -214,11 +216,10 @@ function CreatorOffer({ id, onSaved, onOpenContract }: {
     return <Alert type="error" title={resource.error} action={<Button onClick={() => void resource.reload()}>Thử lại</Button>} />;
   const signed = deal.contractStatus === 'SIGNED';
   const collaborationId = deal.collaborationId;
-  const waitingForBrand = deal.contractStatus === 'WAITING_BRAND' && deal.status === 'CONFIRMED';
   return <>
-    {collaborationId && (signed || waitingForBrand || deal.contractStatus === 'WAITING_CREATOR') &&
+    {collaborationId && (signed || deal.contractStatus === 'WAITING_CREATOR') &&
       <Button type="primary" onClick={() => onOpenContract(collaborationId, signed)}>
-        {signed ? 'Xem hợp đồng' : waitingForBrand ? 'Xem trạng thái hợp đồng' : 'Ký hợp đồng'}
+        {signed ? 'Xem hợp đồng' : 'Ký hợp đồng'}
       </Button>}
     <CreatorResponse key={deal.revision + ':' + deal.acceptedRevision} deal={deal}
       onSaved={() => { onSaved(); void resource.reload(); }} />
