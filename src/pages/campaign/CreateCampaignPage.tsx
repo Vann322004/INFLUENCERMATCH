@@ -123,8 +123,6 @@ function CampaignEditor({ resolvedCampaignId }: { resolvedCampaignId: string | n
                   aiPrompt={form.aiPrompt}
                   setAiPrompt={form.setAiPrompt}
                   isAiLoading={form.isAiLoading}
-                  aiExplanation={form.aiExplanation}
-                  setAiExplanation={form.setAiExplanation}
                   onAiSuggest={form.handleAiSuggest}
                 />}
                 {form.currentStep > 1 && form.isAiAutofilled && (
@@ -185,89 +183,89 @@ function CampaignEditor({ resolvedCampaignId }: { resolvedCampaignId: string | n
                   </>
                 )}
 
-            {/* Step 3: Ngân sách & Thời gian thực thi */}
-            {form.currentStep === 3 && (
-              <>
-              <CreateCampaignStep3
-                budgetTotal={form.budgetTotal}
-                setBudgetTotal={form.setBudgetTotal}
-                isAiAutofilled={form.isAiAutofilled}
-              >
-              <div className="workflow-fields" style={{ marginTop: 20 }}>
-                <label>Ngày bắt đầu<Input type="date" value={form.savedStartDate || `${new Date().getFullYear()}-${String(new Date().getMonth() + 1).padStart(2, '0')}-${String(new Date().getDate()).padStart(2, '0')}`} onChange={e => form.setSavedStartDate(e.target.value)} /></label>
-                <label>Ngày kết thúc<Input type="date" value={form.savedEndDate} onChange={e => form.setSavedEndDate(e.target.value)} /></label>
-                <label>Chọn nhanh thời lượng (tùy chọn)<Select value={form.campaignDuration || undefined} placeholder="Chọn thời lượng" onChange={form.setCampaignDuration} options={[{ value: '2_weeks', label: '2 tuần' }, { value: '4_weeks', label: '4 tuần' }, { value: '8_weeks', label: '8 tuần' }]} /></label>
+                {/* Step 3: Ngân sách & Thời gian thực thi */}
+                {form.currentStep === 3 && (
+                  <>
+                    <CreateCampaignStep3
+                      budgetTotal={form.budgetTotal}
+                      setBudgetTotal={form.setBudgetTotal}
+                      isAiAutofilled={form.isAiAutofilled}
+                    >
+                      <div className="workflow-fields" style={{ marginTop: 20 }}>
+                        <label>Ngày bắt đầu<Input type="date" value={form.savedStartDate || `${new Date().getFullYear()}-${String(new Date().getMonth() + 1).padStart(2, '0')}-${String(new Date().getDate()).padStart(2, '0')}`} onChange={e => form.setSavedStartDate(e.target.value)} /></label>
+                        <label>Ngày kết thúc<Input type="date" value={form.savedEndDate} onChange={e => form.setSavedEndDate(e.target.value)} /></label>
+                        <label>Chọn nhanh thời lượng (tùy chọn)<Select value={form.campaignDuration || undefined} placeholder="Chọn thời lượng" onChange={form.setCampaignDuration} options={[{ value: '2_weeks', label: '2 tuần' }, { value: '4_weeks', label: '4 tuần' }, { value: '8_weeks', label: '8 tuần' }]} /></label>
+                      </div>
+                      <div className="workflow-fields" style={{ marginTop: 20 }}>
+                        <label>Phí dự kiến / nhà sáng tạo — từ<InputNumber<number> min={0} precision={0} step={500000} controls={false}
+                          value={form.creatorFeeMin} placeholder="Không bắt buộc" suffix="₫"
+                          formatter={value => value == null ? '' : `${value}`.replace(/\B(?=(\d{3})+(?!\d))/g, '.')}
+                          parser={value => Number((value ?? '').replace(/\./g, ''))}
+                          onChange={value => form.setCreatorFeeMin(value != null && value >= 0 && Number.isSafeInteger(value) ? value : undefined)} /></label>
+                        <label>Đến<InputNumber<number> min={0} precision={0} step={500000} controls={false}
+                          value={form.creatorFeeMax} placeholder="Không bắt buộc" suffix="₫"
+                          formatter={value => value == null ? '' : `${value}`.replace(/\B(?=(\d{3})+(?!\d))/g, '.')}
+                          parser={value => Number((value ?? '').replace(/\./g, ''))}
+                          onChange={value => form.setCreatorFeeMax(value != null && value >= 0 && Number.isSafeInteger(value) ? value : undefined)} /></label>
+                      </div>
+                      <p className="ad-note">Khoảng phí cho một nhà sáng tạo, có thể để trống. Phí chính thức được chốt khi thỏa thuận.</p>
+                    </CreateCampaignStep3>
+                  </>
+                )}
               </div>
-              <div className="workflow-fields" style={{ marginTop: 20 }}>
-                <label>Phí dự kiến / nhà sáng tạo — từ<InputNumber<number> min={0} precision={0} step={500000} controls={false}
-                  value={form.creatorFeeMin} placeholder="Không bắt buộc" suffix="₫"
-                  formatter={value => value == null ? '' : `${value}`.replace(/\B(?=(\d{3})+(?!\d))/g, '.')}
-                  parser={value => Number((value ?? '').replace(/\./g, ''))}
-                  onChange={value => form.setCreatorFeeMin(value != null && value >= 0 && Number.isSafeInteger(value) ? value : undefined)} /></label>
-                <label>Đến<InputNumber<number> min={0} precision={0} step={500000} controls={false}
-                  value={form.creatorFeeMax} placeholder="Không bắt buộc" suffix="₫"
-                  formatter={value => value == null ? '' : `${value}`.replace(/\B(?=(\d{3})+(?!\d))/g, '.')}
-                  parser={value => Number((value ?? '').replace(/\./g, ''))}
-                  onChange={value => form.setCreatorFeeMax(value != null && value >= 0 && Number.isSafeInteger(value) ? value : undefined)} /></label>
-              </div>
-              <p className="ad-note">Khoảng phí cho một nhà sáng tạo, có thể để trống. Phí chính thức được chốt khi thỏa thuận.</p>
-              </CreateCampaignStep3>
-              </>
-            )}
-          </div>
-        </Col>
+            </Col>
           </Row>
         </fieldset>
       </ConfigProvider>
 
-            {/* 4. Sticky Bottom Actions Bar */}
-            {(!form.loadError && !form.isLoadingCampaign && (!isEditMode || form.campaignStatus === 'DRAFT')) ? <CreateCampaignBottomBar
-              isEditMode={isEditMode}
-              resolvedCampaignId={resolvedCampaignId}
-              currentStep={form.currentStep}
-              handlePrevStep={form.handlePrevStep}
-              handleNextStep={() => {
-                if (form.currentStep === 3) {
-                  setPreviewMode('confirm');
-                  setPreviewOpen(true);
-                  return;
-                }
-                void form.handleNextStep();
-              }}
-              handleUpdateCampaign={form.handleUpdateCampaign}
-              handleSaveDraft={form.handleSaveDraft}
-              onPreview={() => {
-                setPreviewMode('preview');
-                setPreviewOpen(true);
-              }}
-              isSubmitting={form.isSubmitting || imageUploading}
-              isSavingDraft={form.isSavingDraft}
-            /> : <Button onClick={() => window.history.back()}>Quay lại</Button>}
+      {/* 4. Sticky Bottom Actions Bar */}
+      {(!form.loadError && !form.isLoadingCampaign && (!isEditMode || form.campaignStatus === 'DRAFT')) ? <CreateCampaignBottomBar
+        isEditMode={isEditMode}
+        resolvedCampaignId={resolvedCampaignId}
+        currentStep={form.currentStep}
+        handlePrevStep={form.handlePrevStep}
+        handleNextStep={() => {
+          if (form.currentStep === 3) {
+            setPreviewMode('confirm');
+            setPreviewOpen(true);
+            return;
+          }
+          void form.handleNextStep();
+        }}
+        handleUpdateCampaign={form.handleUpdateCampaign}
+        handleSaveDraft={form.handleSaveDraft}
+        onPreview={() => {
+          setPreviewMode('preview');
+          setPreviewOpen(true);
+        }}
+        isSubmitting={form.isSubmitting || imageUploading}
+        isSavingDraft={form.isSavingDraft}
+      /> : <Button onClick={() => window.history.back()}>Quay lại</Button>}
 
-            <CreateCampaignPreviewModal
-              open={previewOpen}
-              mode={previewMode}
-              onClose={() => setPreviewOpen(false)}
-              onConfirm={async () => {
-                setPreviewOpen(false);
-                await form.handleNextStep();
-              }}
-              isSubmitting={form.isSubmitting || imageUploading}
-              imageUrl={form.imageUrl}
-              campaignName={form.campaignName}
-              product={form.product}
-              budgetTotal={form.budgetTotal}
-              startDate={form.savedStartDate || `${new Date().getFullYear()}-${String(new Date().getMonth() + 1).padStart(2, '0')}-${String(new Date().getDate()).padStart(2, '0')}`}
-              endDate={form.savedEndDate}
-              selectedPlatforms={form.selectedPlatforms}
-              creatorQuantity={form.creatorQuantity}
-              creatorTier={form.creatorTier}
-              selectedAges={form.selectedAges}
-              selectedGender={form.selectedGender}
-              locationState={form.formLocation}
-              brief={form.creatorBrief}
-              deliverables={form.deliverables}
-            />
-          </div>
-          );
+      <CreateCampaignPreviewModal
+        open={previewOpen}
+        mode={previewMode}
+        onClose={() => setPreviewOpen(false)}
+        onConfirm={async () => {
+          setPreviewOpen(false);
+          await form.handleNextStep();
+        }}
+        isSubmitting={form.isSubmitting || imageUploading}
+        imageUrl={form.imageUrl}
+        campaignName={form.campaignName}
+        product={form.product}
+        budgetTotal={form.budgetTotal}
+        startDate={form.savedStartDate || `${new Date().getFullYear()}-${String(new Date().getMonth() + 1).padStart(2, '0')}-${String(new Date().getDate()).padStart(2, '0')}`}
+        endDate={form.savedEndDate}
+        selectedPlatforms={form.selectedPlatforms}
+        creatorQuantity={form.creatorQuantity}
+        creatorTier={form.creatorTier}
+        selectedAges={form.selectedAges}
+        selectedGender={form.selectedGender}
+        locationState={form.formLocation}
+        brief={form.creatorBrief}
+        deliverables={form.deliverables}
+      />
+    </div>
+  );
 }
