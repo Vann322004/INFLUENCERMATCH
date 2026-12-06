@@ -7,8 +7,6 @@ interface CreateCampaignAiHeroProps {
   aiPrompt: string;
   setAiPrompt: (val: string) => void;
   isAiLoading: boolean;
-  aiExplanation: string | null;
-  setAiExplanation: (val: string | null) => void;
   onAiSuggest: (overridePrompt?: string) => void;
 }
 
@@ -16,7 +14,6 @@ export const CreateCampaignAiHero: React.FC<CreateCampaignAiHeroProps> = ({
   aiPrompt,
   setAiPrompt,
   isAiLoading,
-  aiExplanation,
   onAiSuggest,
 }) => {
   return (
@@ -96,13 +93,6 @@ export const CreateCampaignAiHero: React.FC<CreateCampaignAiHeroProps> = ({
             Trợ lý AI đang phân tích yêu cầu và tự động điền các thông số vào từng bước...
           </span>
         </div>
-      )}
-
-      {aiExplanation && !isAiLoading && (
-        <details className="ccreate-ai-explanation">
-          <summary>Chi tiết đề xuất</summary>
-          <p>{aiExplanation}</p>
-        </details>
       )}
     </div>
   );
