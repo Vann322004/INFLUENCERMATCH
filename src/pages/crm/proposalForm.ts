@@ -45,3 +45,53 @@ export const localDate = (value: string) => {
   const get = (name: string) => parts.find(part => part.type === name)?.value;
   return `${get('year')}-${get('month')}-${get('day')}T${get('hour')}:${get('minute')}`;
 };
+
+export const invitationTemplates = {
+  review: {
+    label: 'Video đánh giá',
+    fee: 2_000_000,
+    views: 10_000,
+    dueDays: 7,
+    terms: 'Trải nghiệm sản phẩm và trình bày nhận xét trung thực. Gửi bản nháp để Brand duyệt trước khi đăng.',
+    checklist: ['Quay rõ sản phẩm', 'Trình bày trải nghiệm sử dụng', 'Nhắc đúng tên thương hiệu'],
+  },
+  unboxing: {
+    label: 'Video mở hộp',
+    fee: 1_500_000,
+    views: 8_000,
+    dueDays: 5,
+    terms: 'Quay quá trình mở hộp và giới thiệu sản phẩm bên trong. Gửi bản nháp để Brand duyệt trước khi đăng.',
+    checklist: ['Quay rõ bao bì', 'Thể hiện thao tác mở hộp', 'Giới thiệu các sản phẩm trong hộp'],
+  },
+  tutorial: {
+    label: 'Video hướng dẫn',
+    fee: 2_500_000,
+    views: 15_000,
+    dueDays: 7,
+    terms: 'Hướng dẫn sử dụng sản phẩm theo brief của chiến dịch. Gửi bản nháp để Brand duyệt trước khi đăng.',
+    checklist: ['Trình bày các bước theo thứ tự', 'Quay rõ thao tác', 'Dùng đúng thông tin trong brief'],
+  },
+} as const;
+
+export type InvitationTemplateId = keyof typeof invitationTemplates;
+
+export function invitationTemplateValues(
+  templateId: InvitationTemplateId, channels: Deal['channels'], now = Date.now(),
+): ProposalForm {
+  const template = invitationTemplates[templateId];
+  const dueDate = localDate(new Date(now + template.dueDays * 86_400_000).toISOString()).slice(0, 10);
+  return {
+    fee: template.fee,
+    terms: template.terms,
+    kpiType: 'VIEWS',
+    kpiTarget: template.views,
+    units: channels.map(({ creatorId }) => ({
+      creatorId,
+      contentType: template.label,
+      quantity: 1,
+      dueAt: dueDate + 'T18:00',
+      checklist: template.checklist.join('\n'),
+      maxRevisionRounds: 1,
+    })),
+  };
+}
