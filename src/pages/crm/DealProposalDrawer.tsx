@@ -17,6 +17,8 @@ import { getErrorMessage } from '../../services/apiClient';
 import ProposalHistory from './ProposalHistory';
 import { deliveryMethodLabels, emailResendState } from './invitationDisplay';
 import type { DealHistory } from '../../services/api/dealService';
+import dayjs from 'dayjs';
+import { FormDateTimePicker } from '../../components/common/FormDatePickers';
 
 
 const deliveryLabel = (status: string) => ({ QUEUED: 'Email đang chờ gửi', PROCESSING: 'Đang gửi email', SENT: 'Email đã gửi', FAILED: 'Gửi email chưa thành công', MANUAL_REQUIRED: 'Cần chia sẻ lời mời trực tiếp', CANCELLED: 'Email đã hủy' }[status] ?? 'Chưa xác định trạng thái gửi');
@@ -266,7 +268,30 @@ function ProposalEditor({ campaignId, deal, initialDelivery, history, readOnly, 
         ]} /></Form.Item>
         <Form.Item name="agreementSource" label="Hai bên đã đồng ý bằng cách nào?" rules={[{ required: true }]}><Select options={[{ value: 'PORTAL', label: 'Nhà sáng tạo đã đồng ý trên InfluencerMatch', disabled: !accepted }, { value: 'EXTERNAL', label: 'Đã thỏa thuận ngoài hệ thống' }]} /></Form.Item>
         {agreementSource === 'PORTAL' && <p>Xác nhận bản {deal.proposal?.revision} đã được Nhà sáng tạo đồng ý. Chưa bắt đầu công việc hoặc thực hiện thanh toán.</p>}
-        {agreementSource === 'EXTERNAL' && <><Form.Item name="agreedAt" label="Thời điểm đồng ý (giờ Việt Nam)" rules={[{ required: true }]}><Input type="datetime-local" /></Form.Item>
+        {agreementSource === 'EXTERNAL' && <><Form.Item
+          name="agreedAt"
+          label="Thời điểm đồng ý (giờ Việt Nam)"
+          rules={[
+            { required: true, message: 'Chọn thời điểm hai bên đồng ý.' },
+            {
+              validator: (_, value: string | undefined) => {
+                if (!value) return Promise.resolve();
+                const parsed = dayjs(value);
+                if (!parsed.isValid()) return Promise.reject(new Error('Thời điểm không hợp lệ.'));
+                if (parsed.isAfter(dayjs())) {
+                  return Promise.reject(new Error('Thời điểm đồng ý không được ở tương lai.'));
+                }
+                return Promise.resolve();
+              },
+            },
+          ]}
+        >
+          <FormDateTimePicker
+            mode="past"
+            floorIso={history.events.reduce((min, ev) => (!min || ev.createdAt < min ? ev.createdAt : min), '') || undefined}
+            placeholder="Chọn ngày & giờ đồng ý"
+          />
+        </Form.Item>
           <Form.Item name="evidenceSource" label="Nguồn thỏa thuận" rules={[{ required: true, whitespace: true }]}><Input maxLength={100} placeholder="Email, tin nhắn, hợp đồng…" /></Form.Item>
           <Form.Item name="evidenceUrl" label="Đường dẫn bằng chứng HTTPS" rules={[{ required: true }, { validator: (_, value) => { try { const url = new URL(value); return url.protocol === 'https:' && !url.username ? Promise.resolve() : Promise.reject(new Error('Nhập đường dẫn HTTPS hợp lệ.')); } catch { return Promise.reject(new Error('Nhập đường dẫn HTTPS hợp lệ.')); } } }]}><Input maxLength={2000} /></Form.Item>
           <Form.Item name="evidenceDescription" label="Nội dung đã được hai bên thống nhất" rules={[{ required: true, whitespace: true }]}><Input.TextArea rows={3} maxLength={2000} /></Form.Item></>}

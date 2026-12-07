@@ -48,6 +48,18 @@ export const themeConfig: ThemeConfig = {
     Select: {
       borderRadius: 10,
     },
+    DatePicker: {
+      borderRadius: 10,
+      colorBgContainer: '#FFFFFF',
+      colorBorder: '#E2E8F0',
+      hoverBorderColor: '#A78BFA',
+      activeBorderColor: '#7C3AED',
+      activeShadow: '0 0 0 3px rgba(124, 58, 237, 0.12)',
+      cellActiveWithRangeBg: '#F3E8FF',
+      cellHoverBg: '#FAF5FF',
+      cellHeight: 28,
+      cellWidth: 36,
+    },
     Tabs: {
       inkBarColor: '#7C3AED',
       itemSelectedColor: '#7C3AED',

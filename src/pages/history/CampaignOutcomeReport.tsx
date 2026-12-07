@@ -7,6 +7,7 @@ import { campaignHistoryService } from '../../services/api/campaignHistoryServic
 import { getErrorMessage } from '../../services/apiClient';
 import type { CampaignFinancialSummary, HistoryDetail, HistoryMetric } from '../../types/api/campaignHistory.types';
 import { historyDate, historyMoney, historyNumber, historyPercent, historyRatio, provenanceLabel } from './historyView';
+import { disableBeforeFloorOrToday, MEASUREMENT_RANGE_PRESETS } from '../../components/common/FormDatePickers';
 import { httpsRule } from '../collaboration/ExecutionForms';
 import { formatVndInput, parseVndInput } from '../collaboration/lifecyclePresentation';
 import { PerformanceOverviewSection } from '../performance/PerformanceCharts';
@@ -83,8 +84,9 @@ type SummaryForm = {
   reason?: string;
 };
 
-function CampaignFinancialSummaryCard({ campaignId, summaries, canRecord, onSaved }: {
+function CampaignFinancialSummaryCard({ campaignId, campaignStartDate, summaries, canRecord, onSaved }: {
   campaignId: string;
+  campaignStartDate?: string | null;
   summaries: CampaignFinancialSummary[];
   canRecord: boolean;
   onSaved: (summary: CampaignFinancialSummary) => void;
@@ -218,7 +220,14 @@ function CampaignFinancialSummaryCard({ campaignId, summaries, canRecord, onSave
           Nhập số tổng từ hệ thống bán hàng của bạn (chỉ hiển thị nội bộ cho Brand). Không cần cộng tay từ các Creator đã nhập riêng lẻ.
         </div>
         <Form.Item label="Kỳ đối soát" name="period" rules={[{ required: true, message: 'Chọn kỳ đối soát.' }]}>
-          <DatePicker.RangePicker showTime format="DD/MM/YYYY HH:mm" style={{ width: '100%' }} />
+          <DatePicker.RangePicker
+            showTime={{ format: 'HH:mm' }}
+            format="DD/MM/YYYY HH:mm"
+            placeholder={['Bắt đầu kỳ đối soát', 'Kết thúc kỳ đối soát']}
+            disabledDate={disableBeforeFloorOrToday(campaignStartDate)}
+            presets={MEASUREMENT_RANGE_PRESETS}
+            style={{ width: '100%' }}
+          />
         </Form.Item>
         <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(220px, 1fr))', gap: '0 12px' }}>
           <Form.Item label="GMV tổng toàn chiến dịch (VND)" name="gmv">
@@ -329,7 +338,7 @@ export default function CampaignOutcomeReport({ detail, canRecordCampaignSummary
       </>
     )}
     {(mode === 'full' || mode === 'financial') && (
-      <CampaignFinancialSummaryCard campaignId={detail.currentCampaign.id} summaries={summaries}
+      <CampaignFinancialSummaryCard campaignId={detail.currentCampaign.id} campaignStartDate={detail.currentCampaign.startDate} summaries={summaries}
         canRecord={canRecordCampaignSummary} onSaved={summary => setSummaries(current =>
           [summary, ...current.filter(row => row.revision !== summary.revision)])} />
     )}

@@ -9,6 +9,11 @@ import { campaignHistoryService } from '../../services/api/campaignHistoryServic
 import { historyPlatforms, type BriefPreview, type DuplicateBriefRequest, type HistoryBrief } from '../../types/api/campaignHistory.types';
 import { BriefFacts } from './HistoryFacts';
 import { HistoryReadState, problem, provenanceLabel, useHistoryRead } from './historyView';
+import {
+  disableDateBeforeTodayOrStart,
+  disablePastDate,
+  FUTURE_DATE_PRESETS,
+} from '../../components/common/FormDatePickers';
 
 type EditableFields = 'name' | 'totalBudget' | 'creatorFeeMin' | 'creatorFeeMax'
   | 'creatorMode' | 'targetCreatorCount' | 'deliverables';
@@ -58,6 +63,7 @@ function Editor({ initial, campaignId, contextId, contextVersion, onClose }: {
 }) {
   const navigate = useNavigate();
   const [form] = Form.useForm<DraftForm>();
+  const watchedStartDate = Form.useWatch('startDate', form);
   const [preview, setPreview] = useState(initial);
   const [busy, setBusy] = useState(false);
   const [needsReview, setNeedsReview] = useState(false);
@@ -182,11 +188,49 @@ function Editor({ initial, campaignId, contextId, contextVersion, onClose }: {
             <Form.Item className="history-wide" name="name" label="Tên chiến dịch" rules={validName}>
               <Input maxLength={200} />
             </Form.Item>
-            <Form.Item name="startDate" label="Ngày bắt đầu"><DatePicker format="DD/MM/YYYY" /></Form.Item>
+            <Form.Item
+              name="startDate"
+              label="Ngày bắt đầu"
+              rules={[{
+                validator: (_, value: Dayjs | null) =>
+                  value && value.isBefore(dayjs().startOf('day'), 'day')
+                    ? Promise.reject(new Error('Ngày bắt đầu không được chọn ngày trong quá khứ.'))
+                    : Promise.resolve(),
+              }]}
+            >
+              <DatePicker
+                style={{ width: '100%' }}
+                format="DD/MM/YYYY"
+                placeholder="Chọn ngày bắt đầu"
+                disabledDate={disablePastDate}
+                presets={FUTURE_DATE_PRESETS}
+                onChange={next => {
+                  const currentEnd = form.getFieldValue('endDate') as Dayjs | null | undefined;
+                  if (next && currentEnd && currentEnd.isBefore(next, 'day')) {
+                    form.setFieldValue('endDate', null);
+                  }
+                }}
+              />
+            </Form.Item>
             <Form.Item name="endDate" label="Ngày kết thúc" dependencies={['startDate']} rules={[({ getFieldValue }) => ({
-              validator: (_, value: Dayjs | null) => value && getFieldValue('startDate')?.isAfter(value, 'day')
-                ? Promise.reject(new Error('Ngày kết thúc phải từ ngày bắt đầu trở đi.')) : Promise.resolve(),
-            })]}><DatePicker format="DD/MM/YYYY" /></Form.Item>
+              validator: (_, value: Dayjs | null) => {
+                if (!value) return Promise.resolve();
+                if (value.isBefore(dayjs().startOf('day'), 'day')) {
+                  return Promise.reject(new Error('Ngày kết thúc không được chọn ngày trong quá khứ.'));
+                }
+                if (getFieldValue('startDate')?.isAfter(value, 'day')) {
+                  return Promise.reject(new Error('Ngày kết thúc phải từ ngày bắt đầu trở đi.'));
+                }
+                return Promise.resolve();
+              },
+            })]}>
+              <DatePicker
+                style={{ width: '100%' }}
+                format="DD/MM/YYYY"
+                placeholder="Chọn ngày kết thúc"
+                disabledDate={disableDateBeforeTodayOrStart(watchedStartDate)}
+              />
+            </Form.Item>
             <Form.Item name="totalBudget" label="Tổng ngân sách (VND)" rules={[{
               validator: (_, value: number | null) => value == null || value > 0
                 ? Promise.resolve() : Promise.reject(new Error('Tổng ngân sách phải lớn hơn 0.')),

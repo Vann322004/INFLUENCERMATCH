@@ -8,6 +8,7 @@ import type { CatalogMaster, CatalogAccount, CatalogFilters, IdentityEvent, Hist
 import { useAsyncResource } from '../../../hooks/useAsyncResource';
 import type { AsyncResource } from '../../../hooks/useAsyncResource';
 import { auditTimestamp } from '../../admin/audit/auditDisplay';
+import { FormDateTimePicker } from '../../../components/common/FormDatePickers';
 import './CreatorCatalogPage.css';
 const platformOptions = ['FACEBOOK', 'INSTAGRAM', 'TIKTOK', 'YOUTUBE'].map(value => ({value,label:value}));
 const verificationLabels: Record<VerificationStatus,string> = {
@@ -125,8 +126,8 @@ function History({masterId}:{masterId?:string}) {
  <Form.Item name="actorId" label="Mã người thực hiện" rules={[uuidRule]}><Input allowClear /></Form.Item>
  <Form.Item name="claimId" label="Mã hồ sơ nhận kênh" rules={[uuidRule]}><Input allowClear /></Form.Item>
  <Form.Item name="eventType" label="Sự kiện"><Select allowClear placeholder="Tất cả" options={Object.entries(eventLabels).map(([value,label])=>({value,label}))} /></Form.Item>
- <Form.Item name="from" label="Từ thời gian"><Input type="datetime-local" /></Form.Item>
- <Form.Item name="to" label="Đến thời gian" dependencies={['from']} rules={[({getFieldValue})=>({validator:(_,value)=>!value || !getFieldValue('from') || value>=getFieldValue('from')?Promise.resolve():Promise.reject(new Error('Thời gian kết thúc phải sau thời gian bắt đầu.'))})]}><Input type="datetime-local" /></Form.Item>
+ <Form.Item name="from" label="Từ thời gian"><FormDateTimePicker mode="past" placeholder="Từ ngày & giờ" /></Form.Item>
+ <Form.Item name="to" label="Đến thời gian" dependencies={['from']} rules={[({getFieldValue})=>({validator:(_,value)=>!value || !getFieldValue('from') || value>=getFieldValue('from')?Promise.resolve():Promise.reject(new Error('Thời gian kết thúc phải sau thời gian bắt đầu.'))})]}><FormDateTimePicker mode="past" placeholder="Đến ngày & giờ" /></Form.Item>
  <div className="catalog-filter-actions"><Button type="primary" htmlType="submit">Áp dụng</Button><Button onClick={()=>{form.resetFields();setQuery({page:0,size:query.size})}}>Đặt lại</Button></div>
  </Form>
  <ResourceNotice resource={resource} />

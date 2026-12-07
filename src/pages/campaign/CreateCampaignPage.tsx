@@ -1,7 +1,13 @@
 import React, { useEffect, useState, useSyncExternalStore } from 'react';
 import { campaignEditor } from '../../services/campaignContext';
 import { getAuthSessionId, subscribeAuthSession } from '../../services/authSession';
-import { Row, Col, Alert, Tag, Input, InputNumber, Button, ConfigProvider, Select } from 'antd';
+import { Row, Col, Alert, Tag, Input, InputNumber, Button, ConfigProvider, DatePicker, Select } from 'antd';
+import dayjs from 'dayjs';
+import {
+  disableDateBeforeTodayOrStart,
+  disablePastDate,
+  FUTURE_DATE_PRESETS,
+} from '../../components/common/FormDatePickers';
 import CampaignDeliverablesEditor from './components/create/CampaignDeliverablesEditor';
 import CampaignImagePicker from './components/create/CampaignImagePicker';
 import '../../components/layout/CampaignWorkflow.css';
@@ -192,9 +198,50 @@ function CampaignEditor({ resolvedCampaignId }: { resolvedCampaignId: string | n
                       isAiAutofilled={form.isAiAutofilled}
                     >
                       <div className="workflow-fields" style={{ marginTop: 20 }}>
-                        <label>Ngày bắt đầu<Input type="date" value={form.savedStartDate || `${new Date().getFullYear()}-${String(new Date().getMonth() + 1).padStart(2, '0')}-${String(new Date().getDate()).padStart(2, '0')}`} onChange={e => form.setSavedStartDate(e.target.value)} /></label>
-                        <label>Ngày kết thúc<Input type="date" value={form.savedEndDate} onChange={e => form.setSavedEndDate(e.target.value)} /></label>
-                        <label>Chọn nhanh thời lượng (tùy chọn)<Select value={form.campaignDuration || undefined} placeholder="Chọn thời lượng" onChange={form.setCampaignDuration} options={[{ value: '2_weeks', label: '2 tuần' }, { value: '4_weeks', label: '4 tuần' }, { value: '8_weeks', label: '8 tuần' }]} /></label>
+                        {(() => {
+                          const todayStr = dayjs().format('YYYY-MM-DD');
+                          const startStr = form.savedStartDate || todayStr;
+                          const startVal = dayjs(startStr, 'YYYY-MM-DD');
+                          const endVal = form.savedEndDate && dayjs(form.savedEndDate, 'YYYY-MM-DD').isValid()
+                            ? dayjs(form.savedEndDate, 'YYYY-MM-DD')
+                            : null;
+                          const baseForEnd = startVal.isValid() && startVal.isAfter(dayjs(), 'day') ? startVal : dayjs().startOf('day');
+                          return (
+                            <>
+                              <label>
+                                Ngày bắt đầu
+                                <DatePicker
+                                  style={{ width: '100%' }}
+                                  format="DD/MM/YYYY"
+                                  allowClear={false}
+                                  placeholder="Chọn ngày bắt đầu"
+                                  value={startVal.isValid() ? startVal : dayjs()}
+                                  disabledDate={disablePastDate}
+                                  presets={FUTURE_DATE_PRESETS}
+                                  onChange={date => form.setSavedStartDate(date ? date.format('YYYY-MM-DD') : todayStr)}
+                                />
+                              </label>
+                              <label>
+                                Ngày kết thúc
+                                <DatePicker
+                                  style={{ width: '100%' }}
+                                  format="DD/MM/YYYY"
+                                  allowClear
+                                  placeholder="Chọn ngày kết thúc (tùy chọn)"
+                                  value={endVal}
+                                  disabledDate={disableDateBeforeTodayOrStart(startStr)}
+                                  presets={[
+                                    { label: 'Sau 2 tuần', value: () => baseForEnd.add(14, 'day') },
+                                    { label: 'Sau 4 tuần', value: () => baseForEnd.add(28, 'day') },
+                                    { label: 'Sau 8 tuần', value: () => baseForEnd.add(56, 'day') },
+                                  ]}
+                                  onChange={date => form.setSavedEndDate(date ? date.format('YYYY-MM-DD') : '')}
+                                />
+                              </label>
+                            </>
+                          );
+                        })()}
+                        <label>Chọn nhanh thời lượng (tùy chọn)<Select allowClear value={form.campaignDuration || undefined} placeholder="Chọn thời lượng" onChange={val => form.setCampaignDuration(val ?? '')} options={[{ value: '2_weeks', label: '2 tuần (14 ngày)' }, { value: '4_weeks', label: '4 tuần (28 ngày)' }, { value: '8_weeks', label: '8 tuần (56 ngày)' }]} /></label>
                       </div>
                       <div className="workflow-fields" style={{ marginTop: 20 }}>
                         <label>Phí dự kiến / nhà sáng tạo — từ<InputNumber<number> min={0} precision={0} step={500000} controls={false}

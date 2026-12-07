@@ -1,6 +1,7 @@
 import { Alert, App, Button, Collapse, DatePicker, Form, Input, Modal, Select, Space, Typography } from 'antd';
 import dayjs from 'dayjs';
 import type { Dayjs } from 'dayjs';
+import { disableFutureDate, disableFutureTime } from '../../components/common/FormDatePickers';
 import { useRef, useState, type ReactNode } from 'react';
 import axios from 'axios';
 import type { ExecutionSnapshot } from '../../types/api/collaboration.types';
@@ -240,8 +241,14 @@ export function FlexibleLifecycleControls({ snapshot, brand, permissions, onChan
                     throw new Error('Thời điểm đồng ý không được ở tương lai.');
                 } },
               ]}>
-                <DatePicker showTime format="DD/MM/YYYY HH:mm" style={{ width: '100%' }}
-                  placeholder="Chọn ngày và giờ" />
+                <DatePicker
+                  showTime={{ format: 'HH:mm' }}
+                  format="DD/MM/YYYY HH:mm"
+                  style={{ width: '100%' }}
+                  placeholder="Chọn ngày và giờ"
+                  disabledDate={disableFutureDate}
+                  disabledTime={disableFutureTime}
+                />
               </Form.Item>}
               <Form.Item name="evidenceUrl" label={external ? 'Link bằng chứng đồng thuận' : 'Link bằng chứng (tùy chọn)'}
                 rules={external ? [requiredText, httpsRule] : [httpsRule]}><Input placeholder="https://…" maxLength={2000} /></Form.Item>

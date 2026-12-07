@@ -27,7 +27,8 @@ import { OutcomeCollectionPicker, PostMetricsPanel } from './PostMetricsPanel';
 import { FlexibleLifecycleControls } from './FlexibleLifecycleControls';
 import { exportCollaborationXlsx } from './exportCollaborationXlsx';
 import { DatePicker } from 'antd';
-import type { Dayjs } from 'dayjs';
+import dayjs, { type Dayjs } from 'dayjs';
+import { disableFutureDate, disableFutureTime } from '../../components/common/FormDatePickers';
 import './CollaborationPage.css';
 
 type StatusTone = 'gray' | 'blue' | 'orange' | 'green' | 'red';
@@ -1261,8 +1262,28 @@ export default function CollaborationExecutionPanel({ summary, brand, permission
           <Form.Item name="sourceDescription" label="Nguồn thông tin bên ngoài" rules={[requiredText]}>
             <Input maxLength={2000} placeholder="Ví dụ: nội dung nhận qua email, trao đổi qua Zalo…" />
           </Form.Item>
-          <Form.Item name="receivedAt" label="Thời điểm nhận từ bên ngoài" rules={[required]}>
-            <DatePicker showTime format="DD/MM/YYYY HH:mm" />
+          <Form.Item
+            name="receivedAt"
+            label="Thời điểm nhận từ bên ngoài"
+            rules={[
+              required,
+              {
+                validator: async (_, value?: Dayjs) => {
+                  if (value && value.isValid() && value.isAfter(dayjs())) {
+                    throw new Error('Thời điểm nhận không được ở tương lai.');
+                  }
+                },
+              },
+            ]}
+          >
+            <DatePicker
+              style={{ width: '100%' }}
+              showTime={{ format: 'HH:mm' }}
+              format="DD/MM/YYYY HH:mm"
+              placeholder="Chọn ngày & giờ nhận"
+              disabledDate={disableFutureDate}
+              disabledTime={disableFutureTime}
+            />
           </Form.Item>
         </>}
         {action.kind === 'exception' && action.unit && currentPublication(action.unit) && (

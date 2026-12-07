@@ -92,13 +92,22 @@ export function useCreateCampaignForm({
   const [budgetTotal, setBudgetTotal] = useState<number>(0);
   const [campaignDuration, setCampaignDuration] = useState<string>('');
   const chooseDuration = (value: string) => {
-    const start = savedStartDate || localDate();
+    if (!value) {
+      setCampaignDuration('');
+      return;
+    }
+    const todayStr = localDate();
+    const start = savedStartDate && savedStartDate >= todayStr ? savedStartDate : todayStr;
     setSavedStartDate(start); setCampaignDuration(value);
     setSavedEndDate(durationEnd(start, value));
   };
   const changeStartDate = (value: string) => {
     setSavedStartDate(value);
-    if (value && campaignDuration) setSavedEndDate(durationEnd(value, campaignDuration));
+    if (value && campaignDuration) {
+      setSavedEndDate(durationEnd(value, campaignDuration));
+    } else if (value && savedEndDate && savedEndDate < value) {
+      setSavedEndDate(value);
+    }
   };
   const changeEndDate = (value: string) => { setSavedEndDate(value); setCampaignDuration(''); };
 
@@ -475,7 +484,21 @@ export function useCreateCampaignForm({
     else if (selectedGender === 'male') audiences.push('Khán giả: Nam');
     if (audiences.length > 20 || audiences.some(value => value.length > 150)) throw new Error('Tối đa 20 nhóm khán giả, mỗi nhóm không quá 150 ký tự.');
 
-    const today = savedStartDate || localDate();
+    const minToday = localDate();
+    const today = savedStartDate || minToday;
+    const unchangedExistingStart = isEditMode && original.current?.startDate === today;
+    if (!unchangedExistingStart && today < minToday) {
+      throw new Error('Ngày bắt đầu chiến dịch không được nằm trong quá khứ.');
+    }
+    if (savedEndDate) {
+      if (savedEndDate < today) {
+        throw new Error('Ngày kết thúc phải từ ngày bắt đầu trở đi.');
+      }
+      const unchangedExistingEnd = isEditMode && original.current?.endDate === savedEndDate;
+      if (!unchangedExistingEnd && savedEndDate < minToday) {
+        throw new Error('Ngày kết thúc chiến dịch không được nằm trong quá khứ.');
+      }
+    }
 
     return {
       name: campaignName.trim(),
