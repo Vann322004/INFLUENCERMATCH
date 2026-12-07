@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useRef, useState, useSyncExternalStore } from 'react';
 import { Alert, Button, Card, Empty, Modal, Pagination, Radio, Space, Spin, Tag, Typography } from 'antd';
 import { CheckCircleFilled, ExportOutlined, ReloadOutlined } from '@ant-design/icons';
 import { Link, useNavigate, useSearchParams } from 'react-router-dom';
@@ -18,6 +18,7 @@ import {
   type ConnectionOption, type LinkedChannel, type OAuthFlow, type OAuthPlatform, type OAuthSession,
 } from '../../../services/api/channelVerificationService';
 import { getAuthSessionId, getErrorMessage } from '../../../services/apiClient';
+import { getStoredUser, subscribeAuthSession } from '../../../services/authSession';
 import { consentUrl } from '../../../services/channelOAuthContract';
 import type { ClaimResponse, ClaimStatus } from '../../../types/api/claim.types';
 import ManualChannelClaim, { httpUrl } from './ManualChannelClaim';
@@ -25,6 +26,10 @@ import { useChannelMetrics } from './useChannelMetrics';
 import type { ChannelMetric } from '../../../services/api/channelMetricsService';
 
 const storageKey = 'creator.channel-oauth';
+const tiktokDemoEnabled = import.meta.env.VITE_TIKTOK_SANDBOX_DEMO_METRICS === 'true';
+const tiktokDemoEmail = import.meta.env.VITE_TIKTOK_SANDBOX_DEMO_EMAIL?.trim().toLowerCase();
+const tiktokDemoEmailHash = import.meta.env.VITE_TIKTOK_SANDBOX_DEMO_EMAIL_SHA256?.trim().toLowerCase();
+const tiktokDemoMetrics = { followers: 12_500, averageViews: 8_400 };
 const metricStatus = {
   AVAILABLE: '',
   NO_DATA: 'Chưa có dữ liệu',
@@ -145,6 +150,24 @@ interface Props {
 export default function ChannelVerification({ canVerify, canViewClaims, linked, linkedError, reloadLinked }: Props) {
   const navigate = useNavigate();
   const [params, setParams] = useSearchParams();
+  const signedInEmail = useSyncExternalStore(subscribeAuthSession, getStoredUser)?.email;
+  const email = typeof signedInEmail === 'string' ? signedInEmail.trim().toLowerCase() : '';
+  const [matchedDemoEmail, setMatchedDemoEmail] = useState<string | null>(null);
+  const canShowDemoMetrics = tiktokDemoEnabled && !!email
+    && (tiktokDemoEmailHash ? email === matchedDemoEmail : email === tiktokDemoEmail);
+
+  useEffect(() => {
+    if (!tiktokDemoEnabled || !tiktokDemoEmailHash || !email || !globalThis.crypto?.subtle) return;
+    let current = true;
+    void crypto.subtle.digest('SHA-256', new TextEncoder().encode(email))
+      .then(digest => {
+        if (!current) return;
+        const hash = Array.from(new Uint8Array(digest), byte => byte.toString(16).padStart(2, '0')).join('');
+        setMatchedDemoEmail(hash === tiktokDemoEmailHash ? email : null);
+      })
+      .catch(() => { if (current) setMatchedDemoEmail(null); });
+    return () => { current = false; };
+  }, [email]);
   const invitationToken = pendingCooperation();
   const invitationTarget = pendingCooperationTarget();
   const [options, setOptions] = useState<ConnectionOption[] | null>(null);
@@ -702,11 +725,16 @@ export default function ChannelVerification({ canVerify, canViewClaims, linked, 
                 const profile = httpUrl(channel.profileUrl);
                 const metrics = reachMap[channel.id];
                 const synced = channelMetrics.byChannel[channel.id];
+                const showDemoMetrics = canShowDemoMetrics
+                  && channel.platform === 'TIKTOK'
+                  && channel.verification?.status === 'VERIFIED'
+                  && channel.verification.environment === 'SANDBOX';
                 const views = synced?.views;
                 const hasViews = views?.status === 'AVAILABLE' && typeof views.value === 'number'
                   && Number.isFinite(views.value) && views.value >= 0
                   && (views.source === 'CRAWLER'
                     || (views.source === 'PLATFORM_API' && views.value === 0 && synced?.videoCount === 0));
+                const displayedVideoCount = !showDemoMetrics && hasViews ? synced?.videoCount : null;
                 const syncState = synced?.syncAvailable ? synced.syncStatus : null;
                 const erVal = metrics?.engagementRate != null && (metrics.engagementRate > 0 || (metrics.followers ?? 0) > 0)
                   ? (metrics.engagementRate <= 1 ? metrics.engagementRate * 100 : metrics.engagementRate)
@@ -746,13 +774,16 @@ export default function ChannelVerification({ canVerify, canViewClaims, linked, 
                     <div style={{ display: 'flex', alignItems: 'center', gap: 20, flexWrap: 'wrap' }}>
                       <div style={{ display: 'flex', flexWrap: 'wrap', gap: 16, fontSize: 12.5, color: '#475467' }}>
                         <div><span style={{ color: '#667085' }}>Followers:</span>{' '}
-                          {renderMetric(synced?.followers,
-                            synced?.syncAvailable && channel.platform === 'TIKTOK' ? undefined : metrics?.followers)}
+                          {showDemoMetrics ? <strong>{fmtMetric(tiktokDemoMetrics.followers)}</strong>
+                            : renderMetric(synced?.followers,
+                              synced?.syncAvailable && channel.platform === 'TIKTOK' ? undefined : metrics?.followers)}
                         </div>
                         <div>
-                          <span style={{ color: '#667085' }}>Views TB{hasViews && synced?.videoCount ? ` · ${synced.videoCount} video` : ''}:</span>{' '}
-                          {hasViews ? renderMetric(views) : <strong>{metricStatus.NO_DATA}</strong>}
+                          <span style={{ color: '#667085' }}>Views TB{displayedVideoCount ? ` · ${displayedVideoCount} video` : ''}:</span>{' '}
+                          {showDemoMetrics ? <strong>{fmtMetric(tiktokDemoMetrics.averageViews)}</strong>
+                            : hasViews ? renderMetric(views) : <strong>{metricStatus.NO_DATA}</strong>}
                         </div>
+                        {showDemoMetrics && <Tag color="purple">Dữ liệu demo</Tag>}
                         <div><span style={{ color: '#667085' }}>ER:</span> <strong>{erVal != null ? `${erVal.toFixed(2)}%` : '—'}</strong></div>
                         {syncState === 'PENDING' && <Tag color="processing">Đang cập nhật</Tag>}
                         {(syncState === 'NOT_AUTHORIZED' || syncState === 'REAUTH_REQUIRED')
