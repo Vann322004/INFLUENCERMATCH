@@ -1,9 +1,9 @@
-import { useCallback, useEffect, useState } from 'react';
-import { Alert, Button, Card, Input, Modal, Space, Tag } from 'antd';
+import { useEffect, useState } from 'react';
+import { Alert, Button, Card, Modal, Space, Tag } from 'antd';
+import DocumentPages from './DocumentPages';
 import { contractService as api, type Contract } from '../../services/api/contractService';
 import apiClient, { getErrorMessage } from '../../services/apiClient';
 import type { Deal } from '../../services/api/dealService';
-import EContractPanel from './EContractPanel';
 import HandSignedContract from '../crm/HandSignedContract';
 
 export default function ContractSectionCard({ id, brand, completed, onAvailability }: { id: string; brand: boolean; completed: boolean;
@@ -11,10 +11,9 @@ export default function ContractSectionCard({ id, brand, completed, onAvailabili
   const [contract, setContract] = useState<Contract | null>();
   const [legacyDeal, setLegacyDeal] = useState<Deal>();
   const [error, setError] = useState('');
-  const [preview, setPreview] = useState('');
+  const [preview, setPreview] = useState<{ url: string; certificate: boolean }>();
   const [busy, setBusy] = useState(false);
   const [reload, setReload] = useState(0);
-  const [reason, setReason] = useState('');
 
   useEffect(() => {
     let active = true;
@@ -28,53 +27,41 @@ export default function ContractSectionCard({ id, brand, completed, onAvailabili
     }).catch(failure => { if (active) setError(getErrorMessage(failure)); });
     return () => { active = false; };
   }, [id, reload]);
-  useEffect(() => () => { if (preview) URL.revokeObjectURL(preview); }, [preview]);
+  useEffect(() => () => { if (preview) URL.revokeObjectURL(preview.url); }, [preview]);
 
   async function open(certificate: boolean) {
     setBusy(true);
     setError('');
     try {
       const path = certificate ? '/acceptance-certificate' : '/' + contract?.id + '/file';
-      setPreview(URL.createObjectURL(await api.pdf(api.root(id) + path, certificate ? 'post' : 'get')));
+      const url = URL.createObjectURL(await api.pdf(api.root(id) + path, certificate ? 'post' : 'get'));
+      setPreview({ url, certificate });
     } catch (failure) { setError(getErrorMessage(failure)); }
     finally { setBusy(false); }
   }
 
-  async function terminate() {
-    if (!contract || !reason.trim()) return;
-    setBusy(true);
-    setError('');
-    try {
-      await api.write(api.root(id) + '/' + contract.id + '/termination',
-        { expectedVersion: contract.stateVersion, reason: reason.trim() });
-      setReason('');
-      setReload(value => value + 1);
-    } catch (failure) { setError(getErrorMessage(failure)); }
-    finally { setBusy(false); }
-  }
-
-  const reloadFinal = useCallback(() => setReload(value => value + 1), []);
-  const workflow = <EContractPanel key={id} id={id} brand={brand} onAvailability={onAvailability} onCompleted={reloadFinal} />;
-  if (!contract && !legacyDeal && !(brand && completed) && !error) return workflow;
-  return <>{workflow}<Card size="small" title="Hợp đồng và biên bản" style={{ marginBlock: 16 }}>
+  useEffect(() => {
+    if (contract !== undefined) onAvailability?.(!!contract || !!legacyDeal, contract?.status === 'SIGNED'
+      || contract?.status === 'EXTERNAL_UPLOADED');
+  }, [contract, legacyDeal, onAvailability]);
+  if (!contract && !legacyDeal && !(brand && completed) && !error) return null;
+  return <><Card size="small" title="Hợp đồng và biên bản" style={{ marginBlock: 16 }}>
     {error && <Alert type="error" title={error} />}
     {legacyDeal && <HandSignedContract deal={legacyDeal} brand={brand} legacy canSend
       onRefresh={() => setReload(value => value + 1)} onConfirmed={() => setReload(value => value + 1)} />}
     <Space wrap>
       {contract && <>
-        <Tag>{contract.signingMethod === 'HAND_SIGNED' ? 'Đã ký tay hai bên' : contract.signingMethod === 'ECONTRACT' ? 'Đã ký điện tử hai bên' : 'Hợp đồng đã lưu'}</Tag>
-        <Button disabled={busy} onClick={() => void open(false)}>Xem PDF hợp đồng</Button>
+        <Tag>{contract.status === 'TERMINATED_RECORDED' ? 'Đã ghi nhận chấm dứt' : contract.signingMethod === 'HAND_SIGNED' ? 'Đã ký tay hai bên' : contract.signingMethod === 'ECONTRACT' ? 'Đã ký điện tử hai bên' : 'Hợp đồng đã lưu'}</Tag>
+        <Button disabled={busy} onClick={() => void open(false)}>Xem hợp đồng</Button>
       </>}
-      {brand && completed && <Button disabled={busy} onClick={() => void open(true)}>Xuất biên bản nghiệm thu PDF</Button>}
+      {brand && completed && <Button disabled={busy} onClick={() => void open(true)}>Xem biên bản nghiệm thu</Button>}
     </Space>
-    {brand && contract && ['SIGNED', 'EXTERNAL_UPLOADED'].includes(contract.status) &&
-      <Space wrap style={{ marginTop: 12 }}>
-        <Input aria-label="Lý do chấm dứt" placeholder="Lý do chấm dứt" value={reason} maxLength={2000} onChange={event => setReason(event.target.value)} />
-        <Button danger loading={busy} disabled={!reason.trim()} onClick={() => void terminate()}>Ghi nhận chấm dứt</Button>
-      </Space>}
-    <Modal title="Hồ sơ hợp đồng" open={!!preview} width={760} footer={null} onCancel={() => setPreview('')}>
-      {preview && <><iframe title="Xem trước PDF" src={preview} style={{ width: '100%', height: '60vh', border: 0 }} />
-        <a href={preview} download="tai-lieu-hop-tac.pdf">Tải PDF</a></>}
+    <Modal title={preview?.certificate ? 'Biên bản nghiệm thu' : 'Hợp đồng'} open={!!preview} width={920}
+      footer={null} onCancel={() => setPreview(undefined)}>
+      {preview && <>
+        <DocumentPages key={preview.url} src={preview.url} />
+        <a href={preview.url} download={preview.certificate ? 'bien-ban-nghiem-thu.pdf' : 'hop-dong.pdf'}>Tải bản gốc</a>
+      </>}
     </Modal>
   </Card></>;
 }

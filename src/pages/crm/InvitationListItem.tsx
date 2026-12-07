@@ -6,7 +6,10 @@ import type { Deal, Delivery } from '../../services/api/dealService';
 import { invitationDisplay, emailResendState } from './invitationDisplay';
 import { getErrorMessage } from '../../services/apiClient';
 
-export default function InvitationListItem({ deal, name, readOnly, onOpen }: { deal: Deal; name: string; readOnly: boolean; onOpen: () => void }) {
+export default function InvitationListItem({ deal, name, readOnly, onOpen, onOpenContract }: {
+  deal: Deal; name: string; readOnly: boolean; onOpen: () => void;
+  onOpenContract: (id: string, readOnly: boolean) => void;
+}) {
   const { modal, message } = App.useApp();
   const [resending, setResending] = useState(false);
   const [copyingLink, setCopyingLink] = useState(false);
@@ -86,6 +89,12 @@ export default function InvitationListItem({ deal, name, readOnly, onOpen }: { d
         <Button type={!readOnly && (needsBrandConfirm || isCounteroffer) ? 'primary' : 'default'} onClick={onOpen}>
           {readOnly ? 'Xem thỏa thuận' : loaded ? view.action : 'Xem lời mời'}
         </Button>
+        {deal.collaborationId && deal.econtractInvitation && deal.status === 'CONFIRMED' &&
+          (!readOnly || deal.contractStatus === 'SIGNED') && deal.contractStatus !== 'DECLINED' &&
+          <Button type="primary" onClick={() => onOpenContract(deal.collaborationId!, deal.contractStatus === 'SIGNED')}>
+            {deal.contractStatus === 'SIGNED' ? 'Xem hợp đồng' :
+              deal.contractStatus === 'WAITING_CREATOR' ? 'Xem trạng thái hợp đồng' : 'Tạo hợp đồng'}
+          </Button>}
         {canCopyManualLink && (
           <Button loading={copyingLink} onClick={() => void copyManualLink()}>Sao chép liên kết mời</Button>
         )}
@@ -95,7 +104,7 @@ export default function InvitationListItem({ deal, name, readOnly, onOpen }: { d
     <dl className="contact-invitation-status-grid">
       <div><dt>Cách gửi</dt><dd><Tag>{loaded ? view.route : status.status === 'error' ? 'Chưa tải được cách gửi' : 'Đang kiểm tra…'}</Tag></dd></div>
       <div><dt>Trạng thái gửi</dt><dd>{loaded ? view.dispatch : status.status === 'error' ? 'Chưa tải được trạng thái' : 'Đang kiểm tra…'}</dd></div>
-      <div><dt>Phản hồi</dt><dd><Tag color={responseTagColor}>{view.response}</Tag></dd></div>
+      <div><dt>Phản hồi</dt><dd><Tag color={responseTagColor}>{deal.contractStatus === 'DECLINED' ? 'Hợp đồng bị từ chối' : view.response}</Tag></dd></div>
     </dl>
     {loaded && !deal.plannedContactChannel && !deal.masterId && !status.data && <small className="contact-invitation-hint">API chưa cung cấp cách gửi cho bản nháp này. Chưa có lời mời được gửi.</small>}
     {loaded ? <small className="contact-invitation-hint">{view.hint}</small> : status.status === 'error' && <Button size="small" type="link" onClick={() => void status.reload()}>Thử tải lại trạng thái</Button>}

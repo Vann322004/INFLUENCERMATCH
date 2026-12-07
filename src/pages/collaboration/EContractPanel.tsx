@@ -1,168 +1,203 @@
 import { useEffect, useRef, useState } from 'react';
-import { Alert, Button, Card, Form, Input, Modal, Space, Tag } from 'antd';
+import { Alert, Button, Modal, Space, Spin } from 'antd';
+import DocumentPages from './DocumentPages';
 import apiClient, { getErrorMessage, resolveStreamBaseUrl } from '../../services/apiClient';
 
-interface Status {
-  revision: number;
-  state: string;
-  editable: boolean;
-  prepareReady: boolean;
-  released: boolean;
-  brandSigned: boolean;
-  finalReady: boolean;
-  fields: Record<string, string>;
-  email: string;
-  attemptId?: string;
-}
-
-const brandFields = {
-  client_name: 'Tên doanh nghiệp', client_address: 'Địa chỉ doanh nghiệp', client_tax_code: 'Mã số thuế',
-  client_rep: 'Người đại diện', client_rep_title: 'Chức vụ người đại diện', sign_place: 'Địa điểm ký',
-};
-const creatorFields = {
-  contractor_name: 'Họ và tên', contractor_birth_date: 'Ngày sinh', contractor_id_no: 'Số giấy tờ định danh',
-  contractor_id_issue: 'Ngày và nơi cấp', contractor_address: 'Địa chỉ', contractor_bank_account: 'Số tài khoản và ngân hàng',
-  contractor_tax_code: 'Mã số thuế cá nhân',
-};
-const labels: Record<string, string> = {
-  WAITING_DETAILS: 'Chờ bổ sung thông tin hai bên', PREPARING: 'Đang tạo bản nháp', DRAFT: 'Bản nháp',
-  SUBMITTING: 'Đang gửi ký', SIGNING: 'Đang chờ ký', COMPLETED: 'Đã ký điện tử hai bên',
-  VOIDED: 'Yêu cầu ký đã đóng', FAILED: 'Tạo hợp đồng thất bại',
+type Status = {
+  revision: number; state: string; editable: boolean; prepareReady: boolean; released: boolean;
+  brandSigned: boolean; creatorSigned?: boolean; finalReady: boolean; attemptId?: string;
+  missingParties?: ('BRAND' | 'CREATOR')[]; draftNeedsRefresh?: boolean;
 };
 
-export default function EContractPanel({ id, brand, onAvailability, onCompleted }: {
-  id: string; brand: boolean; onAvailability?: (available: boolean, ready: boolean) => void; onCompleted?: () => void;
+export default function EContractPanel({ id, brand, readOnly, onClose, onChange, onProfile, onDelivery }: {
+  id: string; brand: boolean; readOnly?: boolean; onClose: () => void; onChange?: () => void;
+  onProfile: () => void; onDelivery: () => void;
 }) {
-  const root = `/collaborations/${id}/econtract`;
-  const [state, setState] = useState<Status | null>();
-  const [editing, setEditing] = useState<Status>();
+  const root = '/collaborations/' + id + '/econtract';
+  const [state, setState] = useState<Status>();
   const [error, setError] = useState('');
+  const [syncError, setSyncError] = useState('');
   const [busy, setBusy] = useState(false);
-  const [pdf, setPdf] = useState<{ url: string; attempt: string }>();
-  const [viewedAttempt, setViewedAttempt] = useState<string>();
-  const [signUrl, setSignUrl] = useState('');
+  const [confirmDecline, setConfirmDecline] = useState(false);
+  const [preview, setPreview] = useState<{ key: string; url: string }>();
+  const [displayed, setDisplayed] = useState('');
+  const [retry, setRetry] = useState(0);
   const lock = useRef(false);
+  const lastDraftRequest = useRef('');
+  const stateRef = useRef<Status | undefined>(undefined);
+  const change = useRef(onChange);
+  change.current = onChange;
 
-  useEffect(() => {
-    const request = new AbortController();
-    setState(undefined);
-    setError('');
-    apiClient.get(root, { signal: request.signal }).then(({ data }) => setState(data.data ?? null))
-      .catch(failure => { if (!request.signal.aborted) setError(getErrorMessage(failure)); });
-    return () => request.abort();
-  }, [root]);
+  function apply(next: Status) {
+    const old = stateRef.current;
+    stateRef.current = next;
+    setState(next);
+    if (old && (old.released !== next.released || old.finalReady !== next.finalReady || next.state === 'DECLINED' && old.state !== next.state))
+      change.current?.();
+  }
 
-  const available = state === undefined ? undefined : state !== null;
-  const finalReady = state?.finalReady === true;
-  useEffect(() => {
-    if (available !== undefined) onAvailability?.(available, finalReady);
-  }, [available, finalReady, onAvailability]);
-
-  useEffect(() => () => { if (pdf) URL.revokeObjectURL(pdf.url); }, [pdf]);
-
-  async function run(action: () => Promise<void>) {
+  async function run(task: () => Promise<void>) {
     if (lock.current) return;
+    lock.current = true;
     setBusy(true);
     setError('');
-    lock.current = true;
-    try { await action(); }
-    catch (failure) { setError(getErrorMessage(failure)); }
+    try { await task(); }
+    catch (cause) { setError(getErrorMessage(cause)); }
     finally { lock.current = false; setBusy(false); }
   }
 
-  function apply(next: Status) {
-    setState(next);
-    if (next.finalReady && !state?.finalReady) onCompleted?.();
-  }
+  useEffect(() => {
+    let active = true;
+    let pending = false;
+    const refresh = async () => {
+      if (pending || lock.current || document.hidden) return;
+      pending = true;
+      const previous = stateRef.current;
+      const sync = ['PREPARING','SIGNING','SUBMITTING'].includes(previous?.state ?? '');
+      try {
+        const response = sync ? await apiClient.post(root + '/refresh') : await apiClient.get(root);
+        if (active && !lock.current && previous === stateRef.current && response.data.data) {
+          apply(response.data.data);
+          setSyncError('');
+        }
+      } catch (cause) {
+        if (active) setSyncError(getErrorMessage(cause));
+      } finally { pending = false; }
+    };
+    void refresh();
+    const timer = window.setInterval(refresh, 5000);
+    document.addEventListener('visibilitychange', refresh);
+    window.addEventListener('focus', refresh);
+    return () => {
+      active = false;
+      window.clearInterval(timer);
+      document.removeEventListener('visibilitychange', refresh);
+      window.removeEventListener('focus', refresh);
+    };
+  }, [root, retry]);
 
-  function action(path: string, body?: object) {
-    return run(async () => {
-      const { data } = await apiClient.post(root + path, body);
-      apply(data.data);
-      setSignUrl('');
+  const canUpdate = !!state && brand && state.editable && state.prepareReady && !readOnly;
+  const prepare = () => run(async () => {
+    if (!state) return;
+    const response = await apiClient.post(root + '/draft', { revision: state.revision });
+    apply(response.data.data);
+  });
+
+  const needsDraft = canUpdate && (state.state === 'WAITING_DETAILS' || state.draftNeedsRefresh);
+  const draftKey = needsDraft ? [state.attemptId, state.revision, retry].join(':') : '';
+  useEffect(() => {
+    if (!draftKey || busy || lock.current || lastDraftRequest.current === draftKey) return;
+    lastDraftRequest.current = draftKey;
+    void prepare();
+  }, [draftKey, busy]);
+
+  const attempt = state?.attemptId;
+  const signing = state?.state === 'SIGNING';
+  const finalReady = state?.finalReady === true;
+  const brandWaiting = brand && signing && state.brandSigned && state.released;
+  const finalizing = signing && state.creatorSigned && !finalReady;
+  const previewPath = finalReady || signing && (brand || state.released) ? root + '/document' :
+    brand && state?.state === 'DRAFT' && state.prepareReady && !state.draftNeedsRefresh && attempt
+      ? root + '/draft/' + attempt + '/file' : '';
+  const previewKey = previewPath ? [attempt, previewPath, state?.finalReady, state?.revision, retry].join(':') : '';
+  useEffect(() => {
+    if (!previewKey) return;
+    const controller = new AbortController();
+    let url = '';
+    void apiClient.get<Blob>(previewPath, {
+      responseType: 'blob', baseURL: resolveStreamBaseUrl(), signal: controller.signal,
+    }).then(({ data }) => {
+      if (controller.signal.aborted) return;
+      url = URL.createObjectURL(data);
+      setPreview({ url, key: previewKey });
+    }).catch(cause => { if (!controller.signal.aborted) setError(getErrorMessage(cause)); });
+    return () => { controller.abort(); if (url) URL.revokeObjectURL(url); };
+  }, [previewKey, previewPath, retry]);
+
+  function sign() {
+    if (!state || lock.current) return;
+    const tab = window.open('about:blank', '_blank');
+    if (!tab) { setError('Cho phép trình duyệt mở tab ký hợp đồng rồi thử lại.'); return; }
+    tab.opener = null;
+    void run(async () => {
+      let next = state;
+      try {
+        if (brand && state.state === 'DRAFT') {
+          const response = await apiClient.post(root + '/submit', { revision: state.revision, attemptId: attempt });
+          next = response.data.data;
+          apply(next);
+        }
+        for (let i = 0; next.state === 'SUBMITTING' && i < 4; i++) {
+          await new Promise(resolve => window.setTimeout(resolve, 1000));
+          const response = await apiClient.post(root + '/refresh');
+          next = response.data.data;
+          apply(next);
+        }
+        const { data } = await apiClient.post(root + '/signing-link');
+        const url = new URL(data.data.url);
+        if (url.origin !== 'https://econtract.online' || !url.pathname.startsWith('/sign/'))
+          throw new Error('Đường dẫn ký hợp đồng không hợp lệ.');
+        tab.location.replace(url.href);
+      } catch (cause) { tab.close(); throw cause; }
     });
   }
 
-  const activeState = state?.state;
-  useEffect(() => {
-    if (!activeState || !['PREPARING', 'SUBMITTING', 'SIGNING', 'DRAFT', 'WAITING_DETAILS', 'VOIDED', 'FAILED'].includes(activeState)) return;
-    const timer = window.setInterval(() => {
-      if (lock.current) return;
-      const needsSync = ['PREPARING', 'SUBMITTING', 'SIGNING'].includes(activeState);
-      const request = needsSync ? apiClient.post(root + '/refresh') : apiClient.get(root);
-      void request.then(({ data }) => {
-        if (!lock.current && data.data) apply(data.data);
-      }).catch(() => {});
-    }, ['PREPARING', 'SUBMITTING'].includes(activeState) ? 4500 : 15000);
-    return () => window.clearInterval(timer);
-  }, [activeState, root, onCompleted]);
+  const missing = state?.missingParties ?? [];
+  const missingMessage = missing.length === 2 ? 'Cả hai bên chưa đủ thông tin hợp đồng' :
+    missing[0] === 'BRAND' ? 'Brand chưa đủ thông tin hợp đồng' : 'Creator chưa đủ thông tin hợp đồng';
+  const canSign = !readOnly && !confirmDecline && displayed === previewKey && !!previewKey && !finalizing &&
+    (signing ? (brand ? !state.brandSigned : state.released) : brand && state?.state === 'DRAFT');
+  const pending = ['PREPARING','SUBMITTING'].includes(state?.state ?? '') || needsDraft;
+  const showDelivery = finalReady || brandWaiting || !brand && finalizing;
+  const retryPreview = () => {
+    setError('');
+    setSyncError('');
+    if (canUpdate && state.state === 'FAILED') void prepare();
+    else setRetry(n => n + 1);
+  };
 
-  if (!state) return error ? <Alert type="error" title={error} /> : null;
-  if (state.state === 'COMPLETED') return null;
-  const attempt = state.attemptId;
-  const partyFields = Object.entries(brand ? brandFields : creatorFields);
-  const canSign = state.state === 'SIGNING'
-    && (brand ? !state.brandSigned : state.brandSigned && state.released);
-  const canCreate = brand && state.editable && ['WAITING_DETAILS', 'FAILED', 'VOIDED', 'PREPARING'].includes(state.state);
-
-  return <Card size="small" title="Hợp đồng điện tử" style={{ marginBlock: 16 }}>
-    <Space wrap>
-      <Tag>{state.state === 'SIGNING' && state.brandSigned ? (state.released ? 'Chờ Creator ký' : 'Brand đã ký') : labels[state.state]}</Tag>
-      {state.editable && <Button disabled={busy} onClick={() => setEditing(state)}>Sửa thông tin của tôi</Button>}
-      {canCreate && <Button type="primary" loading={busy} disabled={!state.prepareReady}
-        onClick={() => void action('/draft', { revision: state.revision })}>Tạo hợp đồng</Button>}
-      {brand && attempt && state.state === 'DRAFT' && <>
-        <Button loading={busy} onClick={() => void run(async () => {
-          const { data } = await apiClient.get<Blob>(`${root}/draft/${attempt}/file`, { responseType: 'blob', baseURL: resolveStreamBaseUrl() });
-          setPdf({ url: URL.createObjectURL(data), attempt });
-          setViewedAttempt(attempt);
-        })}>Xem hợp đồng</Button>
-        <Button type="primary" loading={busy} disabled={viewedAttempt !== attempt}
-          onClick={() => void action('/submit', { revision: state.revision, attemptId: attempt })}>Gửi ký điện tử</Button>
-      </>}
-      {canSign && <Button type="primary" loading={busy} onClick={() => void run(async () => {
-        const { data } = await apiClient.post(root + '/signing-link');
-        setSignUrl(data.data.url);
-      })}>Lấy link ký hợp đồng</Button>}
-      {canSign && signUrl && <Button type="link" href={signUrl} target="_blank" rel="noreferrer">Ký trên eContract.online</Button>}
-      {brand && state.state === 'SIGNING' && state.brandSigned && !state.released &&
-        <Button type="primary" loading={busy} onClick={() => void action('/release')}>Gửi hợp đồng cho Creator</Button>}
-      <Button loading={busy} onClick={() => void action('/refresh')}>Cập nhật trạng thái</Button>
-      {brand && attempt && ['DRAFT', 'SUBMITTING', 'SIGNING'].includes(state.state) &&
-        <Button danger disabled={busy} onClick={() => Modal.confirm({
-          title: 'Hủy yêu cầu ký hiện tại?', okText: 'Hủy yêu cầu ký', cancelText: 'Giữ lại',
-          onOk: () => action('/void'),
-        })}>Hủy yêu cầu ký</Button>}
-    </Space>
-    {state.editable && !state.prepareReady && <p>Cần đủ thông tin của cả hai bên để tạo hợp đồng.</p>}
-    {error && <Alert type="error" title={error} style={{ marginTop: 12 }} />}
-    <Modal open={!!editing} title="Thông tin của tôi trên hợp đồng" onCancel={() => setEditing(undefined)}
-      okText="Lưu thông tin" cancelText="Đóng" confirmLoading={busy} onOk={() => void run(async () => {
-        if (!editing) return;
-        const missing = partyFields.find(([name]) => !editing.fields[name]?.trim());
-        if (missing) {
-          setError('Vui lòng điền ' + missing[1].toLowerCase() + '.');
-          return;
-        }
-        const { data } = await apiClient.put(root + '/party', { revision: editing.revision, fields: editing.fields });
-        apply(data.data);
-        setEditing(undefined);
-      })}>
-      {error && <Alert type="error" title={error} />}
-      <p>Email ký hợp đồng {state.email}</p>
-      {editing && <Form layout="vertical">
-        {partyFields.map(([name, label]) =>
-          <Form.Item key={name} label={label} htmlFor={name + id} required>
-            <Input id={name + id} maxLength={500} type={name === 'contractor_birth_date' ? 'date' : 'text'}
-              value={editing.fields[name] ?? ''} onChange={event => {
-                const value = event.target.value;
-                setEditing(current => current && ({ ...current, fields: { ...current.fields, [name]: value } }));
-              }} />
-          </Form.Item>)}
-      </Form>}
-    </Modal>
-    <Modal open={!!pdf && pdf.attempt === attempt} title="Xem trước hợp đồng eContract" onCancel={() => setPdf(undefined)} footer={null} width={860}>
-      {pdf && <iframe title="Bản nháp hợp đồng" src={pdf.url} style={{ width: '100%', height: '65vh', border: 0 }} />}
-    </Modal>
-  </Card>;
+  return <Modal open width={920} title="Hợp đồng"
+    footer={showDelivery ? <Space wrap>
+      <Button onClick={onClose}>Quay lại</Button>
+      <Button type="primary" disabled={!brandWaiting && !finalReady} onClick={onDelivery}>Quản lý bàn giao</Button>
+    </Space> : null}
+    onCancel={onClose}>
+    {(error || syncError) && <Alert showIcon type="error" title={error || syncError}
+      action={<Button size="small" onClick={retryPreview}>Thử lại</Button>} />}
+    {state?.state === 'FAILED' && !error && <Alert type="error" title="Tạo hợp đồng thất bại"
+      action={canUpdate && <Button size="small" onClick={retryPreview}>Thử lại</Button>} />}
+    {state?.state === 'DECLINED' && <Alert type="warning" title="Hợp đồng bị từ chối" />}
+    {state?.state === 'VOIDED' && <Alert type="warning" title="Yêu cầu ký đã đóng"
+      action={canUpdate && <Button size="small" loading={busy} onClick={() => void prepare()}>Tạo lại hợp đồng</Button>} />}
+    {state?.editable && !state.prepareReady && <Alert type="info" title={missing.length
+      ? missingMessage : 'Đang chờ thông tin hợp đồng'}
+      action={missing.includes(brand ? 'BRAND' : 'CREATOR') &&
+        <Button size="small" onClick={onProfile}>Đi đến hồ sơ</Button>} />}
+    {!brand && state?.prepareReady && !state.released && (state.editable || signing || state.state === 'SUBMITTING')
+      && <p>Brand chưa gửi hợp đồng.</p>}
+    {!state && !error && !syncError && <Spin />}
+    {pending && !error && !syncError && <div role="status"><Spin size="small" /> Đang cập nhật hợp đồng</div>}
+    {finalReady && <Alert showIcon type="success" title="Hợp đồng đã ký" />}
+    {brandWaiting && !finalizing && <Alert showIcon type="success" title="Brand đã ký · Chờ Creator ký"
+      description="Bản xem trước là PDF đã gửi ký. PDF đủ chữ ký sẽ xuất hiện tại đây sau khi Creator ký." />}
+    {finalizing && <Alert type="info" title="Đang cập nhật bản đã ký" />}
+    {!brand && signing && state.released && !finalizing && <p>Brand đã ký</p>}
+    {previewKey && preview?.key !== previewKey && !error && <div role="status"><Spin size="small" /> Đang tải PDF</div>}
+    {previewKey && preview?.key === previewKey && <>
+      <DocumentPages key={previewKey} src={preview.url} onReady={() => setDisplayed(previewKey)} />
+      {finalReady && <a href={preview.url} download="hop-dong-da-ky.pdf">Tải bản gốc</a>}
+    </>}
+    {!readOnly && !brand && signing && state.released && !state.creatorSigned && (confirmDecline ? <>
+      <Alert type="warning" title="Từ chối hợp đồng?" description="Hồ sơ hợp tác sẽ đóng và phần ngân sách đã giữ sẽ được giải phóng." />
+      <Space wrap>
+        <Button disabled={busy} onClick={() => setConfirmDecline(false)}>Giữ hợp đồng</Button>
+        <Button danger disabled={busy} onClick={() => void run(async () => {
+          const { data } = await apiClient.post(root + '/decline');
+          apply(data.data);
+          setConfirmDecline(false);
+        })}>Từ chối hợp đồng</Button>
+      </Space>
+    </> : <Button danger disabled={busy} onClick={() => setConfirmDecline(true)}>Hủy hợp đồng</Button>)}
+    {canSign && <Button type="primary" loading={busy} disabled={busy} onClick={sign}>Ký hợp đồng</Button>}
+  </Modal>;
 }

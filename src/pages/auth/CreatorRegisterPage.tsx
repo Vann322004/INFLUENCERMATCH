@@ -1,3 +1,4 @@
+import ContractProfileFields from '../collaboration/ContractProfileFields';
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { Alert, Button, Checkbox, Col, Form, Input, Row, Skeleton } from 'antd';
 import { ArrowRightOutlined } from '@ant-design/icons';
@@ -97,6 +98,7 @@ function CreatorRegistrationForm({ token, cooperationToken }: { token: string; c
       <Form layout="vertical" requiredMark={false} size="large" disabled={busy} onFinish={values => void perform(async () => {
         const policies = await authService.getPolicies();
         await authService.registerCreator({ invitationToken: token, fullName: values.fullName.trim(), password: values.password,
+          contractProfile: { ...values.contractProfile, contractor_name: values.fullName.trim() },
           policyAcceptance: { acceptedTerms: values.agreement === true, acceptedPrivacy: values.agreement === true, ...policies } });
         pendingPasswordRef.current = values.password || '';
         sessionStorage.setItem(storageKey, resource.data!.email);
@@ -109,6 +111,7 @@ function CreatorRegistrationForm({ token, cooperationToken }: { token: string; c
           <Col xs={24} sm={12}><Form.Item name="password" label="Mật khẩu" rules={[{ required: true, message: 'Vui lòng nhập mật khẩu.' }, { min: 8, message: 'Tối thiểu 8 ký tự.' }]}><Input.Password className="luxe-input" autoComplete="new-password" placeholder="Mật khẩu (≥ 8 ký tự)" /></Form.Item></Col>
           <Col xs={24} sm={12}><Form.Item name="confirm" label="Xác nhận mật khẩu" dependencies={['password']} rules={[{ required: true, message: 'Vui lòng nhập lại mật khẩu.' }, ({ getFieldValue }) => ({ validator: (_, value) => !value || value === getFieldValue('password') ? Promise.resolve() : Promise.reject(new Error('Mật khẩu chưa khớp.')) })]}><Input.Password className="luxe-input" autoComplete="new-password" placeholder="Nhập lại mật khẩu" /></Form.Item></Col>
         </Row>
+        <ContractProfileFields brand={false} register />
         <Form.Item name="agreement" valuePropName="checked" className="register-checkbox-item" rules={[{ validator: (_, value) => value === true ? Promise.resolve() : Promise.reject(new Error('Vui lòng đồng ý các chính sách.')) }]}><Checkbox className="luxe-checkbox">Tôi đồng ý với <Link className="register-legal-link" to="/terms-of-service" target="_blank" rel="noopener noreferrer">Điều khoản dịch vụ</Link> và <Link className="register-legal-link" to="/privacy-policy" target="_blank" rel="noopener noreferrer">Chính sách bảo mật</Link>.</Checkbox></Form.Item>
         <Form.Item style={{ marginBottom: 0 }}><Button className="luxe-primary-btn" htmlType="submit" type="primary" block loading={busy}>Tạo tài khoản {!busy && <ArrowRightOutlined />}</Button></Form.Item>
       </Form>

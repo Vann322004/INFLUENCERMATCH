@@ -63,7 +63,7 @@ export const authService = {
     const response = await apiClient.post('/auth/creator-invitations/resolve', { token });
     return response.data.data;
   },
-  async registerCreator(payload: { invitationToken: string; fullName: string; password: string; policyAcceptance: { acceptedTerms: boolean; acceptedPrivacy: boolean; termsVersion: string; privacyVersion: string } }): Promise<void> {
+  async registerCreator(payload: { contractProfile: Record<string,string>; invitationToken: string; fullName: string; password: string; policyAcceptance: { acceptedTerms: boolean; acceptedPrivacy: boolean; termsVersion: string; privacyVersion: string } }): Promise<void> {
     await apiClient.post('/auth/creator/register', payload);
   },
   /**

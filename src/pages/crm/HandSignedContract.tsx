@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
+import DocumentPages from '../collaboration/DocumentPages';
 import { Alert, Button, Card, Checkbox, Input, Modal, Select, Space } from 'antd';
 import apiClient, { getErrorMessage, resolveStreamBaseUrl } from '../../services/apiClient';
 import type { Deal } from '../../services/api/dealService';
@@ -196,8 +197,8 @@ export default function HandSignedContract({ deal, brand, disabled, legacy, canS
       <Input.TextArea aria-label="Điều khoản bổ sung" value={extra} maxLength={10000} rows={5} onChange={event => setExtra(event.target.value)} />
     </Modal>
     <Modal title="Xem trước hợp đồng" open={!!preview} onCancel={() => setPreview('')} footer={null} width={850}>
-      {preview && <><iframe title="Hợp đồng PDF" src={preview} style={{ width: '100%', height: '65vh', border: 0 }} />
-        <a href={preview} download="hop-dong.pdf">Tải PDF đang xem</a></>}
+      {preview && <><DocumentPages key={preview} src={preview} />
+        <a href={preview} download="hop-dong.pdf">Tải bản gốc</a></>}
     </Modal>
   </Card>;
 }

@@ -255,8 +255,7 @@ export function useCreateCampaignForm({
           original.current = remoteData;
           applyCampaignData(remoteData);
           const min = remoteData.followerMin, max = remoteData.followerMax;
-          const tier = min != null && min >= 500000 ? 'mega' : min != null && min >= 100000 ? 'macro' : min != null && min >= 50000 ? 'micro' : min != null && min >= 10000 ? 'nano' : '';
-          const selection = ({ mega: '500k', macro: '100k', micro: '50k', nano: '10k' } as Record<string, string>)[tier] || '';
+          const { selection, tier } = matchStandardSelection(min, max);
           setCreatorTier(tier); setMinFollowers(selection); savedFollowerRange.current = { min, max, tier, selection };
         }
       } catch (err) {
@@ -292,12 +291,53 @@ export function useCreateCampaignForm({
     );
   };
 
-  const handleMinFollowersChange = (val: string) => {
-    setMinFollowers(val);
-    if (val === '10k') setCreatorTier('nano');
-    else if (val === '50k') setCreatorTier('micro');
-    else if (val === '100k') setCreatorTier('macro');
-    else if (val === '500k') setCreatorTier('mega');
+  const FOLLOWER_TIER_BOUNDS: Record<string, { tier: string; min: number; max?: number }> = {
+    '10k': { tier: 'nano', min: 10000, max: 50000 },
+    '50k': { tier: 'micro', min: 50000, max: 200000 },
+    '100k': { tier: 'macro', min: 100000, max: 1000000 },
+    '500k': { tier: 'mega', min: 500000, max: undefined },
+  };
+  const ORDERED_FOLLOWER_KEYS = ['10k', '50k', '100k', '500k'] as const;
+
+  const matchStandardSelection = (min?: number, max?: number): { selection: string; tier: string } => {
+    if (min == null && max == null) return { selection: '', tier: '' };
+    const matched = ORDERED_FOLLOWER_KEYS.filter((key) => {
+      const b = FOLLOWER_TIER_BOUNDS[key];
+      const minOk = min == null || b.min >= min;
+      const maxOk = max == null ? true : (b.max != null && b.max <= max);
+      return minOk && maxOk;
+    });
+    if (matched.length > 0 && matched.length < ORDERED_FOLLOWER_KEYS.length) {
+      return { selection: matched.join(','), tier: FOLLOWER_TIER_BOUNDS[matched[0]].tier };
+    }
+    if (min != null) {
+      if (min >= 500000) return { selection: '500k', tier: 'mega' };
+      if (min >= 100000) return { selection: '100k', tier: 'macro' };
+      if (min >= 50000) return { selection: '50k', tier: 'micro' };
+      return { selection: '10k', tier: 'nano' };
+    }
+    if (max != null) {
+      if (max > 1000000) return { selection: '500k', tier: 'mega' };
+      if (max > 200000) return { selection: '100k', tier: 'macro' };
+      if (max > 50000) return { selection: '50k', tier: 'micro' };
+      return { selection: '10k', tier: 'nano' };
+    }
+    return { selection: '', tier: '' };
+  };
+
+  const handleMinFollowersChange = (val?: string | string[]) => {
+    const keys = (Array.isArray(val) ? val : (val ? [val] : []))
+      .filter((k) => k in FOLLOWER_TIER_BOUNDS);
+    const next = ORDERED_FOLLOWER_KEYS.filter((k) => keys.includes(k)).join(',');
+    setMinFollowers(next);
+    savedFollowerRange.current = null;
+    if (keys.length === 1) {
+      setCreatorTier(FOLLOWER_TIER_BOUNDS[keys[0]].tier);
+    } else if (keys.length > 1) {
+      setCreatorTier(FOLLOWER_TIER_BOUNDS[ORDERED_FOLLOWER_KEYS.find((k) => keys.includes(k))!].tier);
+    } else {
+      setCreatorTier('');
+    }
   };
 
   const scrollToTop = () => {
@@ -345,10 +385,9 @@ export function useCreateCampaignForm({
         setCreatorQuantity(result.targetCreatorCount ?? (nextMode === 'SINGLE' ? 1 : 2));
       }
       if (result.followerMin != null || result.followerMax != null) {
-        const min = result.followerMin, max = result.followerMax;
-        const tier = min != null && min >= 500000 ? 'mega' : min != null && min >= 100000 ? 'macro' : min != null && min >= 50000 ? 'micro' : min != null && min >= 10000 ? 'nano' : '';
-        const selection = ({ mega: '500k', macro: '100k', micro: '50k', nano: '10k' } as Record<string, string>)[tier] || '';
-        setCreatorTier(tier); setMinFollowers(selection); savedFollowerRange.current = { min, max, tier, selection };
+        const { selection, tier } = matchStandardSelection(result.followerMin, result.followerMax);
+        setCreatorTier(tier); setMinFollowers(selection);
+        savedFollowerRange.current = null;
       }
       const budget = result.totalBudget ?? result.budgetMax ?? result.budgetMin;
       if (budget != null) setBudgetTotal(budget);
@@ -403,38 +442,24 @@ export function useCreateCampaignForm({
       .map((p) => platformMap[p.toLowerCase()])
       .filter(Boolean) as CampaignPlatform[];
 
-    const minFollowersMap: Record<string, number> = {
-      '10k': 10000,
-      '50k': 50000,
-      '100k': 100000,
-      '500k': 500000,
-    };
-    const parsedMinFollowers = minFollowers ? minFollowersMap[minFollowers.toLowerCase()] : undefined;
+    const selectedKeys = minFollowers
+      ? minFollowers.split(',').map((k) => k.trim().toLowerCase()).filter((k) => k in FOLLOWER_TIER_BOUNDS)
+      : [];
 
     let finalFollowerMin: number | undefined;
     let finalFollowerMax: number | undefined;
 
-    if (minFollowers === '500k' || creatorTier === 'mega') {
-      finalFollowerMin = 500000;
-      finalFollowerMax = undefined;
-    } else if (minFollowers === '100k' || creatorTier === 'macro') {
-      finalFollowerMin = 100000;
-      finalFollowerMax = 1000000;
-    } else if (minFollowers === '50k' || creatorTier === 'micro') {
-      finalFollowerMin = 50000;
-      finalFollowerMax = 200000;
-    } else if (minFollowers === '10k' || creatorTier === 'nano') {
-      finalFollowerMin = 10000;
-      finalFollowerMax = 50000;
-    } else if (parsedMinFollowers) {
-      finalFollowerMin = parsedMinFollowers;
-      finalFollowerMax = parsedMinFollowers >= 500000 ? undefined : parsedMinFollowers * 5;
-    }
-
-    // An explicit minimum is a lower bound, not a creator-tier range.
-    if (parsedMinFollowers !== undefined) {
-      finalFollowerMin = parsedMinFollowers;
-      finalFollowerMax = undefined;
+    if (selectedKeys.length > 0 && selectedKeys.length < ORDERED_FOLLOWER_KEYS.length) {
+      const bounds = selectedKeys.map((k) => FOLLOWER_TIER_BOUNDS[k]);
+      finalFollowerMin = Math.min(...bounds.map((b) => b.min));
+      finalFollowerMax = bounds.some((b) => b.max == null)
+        ? undefined
+        : Math.max(...bounds.map((b) => b.max!));
+    } else if (selectedKeys.length === 0 && creatorTier) {
+      if (creatorTier === 'mega') { finalFollowerMin = 500000; finalFollowerMax = undefined; }
+      else if (creatorTier === 'macro') { finalFollowerMin = 100000; finalFollowerMax = 1000000; }
+      else if (creatorTier === 'micro') { finalFollowerMin = 50000; finalFollowerMax = 200000; }
+      else if (creatorTier === 'nano') { finalFollowerMin = 10000; finalFollowerMax = 50000; }
     }
 
     if (savedFollowerRange.current && savedFollowerRange.current.tier === creatorTier && savedFollowerRange.current.selection === minFollowers) { finalFollowerMin = savedFollowerRange.current.min; finalFollowerMax = savedFollowerRange.current.max; }

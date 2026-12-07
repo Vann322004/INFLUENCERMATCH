@@ -20,6 +20,7 @@ import { getErrorMessage } from '../../services/apiClient';
 import { readinessReason, outreachLabel } from '../creator/components/shortlistDisplay';
 import CreatorAvatar from '../creator/components/discovery/CreatorAvatar';
 import ShortlistQuickPicker from '../../components/campaign/ShortlistQuickPicker';
+import EContractPanel from '../collaboration/EContractPanel';
 import DealProposalDrawer from './DealProposalDrawer';
 import InvitationListItem from './InvitationListItem';
 import './CampaignOutreachPage.css';
@@ -77,6 +78,7 @@ function OutreachWorkspace({ campaignId, initialIds, assessment, campaignSelecto
   const busy = checking;
   const [prepared, setPrepared] = useState<OutreachResult | null>(null);
   const [edit, setEdit] = useState<Deal | null>(null);
+  const [contract, setContract] = useState<{ id: string; readOnly: boolean }>();
   const load = useCallback(async () => {
     const [campaign, records, deals, runs] = await Promise.all([
       campaignService.getCampaignById(campaignId), canSelect ? shortlistService.all(campaignId) : Promise.resolve([]), dealService.list(campaignId),
@@ -327,7 +329,7 @@ function OutreachWorkspace({ campaignId, initialIds, assessment, campaignSelecto
           </>}
           {workspaceTab === 'invitations' && <section className="contact-panel"><div className="contact-section-heading"><h2>Lời mời & thỏa thuận · {deals.length}</h2><div className="contact-channel-tools"><Select aria-label="Lọc trạng thái lời mời" value={group} onChange={setGroup} options={[['all', 'Tất cả'], ['draft', 'Bản nháp'], ['discussion', 'Đang trao đổi'], ['confirmed', 'Đã xác nhận'], ['closed', 'Đã dừng / Từ chối']].map(([value, label]) => ({ value, label: `${label} · ${value === 'all' ? deals.length : deals.filter(deal => grouped(deal) === value).length}` }))} /><Button icon={<ReloadOutlined />} disabled={busy} onClick={() => void resource.reload()}>Cập nhật</Button></div></div>
             {prepared && <div className="contact-batch-results">{prepared.items.map(item => <p key={item.shortlistItemId}><strong>{item.creatorName || 'Kênh'}</strong> · {outreachLabel(item.contactStatus)}</p>)}</div>}
-            {!visibleDeals.length ? <Empty image={Empty.PRESENTED_IMAGE_SIMPLE} description="Chưa có lời mời trong nhóm này" /> : <div className="contact-deal-list">{visibleDeals.map(deal => <InvitationListItem key={deal.id} deal={deal} name={deal.channels.map(channel => records.find(item => item.creatorId === channel.creatorId)?.creatorName || channel.username || channel.platform).join(' · ')} readOnly={terminal} onOpen={() => setEdit(deal)} />)}</div>}
+            {!visibleDeals.length ? <Empty image={Empty.PRESENTED_IMAGE_SIMPLE} description="Chưa có lời mời trong nhóm này" /> : <div className="contact-deal-list">{visibleDeals.map(deal => <InvitationListItem key={deal.id} deal={deal} name={deal.channels.map(channel => records.find(item => item.creatorId === channel.creatorId)?.creatorName || channel.username || channel.platform).join(' · ')} readOnly={terminal} onOpen={() => setEdit(deal)} onOpenContract={(id, readOnly) => setContract({ id, readOnly })} />)}</div>}
           </section>}
         </div>
       </div>
@@ -339,8 +341,13 @@ function OutreachWorkspace({ campaignId, initialIds, assessment, campaignSelecto
         {workspaceTab === 'channels' && <Button type="primary" loading={checking} disabled={resource.status !== 'success' || busy || terminal || stale || (selected.length > 0 && !evaluated)} onClick={() => void check()}>Soạn lời mời{selected.length ? ` · ${selected.length} kênh` : ''}</Button>}
       </div>
     </footer>
-    <Modal title="Soạn lời mời hợp tác" className="contact-compose-modal" centered width={920} open={!!edit} onCancel={() => setEdit(null)} footer={null} destroyOnHidden maskClosable={false}>
+    {contract ? <EContractPanel key={contract.id} id={contract.id} brand readOnly={contract.readOnly}
+      onClose={() => { setContract(undefined); void resource.reload(); }}
+      onChange={() => void resource.reload()}
+      onProfile={() => navigate('/profile')}
+      onDelivery={() => navigate('/collaboration/detail', { state: { collaborationId: contract.id } })} />
+      : <Modal title="Soạn lời mời hợp tác" className="contact-compose-modal" centered width={920} open={!!edit} onCancel={() => setEdit(null)} footer={null} destroyOnHidden maskClosable={false}>
       {edit && <DealProposalDrawer key={edit.id} campaignId={campaignId} dealId={edit.id} readOnly={terminal} reusableDeals={deals} contactChannel={eligible?.items.find(item => edit.channels.some(channel => channel.creatorId === item.creatorId))?.contactChannel ?? undefined} onSaved={() => { void resource.reload(); setWorkspaceTab('invitations'); }} />}
-    </Modal>
+    </Modal>}
   </div >;
 }

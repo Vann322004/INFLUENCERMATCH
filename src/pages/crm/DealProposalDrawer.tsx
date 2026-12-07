@@ -1,4 +1,3 @@
-import ContractSectionCard from '../collaboration/ContractSectionCard';
 import HandSignedContract from './HandSignedContract';
 import { writeKey } from './cooperationWriteKey';
 import CounterofferAdvisor from './CounterofferAdvisor';
@@ -94,7 +93,7 @@ function ProposalEditor({ campaignId, deal, initialDelivery, history, readOnly, 
     return !latest || proposal.revision > latest.revision ? proposal : latest;
   }, null);
   const canConfirm = (getStoredUser()?.permissions ?? []).includes('MANAGE_OWN_COLLABORATION');
-  const canCancel = !readOnly && canConfirm && (mutable || (deal.status === 'CONFIRMED' && deal.collaborationStatus === 'PLANNED'));
+  const canCancel = !readOnly && canConfirm && !deal.hasFinalContract && deal.contractStatus !== 'SIGNED' && (mutable || (deal.status === 'CONFIRMED' && deal.collaborationStatus === 'PLANNED'));
   const cancelLabel = deal.collaborationId ? 'Hủy hợp tác trước khi bắt đầu' : delivery ? 'Rút lời mời' : 'Hủy hồ sơ tiếp cận';
   const resendState = emailResendState(deal, delivery, readOnly);
   const manual = deliveryMethod === 'MANUAL_LINK';
@@ -245,15 +244,15 @@ function ProposalEditor({ campaignId, deal, initialDelivery, history, readOnly, 
       {error && <Alert type="error" title={error} />}
       <Form form={cancelForm} layout="vertical" disabled={busy} onFinish={values => void cancel(values)}><Form.Item name="reason" label="Lý do dừng hợp tác" rules={[{ required: true, whitespace: true, message: 'Nhập lý do hủy.' }]}><Input.TextArea rows={3} maxLength={1000} showCount /></Form.Item></Form>
     </Modal>
-    {deal.collaborationId && <Button type="primary" onClick={() => navigate('/collaboration')}>Đi đến quản lý bàn giao</Button>}
+    {deal.collaborationId && (!deal.econtractInvitation || deal.contractStatus === 'SIGNED') &&
+      <Button onClick={() => navigate('/collaboration')}>Đi đến quản lý bàn giao</Button>}
+    {deal.contractStatus === 'DECLINED' && <Alert type="warning" title="Hợp đồng bị từ chối" />}
     {mutable && <div className="contact-proposal-footer"><Button loading={busy} disabled={busy || (!dirty && !!deal.proposal && deal.proposal.kind === 'OFFER')} onClick={() => form.submit()}>Lưu bản nháp</Button>
       {deal.econtractAvailable && <Button type="primary" loading={busy}
         disabled={!deliveryMethod || !availableMethods.includes(deliveryMethod) || (!!delivery && delivery.active !== false && !dirty && deal.proposal?.kind === 'OFFER')}
         onClick={() => void reviewAndSend()}>Gửi lời mời</Button>}
       {canConfirm && accepted && !deal.econtractInvitation && !deal.handSignatureRequired && deal.proposal && <Button type={accepted ? 'primary' : 'default'} disabled={busy || dirty} onClick={() => setConfirmOpen(true)}>Xác nhận hợp tác</Button>}
     </div>}
-    {deal.econtractInvitation && deal.collaborationId && <ContractSectionCard key={deal.collaborationId}
-      id={deal.collaborationId} brand completed={deal.collaborationStatus === 'COMPLETED'} />}
     {!deal.econtractAvailable && deal.proposal?.kind === 'OFFER' && (mutable || !!deal.collaborationId) &&
       <HandSignedContract deal={deal} brand disabled={!mutable || busy || dirty}
         canSend={!!deliveryMethod && availableMethods.includes(deliveryMethod)}

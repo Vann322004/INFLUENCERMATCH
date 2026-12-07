@@ -17,7 +17,7 @@ interface CreateCampaignStep2Props {
   creatorQuantity: number;
   setCreatorQuantity: (val: number) => void;
   minFollowers: string;
-  handleMinFollowersChange: (val: string) => void;
+  handleMinFollowersChange: (val?: string | string[]) => void;
   locationState: string;
   setLocationState: (val: string) => void;
   provinceOptions: { value: string; label: string }[];
@@ -151,18 +151,20 @@ export const CreateCampaignStep2: React.FC<CreateCampaignStep2Props> = ({
 
         <Col xs={24} sm={12}>
           <div className="ccreate-field-label">
-            <span>Lượng Follower tối thiểu (tùy chọn)</span>
+            <span>Mức độ Creator & Lượng Follower (tùy chọn)</span>
           </div>
           <Select
-            value={minFollowers || undefined}
+            mode="multiple"
+            allowClear
+            value={minFollowers ? minFollowers.split(',').map((s) => s.trim()).filter(Boolean) : []}
             onChange={handleMinFollowersChange}
-            placeholder="Chọn lượng Follower tối thiểu"
-            style={{ width: '100%', height: 40 }}
+            placeholder="Tất cả mức độ (Không giới hạn) — chọn 1 hoặc nhiều mức"
+            style={{ width: '100%', minHeight: 40 }}
             options={[
-              { value: '10k', label: 'Từ 10.000 followers' },
-              { value: '50k', label: 'Từ 50.000 followers' },
-              { value: '100k', label: 'Từ 100.000 followers' },
-              { value: '500k', label: 'Từ 500.000 followers' },
+              { value: '10k', label: 'Nano (10.000 – 50.000)' },
+              { value: '50k', label: 'Micro (50.000 – 200.000)' },
+              { value: '100k', label: 'Macro (100.000 – 1.000.000)' },
+              { value: '500k', label: 'Mega (Từ 500.000+)' },
             ]}
           />
         </Col>

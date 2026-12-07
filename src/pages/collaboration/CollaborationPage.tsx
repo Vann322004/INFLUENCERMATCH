@@ -62,6 +62,15 @@ function CreatorName({ row }: { row: CollaborationSummary }) {
   </Space>;
 }
 
+function BrandContractStatus({ row }: { row: BrandCollaborationRow }) {
+  if (row.status === 'PLANNED') {
+    if (row.contractStatus === 'WAITING_BRAND') return <Tag>Chưa có hợp đồng</Tag>;
+    if (row.contractStatus === 'WAITING_CREATOR') return <Tag color="gold">Chờ Creator ký</Tag>;
+  }
+  if (row.contractStatus === 'DECLINED') return <Tag color="red">Hợp đồng bị từ chối</Tag>;
+  return <StatusTag status={row.status} />;
+}
+
 function ProgressTable({ rows, snapshots, returnTo, returnToState, emptyLabel }: {
   rows: BrandCollaborationRow[];
   snapshots: Record<string, ExecutionSnapshot>;
@@ -82,7 +91,7 @@ function ProgressTable({ rows, snapshots, returnTo, returnToState, emptyLabel }:
             <td><strong>{row.campaignName}</strong></td>
             <td><CreatorName row={row} /></td>
             <td>{units?.length ? [...new Set(units.map(unit => unit.contentType))].join(', ') : 'Chưa có dữ liệu'}</td>
-            <td><StatusTag status={row.status} /></td>
+            <td><BrandContractStatus row={row} /></td>
             <td>{units?.length ? <Space size={6}>
               <Progress type="line" percent={Math.round((approved ?? 0) / units.length * 100)}
                 size={[64, 5]} showInfo={false} aria-hidden />
@@ -107,7 +116,7 @@ function ProgressTable({ rows, snapshots, returnTo, returnToState, emptyLabel }:
           <article key={row.id} className="collab-mobile-card">
             <div className="collab-mobile-card-head">
               <CreatorName row={row} />
-              <StatusTag status={row.status} />
+              <BrandContractStatus row={row} />
             </div>
             <div className="collab-mobile-card-campaign">
               <span className="collab-mobile-label">Chiến dịch</span>
@@ -402,12 +411,17 @@ export function CreatorCollaborations() {
         <strong style={{ color: '#7C3AED' }}>{formatMoney(row.agreedFee, row.currency)}</strong>
       ),
     },
-    { title: 'Trạng thái', key: 'status', render: (_, row) => <StatusTag status={row.status} /> },
+    { title: 'Trạng thái', key: 'status', render: (_, row) => {
+      if (row.contractStatus === 'WAITING_BRAND' && row.status !== 'CANCELLED') return <Tag>Chưa có hợp đồng</Tag>;
+      if (row.contractStatus === 'WAITING_CREATOR') return <Tag color="gold">Chưa ký hợp đồng</Tag>;
+      if (row.contractStatus === 'DECLINED') return <Tag color="red">Hợp đồng bị từ chối</Tag>;
+      return <StatusTag status={row.status} />;
+    } },
     {
       title: 'Thao tác',
       key: 'actions',
       align: 'right',
-      render: (_, row) => (
+      render: (_, row) => (!row.contractStatus || row.contractStatus === 'SIGNED') && (
         <Button
           type="primary"
           size="small"
@@ -421,7 +435,8 @@ export function CreatorCollaborations() {
 
   if (!canView) return <Alert type="warning" showIcon title="Bạn chưa có quyền xem hợp tác." />;
 
-  const activeCount = (rows ?? []).filter(r => ['PLANNED', 'IN_PROGRESS', 'ACTIVE'].includes(String(r.status).toUpperCase())).length + assignments.length;
+  const activeCount = (rows ?? []).filter(r => (!r.contractStatus || r.contractStatus === 'SIGNED') &&
+    ['PLANNED', 'IN_PROGRESS', 'ACTIVE'].includes(String(r.status).toUpperCase())).length + assignments.length;
   const completedCount = (rows ?? []).filter(r => String(r.status).toUpperCase() === 'COMPLETED').length;
 
   return <div className="creator-studio-stack">

@@ -32,7 +32,7 @@ function relatedPath(item: NotificationDto): string | undefined {
   if (role !== 'BRAND') return;
   if (type === 'CAMPAIGN' && item.entityId) return `/campaigns/${encodeURIComponent(item.entityId)}`;
   if (type === 'COLLABORATION') return item.entityId ? '/collaboration/detail' : '/collaboration';
-  if (['RELATIONSHIP', 'DEAL', 'COOPERATION_INVITATION'].includes(type ?? '')) return '/crm';
+  if (['RELATIONSHIP', 'DEAL', 'COOPERATION_INVITATION', 'COOPERATION_DEAL'].includes(type ?? '')) return '/crm';
   if (['SUBSCRIPTION', 'PAYMENT'].includes(type ?? '')) return '/subscription';
 }
 
