@@ -6,7 +6,7 @@ import { Link } from 'react-router-dom';
 import { campaignHistoryService } from '../../services/api/campaignHistoryService';
 import { getErrorMessage } from '../../services/apiClient';
 import type { CampaignFinancialSummary, HistoryDetail, HistoryMetric } from '../../types/api/campaignHistory.types';
-import { historyDate, historyMoney, historyNumber, provenanceLabel } from './historyView';
+import { historyDate, historyMoney, historyNumber, historyPercent, historyRatio, provenanceLabel } from './historyView';
 import { httpsRule } from '../collaboration/ExecutionForms';
 import { formatVndInput, parseVndInput } from '../collaboration/lifecyclePresentation';
 import { PerformanceOverviewSection } from '../performance/PerformanceCharts';
@@ -15,9 +15,32 @@ import '../performance/PerformancePage.css';
 import './CampaignHistoryPage.css';
 
 const metrics: Record<string, string> = {
-  committedFee: 'Phí cam kết', actualCost: 'Chi phí thực tế', gmv: 'Tổng giá trị đơn hàng (GMV)',
-  revenue: 'Doanh thu', views: 'Lượt xem', clicks: 'Lượt nhấp', likes: 'Lượt thích', comments: 'Bình luận',
-  shares: 'Lượt chia sẻ', engagements: 'Lượt tương tác', roas: 'ROAS', roi: 'ROI', cpm: 'CPM', cpe: 'CPE',
+  committedFee: 'Phí cam kết hợp đồng',
+  actualCost: 'Chi phí thực tế thanh toán',
+  gmv: 'Tổng giá trị đơn hàng (GMV)',
+  revenue: 'Doanh thu thuần ghi nhận',
+  views: 'Tổng lượt xem (Views)',
+  clicks: 'Lượt nhấp liên kết (Clicks)',
+  likes: 'Lượt thích (Likes)',
+  comments: 'Bình luận (Comments)',
+  shares: 'Lượt chia sẻ (Shares)',
+  engagements: 'Tổng lượt tương tác',
+  roas: 'Hiệu quả chi phí quảng cáo (ROAS)',
+  roi: 'Tỷ suất hoàn vốn đầu tư (ROI)',
+  cpm: 'Chi phí mỗi 1.000 lượt xem (CPM)',
+  cpe: 'Chi phí mỗi lượt tương tác (CPE)',
+};
+
+const metricHints: Record<string, string> = {
+  committedFee: 'Tổng mức phí đã chốt của các hợp tác chưa hủy',
+  actualCost: 'Tổng chi phí thực tế của các hợp tác đủ điều kiện đối soát',
+  gmv: 'Tổng giá trị hàng hóa/đơn hàng phát sinh từ chiến dịch',
+  revenue: 'Doanh thu thực nhận sau giảm trừ, chiết khấu hoặc hoàn đơn',
+  engagements: 'Tổng hợp từ Lượt thích + Bình luận + Chia sẻ + Lượt nhấp',
+  roas: 'Công thức: GMV / Chi phí thực tế (1 ₫ chi phí tạo ra bao nhiêu ₫ GMV)',
+  roi: 'Công thức: (Doanh thu thuần − Chi phí thực tế) / Chi phí thực tế',
+  cpm: 'Công thức: (Chi phí thực tế / Tổng lượt xem) × 1.000',
+  cpe: 'Công thức: Chi phí thực tế / Tổng lượt tương tác',
 };
 
 const metricReasons: Record<string, string> = {
@@ -44,11 +67,11 @@ const metricReasons: Record<string, string> = {
 function metricValue(key: string, metric: HistoryMetric) {
   const { value, unit, availability } = metric;
   if (availability !== 'AVAILABLE' || value == null) return '—';
-  if (key === 'roi') return new Intl.NumberFormat('vi-VN', { style: 'percent', maximumFractionDigits: 2 }).format(value);
-  if (unit === 'RATIO') return `${historyNumber(value)}×`;
+  if (key === 'roi') return historyPercent(value, 1, true);
+  if (unit === 'RATIO') return `${historyRatio(value, 2)}×`;
   if (unit === 'VND_PER_1000_VIEWS') return `${historyMoney(value, 'VND')} / 1.000 lượt xem`;
   if (unit === 'VND_PER_ENGAGEMENT') return `${historyMoney(value, 'VND')} / lượt tương tác`;
-  return unit === 'VND' ? historyMoney(value, 'VND') : historyNumber(value);
+  return unit === 'VND' ? historyMoney(value, 'VND') : historyNumber(value, 0);
 }
 
 type SummaryForm = {
@@ -153,13 +176,13 @@ function CampaignFinancialSummaryCard({ campaignId, summaries, canRecord, onSave
               <strong className="campaign-fin-kpi-val">{historyMoney(latest.actualCost, latest.currency)}</strong>
             </div>
             <div className="campaign-fin-kpi-tile">
-              <span className="campaign-fin-kpi-label">ROAS Campaign</span>
-              <strong className="campaign-fin-kpi-val">{latest.roas == null ? '—' : `${historyNumber(latest.roas)}×`}</strong>
+              <span className="campaign-fin-kpi-label">ROAS toàn chiến dịch</span>
+              <strong className="campaign-fin-kpi-val">{latest.roas == null ? '—' : `${historyRatio(latest.roas, 2)}×`}</strong>
               {latest.roas == null && ratioReason('roas') && <small className="campaign-fin-kpi-hint">{ratioReason('roas')}</small>}
             </div>
             <div className="campaign-fin-kpi-tile">
-              <span className="campaign-fin-kpi-label">ROI Campaign</span>
-              <strong className="campaign-fin-kpi-val">{latest.roi == null ? '—' : `${new Intl.NumberFormat('vi-VN', { style: 'percent', maximumFractionDigits: 2 }).format(latest.roi)}`}</strong>
+              <span className="campaign-fin-kpi-label">ROI toàn chiến dịch</span>
+              <strong className="campaign-fin-kpi-val">{latest.roi == null ? '—' : historyPercent(latest.roi, 1, true)}</strong>
               {latest.roi == null && ratioReason('roi') && <small className="campaign-fin-kpi-hint">{ratioReason('roi')}</small>}
             </div>
           </div>
@@ -280,11 +303,26 @@ export default function CampaignOutcomeReport({ detail, canRecordCampaignSummary
     {mode === 'full' && (
       <>
         <div className="perf-status-strip">
-          <span>Hoàn tất: <strong>{report.completedCount}</strong></span>
-          <span>Đang chạy: <strong>{report.unfinishedCount}</strong></span>
-          <span>Đã hủy: <strong>{report.cancelledCount}</strong></span>
-          <span>Dừng giữa chừng: <strong>{report.terminatedCount ?? 0}</strong></span>
-          <span>Đủ điều kiện báo cáo: <strong>{report.eligibleCount}</strong></span>
+          <span className="perf-status-heading">Tiến độ hợp tác Creator:</span>
+          <span className="perf-status-pill">
+            <i className="perf-status-dot" style={{ backgroundColor: '#10B981' }} />
+            Hoàn tất: <strong>{report.completedCount}</strong>
+          </span>
+          <span className="perf-status-pill">
+            <i className="perf-status-dot" style={{ backgroundColor: '#7C3AED' }} />
+            Đang thực hiện: <strong>{report.unfinishedCount}</strong>
+          </span>
+          <span className="perf-status-pill">
+            <i className="perf-status-dot" style={{ backgroundColor: '#F59E0B' }} />
+            Dừng giữa chừng: <strong>{report.terminatedCount ?? 0}</strong>
+          </span>
+          <span className="perf-status-pill">
+            <i className="perf-status-dot" style={{ backgroundColor: '#EF4444' }} />
+            Đã hủy: <strong>{report.cancelledCount}</strong>
+          </span>
+          <span className="perf-status-eligible">
+            Đủ điều kiện lên báo cáo: <strong>{report.eligibleCount}/{report.completedCount} hợp tác</strong>
+          </span>
         </div>
         {snapshotAvailability === 'MISSING' && <Alert showIcon type="info" title="Chưa có bản lưu lịch sử của brief." />}
         <PerformanceOverviewSection detail={detail} />
@@ -319,14 +357,18 @@ export default function CampaignOutcomeReport({ detail, canRecordCampaignSummary
           dataSource={Object.entries(report.metrics).map(([key, metric]) => ({ key, metric }))}
           columns={[
             {
-              title: 'Chỉ số',
+              title: 'Chỉ số & Ý nghĩa',
               render: (_, row) => {
                 const group = metricGroupMeta[row.key];
+                const hint = metricHints[row.key];
                 return (
-                  <Space size={8} wrap>
-                    {group && <Tag color={group.color} style={{ margin: 0 }}>{group.label}</Tag>}
-                    <strong style={{ color: '#0F172A' }}>{metrics[row.key] ?? row.key}</strong>
-                  </Space>
+                  <div style={{ display: 'flex', flexDirection: 'column', gap: 3 }}>
+                    <Space size={8} wrap>
+                      {group && <Tag color={group.color} style={{ margin: 0 }}>{group.label}</Tag>}
+                      <strong style={{ color: '#0F172A' }}>{metrics[row.key] ?? row.key}</strong>
+                    </Space>
+                    {hint && <span style={{ fontSize: 12, color: '#64748B' }}>{hint}</span>}
+                  </div>
                 );
               },
             },
