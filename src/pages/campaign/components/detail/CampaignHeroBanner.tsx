@@ -2,7 +2,7 @@ import CampaignImage from '../../../../components/common/CampaignImage';
 import React, { useCallback, useSyncExternalStore } from 'react';
 import { Dropdown } from 'antd';
 import type { MenuProps } from 'antd';
-import { ArrowLeftOutlined, EllipsisOutlined, SearchOutlined, TeamOutlined, ThunderboltOutlined, SendOutlined, EditOutlined } from '@ant-design/icons';
+import { ArrowLeftOutlined, BarChartOutlined, EllipsisOutlined, SearchOutlined, TeamOutlined, ThunderboltOutlined, EditOutlined } from '@ant-design/icons';
 import { useNavigate } from 'react-router-dom';
 import { rememberCampaign, campaignPath, campaignEditor } from '../../../../services/campaignContext';
 import type { CampaignResponse } from '../../../../types/api/campaign.types';
@@ -49,11 +49,19 @@ export const CampaignHeroBanner: React.FC<CampaignHeroBannerProps> = ({
   const history = useAsyncResource(historyQuery, !!resolvedId && canViewRecommendations);
   const latestRun = history.data?.filter(run => run.status === 'COMPLETED' && Array.isArray(run.scoringSnapshot))
     .sort((a, b) => b.createdAt.localeCompare(a.createdAt) || b.id.localeCompare(a.id))[0];
+  const isCompleted = rawCampaign?.status === 'COMPLETED' || currentStatus === 'completed';
+  const handleViewPerformanceReport = () => {
+    if (!resolvedId) return;
+    rememberCampaign(resolvedId);
+    navigate(`/performance?campaign=${encodeURIComponent(resolvedId)}`);
+  };
   const toolbarMenu: MenuProps['items'] = [
     ...(['DRAFT', 'READY_FOR_DISCOVERY'].includes(rawCampaign?.status ?? '')
       ? [{ key: 'activate', label: 'Kích hoạt chiến dịch', onClick: handleActivate }] : []),
     ...(rawCampaign?.status === 'ACTIVE'
       ? [{ key: 'complete', label: 'Hoàn thành chiến dịch', onClick: handleComplete }] : []),
+    ...(isCompleted && resolvedId
+      ? [{ key: 'performance', label: 'Xem báo cáo hiệu suất', onClick: handleViewPerformanceReport }] : []),
     ...(moreMenuItems ?? []),
   ];
 
@@ -181,10 +189,26 @@ export const CampaignHeroBanner: React.FC<CampaignHeroBannerProps> = ({
         </span>
 
         <div className="cdetail-hero-actions-group">
-          {['COMPLETED', 'ARCHIVED', 'CLOSED'].includes(rawCampaign?.status ?? '') ? (
-            <button type="button" className="cdetail-hero-btn primary-action" onClick={() => navigate('/campaigns/create')}>
-              Tạo chiến dịch mới
-            </button>
+          {isCompleted || ['ARCHIVED', 'CLOSED'].includes(rawCampaign?.status ?? '') ? (
+            <>
+              {isCompleted && resolvedId && (
+                <button
+                  type="button"
+                  className="cdetail-hero-btn primary-action"
+                  onClick={handleViewPerformanceReport}
+                >
+                  <BarChartOutlined />
+                  <span>Xem báo cáo hiệu suất</span>
+                </button>
+              )}
+              <button
+                type="button"
+                className={`cdetail-hero-btn ${isCompleted ? 'secondary' : 'primary-action'}`}
+                onClick={() => navigate('/campaigns/create')}
+              >
+                Tạo chiến dịch mới
+              </button>
+            </>
           ) : (
             <>
               <button
