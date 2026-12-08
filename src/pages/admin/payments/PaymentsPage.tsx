@@ -1,5 +1,6 @@
 import React, { useState, useEffect, useCallback, useRef } from 'react';
 import { Card, Table, Tag, Input, Select, Button, Row, Col, Space, Tooltip, message, Alert, DatePicker } from 'antd';
+import { disableFutureDate, MEASUREMENT_RANGE_PRESETS } from '../../../components/common/FormDatePickers';
 import type { TableColumnsType } from 'antd';
 import {
   SearchOutlined,
@@ -326,7 +327,12 @@ export default function PaymentsPage() {
 
       <div style={{ display: 'flex', alignItems: 'center', gap: 12, flexWrap: 'wrap', marginBottom: 20 }}>
         <strong>Khoảng thời gian</strong>
-        <DatePicker.RangePicker value={dateRange} allowClear={false} format="DD/MM/YYYY"
+        <DatePicker.RangePicker
+          value={dateRange}
+          allowClear={false}
+          format="DD/MM/YYYY"
+          disabledDate={disableFutureDate}
+          presets={MEASUREMENT_RANGE_PRESETS}
           onChange={range => {
             if (range?.[0] && range?.[1]) {
               if (range[1].diff(range[0], 'day') > 366) { message.warning('Vui lòng chọn khoảng thời gian tối đa một năm.'); return; }

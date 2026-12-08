@@ -7,6 +7,7 @@ import { campaignHistoryService } from '../../services/api/campaignHistoryServic
 import { historyPlatforms, type HistoryFilters } from '../../types/api/campaignHistory.types';
 import CampaignHistoryDetail from './CampaignHistoryDetail';
 import { campaignStates, canReadHistory, historyDate, HistoryReadState, readHistoryUser, StatusTag, useHistoryRead } from './historyView';
+import { disableFutureDate, MEASUREMENT_RANGE_PRESETS } from '../../components/common/FormDatePickers';
 import './CampaignHistoryPage.css';
 
 function isoDate(value: string | null) {
@@ -63,9 +64,16 @@ function CampaignHistoryList() {
         <Select aria-label="Nền tảng" placeholder="Tất cả nền tảng" allowClear value={filters.platform}
           options={historyPlatforms.map(value => ({ label: value, value }))}
           onChange={value => update({ platform: value })} />
-        <DatePicker.RangePicker aria-label="Khoảng ngày tạo" format="DD/MM/YYYY" placeholder={['Ngày tạo từ', 'Đến ngày']}
-          allowEmpty={[true, true]} value={[filters.createdFrom ? dayjs(filters.createdFrom) : null, filters.createdTo ? dayjs(filters.createdTo) : null]}
-          onChange={dates => update({ createdFrom: dates?.[0]?.format('YYYY-MM-DD'), createdTo: dates?.[1]?.format('YYYY-MM-DD') })} />
+        <DatePicker.RangePicker
+          aria-label="Khoảng ngày tạo"
+          format="DD/MM/YYYY"
+          placeholder={['Ngày tạo từ', 'Đến ngày']}
+          disabledDate={disableFutureDate}
+          presets={MEASUREMENT_RANGE_PRESETS}
+          allowEmpty={[true, true]}
+          value={[filters.createdFrom ? dayjs(filters.createdFrom) : null, filters.createdTo ? dayjs(filters.createdTo) : null]}
+          onChange={dates => update({ createdFrom: dates?.[0]?.format('YYYY-MM-DD'), createdTo: dates?.[1]?.format('YYYY-MM-DD') })}
+        />
       </div>
       {invalidRange ? <Alert showIcon type="warning" title="Ngày bắt đầu phải trước hoặc bằng ngày kết thúc."
         action={<Button size="small" onClick={() => update({ createdFrom: undefined, createdTo: undefined })}>Xóa khoảng ngày</Button>} />

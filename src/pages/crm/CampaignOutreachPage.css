@@ -212,6 +212,7 @@
 .contact-compose-modal .contact-proposal-footer { bottom: 0; margin-top: auto; padding: 16px 0; flex-shrink: 0; }
 .contact-reuse-proposal { display: flex; align-items: center; flex-wrap: wrap; gap: 10px; padding: 12px 14px; border: 1px solid #e2e8f0; border-radius: 10px; font-size: 13px; color: #64748b; }
 .contact-reuse-proposal .ant-select { flex: 1; min-width: min(240px, 100%); }
+.contact-template-note { flex-basis: 100%; }
 @media (max-width: 767px) {
   .contact-invitation-copy { flex-basis: 100%; }
   .contact-invitation-buttons { flex-basis: 100%; flex-direction: row; flex-wrap: wrap; }

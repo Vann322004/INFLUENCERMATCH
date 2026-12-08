@@ -4,6 +4,13 @@ import type { FormRule } from 'antd';
 import { useState } from 'react';
 import dayjs from 'dayjs';
 import type { Dayjs } from 'dayjs';
+import {
+  disableBeforeFloorOrToday,
+  disablePastDate,
+  disablePastTime,
+  FUTURE_DEADLINE_PRESETS,
+  MEASUREMENT_RANGE_PRESETS,
+} from '../../components/common/FormDatePickers';
 import { formatVndInput, parseVndInput } from './lifecyclePresentation';
 import type {
   CollaborationChannel, Deliverable, LegacyPlan, Measurement, MetricName, OutcomeValues, ReviewValues,
@@ -178,7 +185,16 @@ export function OutcomeFields({ unit, label, editing }: { unit: Deliverable; lab
     )}
     <div className="outcome-meta-row">
       <Form.Item name="period" label="Kỳ đo (giờ địa phương)" rules={[required]}>
-        <DatePicker.RangePicker showTime format="DD/MM/YYYY HH:mm" style={{ width: '100%' }} />
+        <DatePicker.RangePicker
+          showTime={{ format: 'HH:mm' }}
+          format="DD/MM/YYYY HH:mm"
+          placeholder={['Bắt đầu đo', 'Kết thúc đo']}
+          disabledDate={disableBeforeFloorOrToday(
+            publication?.receivedAt ?? unit.submissions.find(s => s.revision === unit.submissionRevision)?.createdAt,
+          )}
+          presets={MEASUREMENT_RANGE_PRESETS}
+          style={{ width: '100%' }}
+        />
       </Form.Item>
       <Form.Item name="evidenceUrl" label="Link bằng chứng (tùy chọn)" rules={[httpsRule]}>
         <Input maxLength={2000} placeholder="https://…" />
@@ -235,6 +251,7 @@ export function FinanceFields({ editing }: { editing: boolean }) {
   const watchedCosts = Form.useWatch('costs', form);
   const watchedGmv = Form.useWatch('gmv', form);
   const watchedRevenue = Form.useWatch('revenue', form);
+  const watchedFinancialPeriod = Form.useWatch('financialPeriod', form);
   const costCount = watchedCosts?.length ?? 0;
 
   const [brandingOnly, setBrandingOnly] = useState(false);
@@ -372,7 +389,14 @@ export function FinanceFields({ editing }: { editing: boolean }) {
           <InputNumber<string> disabled={brandingOnly} stringMode min="0" max={String(Number.MAX_SAFE_INTEGER)} precision={2} controls={false} decimalSeparator="," suffix="₫" style={{ width: '100%' }} formatter={(value, info) => info.userTyping ? info.input : formatVndInput(value)} parser={parseVndInput} placeholder={brandingOnly ? 'Không áp dụng' : '0'} />
         </Form.Item>
         <Form.Item name="financialPeriod" label="Kỳ tài chính (giờ địa phương)" style={{ marginBottom: 0 }}>
-          <DatePicker.RangePicker showTime format="DD/MM/YYYY HH:mm" style={{ width: '100%' }} />
+          <DatePicker.RangePicker
+            showTime={{ format: 'HH:mm' }}
+            format="DD/MM/YYYY HH:mm"
+            placeholder={['Bắt đầu kỳ tài chính', 'Kết thúc kỳ tài chính']}
+            disabledDate={disableBeforeFloorOrToday(watchedFinancialPeriod?.[0]?.toISOString())}
+            presets={MEASUREMENT_RANGE_PRESETS}
+            style={{ width: '100%' }}
+          />
         </Form.Item>
         <Form.Item name="financialEvidence" label="Link đối soát" rules={[httpsRule]} style={{ marginBottom: 0 }}>
           <Input maxLength={2000} placeholder="https://…" />
@@ -431,8 +455,29 @@ export function LegacyPlanFields({ channels }: { channels: CollaborationChannel[
               </Form.Item>
               <Form.Item name={[name, 'contentType']} label="Loại nội dung" rules={[requiredText]}><Input maxLength={100} /></Form.Item>
               <Form.Item name={[name, 'quantity']} label="Số lượng" rules={[required]}><InputNumber min={1} max={100} precision={0} /></Form.Item>
-              <Form.Item name={[name, 'dueAt']} label="Hạn nộp (giờ địa phương)" rules={[required]}>
-                <DatePicker showTime format="DD/MM/YYYY HH:mm" />
+              <Form.Item
+                name={[name, 'dueAt']}
+                label="Hạn nộp (giờ địa phương)"
+                rules={[
+                  required,
+                  {
+                    validator: async (_, value?: Dayjs) => {
+                      if (value && value.isValid() && value.isBefore(dayjs().subtract(1, 'minute'))) {
+                        throw new Error('Hạn nộp không được nằm trong quá khứ.');
+                      }
+                    },
+                  },
+                ]}
+              >
+                <DatePicker
+                  style={{ width: '100%' }}
+                  showTime={{ format: 'HH:mm' }}
+                  format="DD/MM/YYYY HH:mm"
+                  placeholder="Chọn ngày & giờ hạn nộp"
+                  disabledDate={disablePastDate}
+                  disabledTime={disablePastTime}
+                  presets={FUTURE_DEADLINE_PRESETS}
+                />
               </Form.Item>
               <Form.Item name={[name, 'maxRevisionRounds']} label="Số vòng sửa tối đa" rules={[required]}>
                 <InputNumber min={0} max={10} precision={0} />

@@ -1,7 +1,12 @@
 import React, { useEffect, useState } from 'react';
 import { ConfigProvider, Drawer, Grid, Layout, App as AntdApp } from 'antd';
+import viVN from 'antd/locale/vi_VN';
+import dayjs from 'dayjs';
+import 'dayjs/locale/vi';
 import { BrowserRouter, Routes, Route, Navigate, useSearchParams, useParams, useLocation } from 'react-router-dom';
 import { themeConfig } from './theme/themeConfig';
+
+dayjs.locale('vi');
 import AppSider from './components/layout/AppSider';
 import AppHeader from './components/layout/AppHeader';
 import DashboardPage from './pages/dashboard/DashboardPage';
@@ -215,7 +220,7 @@ function MainLayout({ children }: {
 
 export default function App() {
   return (
-    <ConfigProvider theme={themeConfig}>
+    <ConfigProvider locale={viVN} theme={themeConfig}>
       <AntdApp>
         <SessionSyncHandler />
         <BrowserRouter>

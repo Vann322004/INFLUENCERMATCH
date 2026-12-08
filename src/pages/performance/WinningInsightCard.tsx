@@ -1,8 +1,8 @@
 import { Button, Skeleton, Tag } from 'antd';
-import { Award, Copy, Sparkles, TrendingUp } from 'lucide-react';
+import { Award, BarChart3, Copy, Sparkles, TrendingUp } from 'lucide-react';
 import type { CollaborationSummary, ExecutionSnapshot, OutcomeRevision } from '../../types/api/collaboration.types';
 import type { HistoryDetail } from '../../types/api/campaignHistory.types';
-import { historyMoney, historyNumber } from '../history/historyView';
+import { historyMoney, historyNumber, historyRatio } from '../history/historyView';
 
 const PLATFORM_LABELS: Record<string, string> = {
   TIKTOK: 'TikTok',
@@ -19,8 +19,9 @@ function formatPlatform(raw?: string | null): string {
 
 function formatCompactVnd(value: number | null | undefined): string {
   if (value == null) return '—';
-  if (Math.abs(value) >= 1_000_000_000) return `${(value / 1_000_000_000).toFixed(2)} tỷ ₫`;
-  if (Math.abs(value) >= 1_000_000) return `${(value / 1_000_000).toFixed(1)} tr ₫`;
+  if (Math.abs(value) >= 1_000_000_000) {
+    return `${new Intl.NumberFormat('vi-VN', { maximumFractionDigits: 2 }).format(value / 1_000_000_000)} tỷ ₫`;
+  }
   return historyMoney(value, 'VND');
 }
 
@@ -160,24 +161,29 @@ export function WinningInsightCard({
   snapshots,
   loading,
   onDuplicateBrief,
+  onViewMetrics,
 }: {
   detail: HistoryDetail;
   collaborations: CollaborationSummary[];
   snapshots: Record<string, ExecutionSnapshot>;
   loading: boolean;
   onDuplicateBrief?: () => void;
+  onViewMetrics?: () => void;
 }) {
   const { bestRoasPlatform, bestCpePlatform, topCreator, evaluatedCount } = buildInsights(collaborations, snapshots);
 
   const primaryPlatform = bestRoasPlatform ?? bestCpePlatform;
   const platformHeadline = bestRoasPlatform
-    ? `${bestRoasPlatform.label} đạt ROAS ${bestRoasPlatform.roas!.toFixed(1)}x`
+    ? `${bestRoasPlatform.label} · ROAS ${historyRatio(bestRoasPlatform.roas, 2)}×`
     : bestCpePlatform
-      ? `${bestCpePlatform.label} đạt CPE ${formatCompactVnd(bestCpePlatform.cpe)}`
+      ? `${bestCpePlatform.label} · CPE ${formatCompactVnd(bestCpePlatform.cpe)}/tương tác`
       : 'Chưa đủ dữ liệu nền tảng';
 
   const platformSub = bestRoasPlatform && bestCpePlatform
-    ? `CPE thấp nhất: ${bestCpePlatform.label} (${formatCompactVnd(bestCpePlatform.cpe)})`
+    ? [
+        `CPE thấp nhất: ${bestCpePlatform.label} (${formatCompactVnd(bestCpePlatform.cpe)} / lượt tương tác)`,
+        bestRoasPlatform.views > 0 ? `${historyNumber(Math.round(bestRoasPlatform.views), 0)} lượt xem` : null,
+      ].filter(Boolean).join(' · ')
     : primaryPlatform
       ? `Tổng hợp từ ${primaryPlatform.count} hợp tác đã ghi nhận kết quả`
       : 'Cần ít nhất 1 hợp tác đã lưu KPI hoặc tài chính';
@@ -185,11 +191,11 @@ export function WinningInsightCard({
   const creatorHeadline = topCreator ? topCreator.name : 'Chưa có Top Creator';
   const creatorSub = topCreator
     ? [
-        topCreator.platform,
-        topCreator.roas != null ? `ROAS ${topCreator.roas.toFixed(1)}x` : null,
+        `Kênh: ${topCreator.platform}`,
+        topCreator.roas != null ? `ROAS ${historyRatio(topCreator.roas, 2)}×` : null,
         topCreator.gmv != null ? `GMV ${formatCompactVnd(topCreator.gmv)}` : null,
-        topCreator.roas == null && topCreator.cpe != null ? `CPE ${formatCompactVnd(topCreator.cpe)}` : null,
-        topCreator.views != null ? `${historyNumber(topCreator.views)} lượt xem` : null,
+        topCreator.cpe != null ? `CPE ${formatCompactVnd(topCreator.cpe)}/tương tác` : null,
+        topCreator.views != null ? `${historyNumber(topCreator.views, 0)} lượt xem` : null,
       ].filter(Boolean).join(' · ')
     : 'Hoàn tất nghiệm thu Creator để xếp hạng hiệu quả';
 
@@ -199,18 +205,22 @@ export function WinningInsightCard({
         <div className="perf-insight-title-wrap">
           <span className="perf-insight-badge">
             <Sparkles size={14} />
-            <span>Winning Insight</span>
+            <span>Điểm sáng hiệu quả</span>
           </span>
           <h2 className="perf-insight-title">Tổng kết hiệu quả chiến dịch</h2>
           <Tag color="purple" style={{ margin: 0 }}>
             {evaluatedCount > 0 ? `${evaluatedCount} hợp tác đã đối soát` : `${detail.report.completedCount} hợp tác hoàn tất`}
           </Tag>
         </div>
-        {onDuplicateBrief && (
+        {onViewMetrics ? (
+          <Button icon={<BarChart3 size={14} />} onClick={onViewMetrics} className="perf-insight-cta">
+            Xem bảng chỉ số chi tiết
+          </Button>
+        ) : onDuplicateBrief ? (
           <Button type="primary" icon={<Copy size={14} />} onClick={onDuplicateBrief} className="perf-insight-cta">
             Dùng lại brief
           </Button>
-        )}
+        ) : null}
       </div>
 
       {loading && evaluatedCount === 0 ? (
@@ -220,7 +230,7 @@ export function WinningInsightCard({
           <div className="perf-insight-item">
             <span className="perf-insight-icon perf-icon-green"><TrendingUp size={17} /></span>
             <div className="perf-insight-body">
-              <span className="perf-insight-label">Nền tảng hiệu quả nhất (ROAS / CPE)</span>
+              <span className="perf-insight-label">Nền tảng tối ưu chi phí &amp; doanh số</span>
               <strong className="perf-insight-value">{platformHeadline}</strong>
               <span className="perf-insight-sub">{platformSub}</span>
             </div>
@@ -229,7 +239,7 @@ export function WinningInsightCard({
           <div className="perf-insight-item">
             <span className="perf-insight-icon perf-icon-purple"><Award size={17} /></span>
             <div className="perf-insight-body">
-              <span className="perf-insight-label">Top Creator hiệu quả nhất</span>
+              <span className="perf-insight-label">Nhà sáng tạo đóng góp nổi bật nhất</span>
               <strong className="perf-insight-value">{creatorHeadline}</strong>
               <span className="perf-insight-sub">{creatorSub}</span>
             </div>

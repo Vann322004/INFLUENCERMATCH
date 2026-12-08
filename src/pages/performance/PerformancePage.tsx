@@ -1,6 +1,6 @@
-import { Alert, Button, Card, Empty, Select, Space, Spin, Table, Tag, Typography } from 'antd';
+import { Alert, Button, Card, Empty, Select, Space, Spin, Table, Tag, Tooltip, Typography } from 'antd';
 import { useCallback, useEffect, useState } from 'react';
-import { BarChart3, Copy, FileText, PieChart as PieChartIcon, Users } from 'lucide-react';
+import { BarChart3, CircleHelp, Copy, FileText, PieChart as PieChartIcon, Users } from 'lucide-react';
 import { Link, useSearchParams } from 'react-router-dom';
 import { campaignService } from '../../services/api/campaignService';
 import { campaignHistoryService } from '../../services/api/campaignHistoryService';
@@ -171,16 +171,37 @@ function CampaignReport({ campaignId }: { campaignId: string }) {
   return <div className="history-stack perf-report-stack">
     {result.status === 'ready' && (
       <div className="perf-status-strip">
-        <span>Hoàn tất: <strong>{result.data.report.completedCount}</strong></span>
-        <span>Đang chạy: <strong>{result.data.report.unfinishedCount}</strong></span>
-        <span>Đã hủy: <strong>{result.data.report.cancelledCount}</strong></span>
-        <span>Dừng giữa chừng: <strong>{result.data.report.terminatedCount ?? 0}</strong></span>
-        <span>Đủ điều kiện báo cáo: <strong>{result.data.report.eligibleCount}</strong></span>
+        <span className="perf-status-heading">Tiến độ hợp tác Creator:</span>
+        <span className="perf-status-pill">
+          <i className="perf-status-dot" style={{ backgroundColor: '#10B981' }} />
+          Hoàn tất: <strong>{result.data.report.completedCount}</strong>
+        </span>
+        <span className="perf-status-pill">
+          <i className="perf-status-dot" style={{ backgroundColor: '#7C3AED' }} />
+          Đang thực hiện: <strong>{result.data.report.unfinishedCount}</strong>
+        </span>
+        <span className="perf-status-pill">
+          <i className="perf-status-dot" style={{ backgroundColor: '#F59E0B' }} />
+          Dừng giữa chừng: <strong>{result.data.report.terminatedCount ?? 0}</strong>
+        </span>
+        <span className="perf-status-pill">
+          <i className="perf-status-dot" style={{ backgroundColor: '#EF4444' }} />
+          Đã hủy: <strong>{result.data.report.cancelledCount}</strong>
+        </span>
+        <Tooltip title="Chỉ những hợp tác đã hoàn tất nghiệm thu kết quả (Outcome) và có đánh giá cuối của Brand mới được tổng hợp vào các chỉ số báo cáo bên dưới.">
+          <span className="perf-status-eligible">
+            Đủ điều kiện lên báo cáo:{' '}
+            <strong>
+              {result.data.report.eligibleCount}/{result.data.report.completedCount} hợp tác
+            </strong>
+            <CircleHelp size={13} />
+          </span>
+        </Tooltip>
         {canDuplicate && (
           <Button
             size="small"
             icon={<Copy size={13} />}
-            style={{ marginLeft: 'auto', display: 'inline-flex', alignItems: 'center', gap: 6 }}
+            style={{ display: 'inline-flex', alignItems: 'center', gap: 6 }}
             onClick={() => setCopy({})}
           >
             Dùng lại brief
@@ -211,7 +232,7 @@ function CampaignReport({ campaignId }: { campaignId: string }) {
             collaborations={collaborations}
             snapshots={snapshots}
             insightsLoading={insightsLoading}
-            onDuplicateBrief={canDuplicate ? () => setCopy({}) : undefined}
+            onViewMetrics={() => setActiveTab('metrics')}
           />
           <CampaignOutcomeReport
             detail={result.data}

@@ -3,8 +3,8 @@ import { writeKey } from './cooperationWriteKey';
 import CounterofferAdvisor from './CounterofferAdvisor';
 import ProposalFields from './ProposalFields';
 import { dealLabel } from './cooperationDisplay';
-import { proposalPayload, localDate } from './proposalForm';
-import type { ProposalForm } from './proposalForm';
+import { invitationTemplates, invitationTemplateValues, proposalPayload, localDate } from './proposalForm';
+import type { InvitationTemplateId, ProposalForm } from './proposalForm';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { creatorPortalService, type CreatorRateCardPackage } from '../../services/api/creatorPortalService';
 import { Alert, App, Button, Form, Input, Modal, Select, Skeleton, Tag } from 'antd';
@@ -17,11 +17,13 @@ import { getErrorMessage } from '../../services/apiClient';
 import ProposalHistory from './ProposalHistory';
 import { deliveryMethodLabels, emailResendState } from './invitationDisplay';
 import type { DealHistory } from '../../services/api/dealService';
+import dayjs from 'dayjs';
+import { FormDateTimePicker } from '../../components/common/FormDatePickers';
 
 
 const deliveryLabel = (status: string) => ({ QUEUED: 'Email đang chờ gửi', PROCESSING: 'Đang gửi email', SENT: 'Email đã gửi', FAILED: 'Gửi email chưa thành công', MANUAL_REQUIRED: 'Cần chia sẻ lời mời trực tiếp', CANCELLED: 'Email đã hủy' }[status] ?? 'Chưa xác định trạng thái gửi');
 
-export default function DealProposalDrawer({ campaignId, dealId, readOnly, onSaved, reusableDeals = [], contactChannel }: { campaignId: string; dealId: string; readOnly: boolean; onSaved: () => void; reusableDeals?: Deal[]; contactChannel?: string }) {
+export default function DealProposalDrawer({ campaignId, dealId, readOnly, onSaved, contactChannel }: { campaignId: string; dealId: string; readOnly: boolean; onSaved: () => void; contactChannel?: string }) {
   const query = useCallback(async () => {
     const [deal, history] = await Promise.all([dealService.detail(campaignId, dealId), dealService.history(campaignId, dealId)]);
     const invitation = history.events.filter(event => event.action === 'INVITATION_CREATED' && event.revision === deal.proposal?.revision && event.metadata?.invitationId)
@@ -30,10 +32,10 @@ export default function DealProposalDrawer({ campaignId, dealId, readOnly, onSav
     return { deal, delivery, history };
   }, [campaignId, dealId]);
   const resource = useAsyncResource(query);
-  return resource.status === 'loading' ? <Skeleton active /> : resource.status === 'error' || !resource.data ? <Alert type="error" title="Không tải được thỏa thuận" description={resource.error} action={<Button onClick={() => void resource.reload()}>Thử lại</Button>} /> : <ProposalEditor key={[campaignId, dealId, resource.data.deal.revision].join(':')} campaignId={campaignId} deal={resource.data.deal} initialDelivery={resource.data.delivery} history={resource.data.history} readOnly={readOnly} reusableDeals={reusableDeals} contactChannel={contactChannel} onSaved={() => { onSaved(); void resource.reload(); }} />;
+  return resource.status === 'loading' ? <Skeleton active /> : resource.status === 'error' || !resource.data ? <Alert type="error" title="Không tải được thỏa thuận" description={resource.error} action={<Button onClick={() => void resource.reload()}>Thử lại</Button>} /> : <ProposalEditor key={[campaignId, dealId, resource.data.deal.revision].join(':')} campaignId={campaignId} deal={resource.data.deal} initialDelivery={resource.data.delivery} history={resource.data.history} readOnly={readOnly} contactChannel={contactChannel} onSaved={() => { onSaved(); void resource.reload(); }} />;
 }
 
-function ProposalEditor({ campaignId, deal, initialDelivery, history, readOnly, onSaved, reusableDeals }: { campaignId: string; deal: Deal; initialDelivery: Delivery | null; history: DealHistory; readOnly: boolean; onSaved: () => void; reusableDeals: Deal[]; contactChannel?: string }) {
+function ProposalEditor({ campaignId, deal, initialDelivery, history, readOnly, onSaved }: { campaignId: string; deal: Deal; initialDelivery: Delivery | null; history: DealHistory; readOnly: boolean; onSaved: () => void; contactChannel?: string }) {
   const { message } = App.useApp();
   const [form] = Form.useForm<ProposalForm>();
   const [confirmForm] = Form.useForm();
@@ -121,21 +123,19 @@ function ProposalEditor({ campaignId, deal, initialDelivery, history, readOnly, 
     if (getAuthSessionId() !== sessionId) return;
     message.success('Đã lưu đề xuất. Chưa gửi lời mời.'); onSaved();
   });
-  const reuseProposal = (sourceId: string) => {
-    const apply = () => perform(async () => {
-      const source = await dealService.detail(campaignId, sourceId);
-      if (getAuthSessionId() !== sessionId || !source.proposal) return;
-      const sameChannels = source.channels.length === deal.channels.length && source.channels.every(channel => deal.channels.some(target => target.creatorId === channel.creatorId));
-      const singleMatch = source.channels.length === 1 && deal.channels.length === 1 && source.channels[0].platform === deal.channels[0].platform;
-      form.setFieldsValue({ fee: source.proposal.fee, terms: source.proposal.terms,
-        kpiType: source.proposal.kpiType ?? undefined, kpiTarget: source.proposal.kpiTarget ?? null,
-        ...(sameChannels || singleMatch ? { units: source.proposal.deliverables.map(unit => ({ creatorId: singleMatch ? deal.channels[0].creatorId : unit.creatorId, contentType: unit.contentType, quantity: unit.quantity, dueAt: localDate(unit.dueAt), checklist: unit.acceptanceChecklist?.join('\n') ?? '', maxRevisionRounds: unit.maxRevisionRounds })) } : {}),
-      });
+  const applyTemplate = (templateId: InvitationTemplateId) => {
+    const apply = () => {
+      if (lock.current || getAuthSessionId() !== sessionId) return;
+      form.setFieldsValue(invitationTemplateValues(templateId, deal.channels));
       setDirty(true);
-      message.info(sameChannels || singleMatch ? 'Đã điền từ lời mời trước. Kiểm tra phí, số lượng và hạn bàn giao trước khi gửi.' : 'Đã điền phí và điều khoản. Các kênh khác nhau nên bạn cần thiết lập ấn phẩm riêng.');
-    });
-    if (dirty || deal.proposal) Modal.confirm({ title: 'Dùng nội dung lời mời khác?', content: 'Phí và điều khoản hiện tại sẽ được thay thế. Hạng mục được sao chép khi các kênh tương thích. Thao tác này chưa lưu hoặc gửi lời mời.', okText: 'Dùng nội dung', cancelText: 'Hủy', onOk: apply });
-    else void apply();
+    };
+    if (dirty || deal.proposal) {
+      Modal.confirm({
+        title: 'Áp dụng mẫu lời mời?',
+        content: 'Mẫu sẽ thay thế phí, KPI, điều khoản và các hạng mục bàn giao hiện tại.',
+        okText: 'Áp dụng', cancelText: 'Hủy', onOk: apply,
+      });
+    } else apply();
   };
   const reviewAndSend = async (signedDocumentId?: string) => {
     try {
@@ -211,7 +211,19 @@ function ProposalEditor({ campaignId, deal, initialDelivery, history, readOnly, 
         />
       </div>
     )}
-    {mutable && reusableDeals.some(source => source.id !== deal.id && source.proposal?.kind === 'OFFER') && <div className="contact-reuse-proposal"><span>Dùng lại lời mời</span><Select aria-label="Dùng lại nội dung lời mời" placeholder="Chọn lời mời đã soạn" value={undefined} disabled={busy} onChange={reuseProposal} options={reusableDeals.filter(source => source.id !== deal.id && source.proposal?.kind === 'OFFER').map(source => ({ value: source.id, label: source.channels.map(channel => '@' + channel.username).join(', ') + ' · ' + source.proposal!.fee.toLocaleString('vi-VN') + ' ₫' }))} /></div>}
+    {mutable && <div className="contact-reuse-proposal">
+      <span>Mẫu lời mời</span>
+      <Select<InvitationTemplateId>
+        aria-label="Mẫu lời mời"
+        placeholder="Chọn mẫu có sẵn"
+        virtual={false}
+        value={null}
+        disabled={busy}
+        onChange={applyTemplate}
+        options={Object.entries(invitationTemplates).map(([value, template]) => ({ value, label: template.label }))}
+      />
+      <small className="contact-template-note">Số liệu mẫu để demo. Có thể chỉnh trước khi gửi.</small>
+    </div>}
     <ProposalFields form={form} deal={deal} initialValues={initialValues} mutable={mutable} busy={busy} onDirty={() => setDirty(true)} onFinish={values => void save(values)} />
 
     {delivery && <section className="contact-delivery"><strong>{delivery.emailStatus === 'NOT_REQUESTED' ? 'Đã tạo thông báo trong tài khoản InfluencerMatch · Không gửi email' : deliveryLabel(delivery.emailStatus)}</strong>{delivery.portalNotificationCreated && <p>Đã tạo thông báo lời mời trong hệ thống.</p>}{delivery.sentAt && <p>Đã gửi lúc: {new Date(delivery.sentAt).toLocaleString('vi-VN', { timeZone: 'Asia/Ho_Chi_Minh' })} (giờ Việt Nam)</p>}
@@ -266,7 +278,30 @@ function ProposalEditor({ campaignId, deal, initialDelivery, history, readOnly, 
         ]} /></Form.Item>
         <Form.Item name="agreementSource" label="Hai bên đã đồng ý bằng cách nào?" rules={[{ required: true }]}><Select options={[{ value: 'PORTAL', label: 'Nhà sáng tạo đã đồng ý trên InfluencerMatch', disabled: !accepted }, { value: 'EXTERNAL', label: 'Đã thỏa thuận ngoài hệ thống' }]} /></Form.Item>
         {agreementSource === 'PORTAL' && <p>Xác nhận bản {deal.proposal?.revision} đã được Nhà sáng tạo đồng ý. Chưa bắt đầu công việc hoặc thực hiện thanh toán.</p>}
-        {agreementSource === 'EXTERNAL' && <><Form.Item name="agreedAt" label="Thời điểm đồng ý (giờ Việt Nam)" rules={[{ required: true }]}><Input type="datetime-local" /></Form.Item>
+        {agreementSource === 'EXTERNAL' && <><Form.Item
+          name="agreedAt"
+          label="Thời điểm đồng ý (giờ Việt Nam)"
+          rules={[
+            { required: true, message: 'Chọn thời điểm hai bên đồng ý.' },
+            {
+              validator: (_, value: string | undefined) => {
+                if (!value) return Promise.resolve();
+                const parsed = dayjs(value);
+                if (!parsed.isValid()) return Promise.reject(new Error('Thời điểm không hợp lệ.'));
+                if (parsed.isAfter(dayjs())) {
+                  return Promise.reject(new Error('Thời điểm đồng ý không được ở tương lai.'));
+                }
+                return Promise.resolve();
+              },
+            },
+          ]}
+        >
+          <FormDateTimePicker
+            mode="past"
+            floorIso={history.events.reduce((min, ev) => (!min || ev.createdAt < min ? ev.createdAt : min), '') || undefined}
+            placeholder="Chọn ngày & giờ đồng ý"
+          />
+        </Form.Item>
           <Form.Item name="evidenceSource" label="Nguồn thỏa thuận" rules={[{ required: true, whitespace: true }]}><Input maxLength={100} placeholder="Email, tin nhắn, hợp đồng…" /></Form.Item>
           <Form.Item name="evidenceUrl" label="Đường dẫn bằng chứng HTTPS" rules={[{ required: true }, { validator: (_, value) => { try { const url = new URL(value); return url.protocol === 'https:' && !url.username ? Promise.resolve() : Promise.reject(new Error('Nhập đường dẫn HTTPS hợp lệ.')); } catch { return Promise.reject(new Error('Nhập đường dẫn HTTPS hợp lệ.')); } } }]}><Input maxLength={2000} /></Form.Item>
           <Form.Item name="evidenceDescription" label="Nội dung đã được hai bên thống nhất" rules={[{ required: true, whitespace: true }]}><Input.TextArea rows={3} maxLength={2000} /></Form.Item></>}

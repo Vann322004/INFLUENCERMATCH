@@ -76,7 +76,7 @@ function joinNiches(values: string[]): string {
 
 function creatorTypeLabel(type?: string) {
   const normalized = (type || '').trim().toUpperCase();
-  if (!normalized || normalized === 'KOC' || normalized === 'KOL') return 'Nhà sáng tạo';
+  if (normalized === 'KOC' || normalized === 'KOL') return normalized;
   if (normalized === 'BRAND') return 'Nhãn hàng / Thương mại';
   return 'Nhà sáng tạo';
 }
@@ -154,6 +154,7 @@ export default function DataQualityPage() {
       form.resetFields();
       form.setFieldsValue({
         niches: parseNiches(item.niche),
+        creatorType: ['KOC', 'KOL'].includes(item.creatorType || '') ? item.creatorType : undefined,
         reclassifiedType: 'REJECTED',
         reason: '',
         checked: false,
@@ -289,15 +290,16 @@ export default function DataQualityPage() {
       if (selected.staging) {
         if (!selected.candidateId) throw new Error('Dịch vụ thu thập chưa trả mã hồ sơ. Cần cập nhật dịch vụ trước khi xử lý.');
         await crawlerService.reviewCandidate(selected.candidateId,
-          decision === 'approve' ? 'APPROVE_KOC' : 'REJECT',
+          decision === 'approve' ? `APPROVE_${values.creatorType}` : 'REJECT',
           decision === 'approve' ? joinNiches(values.niches) : values.reason);
       }
-      else if (decision === 'approve') await dataQualityService.approve(selected.metricId, joinNiches(values.niches));
+      else if (decision === 'approve') await dataQualityService.approve(
+        selected.metricId, joinNiches(values.niches), values.creatorType, values.classificationReason);
       else await dataQualityService.reject(selected.metricId, values.reason, values.reclassifiedType);
       message.success(
         decision === 'approve'
           ? selected.staging ? `Đã gửi @${selected.userName} đi thu thập bổ sung; hồ sơ chưa được duyệt chính thức.`
-            : `Đã duyệt hồ sơ @${selected.userName} với ngành hàng: ${joinNiches(values.niches)}.`
+            : `Đã duyệt hồ sơ @${selected.userName} là ${values.creatorType} với ngành hàng: ${joinNiches(values.niches)}.`
           : `Đã ghi nhận kết quả kiểm định hồ sơ @${selected.userName}.`
       );
       setSelected(null);
@@ -596,6 +598,10 @@ export default function DataQualityPage() {
 
                             <div className="quality-summary-list">
                               <div className="quality-summary-row">
+                                <span>Phân loại hệ thống đề xuất</span>
+                                <strong>{selected.creatorType || 'Chưa xác định'}</strong>
+                              </div>
+                              <div className="quality-summary-row">
                                 <span>Ngành hàng AI gợi ý</span>
                                 <strong className={selectedNiches.length ? '' : 'is-muted'} style={{ display: 'flex', flexWrap: 'wrap', gap: 4 }}>
                                   {selectedNiches.length
@@ -630,6 +636,19 @@ export default function DataQualityPage() {
                               <Form form={form} layout="vertical" disabled={saving} key={selected.metricId}>
                                 {decision === 'approve' ? (
                                   <>
+                                    <Form.Item name="creatorType" label="Phân loại đã đối chiếu"
+                                      extra="Nếu hệ thống nhận sai, chọn lại KOL hoặc KOC trước khi duyệt."
+                                      rules={[{ required: true, message: 'Chọn KOL hoặc KOC sau khi đối chiếu.' }]}>
+                                      <Select options={[{ value: 'KOL', label: 'KOL' }, { value: 'KOC', label: 'KOC' }]} />
+                                    </Form.Item>
+                                    {!selected.staging && <Form.Item noStyle shouldUpdate={(before, after) => before.creatorType !== after.creatorType}>
+                                      {({ getFieldValue }) => getFieldValue('creatorType') && getFieldValue('creatorType') !== selected.creatorType ? (
+                                        <Form.Item name="classificationReason" label="Lý do sửa phân loại"
+                                          rules={[{ required: true, whitespace: true, message: 'Ghi rõ lý do sửa KOL/KOC.' }, { max: 255 }]}>
+                                          <Input.TextArea rows={2} maxLength={255} showCount placeholder="Bằng chứng từ kênh và nội dung đã đối chiếu" />
+                                        </Form.Item>
+                                      ) : null}
+                                    </Form.Item>}
                                     <Form.Item
                                       name="niches"
                                       label="Ngành hàng đã đối chiếu"

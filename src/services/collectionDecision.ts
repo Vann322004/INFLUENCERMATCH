@@ -1,4 +1,25 @@
 export type CollectionOutcome = 'accepted' | 'rejected' | 'review' | 'pending';
+export type CollectionDatabaseStatus = 'DISCOVERED' | 'QUEUED' | 'INGESTED' | 'REJECTED'
+  | 'FAILED' | 'UNCONFIRMED' | 'COLLECTION_FAILED';
+
+export function collectionDatabaseStatus(result: {
+  status?: string; decision?: string; primary_type?: string; database_synced?: boolean;
+  sync_error?: string | null; ingestion_status?: string;
+}): CollectionDatabaseStatus {
+  if (result.database_synced === true || result.ingestion_status === 'SAVED') return 'INGESTED';
+  if (result.status === 'error') return 'COLLECTION_FAILED';
+  if (result.ingestion_status === 'UNCONFIRMED') return 'UNCONFIRMED';
+  if (result.ingestion_status === 'REJECTED' || collectionOutcome(result.decision, result.primary_type) === 'rejected') return 'REJECTED';
+  if (result.ingestion_status === 'FAILED' || result.sync_error?.startsWith('JAVA_INGEST_')) return 'FAILED';
+  // A review decision does not acknowledge a synchronization queue or a database write.
+  return 'DISCOVERED';
+}
+
+export function collectionDatabaseLabel(status: CollectionDatabaseStatus): string {
+  return { DISCOVERED: 'Chưa lưu vào DB', QUEUED: 'Đã vào hàng đợi đồng bộ',
+    INGESTED: 'Đã lưu vào DB', REJECTED: 'Không lưu (đã từ chối)', FAILED: 'Lưu dữ liệu thất bại',
+    UNCONFIRMED: 'Chưa xác nhận lưu dữ liệu', COLLECTION_FAILED: 'Chưa thu thập được dữ liệu' }[status];
+}
 
 export function collectionNeedsComparison(result: {
   status?: string; decision?: string; primary_type?: string; database_synced?: boolean;

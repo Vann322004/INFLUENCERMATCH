@@ -871,3 +871,98 @@ body {
 :is(.brand-workspace, .creator-workspace, .admin-workspace) .ant-pagination-item-active a {
   color: #7C3AED !important;
 }
+
+/* ==========================================================================
+   Unified Ant Design DatePicker & Calendar Popup Styling
+   ========================================================================== */
+.ant-picker {
+  border-radius: 10px !important;
+  border-color: #E2E8F0 !important;
+  padding: 7px 12px !important;
+  min-height: 38px;
+  font-variant-numeric: tabular-nums;
+  transition: border-color 0.15s ease, box-shadow 0.15s ease !important;
+}
+
+.ant-picker:hover:not(.ant-picker-disabled) {
+  border-color: #A78BFA !important;
+}
+
+.ant-picker-focused:not(.ant-picker-disabled) {
+  border-color: #7C3AED !important;
+  box-shadow: 0 0 0 3px rgba(124, 58, 237, 0.12) !important;
+}
+
+.ant-picker-dropdown .ant-picker-panel-container {
+  border-radius: 16px !important;
+  border: 1px solid #E9D5FF !important;
+  box-shadow: 0 16px 36px rgba(30, 27, 75, 0.14), 0 4px 10px rgba(124, 58, 237, 0.08) !important;
+  overflow: hidden;
+}
+
+.ant-picker-dropdown .ant-picker-header {
+  border-bottom: 1px solid #F1F5F9 !important;
+  padding: 6px 10px !important;
+  font-weight: 700 !important;
+  color: #1E1B4B !important;
+}
+
+.ant-picker-dropdown .ant-picker-header-view button {
+  font-weight: 700 !important;
+  color: #1E1B4B !important;
+  text-transform: capitalize;
+}
+
+.ant-picker-dropdown .ant-picker-header-view button:hover {
+  color: #7C3AED !important;
+}
+
+.ant-picker-dropdown .ant-picker-content th {
+  font-size: 12px !important;
+  font-weight: 600 !important;
+  color: #64748B !important;
+}
+
+.ant-picker-dropdown .ant-picker-cell-inner {
+  border-radius: 8px !important;
+  font-variant-numeric: tabular-nums;
+  font-weight: 500;
+}
+
+.ant-picker-dropdown .ant-picker-cell-in-view.ant-picker-cell-today .ant-picker-cell-inner::before {
+  border-radius: 8px !important;
+  border-color: #7C3AED !important;
+}
+
+.ant-picker-dropdown .ant-picker-cell-in-view.ant-picker-cell-selected .ant-picker-cell-inner,
+.ant-picker-dropdown .ant-picker-cell-in-view.ant-picker-cell-range-start .ant-picker-cell-inner,
+.ant-picker-dropdown .ant-picker-cell-in-view.ant-picker-cell-range-end .ant-picker-cell-inner {
+  background: linear-gradient(135deg, #8B5CF6 0%, #6D28D9 100%) !important;
+  color: #FFFFFF !important;
+  font-weight: 700 !important;
+}
+
+.ant-picker-dropdown .ant-picker-cell-disabled .ant-picker-cell-inner {
+  color: #CBD5E1 !important;
+  background: transparent !important;
+  text-decoration: line-through;
+}
+
+.ant-picker-dropdown .ant-picker-presets {
+  background: #FAF8FF !important;
+  border-right: 1px solid #F1EAFD !important;
+  min-width: 148px !important;
+}
+
+.ant-picker-dropdown .ant-picker-presets li {
+  border-radius: 8px !important;
+  font-size: 12.5px !important;
+  font-weight: 500 !important;
+  color: #475569 !important;
+  padding: 6px 10px !important;
+}
+
+.ant-picker-dropdown .ant-picker-presets li:hover {
+  background: #EDE9FE !important;
+  color: #6D28D9 !important;
+}

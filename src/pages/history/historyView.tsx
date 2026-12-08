@@ -37,11 +37,34 @@ export const deliverableStates: Record<string, [string, string]> = {
 export const historyDate = (value?: string | null, time = false) => value && dayjs(value).isValid()
   ? dayjs(value).format(time ? 'DD/MM/YYYY HH:mm' : 'DD/MM/YYYY') : '—';
 
-export const historyNumber = (value?: number | null) => value == null ? '—'
-  : new Intl.NumberFormat('vi-VN', { maximumFractionDigits: 6 }).format(value);
+export const historyNumber = (value?: number | null, maximumFractionDigits = 2) => value == null ? '—'
+  : new Intl.NumberFormat('vi-VN', { maximumFractionDigits }).format(value);
+
+export const historyRatio = (value?: number | null, digits = 2) => value == null ? '—'
+  : new Intl.NumberFormat('vi-VN', {
+    minimumFractionDigits: value !== 0 && Math.abs(value) < 10 ? Math.min(digits, 2) : 0,
+    maximumFractionDigits: digits,
+  }).format(value);
+
+export const historyPercent = (ratioValue?: number | null, digits = 1, showPlus = false) => {
+  if (ratioValue == null) return '—';
+  const pct = ratioValue * 100;
+  const formatted = new Intl.NumberFormat('vi-VN', {
+    minimumFractionDigits: digits,
+    maximumFractionDigits: digits,
+  }).format(pct);
+  return `${showPlus && pct > 0 ? '+' : ''}${formatted}%`;
+};
 
 export function historyMoney(value?: number | null, unit?: string | null) {
-  return value == null ? '—' : [historyNumber(value), unit].filter(Boolean).join(' ');
+  if (value == null) return '—';
+  const normalized = unit?.trim().toUpperCase();
+  const isVnd = !normalized || normalized === 'VND' || normalized === '₫';
+  const formatted = new Intl.NumberFormat('vi-VN', {
+    maximumFractionDigits: isVnd ? 0 : 2,
+  }).format(isVnd ? Math.round(value) : value);
+  const displayUnit = !unit ? '' : (isVnd ? '₫' : unit);
+  return [formatted, displayUnit].filter(Boolean).join(' ');
 }
 
 export function provenanceLabel(source?: string | null) {

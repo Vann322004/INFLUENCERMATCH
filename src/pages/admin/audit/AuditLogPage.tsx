@@ -10,6 +10,7 @@ import ResourceState from '../dashboard/components/AdminDashboardState';
 import AuditDetailDrawer from './components/AuditDetailDrawer';
 import SystemMonitoringPanel from './components/SystemMonitoringPanel';
 import { auditTimestamp } from './auditDisplay';
+import { FormDateTimePicker } from '../../../components/common/FormDatePickers';
 import '../dashboard/AdminDashboard.css';
 import './AuditLogPage.css';
 
@@ -92,8 +93,12 @@ export default function AuditLogPage() {
         </div>
         <div id="audit-extra-filters" className="audit-extra-filters" hidden={!filtersOpen}>
         <div className="audit-filters">
-          <Form.Item name="from" label="Từ thời gian"><Input type="datetime-local" step={1} /></Form.Item>
-          <Form.Item name="to" label="Đến thời gian"><Input type="datetime-local" step={1} /></Form.Item>
+          <Form.Item name="from" label="Từ thời gian">
+            <FormDateTimePicker mode="past" withSeconds placeholder="Từ ngày & giờ" />
+          </Form.Item>
+          <Form.Item name="to" label="Đến thời gian">
+            <FormDateTimePicker mode="past" withSeconds placeholder="Đến ngày & giờ" />
+          </Form.Item>
           <Form.Item name="actorId" label="Người thực hiện (UUID)" rules={[uuidRule]}><Input placeholder="Nhập UUID người thực hiện" /></Form.Item>
           <Form.Item name="entityId" label="Đối tượng (UUID)" rules={[uuidRule]}><Input placeholder="Nhập UUID đối tượng" /></Form.Item>
           <Form.Item name="action" label="Hành động"><Input maxLength={100} placeholder="Ví dụ: ASSIGN_USER_ROLE" /></Form.Item>
