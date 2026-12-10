@@ -70,6 +70,7 @@ function verificationLabel(channel: LinkedChannel) {
   if (proof?.status === 'LEGACY_UNVERIFIED') return 'Chưa đủ bằng chứng xác minh';
   if (proof?.status !== 'VERIFIED') return channel.verifiedByInfluencerMatch
     ? 'Đã xác minh trên InfluencerMatch' : 'Chưa xác minh';
+  if (proof.method === 'TIKTOK_OAUTH_PRODUCTION') return 'Đã xác minh · TikTok';
   return proof.environment === 'SANDBOX' ? 'Đã xác minh · TikTok Sandbox'
     : proof.environment === 'MANUAL' ? 'Đã xác minh · Duyệt thủ công'
     : 'Đã xác minh · API nền tảng';
@@ -95,7 +96,7 @@ function readPendingOAuth(): PendingOAuth | null {
 }
 
 function optionLabel(option: ConnectionOption) {
-  if (option.platform === 'TIKTOK') return 'TikTok Sandbox';
+  if (option.platform === 'TIKTOK') return option.environment === 'PRODUCTION' ? 'TikTok' : 'TikTok Sandbox';
   return option.platform === 'FACEBOOK' ? 'Facebook' : 'Instagram';
 }
 
@@ -320,11 +321,13 @@ export default function ChannelVerification({ canVerify, canViewClaims, linked, 
   const selectedAccount = selection && selection.sessionId === session?.sessionId
     ? selectableAccounts.find(account => account.accountId === selection.accountId) : undefined;
 
-  function reauthorizationTarget(platform: string) {
+  function reauthorizationTarget(option: ConnectionOption) {
     if (invitationToken) return undefined;
-    const channels = (linked ?? []).filter(channel => channel.platform.toUpperCase() === platform);
+    const channels = (linked ?? []).filter(channel => channel.platform.toUpperCase() === option.platform);
     if (channels.length !== 1) return undefined;
-    const snapshot = channelMetrics.byChannel[channels[0].id];
+    const channel = channels[0];
+    if (option.platform === 'TIKTOK' && option.environment === 'PRODUCTION') return channel.id;
+    const snapshot = channelMetrics.byChannel[channel.id];
     return snapshot?.syncAvailable && ['NOT_AUTHORIZED', 'REAUTH_REQUIRED'].includes(snapshot.syncStatus)
       ? channels[0].id : undefined;
   }
@@ -549,7 +552,8 @@ export default function ChannelVerification({ canVerify, canViewClaims, linked, 
             <Button disabled={!!working || !canOpenManual} onClick={() => setManual({})}>Xác minh thủ công</Button>
             {!pending && options?.filter(option => !invitationToken || option.platform === targetChannel?.platform).map(option => {
               const alreadyVerified = verifiedPlatforms.includes(option.platform);
-              const existingChannel = reauthorizationTarget(option.platform);
+              const existingChannel = reauthorizationTarget(option);
+              const productionTikTok = option.platform === 'TIKTOK' && option.environment === 'PRODUCTION';
               const label = optionLabel(option);
               return (
                 <Button key={option.platform} type={alreadyVerified ? 'default' : 'primary'}
@@ -560,7 +564,8 @@ export default function ChannelVerification({ canVerify, canViewClaims, linked, 
                     : option.unavailableReason === 'NOT_CONFIGURED' ? 'Phương thức này chưa được cấu hình đầy đủ'
                     : 'Phương thức này chưa được bật trong môi trường hiện tại'}
                   onClick={() => void start(option, existingChannel)}>
-                  {existingChannel ? `Xác minh lại ${label}`
+                  {productionTikTok ? (existingChannel ? 'Xác minh lại qua TikTok' : 'Xác minh qua TikTok')
+                    : existingChannel ? `Xác minh lại ${label}`
                     : option.platform === 'INSTAGRAM' ? 'Đăng nhập trực tiếp bằng Instagram'
                       : alreadyVerified ? `Đã xác minh ${label} · Liên kết thêm`
                         : `Xác minh ${label}`}
@@ -726,6 +731,7 @@ export default function ChannelVerification({ canVerify, canViewClaims, linked, 
                 const metrics = reachMap[channel.id];
                 const synced = channelMetrics.byChannel[channel.id];
                 const showDemoMetrics = canShowDemoMetrics
+                  && options?.some(option => option.platform === 'TIKTOK' && option.environment === 'SANDBOX')
                   && channel.platform === 'TIKTOK'
                   && channel.verification?.status === 'VERIFIED'
                   && channel.verification.environment === 'SANDBOX';
