@@ -4,30 +4,30 @@ import type { ColumnsType } from 'antd/es/table';
 import { InstagramOutlined } from '@ant-design/icons';
 import type { CampaignCreatorRow } from './campaignDetailTypes';
 
-// ── Bộ chuyển dịch & chuẩn hóa Tiếng Việt ──
-export const translateObjective = (obj?: string): string => {
-  if (!obj) return 'Chưa thiết lập';
+// ── Bộ chuyển dịch & chuẩn hóa Tiếng Việt / Tiếng Anh ──
+export const translateObjective = (obj?: string, isEn = false): string => {
+  if (!obj) return isEn ? 'Not set' : 'Chưa thiết lập';
   const upper = obj.toUpperCase();
-  if (upper.includes('AWARE')) return 'NHẬN DIỆN THƯƠNG HIỆU';
-  if (upper === 'CONVERSION' || upper.includes('CONVERT') || upper.includes('SALE')) return 'CHUYỂN ĐỔI BÁN HÀNG';
-  if (upper === 'TRAFFIC') return 'TĂNG LƯỢT TRUY CẬP';
-  if (upper.includes('ENGAGE')) return 'TĂNG TƯƠNG TÁC';
-  if (upper.includes('CONSIDER')) return 'CÂN NHẮC MUA HÀNG';
+  if (upper.includes('AWARE')) return isEn ? 'BRAND AWARENESS' : 'NHẬN DIỆN THƯƠNG HIỆU';
+  if (upper === 'CONVERSION' || upper.includes('CONVERT') || upper.includes('SALE')) return isEn ? 'SALES CONVERSION' : 'CHUYỂN ĐỔI BÁN HÀNG';
+  if (upper === 'TRAFFIC') return isEn ? 'TRAFFIC GROWTH' : 'TĂNG LƯỢT TRUY CẬP';
+  if (upper.includes('ENGAGE')) return isEn ? 'ENGAGEMENT' : 'TĂNG TƯƠNG TÁC';
+  if (upper.includes('CONSIDER')) return isEn ? 'CONSIDERATION' : 'CÂN NHẮC MUA HÀNG';
   return obj;
 };
 
-export const translateNiche = (niche?: string): string => {
+export const translateNiche = (niche?: string, isEn = false): string => {
   if (!niche) return '';
   const lower = niche.toLowerCase();
-  if (lower.includes('beauty') || lower.includes('mỹ phẩm') || lower.includes('làm đẹp')) return 'Làm đẹp';
-  if (lower.includes('skin') || lower.includes('chăm sóc da')) return 'Chăm sóc da';
-  if (lower.includes('lifestyle') || lower.includes('phong cách') || lower.includes('đời sống')) return 'Phong cách sống';
-  if (lower.includes('fashion') || lower.includes('thời trang')) return 'Thời trang';
-  if (lower.includes('food') || lower.includes('ẩm thực') || lower.includes('ăn uống')) return 'Ẩm thực';
-  if (lower.includes('tech') || lower.includes('công nghệ')) return 'Công nghệ';
-  if (lower.includes('travel') || lower.includes('du lịch')) return 'Du lịch';
-  if (lower.includes('fitness') || lower.includes('thể thao')) return 'Thể thao & Fitness';
-  if (lower.includes('family') || lower.includes('mẹ bé')) return 'Mẹ & Bé';
+  if (lower.includes('beauty') || lower.includes('mỹ phẩm') || lower.includes('làm đẹp')) return isEn ? 'Beauty' : 'Làm đẹp';
+  if (lower.includes('skin') || lower.includes('chăm sóc da')) return isEn ? 'Skincare' : 'Chăm sóc da';
+  if (lower.includes('lifestyle') || lower.includes('phong cách') || lower.includes('đời sống')) return isEn ? 'Lifestyle' : 'Phong cách sống';
+  if (lower.includes('fashion') || lower.includes('thời trang')) return isEn ? 'Fashion' : 'Thời trang';
+  if (lower.includes('food') || lower.includes('ẩm thực') || lower.includes('ăn uống')) return isEn ? 'Food & Beverage' : 'Ẩm thực';
+  if (lower.includes('tech') || lower.includes('công nghệ')) return isEn ? 'Technology' : 'Công nghệ';
+  if (lower.includes('travel') || lower.includes('du lịch')) return isEn ? 'Travel' : 'Du lịch';
+  if (lower.includes('fitness') || lower.includes('thể thao')) return isEn ? 'Sports & Fitness' : 'Thể thao & Fitness';
+  if (lower.includes('family') || lower.includes('mẹ bé')) return isEn ? 'Mom & Baby' : 'Mẹ & Bé';
   return niche;
 };
 
@@ -42,6 +42,37 @@ export const getNicheClass = (niche?: string): string => {
   return '';
 };
 
+
+export const PlatformBrandChip: React.FC<{ platform: string; showLabel?: boolean }> = ({
+  platform,
+  showLabel = true,
+}) => {
+  const u = String(platform || '').toUpperCase();
+  const label = ({ TIKTOK: 'TikTok', INSTAGRAM: 'Instagram', YOUTUBE: 'YouTube', FACEBOOK: 'Facebook', THREADS: 'Threads', TWITTER: 'X' } as Record<string, string>)[u] || u;
+  const cls = u === 'TIKTOK' ? 'is-tiktok' : u === 'INSTAGRAM' ? 'is-instagram' : u === 'FACEBOOK' ? 'is-facebook' : '';
+  return (
+    <span className="cdetail-plat-pill">
+      <span className={`cdetail-plat-badge ${cls}`} aria-hidden="true">
+        {u === 'TIKTOK' ? (
+          <svg width="10" height="10" viewBox="0 0 24 24" fill="currentColor">
+            <path d="M19.59 6.69a4.83 4.83 0 0 1-3.77-4.25V2h-3.45v13.67a2.89 2.89 0 0 1-5.2 1.74 2.89 2.89 0 0 1 2.31-4.64 2.93 2.93 0 0 1 .88.13V9.4a6.84 6.84 0 0 0-1-.05A6.33 6.33 0 0 0 5 20.1a6.34 6.34 0 0 0 10.86-4.43v-7a8.16 8.16 0 0 0 4.77 1.52v-3.4a4.85 4.85 0 0 1-1.04-.1z" />
+          </svg>
+        ) : u === 'INSTAGRAM' ? (
+          <svg width="10" height="10" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round">
+            <rect x="2" y="2" width="20" height="20" rx="5" ry="5" />
+            <path d="M16 11.37A4 4 0 1 1 12.63 8 4 4 0 0 1 16 11.37z" />
+            <line x1="17.5" y1="6.5" x2="17.51" y2="6.5" />
+          </svg>
+        ) : u === 'FACEBOOK' ? (
+          <span style={{ fontWeight: 800, fontSize: 10, lineHeight: 1 }}>f</span>
+        ) : (
+          u.slice(0, 2)
+        )}
+      </span>
+      {showLabel && <span>{label}</span>}
+    </span>
+  );
+};
 
 export const getStageInfo = (stage?: string) => {
   switch (stage) {

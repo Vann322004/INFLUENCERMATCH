@@ -237,6 +237,8 @@ export default function DashboardPage() {
       hasCriticalError = true;
       if (!signal?.aborted && gen === loadGenRef.current) {
         setCampaignsError(true);
+        setShortlistError(true);
+        setDealsError(true);
         setCampaignsLoading(false);
         setShortlistLoading(false);
       }

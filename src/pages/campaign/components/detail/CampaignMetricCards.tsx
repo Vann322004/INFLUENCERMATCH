@@ -1,4 +1,7 @@
 import React from 'react';
+import { ArrowUpRight, Bookmark, CheckCircle2, Users, Wallet } from 'lucide-react';
+import { motion } from 'motion/react';
+import { useTranslation } from 'react-i18next';
 import type { CampaignResponse } from '../../../../types/api/campaign.types';
 import type { CampaignCreatorRow, CampaignDetailTabKey } from './campaignDetailTypes';
 export type { CampaignCreatorRow, CampaignDetailTabKey };
@@ -23,6 +26,15 @@ const formatCompactFollowers = (value?: number | null) => {
   return value.toLocaleString('vi-VN');
 };
 
+const PLATFORM_NAMES: Record<string, string> = {
+  TIKTOK: 'TikTok',
+  INSTAGRAM: 'Instagram',
+  FACEBOOK: 'Facebook',
+  YOUTUBE: 'YouTube',
+  THREADS: 'Threads',
+  TWITTER: 'X',
+};
+
 export const CampaignMetricCards: React.FC<CampaignMetricCardsProps> = ({
   campaignBudgetFormatted,
   allocatedBudget,
@@ -34,100 +46,185 @@ export const CampaignMetricCards: React.FC<CampaignMetricCardsProps> = ({
   isOverTarget = false,
   setActiveTab,
 }) => {
+  const { i18n } = useTranslation();
+  const isEn = i18n.language === 'en';
   const minF = formatCompactFollowers(rawCampaign?.followerMin);
   const maxF = formatCompactFollowers(rawCampaign?.followerMax);
   const followerRange = minF && maxF
     ? `${minF} – ${maxF}`
     : minF
-      ? `Từ ${minF}`
+      ? (isEn ? `From ${minF}` : `Từ ${minF}`)
       : maxF
-        ? `Đến ${maxF}`
-        : 'Không giới hạn';
+        ? (isEn ? `Up to ${maxF}` : `Đến ${maxF}`)
+        : (isEn ? 'Unlimited' : 'Không giới hạn');
   const followerTitle = [
-    rawCampaign?.followerMin != null ? `Tối thiểu: ${rawCampaign.followerMin.toLocaleString('vi-VN')}` : null,
-    rawCampaign?.followerMax != null ? `Tối đa: ${rawCampaign.followerMax.toLocaleString('vi-VN')}` : null,
+    rawCampaign?.followerMin != null ? `${isEn ? 'Min' : 'Tối thiểu'}: ${rawCampaign.followerMin.toLocaleString('vi-VN')}` : null,
+    rawCampaign?.followerMax != null ? `${isEn ? 'Max' : 'Tối đa'}: ${rawCampaign.followerMax.toLocaleString('vi-VN')}` : null,
   ].filter(Boolean).join(' · ') || undefined;
+
+  const totalBudgetNum = rawCampaign?.totalBudget ?? rawCampaign?.budgetMax ?? rawCampaign?.budgetMin ?? 0;
+  const allocatedNum = allocatedBudget ?? 0;
+  const remainingBudgetNum = Math.max(0, totalBudgetNum - allocatedNum);
+  const budgetPct = Math.min(100, Math.max(0, progressPercent ?? 0));
+
+  const ringR = 23;
+  const ringCirc = 2 * Math.PI * ringR;
+  const ringOffset = ringCirc * (1 - budgetPct / 100);
 
   const confirmed = confirmedCreatorCount ?? 0;
   const target = targetCreatorCount ?? 1;
   const remainingCount = Math.max(0, target - confirmed);
   const isTargetMet = confirmedCreatorCount != null && remainingCount === 0 && !isOverTarget;
 
+  const shortlistNum = shortlistCount ?? 0;
+  const funnelMax = Math.max(1, shortlistNum, target, confirmed);
+  const shortlistBarPct = shortlistCount == null ? 0 : Math.max(8, Math.round((shortlistNum / funnelMax) * 100));
+  const targetBarPct = Math.max(8, Math.round((target / funnelMax) * 100));
+  const confirmedBarPct = confirmedCreatorCount == null || confirmed === 0 ? 0 : Math.max(8, Math.round((confirmed / funnelMax) * 100));
+
+  const platformText = rawCampaign?.platforms?.length
+    ? rawCampaign.platforms.map((p) => PLATFORM_NAMES[String(p).toUpperCase()] || p).join(', ')
+    : (isEn ? 'All platforms' : 'Mọi nền tảng');
+
   return (
-    <div className="cdetail-metrics-grid">
-      {/* 1. Ngân sách */}
+    <div className="cdetail-macro-deck">
+      {/* Module 1: Macro Budget & Allocation Telemetry */}
       <button
         type="button"
-        className="cdetail-metric-card is-clickable"
+        className="cdetail-macro-card is-budget"
         onClick={() => setActiveTab('budget')}
       >
-        <div className="cdetail-metric-top">
-          <span className="cdetail-metric-title">Ngân sách dự kiến</span>
-          {progressPercent != null && (
-            <span className="cdetail-metric-progress-label">Đã dùng {progressPercent}%</span>
-          )}
+        <div className="cdetail-macro-head">
+          <span className="cdetail-metric-label-row">
+            <span className="cdetail-metric-icon" aria-hidden="true"><Wallet size={14} /></span>
+            <span className="cdetail-metric-title">{isEn ? 'Campaign budget' : 'Ngân sách chiến dịch'}</span>
+          </span>
+          <span className="cdetail-macro-link">
+            {isEn ? 'Details' : 'Xem chi tiết'} <ArrowUpRight size={13} aria-hidden="true" />
+          </span>
         </div>
-        <div className="cdetail-metric-value is-rose">{campaignBudgetFormatted}</div>
-        <div className="cdetail-metric-progress-bar">
-          <div className="cdetail-metric-progress-fill" style={{ width: `${Math.min(100, progressPercent ?? 0)}%` }} />
-        </div>
-        <div className="cdetail-metric-footer">
-          <span>Đã cam kết: {allocatedBudget != null ? `${allocatedBudget.toLocaleString('vi-VN')} ₫` : '0 ₫'}</span>
+
+        <div className="cdetail-budget-hero-row">
+          <div className="cdetail-donut-wrap">
+            <svg width="58" height="58" viewBox="0 0 58 58" aria-hidden="true">
+              <circle cx="29" cy="29" r={ringR} fill="none" stroke="var(--im-border)" strokeWidth="5" />
+              <motion.circle
+                cx="29"
+                cy="29"
+                r={ringR}
+                fill="none"
+                stroke="var(--im-accent-action)"
+                strokeWidth="5"
+                strokeLinecap="round"
+                strokeDasharray={ringCirc}
+                initial={{ strokeDashoffset: ringCirc }}
+                animate={{ strokeDashoffset: ringOffset }}
+                transition={{ duration: 0.6, ease: [0.22, 1, 0.36, 1] }}
+                transform="rotate(-90 29 29)"
+              />
+            </svg>
+            <span className="cdetail-donut-pct im-tabular">{budgetPct}%</span>
+          </div>
+
+          <div className="cdetail-budget-main">
+            <div className="cdetail-macro-big im-tabular">{campaignBudgetFormatted}</div>
+            <div className="cdetail-budget-stack-track" aria-hidden="true">
+              <motion.div
+                className="cdetail-budget-stack-fill"
+                initial={{ width: 0 }}
+                animate={{ width: `${budgetPct}%` }}
+                transition={{ duration: 0.55, ease: [0.22, 1, 0.36, 1] }}
+              />
+            </div>
+            <div className="cdetail-budget-breakdown im-tabular">
+              <span>
+                <i className="is-committed" /> {isEn ? 'Committed:' : 'Đã chốt:'} <strong>{allocatedBudget != null ? `${allocatedNum.toLocaleString('vi-VN')} ₫` : '—'}</strong>
+              </span>
+              <span>
+                <i className="is-remaining" /> {isEn ? 'Remaining:' : 'Còn lại:'} <strong>{totalBudgetNum > 0 ? `${remainingBudgetNum.toLocaleString('vi-VN')} ₫` : '—'}</strong>
+              </span>
+            </div>
+          </div>
         </div>
       </button>
 
-      {/* 2. Quy mô kênh */}
-      <div className="cdetail-metric-card" title={followerTitle}>
-        <div className="cdetail-metric-top">
-          <span className="cdetail-metric-title">Quy mô người theo dõi</span>
-        </div>
-        <div className="cdetail-metric-value">{followerRange}</div>
-        <div className="cdetail-metric-footer">
-          <span>{rawCampaign?.platforms?.length ? `Nền tảng: ${rawCampaign.platforms.join(', ')}` : 'Mọi nền tảng'}</span>
-        </div>
-      </div>
-
-      {/* 3. Kênh đã lưu */}
-      <div className="cdetail-metric-card">
-        <div className="cdetail-metric-top">
-          <span className="cdetail-metric-title">Danh sách đã lưu</span>
-        </div>
-        <div className="cdetail-metric-value is-violet">
-          {shortlistCount == null ? '—' : `${shortlistCount} kênh`}
-        </div>
-        <div className="cdetail-metric-footer">
-          <span>
-            {rawCampaign?.creatorMode === 'MULTI'
-              ? 'Nhiều nhà sáng tạo'
-              : rawCampaign?.creatorMode === 'SINGLE'
-                ? 'Một nhà sáng tạo'
-                : 'Chưa chọn mô hình'}
-          </span>
-        </div>
-      </div>
-
-      {/* 4. Tiến độ tuyển chọn */}
+      {/* Module 2: Macro Creator Funnel & Audience Scope */}
       <button
         type="button"
-        className={`cdetail-metric-card is-clickable ${isTargetMet ? 'is-success-highlight' : isOverTarget ? 'is-warning-highlight' : ''}`}
+        className="cdetail-macro-card is-funnel"
         onClick={() => setActiveTab('creators')}
+        title={followerTitle}
       >
-        <div className="cdetail-metric-top">
-          <span className="cdetail-metric-title">Đã chốt hợp tác</span>
+        <div className="cdetail-macro-head">
+          <span className="cdetail-metric-label-row">
+            <span className="cdetail-metric-icon" aria-hidden="true"><CheckCircle2 size={14} /></span>
+            <span className="cdetail-metric-title">{isEn ? 'Creator selection progress' : 'Tiến độ chọn Nhà sáng tạo'}</span>
+          </span>
+          <span className="cdetail-macro-badge im-tabular">
+            {confirmedCreatorCount == null
+              ? (isEn ? `Target ${target}` : `Mục tiêu ${target} kênh`)
+              : isOverTarget
+                ? (isEn ? `Over target (${confirmed}/${target})` : `Vượt chỉ tiêu (${confirmed}/${target})`)
+                : remainingCount === 0
+                  ? (isEn ? `${confirmed} / ${target} filled` : `Đủ ${confirmed} / ${target} kênh`)
+                  : (isEn ? `Need ${remainingCount} more` : `Cần thêm ${remainingCount} kênh`)}
+          </span>
         </div>
-        <div className={`cdetail-metric-value ${isTargetMet ? 'is-emerald' : ''}`}>
-          {confirmedCreatorCount ?? '—'} / {targetCreatorCount ?? '—'} kênh
+
+        <div className="cdetail-funnel-rows">
+          <div className="cdetail-funnel-row">
+            <span className="cdetail-funnel-lbl">
+              <Bookmark size={12} aria-hidden="true" /> {isEn ? 'Saved' : 'Đã lưu'}
+            </span>
+            <div className="cdetail-funnel-track">
+              <motion.div
+                className="cdetail-funnel-bar is-soft"
+                initial={{ width: 0 }}
+                animate={{ width: `${shortlistBarPct}%` }}
+                transition={{ duration: 0.45, ease: [0.22, 1, 0.36, 1] }}
+              />
+            </div>
+            <span className="cdetail-funnel-val im-tabular">
+              {shortlistCount == null ? '—' : isEn ? `${shortlistCount}` : `${shortlistCount} kênh`}
+            </span>
+          </div>
+
+          <div className="cdetail-funnel-row">
+            <span className="cdetail-funnel-lbl">
+              <Users size={12} aria-hidden="true" /> {isEn ? 'Target' : 'Cần tuyển'}
+            </span>
+            <div className="cdetail-funnel-track">
+              <motion.div
+                className="cdetail-funnel-bar is-target"
+                initial={{ width: 0 }}
+                animate={{ width: `${targetBarPct}%` }}
+                transition={{ duration: 0.45, delay: 0.05, ease: [0.22, 1, 0.36, 1] }}
+              />
+            </div>
+            <span className="cdetail-funnel-val im-tabular">{isEn ? target : `${target} kênh`}</span>
+          </div>
+
+          <div className="cdetail-funnel-row">
+            <span className="cdetail-funnel-lbl">
+              <CheckCircle2 size={12} aria-hidden="true" /> {isEn ? 'Confirmed' : 'Đã chốt'}
+            </span>
+            <div className="cdetail-funnel-track">
+              <motion.div
+                className={`cdetail-funnel-bar ${isTargetMet ? 'is-emerald' : 'is-primary'}`}
+                initial={{ width: 0 }}
+                animate={{ width: `${confirmedBarPct}%` }}
+                transition={{ duration: 0.5, delay: 0.1, ease: [0.22, 1, 0.36, 1] }}
+              />
+            </div>
+            <span className="cdetail-funnel-val im-tabular">
+              {confirmedCreatorCount == null ? '—' : isEn ? `${confirmed}` : `${confirmed} kênh`}
+            </span>
+          </div>
         </div>
-        <div className="cdetail-metric-footer">
-          {isOverTarget ? (
-            <span style={{ color: '#D97706', fontWeight: 600 }}>Vượt chỉ tiêu ({confirmed} &gt; {target})</span>
-          ) : confirmedCreatorCount == null ? (
-            <span>Chưa có dữ liệu chốt</span>
-          ) : remainingCount === 0 ? (
-            <span style={{ color: '#059669', fontWeight: 600 }}>Đã đủ số lượng mục tiêu</span>
-          ) : (
-            <span>Cần thêm {remainingCount} nhà sáng tạo</span>
-          )}
+
+        <div className="cdetail-funnel-foot">
+          <span>{isEn ? 'Channel size:' : 'Quy mô kênh:'} <strong className="im-tabular">{followerRange}</strong></span>
+          <span>{isEn ? 'Platforms:' : 'Nền tảng:'} <strong>{platformText}</strong></span>
         </div>
       </button>
     </div>
