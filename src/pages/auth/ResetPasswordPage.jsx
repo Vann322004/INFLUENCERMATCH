@@ -1,7 +1,7 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { Alert, Button, Form, Input, Typography, message } from 'antd';
 import { Link, Navigate, useLocation, useNavigate } from 'react-router-dom';
-import { LABELS } from '../../constants/labels';
+import { useTranslation } from 'react-i18next';
 import { ROUTES } from '../../constants/routes';
 import { authService } from '../../services/api/authService';
 
@@ -17,6 +17,7 @@ export default function ResetPasswordPage() {
 }
 
 function ResetPasswordForm({ email, initialResendAt }) {
+  const { t } = useTranslation(['auth', 'validation']);
   const [form] = Form.useForm();
   const navigate = useNavigate();
   const pending = useRef(false);
@@ -76,58 +77,58 @@ function ResetPasswordForm({ email, initialResendAt }) {
   return (
     <div className="al-recovery-form">
       <div className="card-title-group">
-        <Title level={3}>{LABELS.AUTH.RESET_TITLE}</Title>
-        <Text type="secondary">{REQUEST_NOTICE}</Text>
+        <Title level={3}>{t('auth:reset.title')}</Title>
+        <Text type="secondary">{t('auth:reset.notice')}</Text>
         <Text strong>{email}</Text>
-        <Link to={ROUTES.AUTH.FORGOT_PASSWORD} replace>Đổi email</Link>
+        <Link to={ROUTES.AUTH.FORGOT_PASSWORD} replace>{t('auth:reset.changeEmail')}</Link>
       </div>
 
       {error && <Alert type="error" showIcon title={error} style={{ marginBottom: 16 }} />}
       <Form form={form} layout="vertical" onFinish={onFinish} size="large">
         <Form.Item
-          label="Mã xác nhận"
+          label={t('auth:reset.otpLabel')}
           name="otp"
-          rules={[{ required: true, pattern: /^[0-9]{6}$/, message: 'Nhập mã xác nhận gồm 6 chữ số.' }]}
+          rules={[{ required: true, pattern: /^[0-9]{6}$/, message: t('validation:otpSixDigits') }]}
         >
           <Input inputMode="numeric" autoComplete="one-time-code" maxLength={6} />
         </Form.Item>
         <Form.Item
-          label="Mật khẩu mới"
+          label={t('auth:reset.newPasswordLabel')}
           name="newPassword"
           rules={[
-            { required: true, whitespace: true, min: 8, message: 'Nhập mật khẩu mới có ít nhất 8 ký tự.' },
+            { required: true, whitespace: true, min: 8, message: t('validation:passwordMin') },
             { validator: (_, value) => !value || new TextEncoder().encode(value).length <= 72
               ? Promise.resolve()
-              : Promise.reject(new Error('Mật khẩu không được vượt quá 72 byte UTF-8.')) },
+              : Promise.reject(new Error(t('validation:passwordMaxBytes'))) },
           ]}
         >
           <Input.Password autoComplete="new-password" />
         </Form.Item>
         <Form.Item
-          label="Xác nhận mật khẩu mới"
+          label={t('auth:reset.confirmPasswordLabel')}
           name="confirmPassword"
           dependencies={['newPassword']}
           rules={[
-            { required: true, message: 'Vui lòng xác nhận mật khẩu mới.' },
+            { required: true, message: t('validation:confirmRequired') },
             ({ getFieldValue }) => ({
               validator: (_, value) => !value || value === getFieldValue('newPassword')
                 ? Promise.resolve()
-                : Promise.reject(new Error('Mật khẩu xác nhận không khớp.')),
+                : Promise.reject(new Error(t('validation:passwordMismatch'))),
             }),
           ]}
         >
           <Input.Password autoComplete="new-password" />
         </Form.Item>
         <Button type="primary" htmlType="submit" block loading={action === 'confirm'} disabled={action === 'resend'}>
-          Lưu mật khẩu mới
+          {t('auth:reset.submit')}
         </Button>
         <Button type="link" htmlType="button" block onClick={resend} loading={action === 'resend'} disabled={seconds > 0 || action === 'confirm'}>
-          {seconds > 0 ? `Gửi lại mã sau ${seconds} giây` : 'Gửi lại mã'}
+          {seconds > 0 ? t('auth:reset.resendWait', { seconds }) : t('auth:reset.resend')}
         </Button>
       </Form>
 
       <div className="card-footer-text">
-        <Link to={ROUTES.AUTH.LOGIN}>Quay lại đăng nhập</Link>
+        <Link to={ROUTES.AUTH.LOGIN}>{t('auth:forgot.backToLogin')}</Link>
       </div>
     </div>
   );

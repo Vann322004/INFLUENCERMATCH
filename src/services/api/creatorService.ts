@@ -2,6 +2,8 @@ import { uploadImage } from './imageUploadService';
 import { apiClient } from '../apiClient';
 import { shortlistService } from './shortlistService';
 import { createAdminQuery } from '../adminCache';
+import { peekBrandCache, invalidateBrandKey, runBrandCached, usesBrandCache } from '../brandCache';
+import type { CachedQuery } from '../dataManagerCache';
 import { runDiscovery, type DiscoveryOptions } from '../liveDiscovery';
 import type { ApiResponse } from '../../types/api/common.types';
 import type {
@@ -16,7 +18,7 @@ import type {
   CreatorDiscoveryPageResponse,
 } from '../../types/api/creator.types';
 
-const getCreators = createAdminQuery('creators:list', async (): Promise<CreatorItem[]> => {
+const loadCreators = async (): Promise<CreatorItem[]> => {
     const response = await apiClient.get<ApiResponse<CreatorItem[]>>('/creators');
     const payload = response.data;
     const items = payload?.data ?? payload;
@@ -28,7 +30,23 @@ const getCreators = createAdminQuery('creators:list', async (): Promise<CreatorI
       localStorage.setItem('IM_SHOWCASE_CREATORS', JSON.stringify(withAvatars.slice(0, 6)));
     } catch { /* Storage is optional. */ }
     return items;
-  }, { tags: ['admin-creators'] });
+  };
+
+const getAdminCreators = createAdminQuery('creators:list', loadCreators, { tags: ['admin-creators'] });
+
+const getCreators: CachedQuery<CreatorItem[]> = Object.assign(
+  (): Promise<CreatorItem[]> =>
+    usesBrandCache()
+      ? runBrandCached('creators:list', loadCreators, { ttl: 60_000, tags: ['brand-creators', 'brand-dashboard'] })
+      : getAdminCreators(),
+  {
+    peek: () => (usesBrandCache() ? peekBrandCache<CreatorItem[]>('creators:list') : getAdminCreators.peek()),
+    invalidate: () => {
+      if (usesBrandCache()) invalidateBrandKey('creators:list');
+      else getAdminCreators.invalidate();
+    },
+  },
+);
 
 export const creatorService = {
   async requestDataRefresh(campaignId: string, creatorId: string, requestId: string): Promise<{ requestId: string; creatorId: string; status: string; message: string }> {

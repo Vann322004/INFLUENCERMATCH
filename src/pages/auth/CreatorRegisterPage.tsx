@@ -3,6 +3,7 @@ import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react
 import { Alert, Button, Checkbox, Col, Form, Input, Row, Skeleton } from 'antd';
 import { ArrowRightOutlined } from '@ant-design/icons';
 import { Link, useLocation, useNavigate } from 'react-router-dom';
+import { useTranslation } from 'react-i18next';
 import { authService } from '../../services/api/authService';
 import { getErrorMessage } from '../../services/apiClient';
 import { useAsyncResource } from '../../hooks/useAsyncResource';
@@ -38,6 +39,7 @@ export default function CreatorRegisterPage() {
 }
 
 function CreatorRegistrationForm({ token, cooperationToken }: { token: string; cooperationToken: string | null }) {
+  const { t } = useTranslation(['auth', 'validation', 'common']);
   const navigate = useNavigate();
   const valid = validRegistrationToken(token);
   const storageKey = 'im.creatorVerification.' + token;
@@ -66,8 +68,8 @@ function CreatorRegistrationForm({ token, cooperationToken }: { token: string; c
   };
   return <div className="register-card-inner">
     <div className="register-heading-group">
-      <h2 className="register-title">{email ? 'Xác minh email' : 'Đăng ký tài khoản Creator'}</h2>
-      <p className="register-subtitle">{email ? 'Hoàn tất xác minh để tiếp tục lời mời hợp tác' : 'Dành cho nhà sáng tạo nhận lời mời hợp tác'}</p>
+      <h2 className="register-title">{email ? t('auth:register.verifyTitle') : t('auth:creatorRegister.title')}</h2>
+      <p className="register-subtitle">{email ? t('auth:register.verifySubPrefix') : t('auth:creatorRegister.subtitle')}</p>
     </div>
     {error && <Alert type="error" title={error} style={{ marginBottom: 16 }} />}
     {!valid ? <Alert type="warning" title="Liên kết đăng ký không hợp lệ" description="Mở lại email đăng ký hoặc yêu cầu liên kết mới từ lời mời hợp tác." /> : email ? <>
@@ -105,17 +107,17 @@ function CreatorRegistrationForm({ token, cooperationToken }: { token: string; c
         if (validCooperationToken(cooperationToken)) rememberCooperation(cooperationToken);
         setEmail(resource.data!.email); setCooldown(60);
       })}>
-        <Form.Item name="fullName" label="Họ tên" rules={[{ required: true, whitespace: true, message: 'Vui lòng nhập họ tên.' }, { max: 150, message: 'Tối đa 150 ký tự.' }]}><Input className="luxe-input" autoComplete="name" placeholder="VD: Nguyễn Văn A" maxLength={150} /></Form.Item>
-        <Form.Item label="Email nhận lời mời"><Input className="luxe-input" value={resource.data.email} readOnly autoComplete="email" /></Form.Item>
+        <Form.Item name="fullName" label={t('auth:register.fullNameLabel')} rules={[{ required: true, whitespace: true, message: t('validation:fullNameRequired') }, { max: 150, message: t('validation:fullNameMax') }]}><Input className="luxe-input" autoComplete="name" placeholder={t('auth:register.fullNamePlaceholder')} maxLength={150} /></Form.Item>
+        <Form.Item label={t('auth:creatorRegister.invitedEmailLabel')}><Input className="luxe-input" value={resource.data.email} readOnly autoComplete="email" /></Form.Item>
         <Row gutter={[12, 0]}>
-          <Col xs={24} sm={12}><Form.Item name="password" label="Mật khẩu" rules={[{ required: true, message: 'Vui lòng nhập mật khẩu.' }, { min: 8, message: 'Tối thiểu 8 ký tự.' }]}><Input.Password className="luxe-input" autoComplete="new-password" placeholder="Mật khẩu (≥ 8 ký tự)" /></Form.Item></Col>
-          <Col xs={24} sm={12}><Form.Item name="confirm" label="Xác nhận mật khẩu" dependencies={['password']} rules={[{ required: true, message: 'Vui lòng nhập lại mật khẩu.' }, ({ getFieldValue }) => ({ validator: (_, value) => !value || value === getFieldValue('password') ? Promise.resolve() : Promise.reject(new Error('Mật khẩu chưa khớp.')) })]}><Input.Password className="luxe-input" autoComplete="new-password" placeholder="Nhập lại mật khẩu" /></Form.Item></Col>
+          <Col xs={24} sm={12}><Form.Item name="password" label={t('auth:register.passwordLabel')} rules={[{ required: true, message: t('validation:passwordRequired') }, { min: 8, message: t('validation:passwordMin') }]}><Input.Password className="luxe-input" autoComplete="new-password" placeholder={t('auth:register.passwordPlaceholder')} /></Form.Item></Col>
+          <Col xs={24} sm={12}><Form.Item name="confirm" label={t('auth:register.confirmLabel')} dependencies={['password']} rules={[{ required: true, message: t('validation:confirmRequired') }, ({ getFieldValue }) => ({ validator: (_, value) => !value || value === getFieldValue('password') ? Promise.resolve() : Promise.reject(new Error(t('validation:passwordMismatch'))) })]}><Input.Password className="luxe-input" autoComplete="new-password" placeholder={t('auth:register.confirmPlaceholder')} /></Form.Item></Col>
         </Row>
         <ContractProfileFields brand={false} register />
-        <Form.Item name="agreement" valuePropName="checked" className="register-checkbox-item" rules={[{ validator: (_, value) => value === true ? Promise.resolve() : Promise.reject(new Error('Vui lòng đồng ý các chính sách.')) }]}><Checkbox className="luxe-checkbox">Tôi đồng ý với <Link className="register-legal-link" to="/terms-of-service" target="_blank" rel="noopener noreferrer">Điều khoản dịch vụ</Link> và <Link className="register-legal-link" to="/privacy-policy" target="_blank" rel="noopener noreferrer">Chính sách bảo mật</Link>.</Checkbox></Form.Item>
-        <Form.Item style={{ marginBottom: 0 }}><Button className="luxe-primary-btn" htmlType="submit" type="primary" block loading={busy}>Tạo tài khoản {!busy && <ArrowRightOutlined />}</Button></Form.Item>
+        <Form.Item name="agreement" valuePropName="checked" className="register-checkbox-item" rules={[{ validator: (_, value) => value === true ? Promise.resolve() : Promise.reject(new Error(t('validation:agreementRequired'))) }]}><Checkbox className="luxe-checkbox">{t('auth:register.agreePrefix')} <Link className="register-legal-link" to="/terms-of-service" target="_blank" rel="noopener noreferrer">{t('auth:register.terms')}</Link> {t('auth:register.and')} <Link className="register-legal-link" to="/privacy-policy" target="_blank" rel="noopener noreferrer">{t('auth:register.privacy')}</Link>.</Checkbox></Form.Item>
+        <Form.Item style={{ marginBottom: 0 }}><Button className="luxe-primary-btn" htmlType="submit" type="primary" block loading={busy}>{t('auth:creatorRegister.submit')} {!busy && <ArrowRightOutlined />}</Button></Form.Item>
       </Form>
     </>}
-    <div className="register-login-banner"><span className="prompt">Đã có tài khoản?</span><Link className="link" to="/login" state={{ cooperationToken }} onClick={event => { event.preventDefault(); if (!busy) login(); }}>Đăng nhập ngay <ArrowRightOutlined style={{ fontSize: 11, marginLeft: 4 }} /></Link></div>
+    <div className="register-login-banner"><span className="prompt">{t('auth:register.hasAccount')}</span><Link className="link" to="/login" state={{ cooperationToken }} onClick={event => { event.preventDefault(); if (!busy) login(); }}>{t('auth:register.loginNow')} <ArrowRightOutlined style={{ fontSize: 11, marginLeft: 4 }} /></Link></div>
   </div>;
 }

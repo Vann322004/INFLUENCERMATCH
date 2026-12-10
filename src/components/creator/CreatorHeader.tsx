@@ -14,6 +14,7 @@ import {
   RightOutlined,
 } from '@ant-design/icons';
 import NotificationBell from '../layout/NotificationBell';
+import { PreferenceControls } from '../common/PreferenceControls';
 import { authService } from '../../services/api/authService';
 import '../../pages/creator/portal/CreatorPortalPage.css';
 
@@ -71,6 +72,7 @@ export default function CreatorHeader({ title }: CreatorHeaderProps) {
           </div>
 
           <div style={{ display: 'flex', alignItems: 'center', gap: 12 }}>
+            <PreferenceControls compact />
             <div className="header-live-badge">
               <span className="header-live-pulse" />
               <span>Đồng bộ số liệu Nhà sáng tạo</span>

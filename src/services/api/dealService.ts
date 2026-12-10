@@ -1,4 +1,5 @@
 import apiClient from '../apiClient';
+import { runBrandCached } from '../brandCache';
 export interface DealChannel { creatorId: string; relationshipId: string; platform: string; username: string }
 export interface ProposalUnit { creatorId: string; contentType: string; quantity: number; dueAt: string; acceptanceChecklist: string[]; maxRevisionRounds: number }
 export interface DealProposal {
@@ -62,7 +63,17 @@ export const dealService = {
     if (data?.invitationId !== id || typeof data.link !== 'string' || !/^https?:\/\//i.test(data.link)) throw new Error('Chưa lấy được đường dẫn lời mời.');
     return data;
   },
-  async list(campaignId: string): Promise<Deal[]> { const data = dataOf(await apiClient.get(`${base(campaignId)}/deals`)); if (!Array.isArray(data)) throw new Error('Danh sách thỏa thuận không hợp lệ.'); return data.map(raw => deal(raw, campaignId)); },
+  async list(campaignId: string): Promise<Deal[]> {
+    return runBrandCached(
+      `deals:list:${campaignId}`,
+      async () => {
+        const data = dataOf(await apiClient.get(`${base(campaignId)}/deals`));
+        if (!Array.isArray(data)) throw new Error('Danh sách thỏa thuận không hợp lệ.');
+        return data.map(raw => deal(raw, campaignId));
+      },
+      { ttl: 60_000, tags: ['brand-deals', 'brand-dashboard'] },
+    );
+  },
   async detail(campaignId: string, id: string): Promise<Deal> { return deal(dataOf(await apiClient.get(`${base(campaignId)}/deals/${id}`)), campaignId); },
   async budget(campaignId: string): Promise<CooperationBudget> { const data = dataOf(await apiClient.get(`${base(campaignId)}/cooperation-budget`)); if (!data?.status) throw new Error('Ngân sách trả về không hợp lệ.'); return data; },
   async write(campaignId: string, id: string, action: 'proposals' | 'invitations' | 'confirm' | 'cancel', body: object, key: string) {

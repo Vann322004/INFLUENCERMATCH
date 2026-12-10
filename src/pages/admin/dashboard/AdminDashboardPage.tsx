@@ -217,29 +217,8 @@ function StatusBreakdownCard<T extends CampaignSummary | SubscriptionSummary>({
   );
 }
 
-const DEFAULT_ACTIVITY_FEED = [
-  {
-    id: 'act_1',
-    title: 'Tạo người dùng mới:',
-    highlight: 'brand@demo.vn',
-    time: '2 phút trước',
-  },
-  {
-    id: 'act_2',
-    title: 'Cập nhật gói dịch vụ:',
-    highlight: 'Pro',
-    time: '18 phút trước',
-  },
-  {
-    id: 'act_3',
-    title: 'Phân quyền cho người dùng:',
-    highlight: 'Manager',
-    time: '45 phút trước',
-  },
-];
-
 function formatAuditToTimeline(items: AuditLogItem[]) {
-  if (!items || items.length === 0) return DEFAULT_ACTIVITY_FEED;
+  if (!items || items.length === 0) return [];
   return items.slice(0, 4).map((item, idx) => {
     const act = (item.action || '').toUpperCase();
     const res = item.resource || 'Hệ thống';
@@ -318,12 +297,6 @@ function DashboardContent() {
   };
 
   const timelineItems = formatAuditToTimeline(logs.status === 'success' ? logs.data?.items ?? [] : []);
-
-  const systemMetrics = [
-    { key: 'cpu', label: 'CPU', percent: 24, icon: <CpuIcon /> },
-    { key: 'ram', label: 'RAM', percent: 56, icon: <RamIcon /> },
-    { key: 'disk', label: 'Ổ đĩa', percent: 37, icon: <DiskIcon /> },
-  ];
 
   return (
     <div className="ad-dashboard">
@@ -454,7 +427,7 @@ function DashboardContent() {
           </div>
 
           <div className="ad-timeline-list">
-            {timelineItems.map((item) => (
+            {timelineItems.length > 0 ? timelineItems.map((item) => (
               <div key={item.id} className="ad-timeline-row">
                 <div className="ad-timeline-left">
                   <span className="ad-timeline-dot" />
@@ -464,41 +437,39 @@ function DashboardContent() {
                 </div>
                 <span className="ad-timeline-time">{item.time}</span>
               </div>
-            ))}
+            )) : (
+              <div className="ad-timeline-empty" style={{ padding: '16px 0', color: '#64748B', fontSize: 13 }}>
+                {canViewAudit
+                  ? 'Chưa có nhật ký hoạt động gần đây.'
+                  : 'Tài khoản hiện tại không có quyền xem nhật ký kiểm toán.'}
+              </div>
+            )}
           </div>
         </section>
 
-        {/* Right: Tình trạng hệ thống (CPU, RAM, Ổ đĩa) */}
-        <section className="ad-panel ad-system-health-card" aria-label="Tình trạng hệ thống">
+        {/* Right: Giám sát hệ thống (chỉ dẫn sang nguồn dữ liệu thực tại Audit Log) */}
+        <section className="ad-panel ad-system-health-card" aria-label="Giám sát hệ thống">
           <div className="ad-card-top-bar">
             <div className="ad-card-heading">
               <span className="ad-heading-icon">
                 <PulseWaveIcon />
               </span>
-              <h2>Tình trạng hệ thống</h2>
+              <h2>Giám sát hệ thống</h2>
             </div>
-            <span className="ad-live-pill">
-              <span className="ad-live-dot" />
-              Hoạt động tốt
-            </span>
+            {canViewAudit && (
+              <button
+                type="button"
+                className="ad-view-all-link"
+                onClick={() => navigate(ADMIN_ROUTES.AUDIT)}
+              >
+                Mở chi tiết <ArrowRightOutlined style={{ fontSize: 11 }} />
+              </button>
+            )}
           </div>
 
-          <div className="ad-health-subcards">
-            {systemMetrics.map((m) => (
-              <div key={m.key} className="ad-health-box">
-                <div className="ad-health-box-head">
-                  <span className="ad-health-mini-icon">{m.icon}</span>
-                  <span className="ad-health-label">{m.label}</span>
-                </div>
-                <div className="ad-health-percent">{m.percent}%</div>
-                <div className="ad-health-bar-track">
-                  <div
-                    className="ad-health-bar-fill"
-                    style={{ width: `${m.percent}%` }}
-                  />
-                </div>
-              </div>
-            ))}
+          <div style={{ padding: '12px 0', color: '#475569', fontSize: 13, lineHeight: 1.6 }}>
+            Thông số vận hành thực tế (lỗi API, hàng đợi và trạng thái dịch vụ) được theo dõi trực tiếp tại mục{' '}
+            <strong>Nhật ký kiểm toán</strong> để đảm bảo chỉ hiển thị dữ liệu đo lường thực.
           </div>
         </section>
       </div>

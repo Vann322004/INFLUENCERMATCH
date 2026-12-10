@@ -1,21 +1,67 @@
-a.brand-logo { display: inline-flex; align-items: center; gap: 12px; flex-shrink: 0; width: fit-content; max-width: 100%; text-decoration: none; cursor: pointer; user-select: none; }
-.brand-logo .brand-logo-mark { display: block; width: 36px; height: 36px; object-fit: contain; flex-shrink: 0; }
-.brand-logo .brand-logo-text { color: #f4f2ff; font-family: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif; font-size: 20px; font-weight: 600; line-height: 1.3; letter-spacing: -.02em; white-space: nowrap; }
-a.brand-logo:focus-visible { outline: 2px solid #c8b9ff; outline-offset: 5px; border-radius: 4px; }
+a.brand-logo {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  flex-shrink: 0;
+  width: fit-content;
+  max-width: 100%;
+  text-decoration: none;
+  cursor: pointer;
+  user-select: none;
+}
+
+.brand-logo .brand-logo-mark {
+  display: block;
+  width: 32px;
+  height: 32px;
+  object-fit: contain;
+  flex-shrink: 0;
+}
+
+.brand-logo .brand-logo-text {
+  color: var(--im-text);
+  font-family: var(--im-font-sans);
+  font-size: 19px;
+  font-weight: 700;
+  line-height: 1.25;
+  letter-spacing: -0.02em;
+  white-space: nowrap;
+}
 
 .brand-logo .brand-logo-match {
-  color: #c4b5fd;
+  color: var(--im-accent-text);
 }
 
-@supports (background-clip: text) or (-webkit-background-clip: text) {
-  .brand-logo .brand-logo-match {
-    background: linear-gradient(115deg, #c4b5fd 0%, #a78bfa 35%, #d8b4fe 65%, #b9a5ff 100%);
-    background-clip: text;
-    -webkit-background-clip: text;
-    color: transparent;
-    -webkit-text-fill-color: transparent;
-  }
+/* Dark rail contexts keep crisp white + lilac wordmark */
+.brand-logo.brand-logo--cinematic .brand-logo-text,
+.app-sider .brand-logo .brand-logo-text,
+.creator-sidebar .brand-logo .brand-logo-text,
+.admin-sidebar .brand-logo .brand-logo-text,
+.al-editorial-top .brand-logo .brand-logo-text,
+.im-cin-footer .brand-logo .brand-logo-text {
+  color: #FFFFFF;
 }
-@media (max-width: 820px) { a.brand-logo { gap: 10px; } .brand-logo .brand-logo-mark { width: 28px; height: 28px; } }
-@media (max-width: 420px) { a.brand-logo { gap: 8px; } .brand-logo .brand-logo-text { font-size: 15px; } }
-@media (max-width: 360px) { .brand-logo .brand-logo-text { display: none; } }
+
+.brand-logo.brand-logo--cinematic .brand-logo-match,
+.app-sider .brand-logo .brand-logo-match,
+.creator-sidebar .brand-logo .brand-logo-match,
+.admin-sidebar .brand-logo .brand-logo-match,
+.al-editorial-top .brand-logo .brand-logo-match,
+.im-cin-footer .brand-logo .brand-logo-match {
+  color: #C4B5FD;
+}
+
+a.brand-logo:focus-visible {
+  outline: 2px solid var(--im-focus-ring);
+  outline-offset: 4px;
+  border-radius: 4px;
+}
+
+@media (max-width: 820px) {
+  a.brand-logo { gap: 8px; }
+  .brand-logo .brand-logo-mark { width: 28px; height: 28px; }
+}
+
+@media (max-width: 420px) {
+  .brand-logo .brand-logo-text { font-size: 16px; }
+}

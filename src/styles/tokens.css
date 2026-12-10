@@ -1,48 +1,172 @@
 /* ==========================================================================
-   INFLUENCERMATCH design tokens – "Biển hiệu Sài Gòn" (enamel sign) world
-   See .impeccable/surfaces/src-app-tsx.md for the direction contract.
-   Only tokens that are NOT already declared in index.css live here
-   (index.css owns --im-primary, --im-text-*, --im-border*, --im-error*,
-   --im-radius-sm/md/lg/xl, --im-shadow-card/sm used by the auth screens).
+   InfluencerMatch 2.0 — Canonical Design Tokens
+   Direction: Editorial Decision Intelligence (Creative Studio x Enterprise SaaS x Explainable AI)
+   Light & Dark foundation tokens with separated accent-action & accent-text.
    ========================================================================== */
+
 :root {
-  /* Shell rail */
-  --im-enamel: #1D3F8F;
-  --im-enamel-deep: #16326F;
-  --im-on-enamel-2: rgba(255, 255, 255, 0.82);
-  --im-on-enamel-3: rgba(255, 255, 255, 0.58);
+  /* Breakpoint reference (aligned with AntD Grid.useBreakpoint):
+     xs: <576px | sm: 576px | md: 768px | lg: 1024px | xl: 1280px */
+  --im-bp-sm: 576px;
+  --im-bp-md: 768px;
+  --im-bp-lg: 1024px;
+  --im-bp-xl: 1280px;
 
-  /* Sign colours */
-  --im-yellow: #F2C200;
-  --im-yellow-deep: #C29B00;
-  --im-yellow-soft: #FDF3C4;
-  --im-red: #C8102E;
-  --im-red-soft: #FBE7EA;
+  /* Brand Rail */
+  --im-rail-bg: #1B112B;
+  --im-rail-bg-hover: rgba(255, 255, 255, 0.08);
+  --im-rail-bg-active: rgba(255, 255, 255, 0.14);
+  --im-rail-text: #F3F0F8;
+  --im-rail-text-muted: rgba(243, 240, 248, 0.68);
+  --im-rail-border: rgba(255, 255, 255, 0.12);
 
-  /* Ink & ground */
-  --im-ink: #141414;
-  --im-ink-2: #3A3A3A;
-  --im-ink-3: #6B6B6B;
-  --im-ground: #FAF7F0;
+  /* Canvas & Elevated Surfaces (Light) */
+  --im-canvas: #F8F7F4;
   --im-surface: #FFFFFF;
-  --im-surface-2: #F3EFE4;
-  --im-line: #E4DED0;
-  --im-rule: #141414;
+  --im-surface-2: #F2EFE8;
+  --im-surface-hover: #F5F2EC;
 
-  /* Type */
+  /* Text Hierarchy (Light) */
+  --im-text: #242131;
+  --im-text-2: #5E586E;
+  --im-text-muted: #78718A;
+  --im-text-disabled: #A099AE;
+
+  /* Separated Accent Tokens (WCAG AA Verified) */
+  --im-accent-action: #6D28D9;
+  --im-accent-action-hover: #5B21B6;
+  --im-accent-action-active: #4C1D95;
+  --im-accent-action-text: #FFFFFF;
+  --im-accent-text: #6D28D9;
+  --im-accent-soft: #EDE7F6;
+  --im-accent-soft-border: #D8CEF0;
+  --im-primary: #6D28D9;
+
+  /* Borders & Interactive States */
+  --im-border: #E5E1DA;
+  --im-border-strong: #CEC7BC;
+  --im-focus-ring: #6D28D9;
+  --im-selected-bg: #EDE7F6;
+  --im-disabled-bg: #EFEDE7;
+
+  /* Semantic Statuses (Light) */
+  --im-success: #216B50;
+  --im-success-bg: #E8F3EE;
+  --im-success-border: #B7DEC9;
+  --im-warning: #9A5B00;
+  --im-warning-bg: #FEF4E2;
+  --im-warning-border: #F5D69E;
+  --im-error: #B91C1C;
+  --im-error-bg: #FEECEC;
+  --im-error-border: #F7BDBD;
+  --im-info: #1D4ED8;
+  --im-info-bg: #EBF2FE;
+  --im-info-border: #BED5FA;
+
+  /* Typography */
   --im-font-sans: 'Be Vietnam Pro', 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
-  --im-font-num: 'Barlow Condensed', 'Be Vietnam Pro', 'Inter', sans-serif;
-  --im-fs-xs: 11px;
-  --im-fs-sm: 12.5px;
-  --im-fs-md: 14px;
-  --im-fs-lg: 18px;
-  --im-fs-2xl: 28px;
+  --im-font-mono: 'Fira Code', ui-monospace, SFMono-Regular, Menlo, monospace;
+  --im-text-xs: 12px;
+  --im-text-sm: 13px;
+  --im-text-base: 14px;
+  --im-text-md: 16px;
+  --im-text-lg: 18px;
+  --im-text-xl: 20px;
+  --im-text-2xl: 24px;
+  --im-text-3xl: 32px;
 
-  /* Shape & depth */
-  --im-radius: 6px;
-  --im-shadow-2: 0 2px 0 rgba(20, 20, 20, 0.08);
+  /* Spacing Scale (4px base) */
+  --im-space-1: 4px;
+  --im-space-2: 8px;
+  --im-space-3: 12px;
+  --im-space-4: 16px;
+  --im-space-5: 20px;
+  --im-space-6: 24px;
+  --im-space-8: 32px;
+  --im-space-10: 40px;
 
-  /* Motion (Animate UI transition.color) */
-  --im-dur-color: 200ms;
-  --im-ease-color: cubic-bezier(0.25, 0.1, 0.25, 1);
+  /* Radii */
+  --im-radius-sm: 6px;
+  --im-radius-md: 10px;
+  --im-radius-lg: 12px;
+  --im-radius-xl: 16px;
+  --im-radius-pill: 9999px;
+
+  /* Elevation */
+  --im-shadow-xs: 0 1px 2px rgba(27, 17, 43, 0.05);
+  --im-shadow-sm: 0 4px 12px rgba(27, 17, 43, 0.06);
+  --im-shadow-md: 0 12px 28px rgba(27, 17, 43, 0.10);
+
+  /* Motion */
+  --im-motion-fast: 150ms;
+  --im-motion-base: 200ms;
+  --im-motion-slow: 280ms;
+  --im-motion-ease: cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+/* Dark Theme Foundation (Activated in Phase 2 or Showcase Preview) */
+:root[data-theme='dark'],
+.im-theme-dark {
+  --im-rail-bg: #120B1E;
+  --im-rail-border: rgba(255, 255, 255, 0.10);
+
+  --im-canvas: #140F1F;
+  --im-surface: #1D152C;
+  --im-surface-2: #251C38;
+  --im-surface-hover: #291F3D;
+
+  --im-text: #F3F0F8;
+  --im-text-2: #B8B0C8;
+  --im-text-muted: #958CA8;
+  --im-text-disabled: #655D77;
+
+  /* Separated Accent Tokens: #6D28D9 button w/ #FFFFFF text; #B6A0E5 for dark accent text */
+  --im-accent-action: #6D28D9;
+  --im-accent-action-hover: #7C3AED;
+  --im-accent-action-active: #5B21B6;
+  --im-accent-action-text: #FFFFFF;
+  --im-accent-text: #B6A0E5;
+  --im-accent-soft: #2A1F3F;
+  --im-accent-soft-border: #433266;
+  --im-primary: #B6A0E5;
+
+  --im-border: #312647;
+  --im-border-strong: #463764;
+  --im-focus-ring: #B6A0E5;
+  --im-selected-bg: #2A1F3F;
+  --im-disabled-bg: #211930;
+
+  --im-success: #4ADE80;
+  --im-success-bg: #153226;
+  --im-success-border: #245741;
+  --im-warning: #FBBF24;
+  --im-warning-bg: #352710;
+  --im-warning-border: #5E4518;
+  --im-error: #F87171;
+  --im-error-bg: #3B181E;
+  --im-error-border: #6B2832;
+  --im-info: #60A5FA;
+  --im-info-bg: #172744;
+  --im-info-border: #28467A;
+
+  --im-shadow-xs: 0 1px 2px rgba(0, 0, 0, 0.24);
+  --im-shadow-sm: 0 4px 14px rgba(0, 0, 0, 0.30);
+  --im-shadow-md: 0 14px 32px rgba(0, 0, 0, 0.42);
+}
+
+.im-tabular {
+  font-variant-numeric: tabular-nums;
+}
+
+.im-focus-ring:focus-visible {
+  outline: 2px solid var(--im-focus-ring);
+  outline-offset: 2px;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  :root {
+    --im-motion-fast: 0.01ms;
+    --im-motion-base: 0.01ms;
+    --im-motion-slow: 0.01ms;
+  }
 }

@@ -2,13 +2,14 @@ import React, { useRef, useState } from 'react';
 import { Alert, Form, Input, Button, Typography } from 'antd';
 import { ArrowLeftOutlined, MailOutlined } from '@ant-design/icons';
 import { Link, useNavigate } from 'react-router-dom';
-import { LABELS } from '../../constants/labels';
+import { useTranslation } from 'react-i18next';
 import { ROUTES } from '../../constants/routes';
 import { authService } from '../../services/api/authService';
 
 const { Title, Text } = Typography;
 
 export default function ForgotPasswordPage() {
+  const { t } = useTranslation(['auth', 'validation']);
   const [form] = Form.useForm();
   const navigate = useNavigate();
   const pending = useRef(false);
@@ -27,7 +28,7 @@ export default function ForgotPasswordPage() {
         state: { email: normalizedEmail, resendAt: Date.now() + 60_000 },
       });
     } catch {
-      setError('Chưa thể gửi mã xác nhận. Vui lòng thử lại sau.');
+      setError(t('auth:forgot.error'));
     } finally {
       pending.current = false;
       setSubmitting(false);
@@ -37,12 +38,8 @@ export default function ForgotPasswordPage() {
   return (
     <div className="al-recovery-form">
       <div className="card-title-group">
-        <Title level={3}>
-          {LABELS.AUTH.FORGOT_TITLE}
-        </Title>
-        <Text type="secondary">
-          Khôi phục quyền truy cập tài khoản bằng email đã đăng ký.
-        </Text>
+        <Title level={3}>{t('auth:forgot.title')}</Title>
+        <Text type="secondary">{t('auth:forgot.subtitle')}</Text>
       </div>
 
       <Form
@@ -55,16 +52,16 @@ export default function ForgotPasswordPage() {
       >
         <Form.Item
           name="email"
+          label={t('auth:forgot.emailLabel')}
           rules={[
-            { required: true, message: 'Vui lòng nhập email!' },
-            { type: 'email', transform: (value) => value?.trim(), message: 'Email không hợp lệ!' },
+            { required: true, message: t('validation:emailRequired') },
+            { type: 'email', transform: (value) => value?.trim(), message: t('validation:emailInvalid') },
           ]}
         >
           <Input
             maxLength={255}
             prefix={<MailOutlined />}
-            placeholder="Email của bạn"
-            aria-label="Email đã đăng ký"
+            placeholder={t('auth:forgot.emailPlaceholder')}
             autoComplete="email"
           />
         </Form.Item>
@@ -77,7 +74,7 @@ export default function ForgotPasswordPage() {
             size="large"
             loading={submitting}
           >
-            Gửi mã xác nhận
+            {t('auth:forgot.submit')}
           </Button>
         </Form.Item>
       </Form>
@@ -86,7 +83,7 @@ export default function ForgotPasswordPage() {
 
       <div className="card-footer-text">
         <Link to={ROUTES.AUTH.LOGIN}>
-          <ArrowLeftOutlined aria-hidden="true" /> Quay lại đăng nhập
+          <ArrowLeftOutlined aria-hidden="true" /> {t('auth:forgot.backToLogin')}
         </Link>
       </div>
     </div>

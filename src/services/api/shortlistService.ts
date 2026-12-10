@@ -1,4 +1,5 @@
 import apiClient from '../apiClient';
+import { runBrandCached } from '../brandCache';
 import { campaignService } from './campaignService';
 import { readPage } from './pageResponse';
 import type { PageResponse } from '../../types/api/common.types';
@@ -36,9 +37,16 @@ export const shortlistService = {
     return { ...result, items: result.items.map(item => record(item, campaignId)) };
   },
   async all(campaignId: string): Promise<ShortlistRecord[]> {
-    const rows: ShortlistRecord[] = []; let page = 0;
-    while (true) { const result = await this.list(campaignId, { page, size: 100 }); rows.push(...result.items);
-      if (++page >= result.totalPages) return rows; }
+    const validId = id(campaignId);
+    return runBrandCached(
+      `shortlist:all:${validId}`,
+      async () => {
+        const rows: ShortlistRecord[] = []; let page = 0;
+        while (true) { const result = await this.list(validId, { page, size: 100 }); rows.push(...result.items);
+          if (++page >= result.totalPages) return rows; }
+      },
+      { ttl: 60_000, tags: ['brand-shortlist', 'brand-dashboard'] },
+    );
   },
   async add(campaignId: string, payload: AddShortlistItemPayload): Promise<ShortlistRecord> {
     id(payload.creatorId);

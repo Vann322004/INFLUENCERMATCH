@@ -84,10 +84,10 @@ export const CampaignHeroBanner: React.FC<CampaignHeroBannerProps> = ({
             {rawCampaign?.status === 'CLOSED' ? 'Đã đóng' : currentStatus === 'running'
               ? 'Đang triển khai'
               : currentStatus === 'completed'
-              ? 'Hoàn thành'
-              : currentStatus === 'cancelled'
-              ? 'Đã lưu trữ'
-              : rawCampaign?.status === 'READY_FOR_DISCOVERY' ? 'Sẵn sàng lựa chọn' : 'Bản nháp'}
+                ? 'Hoàn thành'
+                : currentStatus === 'cancelled'
+                  ? 'Đã lưu trữ'
+                  : rawCampaign?.status === 'READY_FOR_DISCOVERY' ? 'Sẵn sàng lựa chọn' : 'Bản nháp'}
           </span>
         </div>
 
@@ -114,8 +114,8 @@ export const CampaignHeroBanner: React.FC<CampaignHeroBannerProps> = ({
             const st = rawCampaign?.status;
             const stageIdx =
               st === 'COMPLETED' ? 4 :
-              st === 'ACTIVE' ? 3 :
-              st === 'READY_FOR_DISCOVERY' ? 1 : 0;
+                st === 'ACTIVE' ? 3 :
+                  st === 'READY_FOR_DISCOVERY' ? 1 : 0;
             const stages = [
               { key: 'setup', label: 'Thiết lập' },
               { key: 'shortlist', label: 'Chọn lọc' },
@@ -150,16 +150,16 @@ export const CampaignHeroBanner: React.FC<CampaignHeroBannerProps> = ({
             );
           })()}
 
-        <p className="cdetail-hero-desc">
-          {rawCampaign?.brief || rawCampaign?.productService || ''}
-        </p>
+          <p className="cdetail-hero-desc">
+            {rawCampaign?.brief || rawCampaign?.productService || ''}
+          </p>
 
-        <div className="cdetail-hero-badge-row">
-          <span className="cdetail-hero-tag highlight">
-            {translateObjective(rawCampaign?.objective)}
-          </span>
+          <div className="cdetail-hero-badge-row">
+            <span className="cdetail-hero-tag highlight">
+              {translateObjective(rawCampaign?.objective)}
+            </span>
 
-          {(rawCampaign?.platforms ?? []).map((p) => {
+            {(rawCampaign?.platforms ?? []).map((p) => {
               const name = ({ TIKTOK: 'TikTok', INSTAGRAM: 'Instagram', YOUTUBE: 'YouTube', FACEBOOK: 'Facebook', THREADS: 'Threads', TWITTER: 'X' } as Record<string, string>)[p] || p;
               return (
                 <span key={p} className="cdetail-hero-tag">
@@ -168,12 +168,12 @@ export const CampaignHeroBanner: React.FC<CampaignHeroBannerProps> = ({
               );
             })}
 
-          {(rawCampaign?.niches || []).map((n) => (
-            <span key={n} className="cdetail-hero-tag">
-              {translateNiche(n)}
-            </span>
-          ))}
-        </div>
+            {(rawCampaign?.niches || []).map((n) => (
+              <span key={n} className="cdetail-hero-tag">
+                {translateNiche(n)}
+              </span>
+            ))}
+          </div>
         </div>
       </div>
 
@@ -183,9 +183,9 @@ export const CampaignHeroBanner: React.FC<CampaignHeroBannerProps> = ({
           <span className="cdetail-toolbar-dot" aria-hidden="true" />
           {rawCampaign?.status === 'DRAFT' ? 'Bản nháp · Có thể chỉnh sửa yêu cầu'
             : rawCampaign?.status === 'READY_FOR_DISCOVERY' ? 'Sẵn sàng tìm & đánh giá kênh'
-            : rawCampaign?.status === 'ACTIVE' ? 'Đang triển khai & theo dõi hợp tác'
-            : rawCampaign?.status === 'COMPLETED' ? 'Chiến dịch đã kết thúc'
-            : 'Chiến dịch đã lưu trữ'}
+              : rawCampaign?.status === 'ACTIVE' ? 'Đang triển khai & theo dõi hợp tác'
+                : rawCampaign?.status === 'COMPLETED' ? 'Chiến dịch đã kết thúc'
+                  : 'Chiến dịch đã lưu trữ'}
         </span>
 
         <div className="cdetail-hero-actions-group">
@@ -243,10 +243,12 @@ export const CampaignHeroBanner: React.FC<CampaignHeroBannerProps> = ({
                     className="cdetail-hero-btn secondary"
                     onClick={() => {
                       rememberCampaign(resolvedId);
-                      navigate('/campaign-management?tab=recommendation', { state: {
-                        recommendationContext: { sessionId, campaignId: resolvedId, creatorIds: [] },
-                        recommendationViewRunId: latestRun?.id,
-                      } });
+                      navigate('/campaign-management?tab=recommendation', {
+                        state: {
+                          recommendationContext: { sessionId, campaignId: resolvedId, creatorIds: [] },
+                          recommendationViewRunId: latestRun?.id,
+                        }
+                      });
                     }}
                   >
                     <ThunderboltOutlined />

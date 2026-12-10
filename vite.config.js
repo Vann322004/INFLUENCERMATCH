@@ -21,7 +21,24 @@ export default defineConfig(({ mode }) => {
   return {
   cacheDir: `node_modules/.vite_cache/dev-${cachePort}`,
   plugins: [react()],
-    input: ['index.html', 'privacy-policy.html', 'terms-of-service.html'],
+  build: {
+    rollupOptions: {
+      input: ['index.html', 'privacy-policy.html', 'terms-of-service.html'],
+      output: {
+        manualChunks(id) {
+          if (id.includes('node_modules/react/') || id.includes('node_modules/react-dom/') || id.includes('node_modules/react-router')) {
+            return 'react-vendor';
+          }
+          if (id.includes('node_modules/antd/') || id.includes('node_modules/@ant-design/') || id.includes('node_modules/rc-')) {
+            return 'antd-vendor';
+          }
+          if (id.includes('node_modules/motion/') || id.includes('node_modules/framer-motion/')) {
+            return 'motion-vendor';
+          }
+        },
+      },
+    },
+  },
   server: {
     proxy: {
       '/crawler-api': {
