@@ -12,6 +12,8 @@ export interface CampaignCreatorRow {
   platform: string;
   followers: string;
   fee: string;
+  agreedFee?: number | null;
+  currency?: string | null;
   stageText: string;
   stageColor: string;
   deliverableStatus: string;

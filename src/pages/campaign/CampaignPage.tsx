@@ -1333,15 +1333,13 @@ export default function CampaignPage() {
                           role="button"
                           tabIndex={0}
                           className={`im-cs-row ${selected ? 'is-selected' : ''}`}
-                          onClick={() => {
-                            setSelectedId(item.id);
-                            if (isCompactViewport) setMobileDrawerOpen(true);
-                          }}
+                          onMouseEnter={() => setSelectedId(item.id)}
+                          onFocus={() => setSelectedId(item.id)}
+                          onClick={() => handleOpenDetail(item)}
                           onKeyDown={(e) => {
                             if (e.key === 'Enter' || e.key === ' ') {
                               e.preventDefault();
-                              setSelectedId(item.id);
-                              if (isCompactViewport) setMobileDrawerOpen(true);
+                              handleOpenDetail(item);
                             }
                           }}
                         >
@@ -1433,10 +1431,9 @@ export default function CampaignPage() {
                           transition={{ duration: 0.22 }}
                           type="button"
                           className={`im-cs-gallery-card ${selected ? 'is-selected' : ''}`}
-                          onClick={() => {
-                            setSelectedId(item.id);
-                            if (isCompactViewport) setMobileDrawerOpen(true);
-                          }}
+                          onMouseEnter={() => setSelectedId(item.id)}
+                          onFocus={() => setSelectedId(item.id)}
+                          onClick={() => handleOpenDetail(item)}
                         >
                           <motion.div layoutId={`camp-thumb-${item.id}`}>
                             <CampaignImage

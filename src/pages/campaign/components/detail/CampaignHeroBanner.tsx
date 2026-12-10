@@ -2,13 +2,17 @@ import CampaignImage from '../../../../components/common/CampaignImage';
 import React, { useCallback, useSyncExternalStore } from 'react';
 import { Dropdown } from 'antd';
 import type { MenuProps } from 'antd';
-import { ArrowLeftOutlined, BarChartOutlined, EllipsisOutlined, SearchOutlined, TeamOutlined, ThunderboltOutlined, EditOutlined } from '@ant-design/icons';
+import { BarChartOutlined, EllipsisOutlined, SearchOutlined, TeamOutlined, ThunderboltOutlined, EditOutlined } from '@ant-design/icons';
+import { Calendar, Clock } from 'lucide-react';
+import { motion } from 'motion/react';
+import { useTranslation } from 'react-i18next';
 import { useNavigate } from 'react-router-dom';
 import { rememberCampaign, campaignPath, campaignEditor } from '../../../../services/campaignContext';
 import type { CampaignResponse } from '../../../../types/api/campaign.types';
 import { aiRecommendationService } from '../../../../services/api/aiRecommendationService';
 import { getAuthSessionId, getStoredUser, subscribeAuthSession } from '../../../../services/authSession';
 import { useAsyncResource } from '../../../../hooks/useAsyncResource';
+import { PlatformBrandChip } from './campaignDetailUtils';
 
 import type { CampaignStatusType, CampaignDetailTabKey } from './campaignDetailTypes';
 export type { CampaignStatusType, CampaignDetailTabKey };
@@ -22,8 +26,8 @@ interface CampaignHeroBannerProps {
   handleComplete: () => void;
   moreMenuItems: MenuProps['items'];
   setActiveTab: (tab: CampaignDetailTabKey) => void;
-  translateObjective: (obj?: string) => string;
-  translateNiche: (niche?: string) => string;
+  translateObjective: (obj?: string, isEn?: boolean) => string;
+  translateNiche: (niche?: string, isEn?: boolean) => string;
 }
 
 export const CampaignHeroBanner: React.FC<CampaignHeroBannerProps> = ({
@@ -38,6 +42,8 @@ export const CampaignHeroBanner: React.FC<CampaignHeroBannerProps> = ({
   translateObjective,
   translateNiche,
 }) => {
+  const { i18n } = useTranslation();
+  const isEn = i18n.language === 'en';
   const navigate = useNavigate();
   const sessionId = useSyncExternalStore(subscribeAuthSession, getAuthSessionId);
   const permissions = getStoredUser()?.permissions ?? [];
@@ -57,51 +63,66 @@ export const CampaignHeroBanner: React.FC<CampaignHeroBannerProps> = ({
   };
   const toolbarMenu: MenuProps['items'] = [
     ...(['DRAFT', 'READY_FOR_DISCOVERY'].includes(rawCampaign?.status ?? '')
-      ? [{ key: 'activate', label: 'Kích hoạt chiến dịch', onClick: handleActivate }] : []),
+      ? [{ key: 'activate', label: isEn ? 'Activate campaign' : 'Kích hoạt chiến dịch', onClick: handleActivate }] : []),
     ...(rawCampaign?.status === 'ACTIVE'
-      ? [{ key: 'complete', label: 'Hoàn thành chiến dịch', onClick: handleComplete }] : []),
+      ? [{ key: 'complete', label: isEn ? 'Complete campaign' : 'Hoàn thành chiến dịch', onClick: handleComplete }] : []),
     ...(isCompleted && resolvedId
-      ? [{ key: 'performance', label: 'Xem báo cáo hiệu suất', onClick: handleViewPerformanceReport }] : []),
+      ? [{ key: 'performance', label: isEn ? 'View performance report' : 'Xem báo cáo hiệu suất', onClick: handleViewPerformanceReport }] : []),
     ...(moreMenuItems ?? []),
   ];
 
+  const durationDays = (() => {
+    if (!rawCampaign?.startDate || !rawCampaign?.endDate) return null;
+    const s = new Date(rawCampaign.startDate).getTime();
+    const e = new Date(rawCampaign.endDate).getTime();
+    if (Number.isNaN(s) || Number.isNaN(e) || e < s) return null;
+    return Math.max(1, Math.round((e - s) / 86_400_000) + 1);
+  })();
+
   return (
-    <div className="cdetail-hero-banner">
-      {/* Top Bar: Back navigation & Date Range */}
+    <motion.div
+      className="cdetail-hero-banner"
+      initial={{ opacity: 0, y: 6 }}
+      animate={{ opacity: 1, y: 0 }}
+      transition={{ duration: 0.24, ease: [0.22, 1, 0.36, 1] }}
+    >
+      {/* Top Bar: Workspace Eyebrow, Status & Date Range */}
       <div className="cdetail-hero-top-row">
         <div className="cdetail-hero-meta-left">
-          <button
-            type="button"
-            className="cdetail-back-btn"
-            onClick={() => navigate('/campaigns')}
-          >
-            <ArrowLeftOutlined style={{ fontSize: 12 }} />
-            <span>Danh sách chiến dịch</span>
-          </button>
-          <span className="cdetail-nav-slash">/</span>
+          <span className="cdetail-hero-eyebrow">{isEn ? 'CAMPAIGN WORKSPACE' : 'KHÔNG GIAN CHIẾN DỊCH'}</span>
           <span className={`cdetail-hero-status-tag ${currentStatus}`}>
             <span className="cdetail-status-dot-pulse" />
-            {rawCampaign?.status === 'CLOSED' ? 'Đã đóng' : currentStatus === 'running'
-              ? 'Đang triển khai'
+            {rawCampaign?.status === 'CLOSED' ? (isEn ? 'Closed' : 'Đã đóng') : currentStatus === 'running'
+              ? (isEn ? 'Active' : 'Đang triển khai')
               : currentStatus === 'completed'
-                ? 'Hoàn thành'
+                ? (isEn ? 'Completed' : 'Hoàn thành')
                 : currentStatus === 'cancelled'
-                  ? 'Đã lưu trữ'
-                  : rawCampaign?.status === 'READY_FOR_DISCOVERY' ? 'Sẵn sàng lựa chọn' : 'Bản nháp'}
+                  ? (isEn ? 'Archived' : 'Đã lưu trữ')
+                  : rawCampaign?.status === 'READY_FOR_DISCOVERY'
+                    ? (isEn ? 'Ready for discovery' : 'Sẵn sàng lựa chọn')
+                    : (isEn ? 'Draft' : 'Bản nháp')}
           </span>
         </div>
 
-        <div className="cdetail-hero-date-chip">
-          <span>Thời gian:</span>
-          <strong>
-            {rawCampaign?.startDate ? new Date(rawCampaign.startDate).toLocaleDateString('vi-VN') : 'Chưa thiết lập'}
-            {' – '}
-            {rawCampaign?.endDate ? new Date(rawCampaign.endDate).toLocaleDateString('vi-VN') : 'Chưa thiết lập'}
-          </strong>
+        <div className="cdetail-hero-date-group">
+          <div className="cdetail-hero-date-chip">
+            <Calendar size={13} aria-hidden="true" />
+            <strong>
+              {rawCampaign?.startDate ? new Date(rawCampaign.startDate).toLocaleDateString(isEn ? 'en-US' : 'vi-VN') : (isEn ? 'Not set' : 'Chưa thiết lập')}
+              {' – '}
+              {rawCampaign?.endDate ? new Date(rawCampaign.endDate).toLocaleDateString(isEn ? 'en-US' : 'vi-VN') : (isEn ? 'Not set' : 'Chưa thiết lập')}
+            </strong>
+          </div>
+          {durationDays !== null && (
+            <div className="cdetail-hero-date-chip">
+              <Clock size={13} aria-hidden="true" />
+              <strong>{isEn ? `${durationDays} days` : `${durationDays} ngày`}</strong>
+            </div>
+          )}
         </div>
       </div>
 
-      {/* Main Title, Description & Categorization Tags */}
+      {/* Main Title, Stepper, Brief & Categorization Tags */}
       <div className="cdetail-hero-meta">
         <div className="cdetail-hero-image-wrap">
           <CampaignImage src={rawCampaign?.imageUrl} className="cdetail-hero-image" />
@@ -110,6 +131,7 @@ export const CampaignHeroBanner: React.FC<CampaignHeroBannerProps> = ({
           <h1 className="cdetail-hero-title">
             {campaignTitle}
           </h1>
+
           {(() => {
             const st = rawCampaign?.status;
             const stageIdx =
@@ -117,13 +139,13 @@ export const CampaignHeroBanner: React.FC<CampaignHeroBannerProps> = ({
                 st === 'ACTIVE' ? 3 :
                   st === 'READY_FOR_DISCOVERY' ? 1 : 0;
             const stages = [
-              { key: 'setup', label: 'Thiết lập' },
-              { key: 'shortlist', label: 'Chọn lọc' },
-              { key: 'ai', label: 'Đánh giá AI' },
-              { key: 'collab', label: 'Hợp tác' },
+              { key: 'setup', label: isEn ? 'Setup' : 'Thiết lập' },
+              { key: 'shortlist', label: isEn ? 'Shortlist' : 'Chọn lọc' },
+              { key: 'ai', label: isEn ? 'AI Match' : 'Đánh giá AI' },
+              { key: 'collab', label: isEn ? 'Collaborate' : 'Hợp tác' },
             ];
             return (
-              <div className="cdetail-hero-stepper" aria-label="Tiến trình chiến dịch">
+              <div className="cdetail-hero-stepper" aria-label={isEn ? 'Campaign progress' : 'Tiến trình chiến dịch'}>
                 {stages.map((stage, idx) => {
                   const isDone = idx < stageIdx;
                   const isActive = idx === stageIdx;
@@ -156,21 +178,16 @@ export const CampaignHeroBanner: React.FC<CampaignHeroBannerProps> = ({
 
           <div className="cdetail-hero-badge-row">
             <span className="cdetail-hero-tag highlight">
-              {translateObjective(rawCampaign?.objective)}
+              {translateObjective(rawCampaign?.objective, isEn)}
             </span>
 
-            {(rawCampaign?.platforms ?? []).map((p) => {
-              const name = ({ TIKTOK: 'TikTok', INSTAGRAM: 'Instagram', YOUTUBE: 'YouTube', FACEBOOK: 'Facebook', THREADS: 'Threads', TWITTER: 'X' } as Record<string, string>)[p] || p;
-              return (
-                <span key={p} className="cdetail-hero-tag">
-                  {name}
-                </span>
-              );
-            })}
+            {(rawCampaign?.platforms ?? []).map((p) => (
+              <PlatformBrandChip key={p} platform={p} />
+            ))}
 
             {(rawCampaign?.niches || []).map((n) => (
               <span key={n} className="cdetail-hero-tag">
-                {translateNiche(n)}
+                {translateNiche(n, isEn)}
               </span>
             ))}
           </div>
@@ -181,11 +198,11 @@ export const CampaignHeroBanner: React.FC<CampaignHeroBannerProps> = ({
       <div className="cdetail-hero-toolbar">
         <span className="cdetail-hero-toolbar-note">
           <span className="cdetail-toolbar-dot" aria-hidden="true" />
-          {rawCampaign?.status === 'DRAFT' ? 'Bản nháp · Có thể chỉnh sửa yêu cầu'
-            : rawCampaign?.status === 'READY_FOR_DISCOVERY' ? 'Sẵn sàng tìm & đánh giá kênh'
-              : rawCampaign?.status === 'ACTIVE' ? 'Đang triển khai & theo dõi hợp tác'
-                : rawCampaign?.status === 'COMPLETED' ? 'Chiến dịch đã kết thúc'
-                  : 'Chiến dịch đã lưu trữ'}
+          {rawCampaign?.status === 'DRAFT' ? (isEn ? 'Draft · Brief can still be edited' : 'Bản nháp · Có thể chỉnh sửa yêu cầu')
+            : rawCampaign?.status === 'READY_FOR_DISCOVERY' ? (isEn ? 'Ready to discover & evaluate creators' : 'Sẵn sàng tìm & đánh giá kênh')
+              : rawCampaign?.status === 'ACTIVE' ? (isEn ? 'Active · Tracking collaborations' : 'Đang triển khai & theo dõi hợp tác')
+                : rawCampaign?.status === 'COMPLETED' ? (isEn ? 'Campaign completed' : 'Chiến dịch đã kết thúc')
+                  : (isEn ? 'Campaign archived' : 'Chiến dịch đã lưu trữ')}
         </span>
 
         <div className="cdetail-hero-actions-group">
@@ -198,7 +215,7 @@ export const CampaignHeroBanner: React.FC<CampaignHeroBannerProps> = ({
                   onClick={handleViewPerformanceReport}
                 >
                   <BarChartOutlined />
-                  <span>Xem báo cáo hiệu suất</span>
+                  <span>{isEn ? 'View performance report' : 'Xem báo cáo hiệu suất'}</span>
                 </button>
               )}
               <button
@@ -206,7 +223,7 @@ export const CampaignHeroBanner: React.FC<CampaignHeroBannerProps> = ({
                 className={`cdetail-hero-btn ${isCompleted ? 'secondary' : 'primary-action'}`}
                 onClick={() => navigate('/campaigns/create')}
               >
-                Tạo chiến dịch mới
+                {isEn ? 'Create new campaign' : 'Tạo chiến dịch mới'}
               </button>
             </>
           ) : (
@@ -221,7 +238,7 @@ export const CampaignHeroBanner: React.FC<CampaignHeroBannerProps> = ({
                 }}
               >
                 <SearchOutlined />
-                <span>Khám phá KOC</span>
+                <span>{isEn ? 'Discover Creators' : 'Khám phá KOC'}</span>
               </button>
 
               <div className="cdetail-hero-secondary-group">
@@ -234,7 +251,7 @@ export const CampaignHeroBanner: React.FC<CampaignHeroBannerProps> = ({
                   }}
                 >
                   <TeamOutlined />
-                  <span>Danh sách lưu</span>
+                  <span>{isEn ? 'Shortlist' : 'Danh sách lưu'}</span>
                 </button>
 
                 {canViewRecommendations && (
@@ -252,7 +269,7 @@ export const CampaignHeroBanner: React.FC<CampaignHeroBannerProps> = ({
                     }}
                   >
                     <ThunderboltOutlined />
-                    <span>Gợi ý AI</span>
+                    <span>{isEn ? 'AI Picks' : 'Gợi ý AI'}</span>
                   </button>
                 )}
 
@@ -265,7 +282,7 @@ export const CampaignHeroBanner: React.FC<CampaignHeroBannerProps> = ({
                       navigate('/crm', { state: { campaignId: resolvedId } });
                     }}
                   >
-                    Thỏa thuận
+                    {isEn ? 'Deals' : 'Thỏa thuận'}
                   </button>
                 )}
               </div>
@@ -280,19 +297,19 @@ export const CampaignHeroBanner: React.FC<CampaignHeroBannerProps> = ({
                   }}
                 >
                   <EditOutlined />
-                  <span>Chỉnh sửa</span>
+                  <span>{isEn ? 'Edit' : 'Chỉnh sửa'}</span>
                 </button>
               )}
             </>
           )}
 
           <Dropdown menu={{ items: toolbarMenu }} trigger={['click']} placement="bottomRight">
-            <button type="button" className="cdetail-hero-btn icon-btn" title="Thao tác khác">
+            <button type="button" className="cdetail-hero-btn icon-btn" title={isEn ? 'More actions' : 'Thao tác khác'}>
               <EllipsisOutlined style={{ fontSize: 16 }} />
             </button>
           </Dropdown>
         </div>
       </div>
-    </div>
+    </motion.div>
   );
 };
