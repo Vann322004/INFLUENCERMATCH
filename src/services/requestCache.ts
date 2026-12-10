@@ -57,6 +57,7 @@ export function createRequestCache(now: () => number = Date.now) {
 
 export const dataManagerRequestCache = createRequestCache();
 export const adminRequestCache = createRequestCache();
+export const brandRequestCache = createRequestCache();
 
 export function invalidateAdminCacheForMutation(method: string | undefined, url: string | undefined) {
   if (!method || ['get', 'head', 'options'].includes(method.toLowerCase())) return;
@@ -79,4 +80,40 @@ export function invalidateDataManagerCacheForMutation(method: string | undefined
   } else if (/\/(?:creators?|creator-[^/]+|data-quality|quality|crawl|crawler)(?:\/|$)/.test(path)) {
     dataManagerRequestCache.invalidateTags(['creator-data', 'crawler-data']);
   }
+}
+
+function clearBrandDashboardSessionSnapshots() {
+  try {
+    if (typeof sessionStorage === 'undefined') return;
+    for (let i = sessionStorage.length - 1; i >= 0; i--) {
+      const k = sessionStorage.key(i);
+      if (k && k.startsWith('im_brand_dash_snap:')) sessionStorage.removeItem(k);
+    }
+  } catch { /* ignore */ }
+}
+
+export function invalidateBrandCacheForMutation(method: string | undefined, url: string | undefined) {
+  if (!method || ['get', 'head', 'options'].includes(method.toLowerCase())) return;
+  const path = (url ?? '').replace(/^https?:\/\/[^/]+/, '').replace(/^\/api\/v1(?=\/)/, '').split('?')[0];
+  let invalidated = false;
+  if (/\/campaigns\/[^/]+\/shortlist(?:\/|$)/.test(path)) {
+    brandRequestCache.invalidateTags(['brand-shortlist', 'brand-dashboard']);
+    invalidated = true;
+  } else if (/\/campaigns\/[^/]+\/(?:deals|contracts|collaborations|invitations)(?:\/|$)/.test(path)) {
+    brandRequestCache.invalidateTags(['brand-deals', 'brand-dashboard', 'brand-campaigns']);
+    invalidated = true;
+  } else if (/\/campaigns(?:\/|$)/.test(path)) {
+    brandRequestCache.invalidateTags(['brand-campaigns', 'brand-dashboard', 'brand-deals', 'brand-shortlist']);
+    invalidated = true;
+  } else if (/\/(?:contracts|collaborations|cooperation-invitations|deals)(?:\/|$)/.test(path)) {
+    brandRequestCache.invalidateTags(['brand-deals', 'brand-dashboard', 'brand-campaigns']);
+    invalidated = true;
+  } else if (/\/(?:creators?|creator-claims|saved)(?:\/|$)/.test(path)) {
+    brandRequestCache.invalidateTags(['brand-creators', 'brand-dashboard']);
+    invalidated = true;
+  } else if (/\/(?:brands|auth\/me|me\/contract-profile)(?:\/|$)/.test(path)) {
+    brandRequestCache.invalidateTags(['brand-profile', 'brand-dashboard']);
+    invalidated = true;
+  }
+  if (invalidated) clearBrandDashboardSessionSnapshots();
 }

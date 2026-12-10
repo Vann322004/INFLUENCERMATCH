@@ -1,117 +1,159 @@
-import React, { useState, useEffect, useCallback, useMemo } from 'react';
+import React, { useState, useEffect, useCallback, useMemo, useRef } from 'react';
+import { Alert, Button, Skeleton, Tooltip } from 'antd';
 import {
-  Row,
-  Col,
-  Card,
-  Typography,
-  Button,
-  Tag,
-  Progress,
-  Avatar,
-  Space,
-} from 'antd';
-import {
-  TeamOutlined,
-  RocketOutlined,
-  BarChartOutlined,
-  ArrowUpOutlined,
-  RightOutlined,
-  CheckCircleOutlined,
-  UserAddOutlined,
-  FileDoneOutlined,
-  PlusOutlined,
-  ThunderboltOutlined,
-  SearchOutlined,
-  StarFilled,
-  StarOutlined,
-  MessageOutlined,
-} from '@ant-design/icons';
+  ArrowRight,
+  BarChart2,
+  Bookmark,
+  Calendar,
+  CheckCircle2,
+  Clock,
+  FileEdit,
+  FileSignature,
+  Info,
+  Plus,
+  Rocket,
+  Search,
+  Sparkles,
+  Star,
+  Target,
+} from 'lucide-react';
+import { motion, MotionConfig } from 'motion/react';
 import { useNavigate } from 'react-router-dom';
+import { useTranslation } from 'react-i18next';
+import {
+  BarChart,
+  Bar,
+  CartesianGrid,
+  LabelList,
+  XAxis,
+  YAxis,
+  Tooltip as RechartsTooltip,
+  ResponsiveContainer,
+  Cell,
+} from 'recharts';
 import { authService } from '../../services/api/authService';
 import { campaignService } from '../../services/api/campaignService';
 import { creatorService } from '../../services/api/creatorService';
+import { shortlistService } from '../../services/api/shortlistService';
+import { dealService } from '../../services/api/dealService';
+import { peekBrandCache, runBrandCached } from '../../services/brandCache';
+import { brandRequestCache } from '../../services/requestCache';
+import CreatorAvatar from '../creator/components/discovery/CreatorAvatar';
 import './Dashboard.css';
 
-const fmtNum = (n) =>
-  !n ? '0' : n >= 1_000_000 ? `${(n / 1_000_000).toFixed(1)}M` : n >= 1_000 ? `${(n / 1_000).toFixed(0)}K` : String(n);
+const CAMPAIGN_FALLBACK_THUMBS = [
+  'https://images.unsplash.com/photo-1556228720-195a672e8a03?w=160&auto=format&fit=crop&q=80',
+  'https://images.unsplash.com/photo-1542291026-7eec264c27ff?w=160&auto=format&fit=crop&q=80',
+  'https://images.unsplash.com/photo-1522337360788-8b13dee7a37e?w=160&auto=format&fit=crop&q=80',
+  'https://images.unsplash.com/photo-1598440947619-2c35fc9aa908?w=160&auto=format&fit=crop&q=80',
+  'https://images.unsplash.com/photo-1503342217505-b0a15ec3261c?w=160&auto=format&fit=crop&q=80',
+];
 
-const formatRelativeTime = (dateStr) => {
-  if (!dateStr) return 'Vừa xong';
+const fmtNum = (n) => {
+  if (!n || n <= 0) return '0';
+  if (n >= 1_000_000) return `${(n / 1_000_000).toFixed(1)}M`;
+  if (n >= 1_000) return `${Math.round(n / 1_000)}K`;
+  return String(n);
+};
+
+function formatRelativeTime(dateStr, isEn) {
+  if (!dateStr) return isEn ? 'Recently' : 'Gần đây';
   const diff = Date.now() - new Date(dateStr).getTime();
-  if (isNaN(diff) || diff < 0) return 'Vừa xong';
-  const mins = Math.floor(diff / (1000 * 60));
-  if (mins < 1) return 'Vừa xong';
-  if (mins < 60) return `${mins} phút trước`;
+  if (Number.isNaN(diff) || diff < 0) return isEn ? 'Recently' : 'Gần đây';
+  const mins = Math.floor(diff / 60000);
+  if (mins < 1) return isEn ? 'Just now' : 'Vừa xong';
+  if (mins < 60) return isEn ? `${mins}m ago` : `${mins} phút trước`;
   const hours = Math.floor(mins / 60);
-  if (hours < 24) return `${hours} giờ trước`;
+  if (hours < 24) return isEn ? `${hours}h ago` : `${hours} giờ trước`;
   const days = Math.floor(hours / 24);
-  if (days < 30) return `${days} ngày trước`;
-  return `${Math.floor(days / 30)} tháng trước`;
-};
+  if (days < 30) return isEn ? `${days}d ago` : `${days} ngày trước`;
+  return isEn ? `${Math.floor(days / 30)}mo ago` : `${Math.floor(days / 30)} tháng trước`;
+}
 
-// Mini Sparkline Vertical Bar Chart Component
-const MiniBarChart = ({ color = '#7C3AED' }) => (
-  <svg width="44" height="26" viewBox="0 0 44 26" fill="none" style={{ flexShrink: 0 }}>
-    <rect x="2" y="15" width="4.5" height="11" rx="2.25" fill={color} fillOpacity="0.25" />
-    <rect x="10" y="11" width="4.5" height="15" rx="2.25" fill={color} fillOpacity="0.4" />
-    <rect x="18" y="7" width="4.5" height="19" rx="2.25" fill={color} fillOpacity="0.6" />
-    <rect x="26" y="13" width="4.5" height="13" rx="2.25" fill={color} fillOpacity="0.45" />
-    <rect x="34" y="5" width="4.5" height="21" rx="2.25" fill={color} fillOpacity="0.8" />
-    <rect x="42" y="1" width="4.5" height="25" rx="2.25" fill={color} />
-  </svg>
-);
-
-// Global In-Memory & Session Cache (Eliminates Re-loading Flash when switching tabs or refreshing)
-const dashboardCache = {
-  rawCampaigns: null,
-  rawCreators: null,
-  shortlistItems: null,
-  shortlistCount: null,
-  lastLoaded: 0,
-};
-
-const loadCachedDashboard = () => {
-  if (dashboardCache.rawCampaigns) {
-    return dashboardCache;
+async function runBatched(items, batchSize, worker, signal) {
+  const results = [];
+  for (let i = 0; i < items.length; i += batchSize) {
+    if (signal?.aborted) break;
+    const batch = items.slice(i, i + batchSize);
+    const settled = await Promise.allSettled(batch.map((item) => worker(item)));
+    results.push(...settled);
   }
+  return results;
+}
+
+const DASHBOARD_SNAPSHOT_KEY = 'dashboard:snapshot';
+const DASHBOARD_CACHE_TTL_MS = 60_000;
+const DASHBOARD_SESSION_TTL_MS = 10 * 60_000;
+
+function getSessionSnapshotKey(user) {
+  const id = user?.id ?? user?.userId ?? user?.email;
+  return id ? `im_brand_dash_snap:${id}` : null;
+}
+
+function readSessionSnapshot(user) {
   try {
-    const raw = sessionStorage.getItem('IM_DASHBOARD_CACHE');
-    if (raw) {
-      const parsed = JSON.parse(raw);
-      if (parsed && Array.isArray(parsed.rawCampaigns)) {
-        dashboardCache.rawCampaigns = parsed.rawCampaigns;
-        dashboardCache.rawCreators = parsed.rawCreators || [];
-        dashboardCache.shortlistItems = parsed.shortlistItems || [];
-        dashboardCache.shortlistCount = parsed.shortlistCount ?? 0;
-        dashboardCache.lastLoaded = parsed.lastLoaded || Date.now();
-        return parsed;
-      }
+    const key = getSessionSnapshotKey(user);
+    if (!key) return null;
+    const raw = sessionStorage.getItem(key);
+    if (!raw) return null;
+    const parsed = JSON.parse(raw);
+    if (!parsed || Date.now() - parsed.ts > DASHBOARD_SESSION_TTL_MS) {
+      sessionStorage.removeItem(key);
+      return null;
     }
-  } catch {}
-  return null;
-};
+    return parsed.data || null;
+  } catch {
+    return null;
+  }
+}
+
+function writeSessionSnapshot(user, data) {
+  try {
+    const key = getSessionSnapshotKey(user);
+    if (!key) return;
+    sessionStorage.setItem(key, JSON.stringify({ ts: Date.now(), data }));
+  } catch { /* sessionStorage optional */ }
+}
+
+function clearSessionSnapshot(user) {
+  try {
+    const key = getSessionSnapshotKey(user);
+    if (key) sessionStorage.removeItem(key);
+  } catch { /* ignore */ }
+}
 
 export default function DashboardPage() {
+  const { t, i18n } = useTranslation(['brand', 'common']);
+  const isEn = i18n.language === 'en';
   const navigate = useNavigate();
-  const [userProfile, setUserProfile] = useState(() => {
-    try {
-      const u = authService.getCurrentUser();
-      if (u) return u;
-      return null;
-    } catch {
-      return null;
-    }
-  });
 
-  useEffect(() => {
-    // Tự động đồng bộ thông tin tài khoản người dùng thực tế
-    authService.getMe?.()
-      .then((profile) => {
-        if (profile) setUserProfile(profile);
-      })
-      .catch(() => {});
+  const initialUser = authService.getCurrentUser();
+  const initialRamCache = peekBrandCache(DASHBOARD_SNAPSHOT_KEY)?.value;
+  const initialCache = initialRamCache || readSessionSnapshot(initialUser);
 
-  }, []);
+  const [userProfile, setUserProfile] = useState(() => initialCache?.userProfile || initialUser);
+  const [campaigns, setCampaigns] = useState(() => initialCache?.campaigns ?? []);
+  const [campaignsLoading, setCampaignsLoading] = useState(() => !initialCache);
+  const [campaignsError, setCampaignsError] = useState(false);
+
+  const [shortlistItems, setShortlistItems] = useState(() => initialCache?.shortlistItems ?? []);
+  const [shortlistLoading, setShortlistLoading] = useState(() => !initialCache);
+  const [shortlistError, setShortlistError] = useState(false);
+
+  const [waitingContractDeals, setWaitingContractDeals] = useState(() => initialCache?.waitingContractDeals ?? []);
+  const [dealsError, setDealsError] = useState(false);
+
+  const [creators, setCreators] = useState(() => initialCache?.creators ?? []);
+  const [creatorsLoading, setCreatorsLoading] = useState(() => !initialCache);
+  const [creatorsError, setCreatorsError] = useState(false);
+
+  const [campaignTab, setCampaignTab] = useState('all');
+  const loadGenRef = useRef(0);
+
+  const permissions = useMemo(() => userProfile?.permissions ?? [], [userProfile]);
+  const canViewCollab = permissions.some((p) =>
+    ['VIEW_COLLABORATION', 'MANAGE_OWN_COLLABORATION'].includes(p)
+  );
 
   const userName =
     userProfile?.fullName?.trim() ||
@@ -119,950 +161,962 @@ export default function DashboardPage() {
     userProfile?.displayName?.trim() ||
     (userProfile?.email ? userProfile.email.split('@')[0] : '');
 
-  // Instant render from persistent cache if available (Prevents spinner reload flash)
-  const initialCache = loadCachedDashboard();
-  const hasCache = !!initialCache?.rawCampaigns;
-  const [loading, setLoading] = useState(!hasCache);
-  const [rawCampaigns, setRawCampaigns] = useState(() => initialCache?.rawCampaigns || []);
-  const [rawCreators, setRawCreators] = useState(() => initialCache?.rawCreators || []);
-  const [shortlistItems, setShortlistItems] = useState(() => initialCache?.shortlistItems || []);
-  const [shortlistCount, setShortlistCount] = useState(() => initialCache?.shortlistCount ?? 0);
-
-  const [campaignTab, setCampaignTab] = useState('all');
-  const [activityTab, setActivityTab] = useState('all');
-  const [chartPeriod, setChartPeriod] = useState('30 ngày');
-
   const getGreeting = () => {
     const hour = new Date().getHours();
-    if (hour < 12) return 'Chào buổi sáng';
-    if (hour < 18) return 'Chào buổi chiều';
-    return 'Chào buổi tối';
+    if (hour < 12) return t('brand:dashboard.greetingMorning');
+    if (hour < 18) return t('brand:dashboard.greetingAfternoon');
+    return t('brand:dashboard.greetingEvening');
   };
 
-  const loadDashboardData = useCallback(async () => {
-    if (!dashboardCache.rawCampaigns) {
-      setLoading(true);
+  const loadDashboardData = useCallback(async (signal, { force = false, background = false } = {}) => {
+    const currentUser = authService.getCurrentUser();
+    if (force) {
+      clearSessionSnapshot(currentUser);
+      brandRequestCache.invalidateTags([
+        'brand-dashboard',
+        'brand-campaigns',
+        'brand-shortlist',
+        'brand-deals',
+        'brand-creators',
+      ]);
+    } else if (peekBrandCache(DASHBOARD_SNAPSHOT_KEY)) {
+      return;
     }
 
+    const gen = ++loadGenRef.current;
+    if (!background) {
+      setCampaignsLoading(true);
+      setShortlistLoading(true);
+      setCreatorsLoading(true);
+    }
+    setCampaignsError(false);
+    setShortlistError(false);
+    setDealsError(false);
+    setCreatorsError(false);
+
+    let nextProfile = authService.getCurrentUser();
+    let nextCampaigns = [];
+    let nextShortlist = [];
+    let nextDeals = [];
+    let nextCreators = [];
+    let hasCriticalError = false;
+
+    const mePromise = authService
+      .getMe?.()
+      .then((profile) => {
+        if (!signal?.aborted && gen === loadGenRef.current && profile) {
+          nextProfile = profile;
+          setUserProfile(profile);
+        }
+      })
+      .catch(() => {});
+
+    const creatorsPromise = creatorService
+      .getCreators()
+      .then((list) => {
+        if (signal?.aborted || gen !== loadGenRef.current) return;
+        nextCreators = Array.isArray(list) ? list : [];
+        setCreators(nextCreators);
+      })
+      .catch(() => {
+        hasCriticalError = true;
+        if (!signal?.aborted && gen === loadGenRef.current) setCreatorsError(true);
+      })
+      .finally(() => {
+        if (!signal?.aborted && gen === loadGenRef.current) setCreatorsLoading(false);
+      });
+
+    let nonArchived = [];
     try {
-      const [cList, crList] = await Promise.all([
-        campaignService.getCampaigns(0, 50).catch(() => []),
-        creatorService.getCreators().catch(() => []),
-      ]);
+      const all = await campaignService.getAllCampaigns();
+      if (signal?.aborted || gen !== loadGenRef.current) return;
+      nonArchived = (Array.isArray(all) ? all : []).filter((c) => c.status !== 'ARCHIVED');
+      nextCampaigns = nonArchived;
+      setCampaigns(nonArchived);
+    } catch {
+      hasCriticalError = true;
+      if (!signal?.aborted && gen === loadGenRef.current) {
+        setCampaignsError(true);
+        setCampaignsLoading(false);
+        setShortlistLoading(false);
+      }
+      await creatorsPromise;
+      return;
+    } finally {
+      if (!signal?.aborted && gen === loadGenRef.current) {
+        setCampaignsLoading(false);
+      }
+    }
 
-      const validCList = Array.isArray(cList) ? cList : [];
-      const validCrList = Array.isArray(crList) ? crList : [];
+    const campaignIds = nonArchived.map((c) => c.id).filter(Boolean);
+    if (campaignIds.length === 0) {
+      if (!signal?.aborted && gen === loadGenRef.current) {
+        nextShortlist = [];
+        nextDeals = [];
+        setShortlistItems([]);
+        setShortlistLoading(false);
+        setWaitingContractDeals([]);
+      }
+      await Promise.all([creatorsPromise, mePromise]);
+      if (!signal?.aborted && gen === loadGenRef.current && !hasCriticalError) {
+        const snap = {
+          userProfile: nextProfile,
+          campaigns: nextCampaigns,
+          shortlistItems: nextShortlist,
+          waitingContractDeals: nextDeals,
+          creators: nextCreators,
+        };
+        writeSessionSnapshot(currentUser, snap);
+        void runBrandCached(
+          DASHBOARD_SNAPSHOT_KEY,
+          async () => snap,
+          { ttl: DASHBOARD_CACHE_TTL_MS, tags: ['brand-dashboard'] }
+        ).catch(() => {});
+      }
+      return;
+    }
 
-      setRawCampaigns(validCList);
-      setRawCreators(validCrList);
-      dashboardCache.rawCampaigns = validCList;
-      dashboardCache.rawCreators = validCrList;
-      dashboardCache.lastLoaded = Date.now();
-
-      // Compute Brand-specific shortlist items & count trực tiếp từ Database
+    const shortlistTask = (async () => {
       try {
-        const campIdsToQuery = new Set(
-          validCList
-            .map((c) => c.id)
-            .filter((id) => Boolean(id) && !id.startsWith('camp_mock'))
+        const settled = await runBatched(
+          campaignIds,
+          12,
+          async (cid) => {
+            const items = await shortlistService.all(cid);
+            const camp = nonArchived.find((c) => c.id === cid);
+            return items
+              .filter((item) => item.status !== 'REMOVED')
+              .map((item) => ({ ...item, campaignName: camp?.name || '' }));
+          },
+          signal
         );
-        const storedCampId = sessionStorage.getItem('current_campaign_id') || localStorage.getItem('IM_SELECTED_CAMPAIGN_ID');
-        if (storedCampId && !storedCampId.startsWith('camp_mock')) {
-          campIdsToQuery.add(storedCampId);
+        if (signal?.aborted || gen !== loadGenRef.current) return;
+        const anyFailed = settled.some((r) => r.status === 'rejected');
+        if (anyFailed && settled.every((r) => r.status === 'rejected')) {
+          hasCriticalError = true;
+          setShortlistError(true);
+          return;
         }
-
-        let backendShortlist = [];
-        if (campIdsToQuery.size > 0) {
-          const promises = Array.from(campIdsToQuery).map(async (cid) => {
-            const [sList, rels] = await Promise.all([
-              creatorService.getShortlist(cid).catch(() => []),
-              campaignService.getRelationships(cid).catch(() => []),
-            ]);
-            const combined = [...(Array.isArray(sList) ? sList : [])];
-            if (Array.isArray(rels)) {
-              rels.forEach((r) => {
-                combined.push({
-                  id: r.id,
-                  creatorId: r.creatorId || r.id,
-                  creatorName: r.creatorName || 'Creator',
-                  platform: 'tiktok',
-                  priority: 'HIGH',
-                });
-              });
-            }
-            return combined;
-          });
-          const results = await Promise.all(promises);
-          results.forEach((list) => {
-            if (Array.isArray(list)) backendShortlist.push(...list);
-          });
-        }
-
-        // Deduplicate shortlist by creatorId
-        const uniqueShortlistMap = new Map();
-        backendShortlist.forEach((item) => {
-          const key = item.creatorId || item.id;
-          if (key && !uniqueShortlistMap.has(key)) {
-            uniqueShortlistMap.set(key, item);
+        const uniqueMap = new Map();
+        settled.forEach((r) => {
+          if (r.status === 'fulfilled') {
+            r.value.forEach((item) => {
+              const key = item.creatorId || item.id;
+              if (key && !uniqueMap.has(key)) uniqueMap.set(key, item);
+            });
           }
         });
-
-        const finalShortlist = Array.from(uniqueShortlistMap.values());
-        setShortlistItems(finalShortlist);
-        setShortlistCount(finalShortlist.length);
-        dashboardCache.shortlistItems = finalShortlist;
-        dashboardCache.shortlistCount = finalShortlist.length;
-        try {
-          sessionStorage.setItem(
-            'IM_DASHBOARD_CACHE',
-            JSON.stringify({
-              rawCampaigns: validCList,
-              rawCreators: validCrList,
-              shortlistItems: finalShortlist,
-              shortlistCount: finalShortlist.length,
-              lastLoaded: Date.now(),
-            })
-          );
-        } catch {}
+        nextShortlist = Array.from(uniqueMap.values());
+        setShortlistItems(nextShortlist);
+        if (anyFailed) {
+          hasCriticalError = true;
+          setShortlistError(true);
+        }
       } catch {
-        // ignore error
+        hasCriticalError = true;
+        if (!signal?.aborted && gen === loadGenRef.current) setShortlistError(true);
+      } finally {
+        if (!signal?.aborted && gen === loadGenRef.current) setShortlistLoading(false);
       }
-    } catch (err) {
-      console.warn('Dashboard background refresh notice:', err);
-    } finally {
-      setLoading(false);
+    })();
+
+    const activeIds = nonArchived
+      .filter((c) => c.status === 'ACTIVE' || c.status === 'RUNNING')
+      .map((c) => c.id);
+
+    const dealsTask = canViewCollab && activeIds.length > 0
+      ? (async () => {
+          try {
+            const settled = await runBatched(
+              activeIds,
+              6,
+              async (cid) => dealService.list(cid),
+              signal
+            );
+            if (signal?.aborted || gen !== loadGenRef.current) return;
+            const anyFailed = settled.some((r) => r.status === 'rejected');
+            const waiting = [];
+            settled.forEach((r) => {
+              if (r.status === 'fulfilled') {
+                r.value.forEach((d) => {
+                  if (d.contractStatus === 'WAITING_BRAND') {
+                    waiting.push(d);
+                  }
+                });
+              }
+            });
+            nextDeals = waiting;
+            setWaitingContractDeals(waiting);
+            if (anyFailed && waiting.length === 0) setDealsError(true);
+          } catch {
+            if (!signal?.aborted && gen === loadGenRef.current) setDealsError(true);
+          }
+        })()
+      : Promise.resolve();
+
+    await Promise.all([creatorsPromise, shortlistTask, dealsTask, mePromise]);
+    if (!signal?.aborted && gen === loadGenRef.current && !hasCriticalError) {
+      const snap = {
+        userProfile: nextProfile,
+        campaigns: nextCampaigns,
+        shortlistItems: nextShortlist,
+        waitingContractDeals: nextDeals,
+        creators: nextCreators,
+      };
+      writeSessionSnapshot(currentUser, snap);
+      void runBrandCached(
+        DASHBOARD_SNAPSHOT_KEY,
+        async () => snap,
+        { ttl: DASHBOARD_CACHE_TTL_MS, tags: ['brand-dashboard'] }
+      ).catch(() => {});
     }
-  }, []);
+  }, [canViewCollab]);
 
   useEffect(() => {
-    // Stale-While-Revalidate: Luôn đồng bộ ngầm dữ liệu mới nhất từ DB khi vào trang
-    loadDashboardData();
+    const controller = new AbortController();
+    const hasSessionSnap = !peekBrandCache(DASHBOARD_SNAPSHOT_KEY) && Boolean(readSessionSnapshot(authService.getCurrentUser()));
+    void loadDashboardData(controller.signal, { background: hasSessionSnap });
+    return () => controller.abort();
   }, [loadDashboardData]);
 
-  // Dynamic statistics from brand campaigns
   const activeCampaigns = useMemo(
-    () => rawCampaigns.filter((c) => c.status === 'ACTIVE' || c.status === 'RUNNING'),
-    [rawCampaigns]
+    () => campaigns.filter((c) => c.status === 'ACTIVE' || c.status === 'RUNNING'),
+    [campaigns]
   );
 
-  const totalReach = useMemo(() => {
-    if (!rawCampaigns || rawCampaigns.length === 0) return 0;
-    return rawCampaigns.reduce((sum, c) => {
-      const reach = c.followerMax || (c.followerMin ? c.followerMin * 2 : 50000);
-      return sum + reach;
+  const totalFollowerTarget = useMemo(() => {
+    if (!campaigns.length) return 0;
+    return campaigns.reduce((sum, c) => {
+      const target = c.followerMax || (c.followerMin ? c.followerMin * 2 : 0);
+      return sum + target;
     }, 0);
-  }, [rawCampaigns]);
+  }, [campaigns]);
 
-  // 3 Metric KPI Cards (Đúng nghiệp vụ Brand - KHÔNG lấy tổng creator toàn sàn)
-  const kpiCards = [
-    {
-      id: 'kpi_shortlist',
-      title: 'Nhà sáng tạo trong Giỏ chọn lọc',
-      value: String(shortlistCount),
-      trend: shortlistCount > 0 ? `${shortlistCount} Nhà sáng tạo sẵn sàng gửi lời mời` : 'Chưa có Nhà sáng tạo trong giỏ',
-      icon: <StarOutlined style={{ color: '#7C3AED' }} />,
-      iconBg: '#F3E8FF',
-      chartColor: '#8B5CF6',
-    },
-    {
-      id: 'kpi_campaigns',
-      title: 'Chiến dịch đang chạy',
-      value: String(activeCampaigns.length),
-      trend: activeCampaigns.length > 0 ? `${activeCampaigns.length} chiến dịch hoạt động` : 'Chưa có chiến dịch chạy',
-      icon: <RocketOutlined style={{ color: '#D97706' }} />,
-      iconBg: '#FEF3C7',
-      chartColor: '#8B5CF6',
-    },
-    {
-      id: 'kpi_reach',
-      title: 'Tổng lượt tiếp cận',
-      value: fmtNum(totalReach),
-      trend: totalReach > 0 ? 'Ước tính từ các chiến dịch' : 'Chưa có dữ liệu tiếp cận',
-      icon: <BarChartOutlined style={{ color: '#7C3AED' }} />,
-      iconBg: '#F3E8FF',
-      chartColor: '#7C3AED',
-    },
-  ];
-
-  // Campaign sample photos for fallback
-  const campaignThumbnails = [
-    'https://images.unsplash.com/photo-1556228720-195a672e8a03?w=160&auto=format&fit=crop&q=80',
-    'https://images.unsplash.com/photo-1542291026-7eec264c27ff?w=160&auto=format&fit=crop&q=80',
-    'https://images.unsplash.com/photo-1522337360788-8b13dee7a37e?w=160&auto=format&fit=crop&q=80',
-    'https://images.unsplash.com/photo-1598440947619-2c35fc9aa908?w=160&auto=format&fit=crop&q=80',
-    'https://images.unsplash.com/photo-1503342217505-b0a15ec3261c?w=160&auto=format&fit=crop&q=80',
-  ];
-
-
-
-  // Counts for Recent Campaign filter tabs
   const campaignCounts = useMemo(() => {
-    const total = rawCampaigns.length;
-    const running = rawCampaigns.filter((c) => c.status === 'ACTIVE' || c.status === 'RUNNING').length;
-    const pending = rawCampaigns.filter((c) => c.status !== 'ACTIVE' && c.status !== 'RUNNING' && c.status !== 'COMPLETED').length;
-    const completed = rawCampaigns.filter((c) => c.status === 'COMPLETED').length;
+    const total = campaigns.length;
+    const running = campaigns.filter((c) => c.status === 'ACTIVE' || c.status === 'RUNNING').length;
+    const pending = campaigns.filter(
+      (c) => c.status !== 'ACTIVE' && c.status !== 'RUNNING' && c.status !== 'COMPLETED'
+    ).length;
+    const completed = campaigns.filter((c) => c.status === 'COMPLETED').length;
     return { total, running, pending, completed };
-  }, [rawCampaigns]);
+  }, [campaigns]);
 
-  // Recent Campaigns List (Được map động 100% từ rawCampaigns thực tế của Brand)
-  const recentCampaignsList = useMemo(() => {
-    if (!rawCampaigns || rawCampaigns.length === 0) return [];
+  const sortedCampaigns = useMemo(() => {
+    const parseMs = (raw) => {
+      const ms = raw ? new Date(raw).getTime() : 0;
+      return Number.isFinite(ms) ? ms : 0;
+    };
+    return [...campaigns].sort((a, b) => {
+      const createdDiff = parseMs(b?.createdAt) - parseMs(a?.createdAt);
+      if (createdDiff !== 0) return createdDiff;
+      const startDiff = parseMs(b?.startDate) - parseMs(a?.startDate);
+      if (startDiff !== 0) return startDiff;
+      return parseMs(b?.updatedAt) - parseMs(a?.updatedAt);
+    });
+  }, [campaigns]);
 
-    const mapped = rawCampaigns.map((c, idx) => {
+  const mappedCampaigns = useMemo(() => {
+    const now = Date.now();
+    const list = sortedCampaigns.map((c, idx) => {
       const isRunning = c.status === 'ACTIVE' || c.status === 'RUNNING';
       const isCompleted = c.status === 'COMPLETED';
-      const status = isRunning ? 'running' : isCompleted ? 'completed' : 'pending';
-      const statusText = isRunning ? 'Đang chạy' : isCompleted ? 'Hoàn thành' : 'Chờ duyệt';
+      const isDraft = c.status === 'DRAFT';
+      const status = isRunning ? 'running' : isCompleted ? 'completed' : isDraft ? 'draft' : 'pending';
+      const statusText = isRunning
+        ? t('brand:dashboard.campaigns.statusRunning')
+        : isCompleted
+          ? t('brand:dashboard.campaigns.statusCompleted')
+          : isDraft
+            ? t('brand:dashboard.campaigns.statusDraft')
+            : t('brand:dashboard.campaigns.statusPending');
 
-      let progress = 20;
-      if (isCompleted) progress = 100;
-      else if (c.startDate && c.endDate) {
+      let progress = 0;
+      let progressLabel = t('brand:dashboard.campaigns.progressPending');
+      if (isCompleted) {
+        progress = 100;
+        progressLabel = t('brand:dashboard.campaigns.progressCompleted');
+      } else if (c.startDate && c.endDate) {
         const start = new Date(c.startDate).getTime();
         const end = new Date(c.endDate).getTime();
-        const now = Date.now();
-        if (now >= end) progress = 100;
-        else if (now <= start) progress = 10;
-        else progress = Math.min(95, Math.max(15, Math.round(((now - start) / (end - start)) * 100)));
+        if (end > start) {
+          if (now >= end) progress = 100;
+          else if (now <= start) progress = 0;
+          else progress = Math.min(99, Math.max(5, Math.round(((now - start) / (end - start)) * 100)));
+        }
+        progressLabel = t('brand:dashboard.campaigns.progressTime');
       } else if (isRunning) {
-        progress = 45;
+        progress = null;
+        progressLabel = t('brand:dashboard.campaigns.statusRunning');
       }
 
       return {
         id: c.id,
-        title: c.name || `Chiến dịch #${idx + 1}`,
-        subtitle: c.productService || c.description || 'Chiến dịch Influencer Marketing',
-        date: c.startDate && c.endDate ? `${c.startDate} - ${c.endDate}` : 'Thời gian linh hoạt',
+        title: c.name || `#${idx + 1}`,
+        subtitle: c.productService || c.description || '',
+        date:
+          c.startDate && c.endDate
+            ? `${c.startDate} – ${c.endDate}`
+            : t('brand:dashboard.campaigns.flexibleDate'),
         status,
         statusText,
         progress,
-        image: c.imageUrl || campaignThumbnails[idx % campaignThumbnails.length],
+        progressLabel,
+        image: c.imageUrl || CAMPAIGN_FALLBACK_THUMBS[idx % CAMPAIGN_FALLBACK_THUMBS.length],
       };
     });
 
-    if (campaignTab === 'running') return mapped.filter((c) => c.status === 'running');
-    if (campaignTab === 'pending') return mapped.filter((c) => c.status === 'pending');
-    if (campaignTab === 'completed') return mapped.filter((c) => c.status === 'completed');
-    return mapped;
-  }, [rawCampaigns, campaignTab]);
+    if (campaignTab === 'running') return list.filter((c) => c.status === 'running');
+    if (campaignTab === 'pending') return list.filter((c) => c.status === 'pending' || c.status === 'draft');
+    if (campaignTab === 'completed') return list.filter((c) => c.status === 'completed');
+    return list;
+  }, [sortedCampaigns, campaignTab, t]);
 
+  const requiredActions = useMemo(() => {
+    const items = [];
+    const latestCampaign =
+      sortedCampaigns.find((c) => c.status !== 'COMPLETED') || sortedCampaigns[0] || null;
 
+    if (userProfile?.onboardingStatus === 'PENDING') {
+      items.push({
+        id: 'act-onboarding',
+        icon: <Star size={16} />,
+        title: t('brand:dashboard.actions.onboardingTitle'),
+        desc: t('brand:dashboard.actions.onboardingDesc'),
+        count: 1,
+        onClick: () => navigate('/brand-profile'),
+      });
+    }
+    if (waitingContractDeals.length > 0) {
+      const latestContractDeal =
+        (latestCampaign &&
+          waitingContractDeals.find((d) => d.campaignId === latestCampaign.id)) ||
+        waitingContractDeals[0];
+      const campName =
+        latestContractDeal.campaignName ||
+        sortedCampaigns.find((c) => c.id === latestContractDeal.campaignId)?.name ||
+        '';
+      items.push({
+        id: 'act-contract',
+        icon: <FileSignature size={16} />,
+        title: t('brand:dashboard.actions.contractTitle', { count: waitingContractDeals.length }),
+        desc: t('brand:dashboard.actions.contractDesc', { campaign: campName }),
+        count: waitingContractDeals.length,
+        onClick: () =>
+          navigate(
+            latestContractDeal.collaborationId
+              ? `/collaboration/${latestContractDeal.collaborationId}`
+              : `/campaigns/${latestContractDeal.campaignId}`
+          ),
+      });
+    }
+    const latestRunning = sortedCampaigns.find(
+      (c) => c.status === 'ACTIVE' || c.status === 'RUNNING'
+    );
 
-  // Recent Activities (Sinh động từ tương tác Shortlist & Campaign thực tế của Brand)
+    if (latestCampaign && latestCampaign.status !== 'COMPLETED') {
+      const statusUpper = String(latestCampaign.status || '').toUpperCase();
+      const isRunning = ['ACTIVE', 'RUNNING', 'IN_PROGRESS', 'OPEN'].includes(statusUpper);
+      if (isRunning) {
+        items.push({
+          id: 'act-latest-ai',
+          icon: <Sparkles size={16} />,
+          title: t('brand:dashboard.actions.aiTitle', { campaign: latestCampaign.name || '' }),
+          desc: t('brand:dashboard.actions.aiDesc'),
+          count: 1,
+          onClick: () => navigate(`/campaigns/${latestCampaign.id}`),
+        });
+      } else {
+        const isDraft = statusUpper === 'DRAFT';
+        items.push({
+          id: 'act-latest-pending',
+          icon: isDraft ? <FileEdit size={16} /> : <Rocket size={16} />,
+          title: t('brand:dashboard.actions.pendingTitle', { campaign: latestCampaign.name || '' }),
+          desc: t('brand:dashboard.actions.pendingDesc'),
+          count: 1,
+          onClick: () => navigate(`/campaigns/${latestCampaign.id}`),
+        });
+        if (latestRunning) {
+          items.push({
+            id: 'act-running-ai',
+            icon: <Sparkles size={16} />,
+            title: t('brand:dashboard.actions.aiTitle', { campaign: latestRunning.name || '' }),
+            desc: t('brand:dashboard.actions.aiDesc'),
+            count: sortedCampaigns.filter((c) => c.status === 'ACTIVE' || c.status === 'RUNNING').length,
+            onClick: () => navigate(`/campaigns/${latestRunning.id}`),
+          });
+        }
+      }
+    }
+    return items;
+  }, [userProfile, waitingContractDeals, sortedCampaigns, navigate, t]);
+
   const recentActivities = useMemo(() => {
     const acts = [];
-
-    // Hoạt động từ giỏ chọn lọc
-    shortlistItems.slice(0, 5).forEach((item, idx) => {
+    const sortedShortlist = [...shortlistItems].sort((a, b) => {
+      const ta = a?.addedAt ? new Date(a.addedAt).getTime() : 0;
+      const tb = b?.addedAt ? new Date(b.addedAt).getTime() : 0;
+      return tb - ta;
+    });
+    sortedShortlist.slice(0, 4).forEach((item, idx) => {
       acts.push({
-        id: `act_sl_${item.id || item.creatorId || idx}`,
-        type: 'shortlist',
-        title: `${item.creatorName || 'Nhà sáng tạo'} đã lưu vào Giỏ chọn lọc`,
-        campaign: item.campaignName ? `Chiến dịch: ${item.campaignName}` : 'Sẵn sàng gửi lời mời hợp tác',
-        time: item.addedAt ? formatRelativeTime(item.addedAt) : `${(idx + 1) * 20} phút trước`,
-        avatar: item.avatarUrl || `https://api.dicebear.com/7.x/avataaars/svg?seed=${item.creatorName || idx}`,
-        icon: <StarFilled style={{ color: '#F59E0B' }} />,
-        iconBg: '#FEF3C7',
-        timestamp: item.addedAt ? new Date(item.addedAt).getTime() : Date.now() - idx * 3600000,
+        id: `sl_${item.id || item.creatorId || idx}`,
+        title: t('brand:dashboard.actions.activitySaved', { name: item.creatorName || 'Creator' }),
+        time: formatRelativeTime(item.addedAt, isEn),
+        ts: item.addedAt ? new Date(item.addedAt).getTime() : 0,
       });
     });
-
-    // Hoạt động từ chiến dịch
-    rawCampaigns.slice(0, 5).forEach((camp, idx) => {
+    sortedCampaigns.slice(0, 4).forEach((camp, idx) => {
       const isRunning = camp.status === 'ACTIVE' || camp.status === 'RUNNING';
       acts.push({
-        id: `act_camp_${camp.id || idx}`,
-        type: 'campaign',
-        title: isRunning ? `Chiến dịch "${camp.name}" đang vận hành` : `Đã tạo chiến dịch "${camp.name}"`,
-        campaign: camp.productService || 'Đang tìm kiếm & kết nối Nhà sáng tạo',
-        time: camp.createdAt ? formatRelativeTime(camp.createdAt) : `${idx + 1} giờ trước`,
-        avatar: camp.imageUrl || campaignThumbnails[idx % campaignThumbnails.length],
-        icon: isRunning ? <CheckCircleOutlined style={{ color: '#10B981' }} /> : <RocketOutlined style={{ color: '#7C3AED' }} />,
-        iconBg: isRunning ? '#ECFDF5' : '#F3E8FF',
-        timestamp: camp.createdAt ? new Date(camp.createdAt).getTime() : Date.now() - (idx + 1) * 7200000,
+        id: `cp_${camp.id || idx}`,
+        title: isRunning
+          ? t('brand:dashboard.actions.activityCampaignRunning', { name: camp.name })
+          : t('brand:dashboard.actions.activityCampaignCreated', { name: camp.name }),
+        time: formatRelativeTime(camp.createdAt, isEn),
+        ts: camp.createdAt ? new Date(camp.createdAt).getTime() : 0,
       });
     });
-
-    acts.sort((a, b) => (b.timestamp || 0) - (a.timestamp || 0));
+    acts.sort((a, b) => b.ts - a.ts);
     return acts;
-  }, [shortlistItems, rawCampaigns]);
+  }, [shortlistItems, sortedCampaigns, isEn, t]);
 
-  const activityCounts = useMemo(() => {
-    const total = recentActivities.length;
-    const shortlist = recentActivities.filter((a) => a.type === 'shortlist').length;
-    const campaign = recentActivities.filter((a) => a.type === 'campaign').length;
-    return { total, shortlist, campaign };
-  }, [recentActivities]);
-
-  const filteredActivities = useMemo(() => {
-    if (activityTab === 'shortlist') return recentActivities.filter((a) => a.type === 'shortlist');
-    if (activityTab === 'campaign') return recentActivities.filter((a) => a.type === 'campaign');
-    return recentActivities;
-  }, [recentActivities, activityTab]);
-
-  // Top Creators Ranked (Được tính động từ rawCreators trong database)
-  const topCreatorsList = useMemo(() => {
-    if (!rawCreators || rawCreators.length === 0) return [];
-
-    const sorted = [...rawCreators].sort((a, b) => {
-      const folA = a.followers || 0;
-      const folB = b.followers || 0;
-      if (folB !== folA) return folB - folA;
-      return (b.engagementRate || 0) - (a.engagementRate || 0);
-    });
-
-    return sorted.slice(0, 5).map((cr, idx) => {
-      const followersNum = cr.followers || 0;
-      const engRate = cr.engagementRate
-        ? `${(cr.engagementRate * (cr.engagementRate < 1 ? 100 : 1)).toFixed(1)}%`
-        : '4.2%';
-
-      return {
-        id: cr.id || cr.creatorId || `cr-${idx}`,
-        rank: idx + 1,
-        name: cr.displayName || cr.userName || `Nhà sáng tạo #${idx + 1}`,
-        category: cr.niche || cr.category || 'Nội dung đa dạng',
-        reach: fmtNum(followersNum),
-        engagement: engRate,
-        avatar: cr.avatarUrl || `https://api.dicebear.com/7.x/avataaars/svg?seed=${cr.displayName || idx}`,
-      };
-    });
-  }, [rawCreators]);
-
-  // Platform Breakdown for Donut Chart (Chỉ bao gồm TikTok, Instagram, Facebook - Không có YouTube)
-  const platformStats = useMemo(() => {
+  const platformAnalytics = useMemo(() => {
     const counts = { TIKTOK: 0, INSTAGRAM: 0, FACEBOOK: 0 };
-    let total = 0;
-    rawCampaigns.forEach((c) => {
-      if (Array.isArray(c.platforms) && c.platforms.length > 0) {
+    let totalSelections = 0;
+    campaigns.forEach((c) => {
+      if (Array.isArray(c.platforms)) {
         c.platforms.forEach((p) => {
-          const key = p.toUpperCase();
+          const key = String(p).toUpperCase();
           if (counts[key] !== undefined) {
             counts[key] += 1;
-            total += 1;
+            totalSelections += 1;
           }
         });
       }
     });
-
-    if (total === 0) {
-      return [
-        { label: 'TikTok', percent: 0, color: '#7C3AED' },
-        { label: 'Instagram', percent: 0, color: '#06B6D4' },
-        { label: 'Facebook', percent: 0, color: '#10B981' },
-      ];
-    }
-
-    return [
-      { label: 'TikTok', percent: Math.round(((counts.TIKTOK || 0) / total) * 100), color: '#7C3AED' },
-      { label: 'Instagram', percent: Math.round(((counts.INSTAGRAM || 0) / total) * 100), color: '#06B6D4' },
-      { label: 'Facebook', percent: Math.round(((counts.FACEBOOK || 0) / total) * 100), color: '#10B981' },
+    const rows = [
+      { label: 'TikTok', count: counts.TIKTOK, percent: totalSelections ? Math.round((counts.TIKTOK / totalSelections) * 100) : 0, color: '#7C3AED' },
+      { label: 'Instagram', count: counts.INSTAGRAM, percent: totalSelections ? Math.round((counts.INSTAGRAM / totalSelections) * 100) : 0, color: '#06B6D4' },
+      { label: 'Facebook', count: counts.FACEBOOK, percent: totalSelections ? Math.round((counts.FACEBOOK / totalSelections) * 100) : 0, color: '#216B50' },
     ];
-  }, [rawCampaigns]);
+    return { rows, totalSelections };
+  }, [campaigns]);
 
-  // Chart date labels based on selected period
-  const chartDateLabels = useMemo(() => {
-    const labels = [];
-    const now = new Date();
-    const count = 7;
-    const stepDays = chartPeriod === '7 ngày' ? 1 : chartPeriod === '30 ngày' ? 5 : 15;
-    for (let i = count - 1; i >= 0; i--) {
-      const d = new Date(now.getTime() - i * stepDays * 24 * 60 * 60 * 1000);
-      labels.push(`${d.getDate()}/${d.getMonth() + 1}`);
-    }
-    return labels;
-  }, [chartPeriod]);
+  const featuredCreators = useMemo(() => {
+    if (!creators.length) return [];
+    const sorted = [...creators].sort((a, b) => {
+      const fDiff = (b.followers || 0) - (a.followers || 0);
+      if (fDiff !== 0) return fDiff;
+      return (b.engagementRate || 0) - (a.engagementRate || 0);
+    });
+    return sorted.slice(0, 3).map((cr, idx) => {
+      const er = cr.engagementRate
+        ? `ER ${(cr.engagementRate * (cr.engagementRate < 1 ? 100 : 1)).toFixed(1)}%`
+        : t('brand:dashboard.creators.erUnknown');
+      return {
+        id: cr.id || cr.creatorId || `cr-${idx}`,
+        rank: idx + 1,
+        name: cr.displayName || cr.userName || `Creator #${idx + 1}`,
+        category: cr.niche || cr.category || cr.platform || '',
+        followers: fmtNum(cr.followers || 0),
+        er,
+        avatar: cr.avatarUrl || '',
+      };
+    });
+  }, [creators, t]);
+
+  const kpiCards = [
+    {
+      id: 'shortlist',
+      title: t('brand:dashboard.kpi.shortlistTitle'),
+      value: shortlistError ? '—' : String(shortlistItems.length),
+      sub: shortlistError
+        ? t('brand:dashboard.errors.shortlistFailed')
+        : shortlistItems.length > 0
+          ? t('brand:dashboard.kpi.shortlistSub', { count: shortlistItems.length })
+          : t('brand:dashboard.kpi.shortlistEmpty'),
+      loading: shortlistLoading,
+      icon: <Bookmark size={20} />,
+    },
+    {
+      id: 'campaigns',
+      title: t('brand:dashboard.kpi.campaignsTitle'),
+      value: campaignsError ? '—' : String(activeCampaigns.length),
+      sub: campaignsError
+        ? t('brand:dashboard.errors.campaignsFailed')
+        : activeCampaigns.length > 0
+          ? t('brand:dashboard.kpi.campaignsSub', { total: campaigns.length })
+          : t('brand:dashboard.kpi.campaignsEmpty'),
+      loading: campaignsLoading,
+      icon: <Rocket size={20} />,
+    },
+    {
+      id: 'target',
+      title: t('brand:dashboard.kpi.targetTitle'),
+      tooltip: t('brand:dashboard.kpi.targetTooltip'),
+      value: campaignsError ? '—' : fmtNum(totalFollowerTarget),
+      sub: campaignsError
+        ? t('brand:dashboard.errors.campaignsFailed')
+        : totalFollowerTarget > 0
+          ? t('brand:dashboard.kpi.targetSub')
+          : t('brand:dashboard.kpi.targetEmpty'),
+      loading: campaignsLoading,
+      icon: <Target size={20} />,
+    },
+  ];
+
+  const shownCampaigns = mappedCampaigns.slice(0, 4);
 
   return (
-    <div style={{ width: '100%', display: 'flex', flexDirection: 'column', gap: 20, paddingBottom: 24, boxSizing: 'border-box' }}>
-      {/* ════════════════════════════════════════════════════════════════
-          PHẦN 1: Banner Chào mừng Toàn cảnh & Bộ chỉ số KPI
-          ════════════════════════════════════════════════════════════════ */}
-      <div className="dashboard-scroll-section" style={{ display: 'flex', flexDirection: 'column', gap: 18 }}>
-        {/* ROW 1: Hero Welcome Banner (Full Width 100%) */}
-        <div className="im-welcome-hero">
-          <div className="im-welcome-text-col">
-            <div className="im-welcome-tag">
-              <span>CHÀO MỪNG TRỞ LẠI</span>
-            </div>
-
-            <h1 className="im-welcome-heading">
-              {getGreeting()}{userName ? <>, <span className="im-welcome-heading-accent">{userName}!</span></> : '!'}
+    <MotionConfig reducedMotion="user">
+      <div className="im-cc-page">
+        {/* 1. Editorial Welcome Header */}
+        <section className="im-cc-welcome" aria-label={t('brand:dashboard.eyebrow')}>
+          <div className="im-cc-welcome-copy">
+            <div className="im-cc-eyebrow">{t('brand:dashboard.eyebrow')}</div>
+            <h1 className="im-cc-title">
+              {getGreeting()}
+              {userName ? (
+                <>
+                  , <span className="im-cc-title-accent">{userName}.</span>
+                </>
+              ) : (
+                '.'
+              )}
             </h1>
-
-            <p className="im-welcome-desc">
-              Khám phá các Nhà sáng tạo tiềm năng, quản lý tiến độ chiến dịch và đo lường hiệu quả truyền thông chuẩn xác — tất cả trong một nền tảng duy nhất.
-            </p>
-
-            <div className="im-welcome-actions">
-              <button
-                type="button"
-                className="im-hero-btn-primary"
-                onClick={() => navigate('/campaigns/create')}
-              >
-                <PlusOutlined style={{ fontSize: 13 }} />
-                <span>Tạo chiến dịch</span>
-              </button>
-
-              <button
-                type="button"
-                className="im-hero-btn-ghost"
-                onClick={() => navigate('/campaigns')}
-              >
-                <SearchOutlined style={{ fontSize: 13 }} />
-                <span>Khám phá Nhà sáng tạo</span>
-              </button>
-            </div>
+            <p className="im-cc-subtitle">{t('brand:dashboard.welcomeDesc')}</p>
           </div>
 
-        </div>
+          <div className="im-cc-welcome-actions">
+            <button type="button" className="im-cc-btn-primary" onClick={() => navigate('/campaigns/create')}>
+              <Plus size={16} />
+              <span>{t('brand:dashboard.createCampaign')}</span>
+            </button>
+            <button type="button" className="im-cc-btn-secondary" onClick={() => navigate('/creators')}>
+              <Search size={15} />
+              <span>{t('brand:dashboard.discoverCreators')}</span>
+            </button>
+          </div>
+        </section>
 
-        {/* ROW 2: 3 KPI Metrics Cards (Full Width 3 Columns) */}
-        <Row gutter={[16, 16]} align="stretch">
+        {/* 2. KPI Ledger */}
+        <section className="im-cc-kpi-grid" aria-label="KPI Ledger">
           {kpiCards.map((kpi) => (
-            <Col xs={24} sm={12} md={8} key={kpi.id} style={{ display: 'flex', minWidth: 0 }}>
-              <div className="im-kpi-card" style={{ flex: 1 }}>
-                <div className="im-kpi-header">
-                  <div className="im-kpi-icon-box" style={{ backgroundColor: kpi.iconBg }}>
-                    {kpi.icon}
-                  </div>
-                  <span className="im-kpi-title">{kpi.title}</span>
+            <div className="im-cc-kpi-card" key={kpi.id}>
+              <span className="im-cc-kpi-icon" aria-hidden="true">{kpi.icon}</span>
+              <div className="im-cc-kpi-body">
+                <div className="im-cc-kpi-label">
+                  <span>{kpi.title}</span>
+                  {kpi.tooltip && (
+                    <Tooltip title={kpi.tooltip}>
+                      <Info size={13} style={{ color: 'var(--im-text-muted)', cursor: 'help', flexShrink: 0 }} />
+                    </Tooltip>
+                  )}
                 </div>
-
-                <div className="im-kpi-body">
-                  <div style={{ minWidth: 0 }}>
-                    <div className="im-kpi-val">{kpi.value}</div>
-                    <div className="im-kpi-trend">
-                      <ArrowUpOutlined style={{ fontSize: 9 }} />
-                      <span>{kpi.trend}</span>
-                    </div>
-                  </div>
-
-                  <MiniBarChart color={kpi.chartColor} />
-                </div>
+                {kpi.loading ? (
+                  <Skeleton active title={{ width: '48%' }} paragraph={{ rows: 1, width: '80%' }} />
+                ) : (
+                  <>
+                    <motion.div
+                      key={kpi.value}
+                      initial={{ opacity: 0.4, y: 3 }}
+                      animate={{ opacity: 1, y: 0 }}
+                      transition={{ duration: 0.2 }}
+                      className="im-cc-kpi-value"
+                    >
+                      {kpi.value}
+                    </motion.div>
+                    <div className="im-cc-kpi-sub">{kpi.sub}</div>
+                  </>
+                )}
               </div>
-            </Col>
+            </div>
           ))}
-        </Row>
-      </div>
+        </section>
 
-      {/* ════════════════════════════════════════════════════════════════
-          PHẦN 2: Chiến dịch gần đây & Hoạt động gần đây (50/50 Cân xứng, Không khoảng trắng)
-          ════════════════════════════════════════════════════════════════ */}
-      <div className="dashboard-scroll-section">
-        <Row gutter={[16, 16]} align="stretch">
-        {/* Left: Recent Campaigns */}
-        <Col xs={24} lg={12} xl={12} style={{ display: 'flex', minWidth: 0 }}>
-          <Card
-            className="im-dashboard-card"
-            style={{ flex: 1 }}
-            title={
-              <Space size={8}>
-                <div
-                  style={{
-                    width: 26,
-                    height: 26,
-                    borderRadius: 7,
-                    background: '#F3E8FF',
-                    display: 'flex',
-                    alignItems: 'center',
-                    justifyContent: 'center',
-                    color: '#6D28D9',
-                    fontSize: 13,
-                  }}
-                >
-                  <RocketOutlined />
-                </div>
-                <span style={{ fontSize: 15, fontWeight: 800, color: '#0F172A' }}>
-                  Chiến dịch gần đây
-                </span>
-              </Space>
-            }
-            extra={
-              <Button
-                type="link"
-                onClick={() => navigate('/campaigns')}
-                style={{ color: '#6D28D9', fontWeight: 700, fontSize: 12.5, padding: 0 }}
-              >
-                Xem tất cả <RightOutlined style={{ fontSize: 9, marginLeft: 2 }} />
-              </Button>
-            }
-            styles={{ body: { padding: '12px 16px 14px 16px', display: 'flex', flexDirection: 'column', flex: 1, minWidth: 0 } }}
-          >
-            {/* Filter Tabs with horizontal scroll on mobile */}
-            <div style={{ display: 'flex', gap: 6, marginBottom: 10, overflowX: 'auto', paddingBottom: 4, scrollbarWidth: 'none', WebkitOverflowScrolling: 'touch' }}>
+        {/* 3. Main 62% Campaign Workspace & 38% Action Center */}
+        <section className="im-cc-op-grid">
+          <div className="im-cc-panel">
+            <div className="im-cc-panel-head">
+              <div className="im-cc-panel-title-wrap">
+                <span className="im-cc-panel-icon" aria-hidden="true"><Rocket size={15} /></span>
+                <h2 className="im-cc-panel-title">{t('brand:dashboard.campaigns.title')}</h2>
+              </div>
+              <button type="button" className="im-cc-link-btn" onClick={() => navigate('/campaigns')}>
+                <span>{t('brand:dashboard.campaigns.viewAll')}</span>
+                <ArrowRight size={13} />
+              </button>
+            </div>
+
+            <div className="im-cc-tabs" role="tablist" aria-label={t('brand:dashboard.campaigns.title')}>
               {[
-                { key: 'all', label: `Tất cả (${campaignCounts.total})` },
-                { key: 'running', label: `Đang chạy (${campaignCounts.running})` },
-                { key: 'pending', label: `Chờ duyệt (${campaignCounts.pending})` },
-                { key: 'completed', label: `Hoàn thành (${campaignCounts.completed})` },
+                { key: 'all', label: t('brand:dashboard.campaigns.tabAll', { count: campaignCounts.total }) },
+                { key: 'running', label: t('brand:dashboard.campaigns.tabRunning', { count: campaignCounts.running }) },
+                { key: 'pending', label: t('brand:dashboard.campaigns.tabPending', { count: campaignCounts.pending }) },
+                { key: 'completed', label: t('brand:dashboard.campaigns.tabCompleted', { count: campaignCounts.completed }) },
               ].map((tab) => (
                 <button
                   key={tab.key}
                   type="button"
+                  role="tab"
+                  aria-selected={campaignTab === tab.key}
                   onClick={() => setCampaignTab(tab.key)}
-                  className={`im-campaign-filter-tab ${campaignTab === tab.key ? 'active' : ''}`}
+                  className={`im-cc-tab${campaignTab === tab.key ? ' is-active' : ''}`}
                 >
                   {tab.label}
                 </button>
               ))}
             </div>
 
-            {/* Campaign Rows */}
-            {recentCampaignsList.length > 0 ? (
-              <div style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
-                {recentCampaignsList.slice(0, 5).map((c) => (
-                  <div
+            {campaignsLoading ? (
+              <Skeleton active paragraph={{ rows: 4 }} />
+            ) : campaignsError ? (
+              <Alert
+                type="error"
+                showIcon
+                title={t('brand:dashboard.errors.campaignsFailed')}
+                action={
+                  <Button size="small" onClick={() => void loadDashboardData(undefined, { force: true })}>
+                    {t('common:actions.retry')}
+                  </Button>
+                }
+              />
+            ) : shownCampaigns.length > 0 ? (
+              <div className="im-cc-ledger">
+                {shownCampaigns.map((c) => (
+                  <button
                     key={c.id}
-                    className="im-campaign-row-item"
+                    type="button"
+                    className="im-cc-camp-row"
                     onClick={() => navigate(`/campaigns/${c.id}`)}
                   >
-                    <img src={c.image} alt={c.title} className="im-campaign-thumb" />
-
-                    <div style={{ flex: 1, minWidth: 100, overflow: 'hidden' }}>
-                      <div style={{ fontSize: 13, fontWeight: 700, color: '#0F172A', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
-                        {c.title}
-                      </div>
-                      <div style={{ fontSize: 11, color: '#64748B', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
-                        {c.subtitle}
-                      </div>
-                      <div style={{ fontSize: 10, color: '#94A3B8', marginTop: 1 }}>
-                        {c.date}
-                      </div>
+                    <img src={c.image} alt="" className="im-cc-camp-thumb" />
+                    <div style={{ minWidth: 0 }}>
+                      <div className="im-cc-camp-name">{c.title}</div>
+                      <div className="im-cc-camp-meta">{c.subtitle || c.date}</div>
                     </div>
-
-                    <div style={{ width: 85, textAlign: 'center', flexShrink: 0 }}>
-                      <Tag
-                        style={{
-                          margin: 0,
-                          borderRadius: 999,
-                          fontWeight: 700,
-                          fontSize: 10.5,
-                          padding: '1px 7px',
-                          border: 'none',
-                          backgroundColor:
-                            c.status === 'running'
-                              ? '#ECFDF5'
-                              : c.status === 'completed'
-                              ? '#F3E8FF'
-                              : '#FEF3C7',
-                          color:
-                            c.status === 'running'
-                              ? '#059669'
-                              : c.status === 'completed'
-                              ? '#7C3AED'
-                              : '#D97706',
-                        }}
-                      >
-                        ● {c.statusText}
-                      </Tag>
-                    </div>
-
-                    <div className="im-campaign-progress-box" style={{ width: 95, padding: '0 6px', flexShrink: 0 }}>
-                      <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: 10.5, fontWeight: 700, color: '#0F172A', marginBottom: 2 }}>
-                        <span>Tiến độ</span>
-                        <span>{c.progress}%</span>
+                    <span className="im-cc-camp-date">
+                      <Calendar size={12} />
+                      <span>{c.date}</span>
+                    </span>
+                    <span className={`im-cc-status-pill is-${c.status}`}>● {c.statusText}</span>
+                    <div className="im-cc-camp-progress-col">
+                      <div className="im-cc-prog-head">
+                        <span>{c.progressLabel}</span>
+                        {c.progress != null && <span>{c.progress}%</span>}
                       </div>
-                      <Progress
-                        percent={c.progress}
-                        showInfo={false}
-                        strokeColor={c.status === 'completed' ? '#7C3AED' : c.status === 'pending' ? '#F59E0B' : '#7C3AED'}
-                        railColor="#F1F5F9"
-                        size="small"
-                        style={{ margin: 0 }}
-                      />
+                      {c.progress != null && (
+                        <div className="im-cc-prog-track">
+                          <div
+                            className="im-cc-prog-fill"
+                            style={{
+                              width: `${c.progress}%`,
+                              background:
+                                c.status === 'pending'
+                                  ? 'var(--im-warning)'
+                                  : c.status === 'completed'
+                                    ? 'var(--im-success)'
+                                    : 'var(--im-accent-action)',
+                            }}
+                          />
+                        </div>
+                      )}
                     </div>
-
-                    <div style={{ width: 16, textAlign: 'right', flexShrink: 0 }}>
-                      <RightOutlined style={{ fontSize: 9, color: '#CBD5E1' }} />
-                    </div>
-                  </div>
+                    <ArrowRight size={14} className="im-cc-camp-chevron" style={{ color: 'var(--im-text-muted)' }} />
+                  </button>
                 ))}
               </div>
             ) : (
-              <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', padding: '36px 16px', gap: 10, flex: 1 }}>
-                <RocketOutlined style={{ fontSize: 26, color: '#CBD5E1' }} />
-                <span style={{ fontSize: 12.5, color: '#64748B' }}>
-                  {rawCampaigns.length === 0
-                    ? 'Chưa có chiến dịch nào được tạo.'
-                    : 'Không có chiến dịch nào ở trạng thái này.'}
+              <div className="im-cc-empty">
+                <Rocket size={24} />
+                <span>
+                  {campaigns.length === 0
+                    ? t('brand:dashboard.campaigns.emptyAll')
+                    : t('brand:dashboard.campaigns.emptyFiltered')}
                 </span>
-                {rawCampaigns.length === 0 && (
-                  <Button
-                    type="primary"
-                    size="small"
-                    icon={<PlusOutlined />}
-                    onClick={() => navigate('/campaigns/create')}
-                    style={{ background: '#6D28D9', borderColor: '#6D28D9', borderRadius: 6, fontSize: 12, height: 32 }}
-                  >
-                    Tạo chiến dịch mới
+                {campaigns.length === 0 && (
+                  <Button type="primary" size="small" onClick={() => navigate('/campaigns/create')}>
+                    {t('brand:dashboard.campaigns.createFirst')}
                   </Button>
                 )}
               </div>
             )}
-          </Card>
-        </Col>
+          </div>
 
-        {/* Right: Recent Activities (Symmetric with Filter Tabs and 48px Card Rows) */}
-        <Col xs={24} lg={12} xl={12} style={{ display: 'flex', minWidth: 0 }}>
-          <Card
-            className="im-dashboard-card"
-            style={{ flex: 1 }}
-            title={
-              <Space size={8}>
-                <div
-                  style={{
-                    width: 26,
-                    height: 26,
-                    borderRadius: 7,
-                    background: '#F0F9FF',
-                    display: 'flex',
-                    alignItems: 'center',
-                    justifyContent: 'center',
-                    color: '#0284C7',
-                    fontSize: 13,
-                  }}
-                >
-                  <TeamOutlined />
-                </div>
-                <span style={{ fontSize: 15, fontWeight: 800, color: '#0F172A' }}>
-                  Hoạt động gần đây
+          {/* Right 38%: Action Center + Compact Recent Activity */}
+          <div className="im-cc-panel">
+            <div className="im-cc-panel-head">
+              <div className="im-cc-panel-title-wrap">
+                <span className="im-cc-panel-icon" aria-hidden="true"><CheckCircle2 size={15} /></span>
+                <h2 className="im-cc-panel-title">{t('brand:dashboard.actions.title')}</h2>
+              </div>
+              {requiredActions.length > 0 && (
+                <span className="im-cc-count-pill im-tabular">
+                  {requiredActions.reduce((s, item) => s + item.count, 0)} {isEn ? 'tasks' : 'công việc'}
                 </span>
-              </Space>
-            }
-            extra={
-              <Button
-                type="link"
-                onClick={() => navigate('/crm')}
-                style={{ color: '#6D28D9', fontWeight: 700, fontSize: 12.5, padding: 0 }}
-              >
-                Xem tất cả <RightOutlined style={{ fontSize: 9, marginLeft: 2 }} />
-              </Button>
-            }
-            styles={{ body: { padding: '12px 16px 14px 16px', display: 'flex', flexDirection: 'column', flex: 1, minWidth: 0 } }}
-          >
-            {/* Symmetrical Filter Tabs with horizontal scroll on mobile */}
-            <div style={{ display: 'flex', gap: 6, marginBottom: 10, overflowX: 'auto', paddingBottom: 4, scrollbarWidth: 'none', WebkitOverflowScrolling: 'touch' }}>
-              {[
-                { key: 'all', label: `Tất cả (${activityCounts.total})` },
-                { key: 'shortlist', label: `Giỏ chọn lọc (${activityCounts.shortlist})` },
-                { key: 'campaign', label: `Chiến dịch (${activityCounts.campaign})` },
-              ].map((tab) => (
-                <button
-                  key={tab.key}
-                  type="button"
-                  onClick={() => setActivityTab(tab.key)}
-                  className={`im-campaign-filter-tab ${activityTab === tab.key ? 'active' : ''}`}
-                >
-                  {tab.label}
-                </button>
-              ))}
+              )}
             </div>
 
-            {filteredActivities.length > 0 ? (
-              <div style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
-                {filteredActivities.slice(0, 5).map((act) => (
-                  <div key={act.id} className="im-activity-card-item">
-                    <div className="im-activity-icon-badge" style={{ backgroundColor: act.iconBg }}>
-                      {act.icon}
-                    </div>
+            {dealsError && (
+              <Alert type="warning" showIcon title={t('brand:dashboard.errors.dealsFailed')} />
+            )}
 
-                    <Avatar size={30} src={act.avatar} style={{ flexShrink: 0 }} />
-
-                    <div style={{ flex: 1, minWidth: 0 }}>
-                      <div style={{ fontSize: 12.5, fontWeight: 700, color: '#0F172A', lineHeight: 1.25, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
-                        {act.title}
-                      </div>
-                      <div style={{ fontSize: 11, color: '#64748B', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis', marginTop: 1 }}>
-                        {act.campaign}
+            {requiredActions.length > 0 ? (
+              <div className="im-cc-action-list">
+                {requiredActions.map((item) => (
+                  <button key={item.id} type="button" className="im-cc-action-item" onClick={item.onClick}>
+                    <div className="im-cc-action-left">
+                      <span className="im-cc-action-badge" aria-hidden="true">{item.icon}</span>
+                      <div style={{ minWidth: 0 }}>
+                        <strong>{item.title}</strong>
+                        <span className="im-cc-action-desc">{item.desc}</span>
                       </div>
                     </div>
-
-                    <div style={{ fontSize: 10.5, color: '#64748B', background: '#F8FAFC', padding: '2px 8px', borderRadius: 999, flexShrink: 0, fontWeight: 600 }}>
-                      {act.time}
+                    <div className="im-cc-action-right">
+                      <span className="im-cc-action-num">{item.count}</span>
+                      <ArrowRight size={13} />
                     </div>
-                  </div>
+                  </button>
                 ))}
               </div>
             ) : (
-              <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', padding: '36px 16px', gap: 10, flex: 1 }}>
-                <TeamOutlined style={{ fontSize: 26, color: '#CBD5E1' }} />
-                <span style={{ fontSize: 12, color: '#64748B', textAlign: 'center' }}>
-                  Chưa có hoạt động ở mục này.
-                </span>
+              <div className="im-cc-action-clear">
+                <CheckCircle2 size={16} style={{ color: 'var(--im-success)', flexShrink: 0 }} aria-hidden="true" />
+                <span>{t('brand:dashboard.actions.noRequired')}</span>
               </div>
             )}
-          </Card>
-        </Col>
-      </Row>
-      </div>
 
-      {/* ════════════════════════════════════════════════════════════════
-          PHẦN 3: Hiệu quả chiến dịch & Top Creator Nổi bật
-          ════════════════════════════════════════════════════════════════ */}
-      <div className="dashboard-scroll-section">
-        <Row gutter={[16, 16]} align="stretch">
-        {/* Left: Campaign Performance */}
-        <Col xs={24} lg={12} xl={12} style={{ display: 'flex', minWidth: 0 }}>
-          <Card
-            className="im-dashboard-card"
-            style={{ flex: 1 }}
-            title={
-              <Space size={8}>
-                <div
-                  style={{
-                    width: 26,
-                    height: 26,
-                    borderRadius: 7,
-                    background: '#F0F9FF',
-                    display: 'flex',
-                    alignItems: 'center',
-                    justifyContent: 'center',
-                    color: '#0284C7',
-                    fontSize: 13,
-                  }}
-                >
-                  <BarChartOutlined />
-                </div>
-                <span style={{ fontSize: 15, fontWeight: 800, color: '#0F172A' }}>
-                  Hiệu quả chiến dịch
+            <div className="im-cc-activity-box">
+              <div className="im-cc-panel-head">
+                <span style={{ display: 'inline-flex', alignItems: 'center', gap: 6, fontSize: 13, fontWeight: 700, color: 'var(--im-text)' }}>
+                  <Clock size={13} style={{ color: 'var(--im-accent-text)' }} />
+                  <span>{t('brand:dashboard.actions.activityHeading')}</span>
                 </span>
-              </Space>
-            }
-            extra={
-              <div style={{ display: 'flex', gap: 4, background: '#F1F5F9', padding: '3px 4px', borderRadius: 999 }}>
-                {['7 ngày', '30 ngày', '90 ngày'].map((period) => {
-                  const isActive = chartPeriod === period;
-                  return (
-                    <button
-                      key={period}
-                      type="button"
-                      onClick={() => setChartPeriod(period)}
-                      style={{
-                        border: 'none',
-                        outline: 'none',
-                        padding: '3px 10px',
-                        borderRadius: 999,
-                        fontSize: 11,
-                        fontWeight: 700,
-                        cursor: 'pointer',
-                        backgroundColor: isActive ? '#FFFFFF' : 'transparent',
-                        color: isActive ? '#0F172A' : '#64748B',
-                        boxShadow: isActive ? '0 1px 3px rgba(0,0,0,0.08)' : 'none',
-                        transition: 'all 0.15s ease',
-                      }}
-                    >
-                      {period}
-                    </button>
-                  );
-                })}
+                <button type="button" className="im-cc-link-btn" onClick={() => navigate('/crm')}>
+                  <span>{t('brand:dashboard.campaigns.viewAll')}</span>
+                  <ArrowRight size={12} />
+                </button>
               </div>
-            }
-            styles={{ body: { padding: '16px 20px', display: 'flex', flexDirection: 'column', flex: 1, justifyContent: 'center' } }}
-          >
-            <Row gutter={[14, 14]} align="middle">
-              {/* Spline Area Chart */}
-              <Col xs={24} md={14} lg={13} xl={14}>
-                <div style={{ display: 'flex', gap: 10, height: 165 }}>
-                  <div
-                    style={{
-                      display: 'flex',
-                      flexDirection: 'column',
-                      justifyContent: 'space-between',
-                      fontSize: 10,
-                      color: '#94A3B8',
-                      paddingBottom: 18,
-                    }}
-                  >
-                    <span>{totalReach > 0 ? fmtNum(Math.round(totalReach * 1.5)) : '0'}</span>
-                    <span>{totalReach > 0 ? fmtNum(totalReach) : '0'}</span>
-                    <span>{totalReach > 0 ? fmtNum(Math.round(totalReach * 0.6)) : '0'}</span>
-                    <span>{totalReach > 0 ? fmtNum(Math.round(totalReach * 0.3)) : '0'}</span>
-                    <span>0</span>
+
+              {recentActivities.length > 0 ? (
+                recentActivities.slice(0, requiredActions.length <= 1 ? 4 : 3).map((act) => (
+                  <div key={act.id} className="im-cc-activity-row">
+                    <span className="im-cc-activity-title">
+                      <span className="im-cc-activity-dot" aria-hidden="true" />
+                      <span style={{ overflow: 'hidden', textOverflow: 'ellipsis' }}>{act.title}</span>
+                    </span>
+                    <span className="im-cc-activity-time">{act.time}</span>
                   </div>
-
-                  <div style={{ flex: 1, display: 'flex', flexDirection: 'column' }}>
-                    <svg viewBox="0 0 500 160" style={{ width: '100%', height: 140 }} preserveAspectRatio="none">
-                      <defs>
-                        <linearGradient id="areaGradSmooth2" x1="0" y1="0" x2="0" y2="1">
-                          <stop offset="0%" stopColor="#A78BFA" stopOpacity="0.4" />
-                          <stop offset="60%" stopColor="#C084FC" stopOpacity="0.1" />
-                          <stop offset="100%" stopColor="#FFFFFF" stopOpacity="0" />
-                        </linearGradient>
-                        <linearGradient id="lineGradSmooth2" x1="0" y1="0" x2="1" y2="0">
-                          <stop offset="0%" stopColor="#7C3AED" />
-                          <stop offset="50%" stopColor="#7C3AED" />
-                          <stop offset="100%" stopColor="#8B5CF6" />
-                        </linearGradient>
-                      </defs>
-
-                      <line x1="0" y1="15" x2="500" y2="15" stroke="#F1F5F9" strokeWidth="1" />
-                      <line x1="0" y1="50" x2="500" y2="50" stroke="#F1F5F9" strokeWidth="1" />
-                      <line x1="0" y1="85" x2="500" y2="85" stroke="#F1F5F9" strokeWidth="1" />
-                      <line x1="0" y1="120" x2="500" y2="120" stroke="#F1F5F9" strokeWidth="1" />
-                      <line x1="0" y1="150" x2="500" y2="150" stroke="#E2E8F0" strokeWidth="1" />
-
-                      <path
-                        d="M 0,120 C 50,115 70,90 120,95 C 170,100 190,85 240,65 C 280,50 330,45 380,42 C 420,40 460,50 500,45 L 500,150 L 0,150 Z"
-                        fill="url(#areaGradSmooth2)"
-                      />
-
-                      <path
-                        d="M 0,120 C 50,115 70,90 120,95 C 170,100 190,85 240,65 C 280,50 330,45 380,42 C 420,40 460,50 500,45"
-                        fill="none"
-                        stroke="url(#lineGradSmooth2)"
-                        strokeWidth="3.2"
-                        strokeLinecap="round"
-                      />
-
-                      <circle cx="240" cy="65" r="4" fill="#7C3AED" stroke="#FFFFFF" strokeWidth="2" />
-                      <circle cx="380" cy="42" r="4" fill="#7C3AED" stroke="#FFFFFF" strokeWidth="2" />
-                    </svg>
-
-                    <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: 10, color: '#94A3B8', marginTop: 3 }}>
-                      {chartDateLabels.map((lbl, idx) => (
-                        <span key={idx}>{lbl}</span>
-                      ))}
-                    </div>
-                  </div>
+                ))
+              ) : (
+                <div style={{ fontSize: 12, color: 'var(--im-text-muted)' }}>
+                  {t('brand:dashboard.actions.activityEmpty')}
                 </div>
-              </Col>
+              )}
+            </div>
+          </div>
+        </section>
 
-              {/* Donut Chart with Platform Breakdown */}
-              <Col xs={24} md={10} lg={11} xl={10}>
-                <div
-                  style={{
-                    display: 'flex',
-                    alignItems: 'center',
-                    justifyContent: 'space-around',
-                    background: '#F8FAFC',
-                    borderRadius: 14,
-                    padding: '14px 10px',
-                  }}
-                >
-                  <div style={{ position: 'relative', width: 95, height: 95, display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
-                    <svg viewBox="0 0 140 140" style={{ width: '100%', height: '100%', transform: 'rotate(-90deg)' }}>
-                      <circle cx="70" cy="70" r="45" fill="transparent" stroke="#7C3AED" strokeWidth="14" strokeDasharray="155.5 127.24" strokeDashoffset="0" strokeLinecap="round" />
-                      <circle cx="70" cy="70" r="45" fill="transparent" stroke="#06B6D4" strokeWidth="14" strokeDasharray="84.82 197.92" strokeDashoffset="-159" strokeLinecap="round" />
-                      <circle cx="70" cy="70" r="45" fill="transparent" stroke="#10B981" strokeWidth="14" strokeDasharray="42.41 240.33" strokeDashoffset="-247" strokeLinecap="round" />
-                    </svg>
-                    <div style={{ position: 'absolute', textAlign: 'center' }}>
-                      <div style={{ fontSize: 15, fontWeight: 800, color: '#0F172A', lineHeight: 1.1 }}>{fmtNum(totalReach)}</div>
-                      <div style={{ fontSize: 9, fontWeight: 700, color: totalReach > 0 ? '#10B981' : '#94A3B8' }}>
-                        {totalReach > 0 ? 'Mục tiêu' : '0'}
-                      </div>
-                    </div>
-                  </div>
+        {/* 4. Bottom 3-Column Bento Row: Platform Chart | Featured Creators | AI Discovery Card */}
+        <section className="im-cc-bot-grid-3">
+          {/* Card 1: Platform Distribution Bar Chart */}
+          <div className="im-cc-panel">
+            <div className="im-cc-panel-head">
+              <div className="im-cc-panel-title-wrap">
+                <span className="im-cc-panel-icon" aria-hidden="true"><BarChart2 size={15} /></span>
+                <h2 className="im-cc-panel-title">{t('brand:dashboard.analytics.title')}</h2>
+              </div>
+            </div>
 
-                  <div style={{ display: 'flex', flexDirection: 'column', gap: 5 }}>
-                    <div style={{ fontSize: 10.5, fontWeight: 700, color: '#64748B', marginBottom: 1 }}>Kênh phân phối</div>
-                    {platformStats.map((item) => (
-                      <Space size={6} key={item.label}>
-                        <span style={{ width: 7, height: 7, borderRadius: '50%', background: item.color, display: 'inline-block' }}></span>
-                        <span style={{ fontSize: 11, color: '#475569' }}>{item.label}</span>
-                        <span style={{ fontWeight: 800, fontSize: 11, color: '#0F172A' }}>{item.percent}%</span>
-                      </Space>
-                    ))}
-                  </div>
-                </div>
-              </Col>
-            </Row>
-          </Card>
-        </Col>
-
-        {/* Right: Top Creators This Month */}
-        <Col xs={24} lg={12} xl={12} style={{ display: 'flex', minWidth: 0 }}>
-          <Card
-            className="im-dashboard-card"
-            style={{ flex: 1 }}
-            title={
-              <Space size={8}>
-                <div
-                  style={{
-                    width: 26,
-                    height: 26,
-                    borderRadius: 7,
-                    background: '#FEF3C7',
-                    display: 'flex',
-                    alignItems: 'center',
-                    justifyContent: 'center',
-                    color: '#D97706',
-                    fontSize: 13,
-                  }}
-                >
-                  <StarFilled />
-                </div>
-                <span style={{ fontSize: 15, fontWeight: 800, color: '#0F172A' }}>
-                  Top Nhà sáng tạo Nổi bật
-                </span>
-              </Space>
-            }
-            extra={
-              <Button
-                type="link"
-                onClick={() => navigate('/campaigns')}
-                style={{ color: '#6D28D9', fontWeight: 700, fontSize: 12.5, padding: 0 }}
-              >
-                Xem tất cả <RightOutlined style={{ fontSize: 9, marginLeft: 2 }} />
-              </Button>
-            }
-            styles={{ body: { padding: '12px 16px', display: 'flex', flexDirection: 'column', flex: 1, justifyContent: 'flex-start' } }}
-          >
-            {topCreatorsList.length > 0 ? (
-              <div style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
-                {topCreatorsList.map((cr) => (
-                  <div
-                    key={cr.rank}
-                    className="im-creator-rank-row"
-                    onClick={() => navigate('/campaigns')}
-                  >
-                    <div
-                      className="im-rank-number"
-                      style={{
-                        color:
-                          cr.rank === 1
-                            ? '#D97706'
-                            : cr.rank === 2
-                            ? '#64748B'
-                            : cr.rank === 3
-                            ? '#B45309'
-                            : '#94A3B8',
-                      }}
+            {campaignsLoading ? (
+              <Skeleton active paragraph={{ rows: 4 }} />
+            ) : campaignsError ? (
+              <Alert
+                type="error"
+                showIcon
+                title={t('brand:dashboard.errors.campaignsFailed')}
+                action={
+                  <Button size="small" onClick={() => void loadDashboardData(undefined, { force: true })}>
+                    {t('common:actions.retry')}
+                  </Button>
+                }
+              />
+            ) : campaigns.length === 0 ? (
+              <div className="im-cc-empty">{t('brand:dashboard.analytics.empty')}</div>
+            ) : platformAnalytics.totalSelections === 0 ? (
+              <div className="im-cc-empty">{t('brand:dashboard.analytics.noPlatforms')}</div>
+            ) : (
+              <div className="im-cc-analytics-grid">
+                <div className="im-cc-chart-wrap">
+                  <ResponsiveContainer width="100%" height="100%">
+                    <BarChart
+                      data={platformAnalytics.rows}
+                      margin={{ top: 18, right: 6, left: -20, bottom: 0 }}
                     >
-                      {cr.rank}
-                    </div>
+                      <CartesianGrid strokeDasharray="3 3" vertical={false} stroke="var(--im-border)" />
+                      <XAxis
+                        dataKey="label"
+                        tick={{ fontSize: 11.5, fill: 'var(--im-text-muted)' }}
+                        axisLine={false}
+                        tickLine={false}
+                      />
+                      <YAxis
+                        unit="%"
+                        domain={[0, 100]}
+                        tick={{ fontSize: 11, fill: 'var(--im-text-muted)' }}
+                        axisLine={false}
+                        tickLine={false}
+                      />
+                      <RechartsTooltip
+                        contentStyle={{
+                          background: 'var(--im-surface)',
+                          border: '1px solid var(--im-border)',
+                          borderRadius: 10,
+                          color: 'var(--im-text)',
+                          fontSize: 12.5,
+                        }}
+                        formatter={(value) => [`${value}%`, t('brand:dashboard.analytics.shareLabel')]}
+                      />
+                      <Bar dataKey="percent" radius={[6, 6, 0, 0]} maxBarSize={36}>
+                        <LabelList
+                          dataKey="percent"
+                          position="top"
+                          formatter={(v) => `${v}%`}
+                          style={{ fill: 'var(--im-text)', fontSize: 11, fontWeight: 700 }}
+                        />
+                        {platformAnalytics.rows.map((entry) => (
+                          <Cell key={entry.label} fill={entry.color} />
+                        ))}
+                      </Bar>
+                    </BarChart>
+                  </ResponsiveContainer>
+                </div>
 
-                    <Avatar size={32} src={cr.avatar} style={{ marginRight: 8, flexShrink: 0 }} />
-
-                    <div style={{ flex: 1, minWidth: 0 }}>
-                      <div style={{ fontSize: 12, fontWeight: 700, color: '#0F172A', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
-                        {cr.name}
-                      </div>
-                      <div style={{ fontSize: 10, color: '#64748B', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
-                        {cr.category}
-                      </div>
-                    </div>
-
-                    <div style={{ textAlign: 'right', paddingLeft: 6 }}>
-                      <div style={{ fontSize: 11.5, fontWeight: 800, color: '#0F172A' }}>{cr.reach}</div>
-                      <div style={{ fontSize: 9.5, color: '#10B981', fontWeight: 700 }}>{cr.engagement}</div>
-                    </div>
-
-                    <RightOutlined style={{ fontSize: 9, color: '#CBD5E1', marginLeft: 6 }} />
+                <div className="im-cc-platform-legend">
+                  <div style={{ fontSize: 11.5, color: 'var(--im-text-muted)', lineHeight: 1.45 }}>
+                    {t('brand:dashboard.analytics.subtitle', {
+                      selections: platformAnalytics.totalSelections,
+                      campaigns: campaigns.length,
+                    })}
                   </div>
+                  {platformAnalytics.rows.map((item) => (
+                    <div key={item.label} className="im-cc-platform-row">
+                      <span style={{ display: 'inline-flex', alignItems: 'center', gap: 7 }}>
+                        <span
+                          style={{
+                            width: 8,
+                            height: 8,
+                            borderRadius: '50%',
+                            background: item.color,
+                            display: 'inline-block',
+                          }}
+                        />
+                        <span>{item.label}</span>
+                      </span>
+                      <strong className="im-tabular" style={{ color: 'var(--im-text)' }}>
+                        {item.percent}% ({item.count})
+                      </strong>
+                    </div>
+                  ))}
+                </div>
+              </div>
+            )}
+          </div>
+
+          {/* Card 2: Featured Creators */}
+          <div className="im-cc-panel">
+            <div className="im-cc-panel-head">
+              <div className="im-cc-panel-title-wrap">
+                <span className="im-cc-panel-icon" aria-hidden="true"><Star size={15} /></span>
+                <h2 className="im-cc-panel-title">{t('brand:dashboard.creators.title')}</h2>
+                <Tooltip title={t('brand:dashboard.creators.sortNote')}>
+                  <Info size={13} style={{ color: 'var(--im-text-muted)', cursor: 'help', flexShrink: 0 }} />
+                </Tooltip>
+              </div>
+              <button type="button" className="im-cc-link-btn" onClick={() => navigate('/creators')}>
+                <span>{t('brand:dashboard.creators.viewCatalog')}</span>
+                <ArrowRight size={13} />
+              </button>
+            </div>
+
+            {creatorsLoading ? (
+              <Skeleton active paragraph={{ rows: 3 }} />
+            ) : creatorsError ? (
+              <Alert
+                type="error"
+                showIcon
+                title={t('brand:dashboard.errors.creatorsFailed')}
+                action={
+                  <Button size="small" onClick={() => void loadDashboardData(undefined, { force: true })}>
+                    {t('common:actions.retry')}
+                  </Button>
+                }
+              />
+            ) : featuredCreators.length > 0 ? (
+              <div className="im-cc-creator-list">
+                {featuredCreators.map((cr) => (
+                  <button
+                    key={cr.id}
+                    type="button"
+                    className="im-cc-creator-row"
+                    onClick={() => navigate(`/creators/${cr.id}`)}
+                  >
+                    <div style={{ display: 'flex', alignItems: 'center', gap: 10, minWidth: 0 }}>
+                      <span
+                        className="im-tabular"
+                        style={{ width: 16, fontSize: 12, fontWeight: 700, color: 'var(--im-text-muted)' }}
+                      >
+                        {cr.rank}
+                      </span>
+                      <CreatorAvatar src={cr.avatar} name={cr.name} size={34} />
+                      <div style={{ minWidth: 0 }}>
+                        <div className="im-cc-camp-name">{cr.name}</div>
+                        <div className="im-cc-camp-meta">{cr.category}</div>
+                      </div>
+                    </div>
+                    <div style={{ textAlign: 'right', flexShrink: 0 }} className="im-tabular">
+                      <div style={{ fontSize: 13, fontWeight: 700, color: 'var(--im-text)' }}>
+                        {cr.followers}
+                      </div>
+                      <div style={{ fontSize: 11.5, fontWeight: 600, color: 'var(--im-success)' }}>
+                        {cr.er}
+                      </div>
+                    </div>
+                  </button>
                 ))}
               </div>
             ) : (
-              <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', padding: '36px 16px', gap: 10, flex: 1 }}>
-                <StarFilled style={{ fontSize: 26, color: '#CBD5E1' }} />
-                <span style={{ fontSize: 12, color: '#64748B', textAlign: 'center' }}>
-                  Đang tải danh sách Creator nổi bật...
-                </span>
-              </div>
+              <div className="im-cc-empty">{t('brand:dashboard.creators.empty')}</div>
             )}
-          </Card>
-        </Col>
-      </Row>
+          </div>
+
+          {/* Card 3: Contextual AI Matching Entry Card */}
+          <div className="im-cc-ai-panel">
+            <div className="im-cc-ai-top">
+              <div className="im-cc-ai-badge">
+                <Sparkles size={13} aria-hidden="true" />
+                <span>AI Matching</span>
+              </div>
+              <h2>{t('brand:dashboard.creators.aiBannerTitle')}</h2>
+              <p>{t('brand:dashboard.creators.aiBannerDesc')}</p>
+            </div>
+            <button
+              type="button"
+              className="im-cc-btn-primary im-cc-ai-cta-btn"
+              onClick={() => {
+                const targetCamp =
+                  activeCampaigns[0] ||
+                  sortedCampaigns.find((c) => c.status !== 'COMPLETED');
+                navigate(targetCamp ? `/campaigns/${targetCamp.id}` : '/creators');
+              }}
+            >
+              <span>{t('brand:dashboard.creators.aiBannerCta')}</span>
+              <ArrowRight size={15} />
+            </button>
+          </div>
+        </section>
       </div>
-    </div>
+    </MotionConfig>
   );
 }

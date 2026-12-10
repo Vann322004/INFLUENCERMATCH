@@ -1,0 +1,83 @@
+import React from 'react';
+
+export function RouteSkeleton() {
+  return (
+    <div
+      style={{
+        padding: '32px 24px',
+        maxWidth: 1120,
+        margin: '0 auto',
+        width: '100%',
+        minHeight: '45vh',
+        display: 'flex',
+        flexDirection: 'column',
+        gap: 12,
+      }}
+      role="status"
+      aria-label="Loading"
+    >
+      <div style={{ height: 24, width: '36%', borderRadius: 8, background: 'var(--im-surface-2)' }} />
+      <div style={{ height: 14, width: '72%', borderRadius: 6, background: 'var(--im-surface-2)' }} />
+      <div style={{ height: 14, width: '58%', borderRadius: 6, background: 'var(--im-surface-2)' }} />
+    </div>
+  );
+}
+
+interface RouteErrorBoundaryState {
+  hasError: boolean;
+}
+
+export class RouteErrorBoundary extends React.Component<
+  { children: React.ReactNode },
+  RouteErrorBoundaryState
+> {
+  state: RouteErrorBoundaryState = { hasError: false };
+
+  static getDerivedStateFromError(): RouteErrorBoundaryState {
+    return { hasError: true };
+  }
+
+  render() {
+    if (this.state.hasError) {
+      return (
+        <div
+          role="alert"
+          style={{
+            padding: '32px 24px',
+            maxWidth: 520,
+            margin: '48px auto',
+            borderRadius: 'var(--im-radius-lg)',
+            border: '1px solid var(--im-error-border)',
+            background: 'var(--im-error-bg)',
+            color: 'var(--im-text)',
+            fontFamily: 'var(--im-font-sans)',
+          }}
+        >
+          <div style={{ fontWeight: 700, fontSize: 15, marginBottom: 6 }}>
+            Không thể tải trang / Unable to load page
+          </div>
+          <p style={{ margin: '0 0 12px', fontSize: 13, color: 'var(--im-text-2)' }}>
+            Vui lòng tải lại trang để tiếp tục. / Please reload to continue.
+          </p>
+          <button
+            type="button"
+            onClick={() => window.location.reload()}
+            style={{
+              padding: '8px 14px',
+              borderRadius: 'var(--im-radius-sm)',
+              border: 'none',
+              background: 'var(--im-accent-action)',
+              color: 'var(--im-accent-action-text)',
+              fontWeight: 600,
+              fontSize: 12.5,
+              cursor: 'pointer',
+            }}
+          >
+            Thử lại / Retry
+          </button>
+        </div>
+      );
+    }
+    return this.props.children;
+  }
+}

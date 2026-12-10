@@ -1,466 +1,468 @@
-import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { Link, useLocation, useNavigate } from 'react-router-dom';
+import React, { useCallback, useEffect, useRef, useState } from 'react';
+import { Link } from 'react-router-dom';
+import { AnimatePresence, motion, MotionConfig } from 'motion/react';
+import { useTranslation } from 'react-i18next';
 import './HeroLanding.css';
 import LandingPlans from './LandingPlans';
 import BrandLogo from '../../../components/layout/BrandLogo';
+import { PreferenceControls } from '../../../components/common/PreferenceControls';
 
 const POND_VIDEO_URL =
   'https://d8j0ntlcm91z4.cloudfront.net/user_38xzZboKViGWJOttwIXH07lWA1P/hf_20261104_160514_d8369d6e-d8ba-4532-9751-b32e0c8aaf75.mp4';
 const KOI_GLB_URL =
   'https://d8j0ntlcm91z4.cloudfront.net/user_38xzZboKViGWJOttwIXH07lWA1P/hf_20261104_151843_47d87652-1c40-465c-b0d6-cd94c22a9d3e.glb';
 
-// Deterministic seeded generator (section 8.2)
-function makeSeries(n: number, seed: number, base: number, amp: number, trend: number): number[] {
-  let s = seed;
-  const out: number[] = [];
-  for (let i = 0; i < n; i++) {
-    s = (s * 9301 + 49297) % 233280;
-    const r = s / 233280;
-    const v =
-      base +
-      (trend * i) / (n - 1) +
-      Math.sin(i * 0.9 + seed) * amp * 0.5 +
-      (r - 0.5) * amp;
-    out.push(v);
-  }
-  return out;
+type ObjectiveKey = 'conversion' | 'awareness' | 'launch';
+
+interface SampleFixture {
+  id: string;
+  nameVi: string;
+  nameEn: string;
+  platform: string;
+  followers: string;
+  rateVi: string;
+  rateEn: string;
+  score: number;
+  strong: boolean;
+  confVi: string;
+  confEn: string;
+  reasonVi: string;
+  reasonEn: string;
+  fitVi: string;
+  fitEn: string;
+  sourceVi: string;
+  sourceEn: string;
+  signals: { m1: number; m2: number; m3: number; m4: number };
 }
 
-function buildCubicPath(pts: Array<{ x: number; y: number }>): string {
-  if (pts.length === 0) return '';
-  let d = `M ${pts[0].x.toFixed(2)} ${pts[0].y.toFixed(2)}`;
-  for (let i = 1; i < pts.length; i++) {
-    const q = pts[i - 1];
-    const p = pts[i];
-    const midX = ((q.x + p.x) * 0.5).toFixed(2);
-    d += ` C ${midX} ${q.y.toFixed(2)}, ${midX} ${p.y.toFixed(2)}, ${p.x.toFixed(2)} ${p.y.toFixed(2)}`;
-  }
-  return d;
+const SAMPLE_FIXTURES: Record<ObjectiveKey, SampleFixture[]> = {
+  conversion: [
+    {
+      id: 'f1',
+      nameVi: 'Kênh mẫu A · Chăm sóc da',
+      nameEn: 'Sample Channel A · Skincare',
+      platform: 'TikTok',
+      followers: '285K',
+      rateVi: '12.000.000 ₫',
+      rateEn: '₫12,000,000',
+      score: 91,
+      strong: true,
+      confVi: 'Bằng chứng tốt',
+      confEn: 'Strong Evidence',
+      reasonVi: 'Nội dung đánh giá sản phẩm ổn định trong 90 ngày gần đây, phù hợp mục tiêu chuyển đổi.',
+      reasonEn: 'Consistent 90-day product review cadence suited for conversion goals.',
+      fitVi: 'Khớp định dạng review',
+      fitEn: 'Review format alignment',
+      sourceVi: 'Dữ liệu đồng bộ mẫu',
+      sourceEn: 'Sample synced fixture',
+      signals: { m1: 88, m2: 86, m3: 93, m4: 92 },
+    },
+    {
+      id: 'f2',
+      nameVi: 'Kênh mẫu B · Công nghệ & Gia dụng',
+      nameEn: 'Sample Channel B · Tech & Home',
+      platform: 'YouTube',
+      followers: '140K',
+      rateVi: '15.000.000 ₫',
+      rateEn: '₫15,000,000',
+      score: 84,
+      strong: false,
+      confVi: 'Bằng chứng vừa',
+      confEn: 'Moderate Evidence',
+      reasonVi: 'Video so sánh trước/sau chi tiết, bổ sung kênh YouTube ngoài TikTok.',
+      reasonEn: 'Detailed before/after comparisons adding YouTube channel reach.',
+      fitVi: 'Đa dạng nền tảng',
+      fitEn: 'Cross-platform reach',
+      sourceVi: 'Dữ liệu công khai mẫu',
+      sourceEn: 'Sample public fixture',
+      signals: { m1: 78, m2: 82, m3: 85, m4: 80 },
+    },
+  ],
+  awareness: [
+    {
+      id: 'f3',
+      nameVi: 'Kênh mẫu C · Phong cách sống',
+      nameEn: 'Sample Channel C · Lifestyle',
+      platform: 'Instagram',
+      followers: '192K',
+      rateVi: '10.500.000 ₫',
+      rateEn: '₫10,500,000',
+      score: 94,
+      strong: true,
+      confVi: 'Bằng chứng tốt',
+      confEn: 'Strong Evidence',
+      reasonVi: 'Tần suất Reels đồng đều và tệp chủ đề phù hợp chiến dịch nhận diện.',
+      reasonEn: 'Steady Reels cadence aligned with brand awareness campaigns.',
+      fitVi: 'Tần suất phủ sóng',
+      fitEn: 'Consistent reach cadence',
+      sourceVi: 'Dữ liệu đồng bộ mẫu',
+      sourceEn: 'Sample synced fixture',
+      signals: { m1: 90, m2: 91, m3: 95, m4: 93 },
+    },
+    {
+      id: 'f1',
+      nameVi: 'Kênh mẫu A · Chăm sóc da',
+      nameEn: 'Sample Channel A · Skincare',
+      platform: 'TikTok',
+      followers: '285K',
+      rateVi: '12.000.000 ₫',
+      rateEn: '₫12,000,000',
+      score: 87,
+      strong: true,
+      confVi: 'Bằng chứng tốt',
+      confEn: 'Strong Evidence',
+      reasonVi: 'Tăng độ phủ đa nền tảng khi kết hợp cùng Instagram.',
+      reasonEn: 'Extends campaign visibility across TikTok alongside Instagram.',
+      fitVi: 'Phối hợp đa kênh',
+      fitEn: 'Multi-platform mix',
+      sourceVi: 'Dữ liệu đồng bộ mẫu',
+      sourceEn: 'Sample synced fixture',
+      signals: { m1: 88, m2: 86, m3: 85, m4: 87 },
+    },
+  ],
+  launch: [
+    {
+      id: 'f2',
+      nameVi: 'Kênh mẫu B · Công nghệ & Gia dụng',
+      nameEn: 'Sample Channel B · Tech & Home',
+      platform: 'YouTube',
+      followers: '140K',
+      rateVi: '15.000.000 ₫',
+      rateEn: '₫15,000,000',
+      score: 89,
+      strong: false,
+      confVi: 'Bằng chứng vừa',
+      confEn: 'Moderate Evidence',
+      reasonVi: 'Phù hợp nội dung mở hộp và hướng dẫn sử dụng tuần đầu ra mắt.',
+      reasonEn: 'Suited for launch-week unboxing and hands-on product demos.',
+      fitVi: 'Nội dung mở hộp',
+      fitEn: 'Launch unboxing fit',
+      sourceVi: 'Dữ liệu công khai mẫu',
+      sourceEn: 'Sample public fixture',
+      signals: { m1: 80, m2: 87, m3: 92, m4: 85 },
+    },
+    {
+      id: 'f3',
+      nameVi: 'Kênh mẫu C · Phong cách sống',
+      nameEn: 'Sample Channel C · Lifestyle',
+      platform: 'Instagram',
+      followers: '192K',
+      rateVi: '10.500.000 ₫',
+      rateEn: '₫10,500,000',
+      score: 83,
+      strong: true,
+      confVi: 'Bằng chứng tốt',
+      confEn: 'Strong Evidence',
+      reasonVi: 'Hỗ trợ tạo nhận diện hình ảnh trong giai đoạn đầu giới thiệu.',
+      reasonEn: 'Supports early visual awareness during product introduction.',
+      fitVi: 'Hình ảnh thương hiệu',
+      fitEn: 'Visual storytelling fit',
+      sourceVi: 'Dữ liệu đồng bộ mẫu',
+      sourceEn: 'Sample synced fixture',
+      signals: { m1: 85, m2: 82, m3: 81, m4: 84 },
+    },
+  ],
+};
+
+type MemoryCode = 'm1' | 'm2' | 'm3' | 'm4';
+type DiscoveryPlatform = 'ALL' | 'TikTok' | 'YouTube' | 'Instagram';
+type DiscoverySource = 'ALL' | 'oauth' | 'public';
+
+interface DiscoverySample {
+  id: string;
+  nameVi: string;
+  nameEn: string;
+  platform: 'TikTok' | 'YouTube' | 'Instagram';
+  followers: string;
+  sourceType: 'oauth' | 'public';
+  rateM: number;
+  confVi: string;
+  confEn: string;
+  strong: boolean;
 }
 
-function buildSparkline(values: number[]) {
-  const min = Math.min(...values);
-  const max = Math.max(...values);
-  const span = max - min || 1;
-  const pts = values.map((v, i) => ({
-    x: (i * 200) / 13,
-    y: 28 - ((v - min) / span) * 24,
-  }));
-  const line = buildCubicPath(pts);
-  const area = `${line} L 200 30 L 0 30 Z`;
-  return { line, area };
-}
-
-const LANDING_NAV = [
-  { id: 'features', label: 'Tính năng' },
-  { id: 'workflow', label: 'Quy trình' },
-  { id: 'plans', label: 'Gói dịch vụ' },
+const DISCOVERY_SAMPLES: DiscoverySample[] = [
+  {
+    id: 'f1',
+    nameVi: 'Kênh mẫu A · Chăm sóc da',
+    nameEn: 'Sample Channel A · Skincare',
+    platform: 'TikTok',
+    followers: '285K',
+    sourceType: 'oauth',
+    rateM: 12,
+    confVi: 'Bằng chứng tốt',
+    confEn: 'Strong Evidence',
+    strong: true,
+  },
+  {
+    id: 'f2',
+    nameVi: 'Kênh mẫu B · Công nghệ & Gia dụng',
+    nameEn: 'Sample Channel B · Tech & Home',
+    platform: 'YouTube',
+    followers: '140K',
+    sourceType: 'public',
+    rateM: 15,
+    confVi: 'Bằng chứng vừa',
+    confEn: 'Moderate Evidence',
+    strong: false,
+  },
+  {
+    id: 'f3',
+    nameVi: 'Kênh mẫu C · Phong cách sống',
+    nameEn: 'Sample Channel C · Lifestyle',
+    platform: 'Instagram',
+    followers: '192K',
+    sourceType: 'oauth',
+    rateM: 10.5,
+    confVi: 'Bằng chứng tốt',
+    confEn: 'Strong Evidence',
+    strong: true,
+  },
 ];
 
-function layoutTop(element: Element): number {
-  let top = 0;
-  for (let current = element as HTMLElement | null; current; current = current.offsetParent as HTMLElement | null) top += current.offsetTop;
-  return top;
+const LIFECYCLE_STAGES = [
+  {
+    id: 'brief',
+    vi: 'Lập Brief',
+    en: 'Brief',
+    brandVi: 'Xác định mục tiêu, ngân sách trần và tiêu chí chọn kênh.',
+    brandEn: 'Define campaign objective, budget cap, and channel criteria.',
+    creatorVi: 'Xem trước yêu cầu chiến dịch công khai và phạm vi nội dung.',
+    creatorEn: 'Review published campaign brief and content scope.',
+  },
+  {
+    id: 'discovery',
+    vi: 'Khám phá',
+    en: 'Discovery',
+    brandVi: 'Tìm kiếm theo nền tảng, tách bạch hồ sơ đồng bộ OAuth và thu thập công khai.',
+    brandEn: 'Filter by platform while separating OAuth-synced vs public profiles.',
+    creatorVi: 'Cập nhật hồ sơ kênh, chủ đề và Rate Card minh bạch.',
+    creatorEn: 'Maintain verified channel profile, niche tags, and Rate Card.',
+  },
+  {
+    id: 'recommendation',
+    vi: 'Gợi ý AI',
+    en: 'Recommendation',
+    brandVi: 'Chấm điểm TOPSIS từ M1–M4, tái xếp hạng đa dạng MMR và xem bằng chứng.',
+    brandEn: 'Inspect TOPSIS Match Score from M1–M4, MMR diversity, and Evidence Confidence.',
+    creatorVi: 'Được đề xuất đúng ngữ cảnh chiến dịch thay vì xếp hạng cảm tính.',
+    creatorEn: 'Surfaced for relevant briefs based on structured campaign fit.',
+  },
+  {
+    id: 'negotiation',
+    vi: 'Thương lượng',
+    en: 'Negotiation',
+    brandVi: 'Đối chiếu đề xuất giá với Rate Card và kiểm tra dư ngân sách tức thì.',
+    brandEn: 'Benchmark counteroffers against Rate Card and remaining budget cap.',
+    creatorVi: 'Gửi báo giá hoặc phản hồi điều kiện hợp tác rõ ràng.',
+    creatorEn: 'Submit counteroffers and deliverables within structured terms.',
+  },
+  {
+    id: 'contract',
+    vi: 'Hợp đồng',
+    en: 'Contract',
+    brandVi: 'Thống nhất điều khoản, mốc bàn giao và nghĩa vụ hai bên.',
+    brandEn: 'Lock deliverables, timeline milestones, and mutual terms.',
+    creatorVi: 'Xác nhận phạm vi sản phẩm và lịch đăng tải đã ký kết.',
+    creatorEn: 'Confirm deliverable scope and publication schedule.',
+  },
+  {
+    id: 'execution',
+    vi: 'Triển khai',
+    en: 'Execution',
+    brandVi: 'Theo dõi bản nháp video, phản hồi theo mốc thời gian cụ thể.',
+    brandEn: 'Review draft submissions with timestamped feedback.',
+    creatorVi: 'Nộp bản nháp, chỉnh sửa theo ghi chú và đăng bài đúng hạn.',
+    creatorEn: 'Upload drafts, address timestamped notes, and publish on schedule.',
+  },
+  {
+    id: 'acceptance',
+    vi: 'Nghiệm thu',
+    en: 'Acceptance',
+    brandVi: 'Nghiệm thu sản phẩm hoàn tất và xác nhận chi phí quyết toán VND.',
+    brandEn: 'Approve completed deliverables and confirm VND settlement.',
+    creatorVi: 'Hoàn tất nghiệm thu minh bạch theo từng hạng mục.',
+    creatorEn: 'Receive clear deliverable sign-off per milestone.',
+  },
+  {
+    id: 'reporting',
+    vi: 'Báo cáo',
+    en: 'Reporting',
+    brandVi: 'Tổng hợp kết quả chiến dịch, cập nhật dữ liệu cho vòng M1 tiếp theo.',
+    brandEn: 'Review campaign outcomes and feed historical evidence into M1.',
+    creatorVi: 'Lưu lịch sử hợp tác hoàn thành giúp tăng độ tin cậy hồ sơ.',
+    creatorEn: 'Build verified collaboration history on creator profile.',
+  },
+] as const;
+
+const COUNTEROFFER_OPTIONS = [12, 13.2, 14.5, 16] as const;
+
+function formatVnd(amountM: number, isEn: boolean): string {
+  const full = Math.round(amountM * 1_000_000);
+  if (isEn) return `₫${full.toLocaleString('en-US')}`;
+  return `${full.toLocaleString('vi-VN')} ₫`;
 }
 
-const ArrowRightSvg = () => (
-  <svg viewBox="0 0 16 16" fill="none">
-    <path d="M2 8 h11 M9 4 l4 4 -4 4" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round" />
-  </svg>
-);
+function ArrowRightSvg() {
+  return (
+    <svg className="nl-btn-arrow" viewBox="0 0 16 16" fill="none" aria-hidden="true">
+      <path d="M2.5 8h11M9.5 4l4 4-4 4" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round" />
+    </svg>
+  );
+}
 
 export default function HeroLanding() {
+  const { t, i18n } = useTranslation('landing');
+  const isEn = i18n.language === 'en';
+  const [objective, setObjective] = useState<ObjectiveKey>('conversion');
+  const [selectedCreatorId, setSelectedCreatorId] = useState<string>('f1');
+  const [activeMemory, setActiveMemory] = useState<MemoryCode>('m1');
+  const [expandedId, setExpandedId] = useState<string | null>(null);
+  const [showTech, setShowTech] = useState(false);
+
+  // Interactive Discovery states (#features)
+  const [discPlatform, setDiscPlatform] = useState<DiscoveryPlatform>('ALL');
+  const [discSource, setDiscSource] = useState<DiscoverySource>('ALL');
+  const [discView, setDiscView] = useState<'grid' | 'list'>('grid');
+
+  // Interactive Commercial Intelligence states (#features)
+  const [budgetCapM, setBudgetCapM] = useState<number>(35);
+  const [selectedMix, setSelectedMix] = useState<string[]>(['f1', 'f3']);
+  const [counterOfferM, setCounterOfferM] = useState<number>(14.5);
+
+  // Connected Campaign Lifecycle state (#workflow)
+  const [activeStageIdx, setActiveStageIdx] = useState<number>(2);
+  const [activeNav, setActiveNav] = useState<string>('');
+
   const pageRef = useRef<HTMLDivElement>(null);
-  const navRef = useRef<HTMLElement>(null);
+  const mobileMenuRef = useRef<HTMLDetailsElement>(null);
+  const progScrollTimerRef = useRef<number>(0);
   const dayLayerRef = useRef<HTMLDivElement>(null);
   const violetLayerRef = useRef<HTMLDivElement>(null);
   const nightLayerRef = useRef<HTMLDivElement>(null);
   const pondVideoRef = useRef<HTMLVideoElement>(null);
   const pondCanvasRef = useRef<HTMLCanvasElement>(null);
   const koiCanvasRef = useRef<HTMLCanvasElement>(null);
-
-  const heroLine1Ref = useRef<HTMLSpanElement>(null);
-  const heroLine2Ref = useRef<HTMLSpanElement>(null);
-  const heroSubRef = useRef<HTMLParagraphElement>(null);
-  const heroBtnsRef = useRef<HTMLDivElement>(null);
-  const scrollHintRef = useRef<HTMLButtonElement>(null);
-
   const studioRef = useRef<HTMLElement>(null);
   const dashRef = useRef<HTMLDivElement>(null);
   const packsRef = useRef<HTMLElement>(null);
   const endRef = useRef<HTMLElement>(null);
-  const location = useLocation();
-  const navigate = useNavigate();
-  const initialStudioEntry = useRef(location.hash === '#studio');
-  const [activeSection, setActiveSection] = useState('');
-
-  const anchorOffset = useCallback(() => 0, []);
-  const scrollToAnchor = useCallback((hash: string) => {
-    let id: string;
-    try { id = decodeURIComponent(hash.slice(1)); } catch { return; }
-    const target = document.getElementById(id);
-    if (!target) return;
-    if (id !== 'top') (target.closest('section') ?? target).classList.add('nl-anchor-target');
-    window.scrollTo({
-      top: id === 'top' ? 0 : Math.max(0, layoutTop(target) - anchorOffset()),
-      behavior: window.matchMedia('(prefers-reduced-motion: reduce)').matches ? 'instant' : 'smooth',
-    });
-    target.setAttribute('tabindex', '-1');
-    target.focus({ preventScroll: true });
-  }, [anchorOffset]);
-  const handleAnchorClick = (event: React.MouseEvent<HTMLDivElement>) => {
-    if (event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey || !(event.target instanceof Element)) return;
-    const anchor = event.target.closest<HTMLAnchorElement>('a[href^="#"]');
-    const hash = anchor?.getAttribute('href');
-    if (!hash || !document.getElementById(hash.slice(1))) return;
-    event.preventDefault();
-    anchor?.closest('details')?.removeAttribute('open');
-    if (location.hash === hash) scrollToAnchor(hash);
-    else navigate({ pathname: location.pathname, search: location.search, hash }, { preventScrollReset: true });
-  };
 
   useEffect(() => {
-    if (location.hash === '#uses') {
-      navigate({ pathname: location.pathname, search: location.search, hash: '#workflow' }, { replace: true, preventScrollReset: true });
+    if (window.location.hash === '#top') {
+      window.history.replaceState(null, '', window.location.pathname + window.location.search);
+    }
+    document.title = isEn
+      ? 'InfluencerMatch — AI Creator & Brand Matching Platform'
+      : 'InfluencerMatch — Nền tảng Kết nối Nhà sáng tạo & Thương hiệu bằng AI';
+    // Re-sync layout-driven Koi safe zones and crossfade thresholds after language text reflow
+    const id = requestAnimationFrame(() => window.dispatchEvent(new Event('resize')));
+    return () => cancelAnimationFrame(id);
+  }, [isEn]);
+
+  const scrollToSection = useCallback((e: React.MouseEvent | null, targetId: string) => {
+    if (e) e.preventDefault();
+    if (mobileMenuRef.current) mobileMenuRef.current.open = false;
+    const reduced = window.matchMedia?.('(prefers-reduced-motion: reduce)').matches ?? false;
+    const pageEl = pageRef.current;
+
+    if (progScrollTimerRef.current) window.clearTimeout(progScrollTimerRef.current);
+    if (pageEl && !reduced) {
+      pageEl.classList.add('nl-programmatic-scroll');
+      progScrollTimerRef.current = window.setTimeout(() => {
+        pageEl.classList.remove('nl-programmatic-scroll');
+        progScrollTimerRef.current = 0;
+      }, 900);
+    }
+
+    if (targetId === 'top' || targetId === 'hero') {
+      setActiveNav('');
+      if (window.location.hash) {
+        window.history.replaceState(null, '', window.location.pathname + window.location.search);
+      }
+      window.scrollTo({ top: 0, behavior: reduced ? 'instant' : 'smooth' });
       return;
     }
-    if (initialStudioEntry.current) {
-      if (location.hash === '#studio') {
-        navigate({ pathname: location.pathname, search: location.search, hash: '' }, { replace: true, preventScrollReset: true });
-        window.scrollTo({ top: 0, behavior: 'instant' });
-        return;
-      }
-      initialStudioEntry.current = false;
+
+    const target = document.getElementById(targetId);
+    if (!target) return;
+
+    // Ensure skipped sections/targets are revealed immediately on direct navigation
+    if (target.classList.contains('nl-reveal')) target.classList.add('in');
+    target.querySelectorAll<HTMLElement>('.nl-reveal').forEach((el) => el.classList.add('in'));
+    if (['preview', 'features', 'workflow', 'plans'].includes(targetId)) {
+      setActiveNav(targetId);
     }
-    if (!location.hash) return;
-    let cancelled = false;
-    let frame = 0;
-    void document.fonts.ready.then(() => {
-      if (!cancelled) frame = requestAnimationFrame(() => scrollToAnchor(location.hash));
-    });
-    return () => { cancelled = true; cancelAnimationFrame(frame); };
-  }, [location.hash, location.pathname, location.search, navigate, scrollToAnchor]);
 
-  useEffect(() => {
-    let frame = 0;
-    let disposed = false;
-    const update = () => {
-      const plans = document.getElementById('plans');
-      pageRef.current?.classList.toggle('nl-ending-reading', !!plans && window.scrollY >= layoutTop(plans) - anchorOffset() - 2);
-      // Follow the reading area near the top, even when the next section is taller.
-      const readingLine = window.scrollY + anchorOffset() + Math.min(120, window.innerHeight * 0.15);
-      let current = '';
-      for (const section of pageRef.current?.querySelectorAll<HTMLElement>('[data-scroll-section]') ?? []) {
-        const top = layoutTop(section);
-        if (top <= readingLine && top + section.offsetHeight > readingLine) {
-          current = section.dataset.navSection ?? section.id;
-          break;
-        }
-      }
-      if (window.scrollY >= document.documentElement.scrollHeight - window.innerHeight - 2) current = 'footer';
-      setActiveSection(LANDING_NAV.some(item => item.id === current) ? current : '');
-    };
-    const schedule = () => {
-      if (!disposed && !frame) frame = requestAnimationFrame(() => { frame = 0; update(); });
-    };
-    const observer = new ResizeObserver(schedule);
-    if (navRef.current) observer.observe(navRef.current);
-    if (pageRef.current) observer.observe(pageRef.current);
-    window.addEventListener('scroll', schedule, { passive: true });
-    window.addEventListener('resize', schedule);
-    void document.fonts.ready.then(schedule);
-    schedule();
-    return () => { disposed = true; cancelAnimationFrame(frame); observer.disconnect(); window.removeEventListener('scroll', schedule); window.removeEventListener('resize', schedule); };
-  }, [anchorOffset]);
-
-  // Native snap handles layout. Desktop gestures only need a guard at section
-  // boundaries: Chromium can otherwise skip snap-stop:always with large deltas.
-  useEffect(() => {
-    const desktop = window.matchMedia('(min-width: 1025px) and (hover: hover) and (pointer: fine)');
-    let lastWheel = 0;
-    let direction = 0;
-    let handled = false;
-    let transitioning = false;
-    let settleTimer: number | undefined;
-    const releaseAfterScroll = () => {
-      if (!transitioning) return;
-      window.clearTimeout(settleTimer);
-      settleTimer = window.setTimeout(() => { transitioning = false; }, 120);
-    };
-    const onWheel = (event: WheelEvent) => {
-      if (!desktop.matches || event.defaultPrevented || event.ctrlKey || event.metaKey || event.shiftKey ||
-        !event.deltaY || Math.abs(event.deltaX) >= Math.abs(event.deltaY)) return;
-      const origin = event.target instanceof Element ? event.target : null;
-      if (origin?.closest('input, textarea, select, [contenteditable="true"], [role="combobox"], [role="listbox"], details[open]')) return;
-      for (let element = origin; element && element !== pageRef.current; element = element.parentElement) {
-        if (/(auto|scroll)/.test(getComputedStyle(element).overflowY) && element.scrollHeight > element.clientHeight + 1) return;
-      }
-      const now = performance.now();
-      const nextDirection = Math.sign(event.deltaY);
-      if ((now - lastWheel > 180 || nextDirection !== direction) && !transitioning) handled = false;
-      lastWheel = now;
-      direction = nextDirection;
-      if (handled || transitioning) {
-        event.preventDefault();
-        return;
-      }
-      const sections = Array.from(pageRef.current?.querySelectorAll<HTMLElement>('[data-scroll-section]') ?? []);
-      const viewport = window.innerHeight;
-      const maxScroll = Math.max(0, document.documentElement.scrollHeight - viewport);
-      const pageStep = Math.max(1, viewport - 48);
-      const delta = event.deltaY * (event.deltaMode === 1 ? 16 : event.deltaMode === 2 ? pageStep : 1);
-      const start = (section: HTMLElement) => section.id === 'hero' ? 0 : Math.min(maxScroll, Math.max(0, layoutTop(section) - anchorOffset()));
-      const end = (section: HTMLElement) => Math.max(start(section), layoutTop(section) + section.offsetHeight - viewport);
-      let index = 0;
-      for (let i = 0; i < sections.length; i++) if (start(sections[i]) <= window.scrollY + 2) index = i;
-      const section = sections[index];
-      if (!section) return;
-      const y = window.scrollY;
-      // Pricing and the compact footer form a continuous closing area.
-      if (index === sections.length - 1 && (direction > 0 || y > start(section) + 2)) return;
-      let destination: number | undefined;
-      if (direction > 0) {
-        if (y < end(section) - 2) {
-          if (delta > Math.min(pageStep, end(section) - y)) destination = Math.min(end(section), y + pageStep);
-        } else if (sections[index + 1]) destination = start(sections[index + 1]);
-      } else {
-        if (y > start(section) + 2) {
-          if (-delta > Math.min(pageStep, y - start(section))) destination = Math.max(start(section), y - pageStep);
-        } else if (sections[index - 1]) destination = end(sections[index - 1]);
-      }
-      if (destination === undefined || Math.abs(destination - y) < 1) return;
-      event.preventDefault();
-      handled = true;
-      transitioning = true;
-      settleTimer = window.setTimeout(() => { transitioning = false; }, 600);
-      window.scrollTo({ top: destination, behavior: window.matchMedia('(prefers-reduced-motion: reduce)').matches ? 'instant' : 'smooth' });
-    };
-    window.addEventListener('wheel', onWheel, { passive: false });
-    window.addEventListener('scroll', releaseAfterScroll, { passive: true });
-    return () => {
-      window.removeEventListener('wheel', onWheel);
-      window.removeEventListener('scroll', releaseAfterScroll);
-      window.clearTimeout(settleTimer);
-    };
-  }, [anchorOffset]);
-
-  // Deterministic charts data
-  const charts = useMemo(() => {
-    const sp1 = buildSparkline(makeSeries(14, 3, 20, 7, 10));
-    const sp2 = buildSparkline(makeSeries(14, 7, 18, 6, 9));
-    const sp3 = buildSparkline(makeSeries(14, 11, 22, 6, -6));
-    const sp4 = buildSparkline(makeSeries(14, 5, 12, 4, 14));
-
-    const spendRaw = makeSeries(30, 2, 90, 26, 60);
-    const winRaw = makeSeries(30, 9, 70, 22, 30);
-    const maxVal = Math.max(...spendRaw, ...winRaw) + 10;
-
-    const spendPts = spendRaw.map((v, i) => ({
-      x: (i * 600) / 29,
-      y: 190 - 12 - (v / maxVal) * 160,
-    }));
-    const winPts = winRaw.map((v, i) => ({
-      x: (i * 600) / 29,
-      y: 190 - 12 - (v / maxVal) * 160,
-    }));
-
-    const spendLine = buildCubicPath(spendPts);
-    const spendArea = `${spendLine} L 600 178 L 0 178 Z`;
-    const winLine = buildCubicPath(winPts);
-    const winArea = `${winLine} L 600 178 L 0 178 Z`;
-    const marker = spendPts[22];
-
-    return {
-      sparks: [sp1, sp2, sp3, sp4],
-      spendLine,
-      spendArea,
-      winLine,
-      winArea,
-      marker,
-    };
+    const sy = window.scrollY || document.documentElement.scrollTop || 0;
+    const top = Math.max(0, Math.round(target.getBoundingClientRect().top + sy));
+    window.scrollTo({ top, behavior: reduced ? 'instant' : 'smooth' });
   }, []);
 
-  // Main lifecycle: scaling unit --u, entrance timeline, scroll crossfade, reveal observer, WebGL pond lens, Three.js 3D Koi
+  const scrollToStudio = useCallback(() => {
+    scrollToSection(null, 'studio');
+  }, [scrollToSection]);
+
+  // Original 171ac46 Atmospheric Crossfade, WebGL Ripple Lens & 3D Crystal-Glass Koi
+  // Modernized lifecycle: native scrolling (no wheel hijack), offscreen/tab pause, mobile fallback & clean disposal
   useEffect(() => {
-    const prevTitle = document.title;
-    document.title = 'InfluencerMatch — Nền tảng Kết nối Nhà sáng tạo & Thương hiệu bằng AI';
-    // Respect the visitor’s motion preference.
-    const reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
-
-    // Ensure html & body are scrollable (override any global overflow: hidden)
-    const htmlEl = document.documentElement;
-    const bodyEl = document.body;
-    const prevHtmlOverflow = htmlEl.style.overflowY;
-    const prevHtmlMaxH = htmlEl.style.maxHeight;
-    const prevHtmlH = htmlEl.style.height;
-    const prevBodyOverflow = bodyEl.style.overflowY;
-    const prevBodyMaxH = bodyEl.style.maxHeight;
-    const prevBodyH = bodyEl.style.height;
-    const previousRestoration = window.history.scrollRestoration;
-    window.history.scrollRestoration = 'manual';
-
-    htmlEl.style.overflowY = 'auto';
-    htmlEl.style.maxHeight = 'none';
-    htmlEl.style.height = 'auto';
-    bodyEl.style.overflowY = 'auto';
-    bodyEl.style.maxHeight = 'none';
-    bodyEl.style.height = 'auto';
-
-    const getScrollY = () =>
-      window.scrollY ||
-      window.pageYOffset ||
-      document.documentElement.scrollTop ||
-      document.body.scrollTop ||
-      0;
-
-    // 1. Scaling system (--u)
-    const updateUnit = () => {
-      const cw = document.documentElement.clientWidth || window.innerWidth;
-      const u = cw > 820 ? cw / 1440 : cw / 390;
-      document.documentElement.style.setProperty('--u', `${u}px`);
-    };
-    updateUnit();
-
-    // Shared pointer state (section 9 & 11)
-    const pointer = {
-      u: 0.5,
-      v: 0.5,
-      tx: 0,
-      ty: 0,
-      inside: false,
+    const reducedMotion = window.matchMedia?.('(prefers-reduced-motion: reduce)').matches ?? false;
+    const isDesktop = window.innerWidth >= 768;
+    const getScrollY = () => window.scrollY || document.documentElement.scrollTop || 0;
+    const layoutTop = (el: HTMLElement | null) => (el ? el.getBoundingClientRect().top + getScrollY() : 0);
+    const clamp = (v: number, lo: number, hi: number) => (v < lo ? lo : v > hi ? hi : v);
+    const smoothstep = (a: number, b: number, v: number) => {
+      const u = clamp((v - a) / (b - a || 1), 0, 1);
+      return u * u * (3 - 2 * u);
     };
 
-    const onPointerMove = (e: PointerEvent) => {
-      const w = window.innerWidth || 1;
-      const h = window.innerHeight || 1;
-      const u = e.clientX / w;
-      const v = 1 - e.clientY / h;
-      pointer.u = u;
-      pointer.v = v;
-      pointer.tx = u * 2 - 1;
-      pointer.ty = v * 2 - 1;
-      pointer.inside = true;
-    };
+    // Reveal data-in and .nl-reveal elements immediately via IntersectionObserver
+    const inEls = Array.from(pageRef.current?.querySelectorAll<HTMLElement>('[data-in]') ?? []);
+    inEls.forEach((el) => el.classList.add('in'));
 
-    const onPointerLeave = () => {
-      pointer.inside = false;
-      pointer.tx = 0;
-      pointer.ty = 0;
-    };
-
-    window.addEventListener('pointermove', onPointerMove, { passive: true });
-    document.documentElement.addEventListener('pointerleave', onPointerLeave);
-
-    // 2. Hero Entrance Web Animations timeline (section 10)
-    const pageEl = pageRef.current;
-    let failsafeTimer: number | undefined;
-    if (pageEl) {
-      if (reducedMotion) {
-        pageEl.classList.remove('anim');
-      } else {
-        const easing = 'cubic-bezier(0.2, 0.75, 0.2, 1)';
-        const animSpecs: Array<{
-          el: HTMLElement | null;
-          from: Keyframe;
-          to: Keyframe;
-          delay: number;
-          duration: number;
-        }> = [
-            {
-              el: navRef.current,
-              from: { opacity: 0, transform: 'translateY(-14px)' },
-              to: { opacity: 1, transform: 'none' },
-              delay: 0,
-              duration: 900,
-            },
-            {
-              el: heroLine1Ref.current,
-              from: { opacity: 0, transform: 'translateY(105%)' },
-              to: { opacity: 1, transform: 'none' },
-              delay: 250,
-              duration: 1100,
-            },
-            {
-              el: heroLine2Ref.current,
-              from: { opacity: 0, transform: 'translateY(105%)' },
-              to: { opacity: 1, transform: 'none' },
-              delay: 370,
-              duration: 1100,
-            },
-            {
-              el: heroSubRef.current,
-              from: { opacity: 0, transform: 'translateY(12px)' },
-              to: { opacity: 1, transform: 'none' },
-              delay: 620,
-              duration: 900,
-            },
-            {
-              el: heroBtnsRef.current,
-              from: { opacity: 0, transform: 'translateY(14px)' },
-              to: { opacity: 1, transform: 'none' },
-              delay: 740,
-              duration: 900,
-            },
-            {
-              el: scrollHintRef.current,
-              from: { opacity: 0, transform: 'translateY(8px)' },
-              to: { opacity: 1, transform: 'none' },
-              delay: 880,
-              duration: 1100,
-            },
-          ];
-
-        animSpecs.forEach(({ el, from, to, delay, duration }) => {
-          if (el && el.animate) {
-            el.animate([from, to], {
-              delay,
-              duration,
-              easing,
-              fill: 'backwards',
-            });
-          }
-        });
-
-        requestAnimationFrame(() => {
-          pageEl.classList.remove('anim');
-        });
-        failsafeTimer = window.setTimeout(() => {
-          pageEl.classList.remove('anim');
-        }, 3000);
-      }
-    }
-
-    // 3. Scroll reveal IntersectionObserver (section 7)
-    const revealEls = pageEl ? Array.from(pageEl.querySelectorAll('.nl-reveal')) : [];
+    const revealEls = Array.from(pageRef.current?.querySelectorAll<HTMLElement>('.nl-reveal') ?? []);
     let revealObserver: IntersectionObserver | null = null;
-    if (reducedMotion) {
+    let revealFallbackTimer = 0;
+    if (reducedMotion || !('IntersectionObserver' in window)) {
       revealEls.forEach((el) => el.classList.add('in'));
-    } else if ('IntersectionObserver' in window) {
+    } else {
       revealObserver = new IntersectionObserver(
-        (entries, obs) => {
-          entries.forEach((entry) => {
-            if (entry.isIntersecting) {
-              entry.target.classList.add('in');
-              obs.unobserve(entry.target);
+        (entries) => {
+          entries.forEach((e) => {
+            if (e.isIntersecting) {
+              e.target.classList.add('in');
+              revealObserver?.unobserve(e.target);
             }
           });
         },
-        { threshold: 0.15 }
+        { threshold: 0.02, rootMargin: '80px 0px' }
       );
-      revealEls.forEach((el) => revealObserver!.observe(el));
-    } else {
-      revealEls.forEach((el) => el.classList.add('in'));
+      revealEls.forEach((el) => revealObserver?.observe(el));
+      revealFallbackTimer = window.setTimeout(() => {
+        revealEls.forEach((el) => el.classList.add('in'));
+      }, 900);
     }
 
-    // 4. Scroll Crossfade (section 5)
-    const clamp = (v: number, min: number, max: number) => Math.max(min, Math.min(max, v));
-    const smoothstep = (a: number, b: number, v: number) => {
-      const t = clamp((v - a) / (b - a || 1), 0, 1);
-      return t * t * (3 - 2 * t);
+    const pointer = { inside: false, u: 0.5, v: 0.5, tx: 0, ty: 0 };
+    const onPointerMove = (e: PointerEvent) => {
+      const w = window.innerWidth || 1;
+      const h = window.innerHeight || 1;
+      pointer.inside = true;
+      pointer.u = e.clientX / w;
+      pointer.v = 1 - e.clientY / h;
+      pointer.tx = (e.clientX / w - 0.5) * 2;
+      pointer.ty = (e.clientY / h - 0.5) * 2;
     };
+    const onPointerLeave = () => {
+      pointer.inside = false;
+    };
+    if (isDesktop && !reducedMotion) {
+      window.addEventListener('pointermove', onPointerMove, { passive: true });
+      window.addEventListener('pointerleave', onPointerLeave);
+    }
 
-    let videoReady = false;
     const videoEl = pondVideoRef.current;
+    let toNightGlobal = 0;
 
     const updateCrossfade = () => {
       const h = window.innerHeight || 1;
@@ -468,6 +470,7 @@ export default function HeroLanding() {
       const toViolet = smoothstep(0.15 * h, 1.05 * h, y);
       const endTop = endRef.current ? layoutTop(endRef.current) : document.documentElement.scrollHeight - h;
       const toNight = smoothstep(endTop - 1.1 * h, endTop - 0.1 * h, y);
+      toNightGlobal = toNight;
       const studioTop = studioRef.current ? layoutTop(studioRef.current) : h;
       const studioFocus = 1 - smoothstep(0.15 * h, 0.85 * h, Math.abs(y - studioTop));
 
@@ -475,7 +478,6 @@ export default function HeroLanding() {
         dayLayerRef.current.style.opacity = String(1 - toNight);
         dayLayerRef.current.style.transform = `scale(${1 + 0.08 * toViolet}) translateY(${-0.02 * Math.min(y, h)}px)`;
       }
-
       if (violetLayerRef.current) {
         violetLayerRef.current.style.opacity = String((0.68 - 0.32 * studioFocus) * toViolet * (1 - toNight));
       }
@@ -483,48 +485,41 @@ export default function HeroLanding() {
         nightLayerRef.current.style.opacity = String(toNight);
       }
 
-      if (videoEl && !reducedMotion) {
-        if (toNight < 0.999) {
-          if (videoEl.paused) {
-            videoEl.play().catch(() => { });
-          }
+      if (videoEl && isDesktop && !reducedMotion) {
+        if (!document.hidden && toNight < 0.999) {
+          if (videoEl.paused) videoEl.play().catch(() => { });
         } else if (!videoEl.paused) {
           videoEl.pause();
         }
       }
     };
 
-    // 5. WebGL 1 Hero Hover Ripple Lens (section 9)
+    window.addEventListener('scroll', updateCrossfade, { passive: true });
+    document.addEventListener('visibilitychange', updateCrossfade);
+    updateCrossfade();
+
+    // Desktop-only WebGL 1 Pond Hover Ripple Lens (#pondfx)
+    let disposed = false;
     let pondRaf = 0;
-    const pondCanvas = pondCanvasRef.current;
     let gl: WebGLRenderingContext | null = null;
+    let pondBuf: WebGLBuffer | null = null;
+    let pondTex: WebGLTexture | null = null;
+    let pondProg: WebGLProgram | null = null;
+    let resizePondListener: (() => void) | null = null;
 
-    if (videoEl && pondCanvas) {
-      if (reducedMotion) {
-        videoEl.removeAttribute('src');
-        videoEl.load();
-      } else {
-        gl = (pondCanvas.getContext('webgl') ||
-          pondCanvas.getContext('experimental-webgl')) as WebGLRenderingContext | null;
+    const pondCanvas = pondCanvasRef.current;
+    if (videoEl && pondCanvas && isDesktop && !reducedMotion) {
+      gl = (pondCanvas.getContext('webgl') ||
+        pondCanvas.getContext('experimental-webgl')) as WebGLRenderingContext | null;
 
-        const vsSource = `
-          attribute vec2 position;
-          varying vec2 vUv;
-          void main() {
-            vUv = position * 0.5 + 0.5;
-            gl_Position = vec4(position, 0.0, 1.0);
-          }
-        `;
-        const fsSource = `
-          precision highp float;
-          varying vec2 vUv;
-          uniform sampler2D tex;
-          uniform vec2 scale;
-          uniform vec2 tilt;
-          uniform vec2 mouse;
-          uniform float time;
-          uniform float presence;
-          void main() {
+      if (gl) {
+        const vs = gl.createShader(gl.VERTEX_SHADER);
+        const fs = gl.createShader(gl.FRAGMENT_SHADER);
+        const vsSrc = `attribute vec2 position; varying vec2 vUv; void main(){ vUv = position * 0.5 + 0.5; gl_Position = vec4(position, 0.0, 1.0); }`;
+        const fsSrc = `
+          precision highp float; varying vec2 vUv; uniform sampler2D tex;
+          uniform vec2 scale; uniform vec2 tilt; uniform vec2 mouse; uniform float time; uniform float presence;
+          void main(){
             vec2 uv = (vUv - 0.5) * scale + 0.5 + tilt;
             float dist = distance(vUv, mouse);
             float ripple = sin(dist * 20.0 - time * 5.0) * 0.006;
@@ -534,69 +529,54 @@ export default function HeroLanding() {
             float g = texture2D(tex, uv + offset).g;
             float b = texture2D(tex, uv + offset - vec2(0.005, 0.0) * strength).b;
             gl_FragColor = vec4(r, g, b, 1.0);
-          }
-        `;
-
-        const compileShader = (ctx: WebGLRenderingContext, type: number, src: string) => {
-          const sh = ctx.createShader(type);
-          if (!sh) return null;
-          ctx.shaderSource(sh, src);
-          ctx.compileShader(sh);
-          if (!ctx.getShaderParameter(sh, ctx.COMPILE_STATUS)) {
-            ctx.deleteShader(sh);
-            return null;
-          }
-          return sh;
-        };
-
-        let prog: WebGLProgram | null = null;
-        if (gl) {
-          const vs = compileShader(gl, gl.VERTEX_SHADER, vsSource);
-          const fs = compileShader(gl, gl.FRAGMENT_SHADER, fsSource);
-          if (vs && fs) {
-            prog = gl.createProgram();
-            if (prog) {
-              gl.attachShader(prog, vs);
-              gl.attachShader(prog, fs);
-              gl.linkProgram(prog);
-              if (!gl.getProgramParameter(prog, gl.LINK_STATUS)) {
-                prog = null;
+          }`;
+        if (vs && fs) {
+          gl.shaderSource(vs, vsSrc);
+          gl.compileShader(vs);
+          gl.shaderSource(fs, fsSrc);
+          gl.compileShader(fs);
+          if (gl.getShaderParameter(vs, gl.COMPILE_STATUS) && gl.getShaderParameter(fs, gl.COMPILE_STATUS)) {
+            pondProg = gl.createProgram();
+            if (pondProg) {
+              gl.attachShader(pondProg, vs);
+              gl.attachShader(pondProg, fs);
+              gl.linkProgram(pondProg);
+              if (!gl.getProgramParameter(pondProg, gl.LINK_STATUS)) {
+                gl.deleteProgram(pondProg);
+                pondProg = null;
               }
             }
           }
+          gl.deleteShader(vs);
+          gl.deleteShader(fs);
         }
 
-        if (!gl || !prog) {
+        if (!pondProg) {
           videoEl.classList.add('fallback-visible');
           videoEl.play().catch(() => { });
         } else {
           const ctx = gl;
-          ctx.useProgram(prog);
-
-          const buf = ctx.createBuffer();
-          ctx.bindBuffer(ctx.ARRAY_BUFFER, buf);
-          ctx.bufferData(
-            ctx.ARRAY_BUFFER,
-            new Float32Array([-1, -1, 1, -1, -1, 1, -1, 1, 1, -1, 1, 1]),
-            ctx.STATIC_DRAW
-          );
-          const posLoc = ctx.getAttribLocation(prog, 'position');
+          ctx.useProgram(pondProg);
+          pondBuf = ctx.createBuffer();
+          ctx.bindBuffer(ctx.ARRAY_BUFFER, pondBuf);
+          ctx.bufferData(ctx.ARRAY_BUFFER, new Float32Array([-1, -1, 1, -1, -1, 1, -1, 1, 1, -1, 1, 1]), ctx.STATIC_DRAW);
+          const posLoc = ctx.getAttribLocation(pondProg, 'position');
           ctx.enableVertexAttribArray(posLoc);
           ctx.vertexAttribPointer(posLoc, 2, ctx.FLOAT, false, 0, 0);
 
-          const tex = ctx.createTexture();
-          ctx.bindTexture(ctx.TEXTURE_2D, tex);
+          pondTex = ctx.createTexture();
+          ctx.bindTexture(ctx.TEXTURE_2D, pondTex);
           ctx.pixelStorei(ctx.UNPACK_FLIP_Y_WEBGL, 1);
           ctx.texParameteri(ctx.TEXTURE_2D, ctx.TEXTURE_WRAP_S, ctx.CLAMP_TO_EDGE);
           ctx.texParameteri(ctx.TEXTURE_2D, ctx.TEXTURE_WRAP_T, ctx.CLAMP_TO_EDGE);
           ctx.texParameteri(ctx.TEXTURE_2D, ctx.TEXTURE_MIN_FILTER, ctx.LINEAR);
           ctx.texParameteri(ctx.TEXTURE_2D, ctx.TEXTURE_MAG_FILTER, ctx.LINEAR);
 
-          const uScale = ctx.getUniformLocation(prog, 'scale');
-          const uTilt = ctx.getUniformLocation(prog, 'tilt');
-          const uMouse = ctx.getUniformLocation(prog, 'mouse');
-          const uTime = ctx.getUniformLocation(prog, 'time');
-          const uPresence = ctx.getUniformLocation(prog, 'presence');
+          const uScale = ctx.getUniformLocation(pondProg, 'scale');
+          const uTilt = ctx.getUniformLocation(pondProg, 'tilt');
+          const uMouse = ctx.getUniformLocation(pondProg, 'mouse');
+          const uTime = ctx.getUniformLocation(pondProg, 'time');
+          const uPresence = ctx.getUniformLocation(pondProg, 'presence');
 
           let scaleX = 1;
           let scaleY = 1;
@@ -610,22 +590,16 @@ export default function HeroLanding() {
             const A = w / h;
             const V = 1276 / 720;
             const z = 0.975;
-            if (A > V) {
-              scaleX = 1 * z;
-              scaleY = (V / A) * z;
-            } else {
-              scaleX = (A / V) * z;
-              scaleY = 1 * z;
-            }
+            if (A > V) { scaleX = 1 * z; scaleY = (V / A) * z; }
+            else { scaleX = (A / V) * z; scaleY = 1 * z; }
           };
+          resizePondListener = resizePond;
           resizePond();
           window.addEventListener('resize', resizePond);
 
-          const onPlaying = () => {
-            videoReady = true;
-            pondCanvas.classList.add('ready');
-          };
-          videoEl.addEventListener('playing', onPlaying);
+          let videoReady = false;
+          const onPlaying = () => { videoReady = true; pondCanvas.classList.add('ready'); };
+          videoEl.addEventListener('playing', onPlaying, { once: true });
           videoEl.play().catch(() => { });
 
           let lastT = performance.now();
@@ -637,32 +611,31 @@ export default function HeroLanding() {
           let mouseV = 0.5;
 
           const renderPond = (now: number) => {
-            const dt = Math.min((now - lastT) / 1000, 0.05);
-            lastT = now;
-            elapsed += dt;
+            pondRaf = 0;
+            if (disposed) return;
+            if (!document.hidden && toNightGlobal < 0.995) {
+              const dt = Math.min((now - lastT) / 1000, 0.05);
+              lastT = now;
+              elapsed += dt;
+              const kPres = 1 - Math.exp(-6 * dt);
+              presence += ((pointer.inside ? 1 : 0) - presence) * kPres;
+              if (pointer.inside) { mouseU = pointer.u; mouseV = pointer.v; }
+              const kTilt = 1 - Math.exp(-dt / 0.1);
+              curTx += (pointer.tx - curTx) * kTilt;
+              curTy += (pointer.ty - curTy) * kTilt;
 
-            const kPres = 1 - Math.exp(-6 * dt);
-            presence += ((pointer.inside ? 1 : 0) - presence) * kPres;
-            if (pointer.inside) {
-              mouseU = pointer.u;
-              mouseV = pointer.v;
-            }
-
-            const kTilt = 1 - Math.exp(-dt / 0.1);
-            curTx += (pointer.tx - curTx) * kTilt;
-            curTy += (pointer.ty - curTy) * kTilt;
-
-            if (videoReady && !videoEl.paused && videoEl.readyState >= 2) {
-              ctx.bindTexture(ctx.TEXTURE_2D, tex);
-              try {
-                ctx.texImage2D(ctx.TEXTURE_2D, 0, ctx.RGB, ctx.RGB, ctx.UNSIGNED_BYTE, videoEl);
-              } catch { }
-              ctx.uniform2f(uScale, scaleX, scaleY);
-              ctx.uniform2f(uTilt, curTx * 0.009 * scaleX, curTy * 0.009 * scaleY);
-              ctx.uniform2f(uMouse, mouseU, mouseV);
-              ctx.uniform1f(uTime, elapsed);
-              ctx.uniform1f(uPresence, presence);
-              ctx.drawArrays(ctx.TRIANGLES, 0, 6);
+              if (videoReady && !videoEl.paused && videoEl.readyState >= 2 && pondTex) {
+                ctx.bindTexture(ctx.TEXTURE_2D, pondTex);
+                try { ctx.texImage2D(ctx.TEXTURE_2D, 0, ctx.RGB, ctx.RGB, ctx.UNSIGNED_BYTE, videoEl); } catch { }
+                ctx.uniform2f(uScale, scaleX, scaleY);
+                ctx.uniform2f(uTilt, curTx * 0.009 * scaleX, curTy * 0.009 * scaleY);
+                ctx.uniform2f(uMouse, mouseU, mouseV);
+                ctx.uniform1f(uTime, elapsed);
+                ctx.uniform1f(uPresence, presence);
+                ctx.drawArrays(ctx.TRIANGLES, 0, 6);
+              }
+            } else {
+              lastT = now;
             }
             pondRaf = requestAnimationFrame(renderPond);
           };
@@ -671,95 +644,60 @@ export default function HeroLanding() {
       }
     }
 
-    // 6. Three.js 3D Crystal-Glass Koi (section 11)
-    let disposed = false;
+    // Desktop-only Three.js 3D Crystal-Glass Koi (#koifx), deferred until idle
     let koiRaf = 0;
-    let cleanupKoi: (() => void) | null = null;
-
+    let koiRenderer: any = null;
     const blobUrls: string[] = [];
+    let koiCleanup: (() => void) | null = null;
+
     const initKoi = async () => {
       const canvas = koiCanvasRef.current;
-      if (!canvas) return;
-
+      if (!canvas || !isDesktop || reducedMotion || disposed) return;
       try {
         const THREE_URL = 'https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js';
         const importEsm = (url: string): Promise<any> => import(/* @vite-ignore */ url);
-
-        const loadAddonWithThree = async (
-          url: string,
-          extraReplacements: Record<string, string> = {}
-        ): Promise<any> => {
+        const loadAddonWithThree = async (url: string, replacements: Record<string, string> = {}) => {
           const res = await fetch(url);
-          let code = await res.text();
-          code = code.replace(/from\s+['"]three['"]/g, `from '${THREE_URL}'`);
-          Object.entries(extraReplacements).forEach(([k, v]) => {
-            code = code.split(k).join(v);
-          });
+          let code = (await res.text()).replace(/from\s+['"]three['"]/g, `from '${THREE_URL}'`);
+          Object.entries(replacements).forEach(([k, v]) => { code = code.split(k).join(v); });
           const blobUrl = URL.createObjectURL(new Blob([code], { type: 'text/javascript' }));
           blobUrls.push(blobUrl);
           return importEsm(blobUrl);
         };
 
         const THREE: any = await importEsm(THREE_URL);
+        if (disposed) return;
 
-        // Rewrite BufferGeometryUtils & GLTFLoader & RoomEnvironment so bare 'three' never fails in Vite dev mode
-        const bufGeomRes = await fetch(
-          'https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/utils/BufferGeometryUtils.js'
-        );
-        const bufGeomCode = (await bufGeomRes.text()).replace(
-          /from\s+['"]three['"]/g,
-          `from '${THREE_URL}'`
-        );
-        const bufGeomBlobUrl = URL.createObjectURL(
-          new Blob([bufGeomCode], { type: 'text/javascript' })
-        );
+        const bufGeomRes = await fetch('https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/utils/BufferGeometryUtils.js');
+        const bufGeomCode = (await bufGeomRes.text()).replace(/from\s+['"]three['"]/g, `from '${THREE_URL}'`);
+        const bufGeomBlobUrl = URL.createObjectURL(new Blob([bufGeomCode], { type: 'text/javascript' }));
         blobUrls.push(bufGeomBlobUrl);
 
         const [{ GLTFLoader }, { RoomEnvironment }] = await Promise.all([
-          loadAddonWithThree(
-            'https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/loaders/GLTFLoader.js',
-            { '../utils/BufferGeometryUtils.js': bufGeomBlobUrl }
-          ),
-          loadAddonWithThree(
-            'https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/environments/RoomEnvironment.js'
-          ),
+          loadAddonWithThree('https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/loaders/GLTFLoader.js', { '../utils/BufferGeometryUtils.js': bufGeomBlobUrl }),
+          loadAddonWithThree('https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/environments/RoomEnvironment.js'),
         ]);
-
         if (disposed) return;
 
-        const renderer = new THREE.WebGLRenderer({
-          canvas,
-          alpha: true,
-          antialias: true,
-          powerPreference: 'high-performance',
-        });
-        renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
-        renderer.setSize(window.innerWidth, window.innerHeight);
-        renderer.outputColorSpace = THREE.SRGBColorSpace;
-        renderer.toneMapping = THREE.ACESFilmicToneMapping;
-        renderer.toneMappingExposure = 0.95;
+        koiRenderer = new THREE.WebGLRenderer({ canvas, alpha: true, antialias: true, powerPreference: 'high-performance' });
+        koiRenderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 1.5));
+        koiRenderer.setSize(window.innerWidth, window.innerHeight);
+        koiRenderer.outputColorSpace = THREE.SRGBColorSpace;
+        koiRenderer.toneMapping = THREE.ACESFilmicToneMapping;
+        koiRenderer.toneMappingExposure = 0.95;
 
         const scene = new THREE.Scene();
-        const pmrem = new THREE.PMREMGenerator(renderer);
+        const pmrem = new THREE.PMREMGenerator(koiRenderer);
         scene.environment = pmrem.fromScene(new RoomEnvironment(), 0.04).texture;
-
-        const hemi = new THREE.HemisphereLight(0xc6b2ff, 0x2a1c80, 0.7);
-        scene.add(hemi);
-
+        scene.add(new THREE.HemisphereLight(0xc6b2ff, 0x2a1c80, 0.7));
         const keyLight = new THREE.DirectionalLight(0xffc8f0, 1.6);
         keyLight.position.set(3, 5, 6);
         scene.add(keyLight);
-
         const rimLight = new THREE.DirectionalLight(0x8c7bff, 2.8);
         rimLight.position.set(-5, -1, -4);
         scene.add(rimLight);
 
-        const camera = new THREE.PerspectiveCamera(
-          30,
-          window.innerWidth / window.innerHeight,
-          0.1,
-          100
-        );
+        const camera = new THREE.PerspectiveCamera(30, window.innerWidth / window.innerHeight, 0.1, 100);
         camera.position.set(0, 0, 10);
 
         const rig = new THREE.Group();
@@ -767,229 +705,113 @@ export default function HeroLanding() {
         rig.add(body);
         scene.add(rig);
 
-        const swimUniforms = {
-          uTime: { value: 0 },
-          uFreq: { value: 5.2 },
-          uSpeed: { value: 6.5 },
-          uAmp: { value: 0.075 },
-        };
-
+        const swimUniforms = { uTime: { value: 0 }, uFreq: { value: 5.2 }, uSpeed: { value: 6.5 }, uAmp: { value: 0.075 } };
+        let koiMat: any = null;
+        let koiGeom: any = null;
+        let koiTex: any = null;
+        const envTex = scene.environment;
         const loader = new GLTFLoader();
-        loader.load(
-          KOI_GLB_URL,
-          (gltf: any) => {
-            if (disposed) return;
-            const root = gltf.scene;
-            root.updateMatrixWorld(true);
-
-            const meshes: any[] = [];
-            let baseTex: any = null;
-            root.traverse((node: any) => {
-              if (node.isMesh && node.geometry) {
-                const geom = node.geometry.clone();
-                geom.applyMatrix4(node.matrixWorld);
-                if (!baseTex && node.material && node.material.map) {
-                  baseTex = node.material.map;
-                }
-                meshes.push(geom);
-              }
-            });
-
-            if (meshes.length === 0) return;
-            const geom = meshes[0];
-            geom.computeBoundingBox();
-            const box = geom.boundingBox;
-            const size = new THREE.Vector3();
-            box.getSize(size);
-
-            if (size.z >= size.x && size.z >= size.y) {
-              geom.rotateY(Math.PI / 2);
-            } else if (size.y >= size.x && size.y >= size.z) {
-              geom.rotateZ(-Math.PI / 2);
+        loader.load(KOI_GLB_URL, (gltf: any) => {
+          if (disposed) return;
+          const root = gltf.scene;
+          root.updateMatrixWorld(true);
+          const meshes: any[] = [];
+          let baseTex: any = null;
+          root.traverse((node: any) => {
+            if (node.isMesh && node.geometry) {
+              const geom = node.geometry.clone();
+              geom.applyMatrix4(node.matrixWorld);
+              if (!baseTex && node.material?.map) baseTex = node.material.map;
+              meshes.push(geom);
             }
-            // Rotate 180 deg about Y so nose points to +X
-            geom.rotateY(Math.PI);
+          });
+          if (!meshes.length) return;
+          const geom = meshes[0];
+          geom.computeBoundingBox();
+          const size = new THREE.Vector3();
+          geom.boundingBox.getSize(size);
+          if (size.z >= size.x && size.z >= size.y) geom.rotateY(Math.PI / 2);
+          else if (size.y >= size.x && size.y >= size.z) geom.rotateZ(-Math.PI / 2);
+          geom.rotateY(Math.PI);
+          geom.computeBoundingBox();
+          const center = new THREE.Vector3();
+          geom.boundingBox.getCenter(center);
+          geom.translate(-center.x, -center.y, -center.z);
+          const finalSize = new THREE.Vector3();
+          geom.boundingBox.getSize(finalSize);
+          const len = Math.max(finalSize.x, 0.0001);
+          geom.scale(1 / len, 1 / len, 1 / len);
+          geom.computeVertexNormals();
 
-            geom.computeBoundingBox();
-            const center = new THREE.Vector3();
-            geom.boundingBox.getCenter(center);
-            geom.translate(-center.x, -center.y, -center.z);
+          const mat = new THREE.MeshPhysicalMaterial({
+            color: baseTex ? 0xc9b4ff : 0xb8a4ff,
+            map: baseTex || null,
+            emissiveMap: baseTex || null,
+            roughness: 0.18,
+            metalness: 0.15,
+            clearcoat: 1,
+            clearcoatRoughness: 0.1,
+            iridescence: 0.85,
+            iridescenceIOR: 1.4,
+            iridescenceThicknessRange: [260, 700],
+            emissive: new THREE.Color(0x7a46ff),
+            emissiveIntensity: 0.55,
+            sheen: 0.25,
+            sheenColor: new THREE.Color(0xff9ce6),
+            transparent: true,
+            opacity: 0.95,
+            envMapIntensity: 0.75,
+            side: THREE.DoubleSide,
+          });
+          mat.onBeforeCompile = (shader: any) => {
+            shader.uniforms.uTime = swimUniforms.uTime;
+            shader.uniforms.uFreq = swimUniforms.uFreq;
+            shader.uniforms.uSpeed = swimUniforms.uSpeed;
+            shader.uniforms.uAmp = swimUniforms.uAmp;
+            shader.vertexShader = `uniform float uTime;\nuniform float uFreq;\nuniform float uSpeed;\nuniform float uAmp;\n` + shader.vertexShader;
+            shader.vertexShader = shader.vertexShader.replace(
+              '#include <begin_vertex>',
+              `vec3 transformed = vec3( position );
+               float tail = clamp((0.32 - transformed.x) / 0.82, 0.0, 1.0);
+               transformed.z += sin(transformed.x * uFreq - uTime * uSpeed) * uAmp * (0.15 + 1.6 * tail * tail);
+               transformed.y += cos(transformed.x * uFreq * 0.5 - uTime * uSpeed * 0.5) * uAmp * 0.12 * tail;`
+            );
+          };
+          body.add(new THREE.Mesh(geom, mat));
+          koiMat = mat;
+          koiGeom = geom;
+          koiTex = baseTex;
+        });
 
-            const finalSize = new THREE.Vector3();
-            geom.boundingBox.getSize(finalSize);
-            const len = Math.max(finalSize.x, 0.0001);
-            geom.scale(1 / len, 1 / len, 1 / len);
-            geom.computeVertexNormals();
-
-            const mat = new THREE.MeshPhysicalMaterial({
-              color: baseTex ? 0xc9b4ff : 0xb8a4ff,
-              map: baseTex || null,
-              emissiveMap: baseTex || null,
-              roughness: 0.18,
-              metalness: 0.15,
-              clearcoat: 1,
-              clearcoatRoughness: 0.1,
-              iridescence: 0.85,
-              iridescenceIOR: 1.4,
-              iridescenceThicknessRange: [260, 700],
-              emissive: new THREE.Color(0x7a46ff),
-              emissiveIntensity: 0.55,
-              sheen: 0.25,
-              sheenColor: new THREE.Color(0xff9ce6),
-              transparent: true,
-              opacity: 0.95,
-              envMapIntensity: 0.75,
-              side: THREE.DoubleSide,
-            });
-
-            mat.onBeforeCompile = (shader: any) => {
-              shader.uniforms.uTime = swimUniforms.uTime;
-              shader.uniforms.uFreq = swimUniforms.uFreq;
-              shader.uniforms.uSpeed = swimUniforms.uSpeed;
-              shader.uniforms.uAmp = swimUniforms.uAmp;
-
-              shader.vertexShader =
-                `
-                uniform float uTime;
-                uniform float uFreq;
-                uniform float uSpeed;
-                uniform float uAmp;
-                ` + shader.vertexShader;
-
-              shader.vertexShader = shader.vertexShader.replace(
-                '#include <begin_vertex>',
-                `
-                vec3 transformed = vec3( position );
-                float tail = clamp((0.32 - transformed.x) / 0.82, 0.0, 1.0);
-                transformed.z += sin(transformed.x * uFreq - uTime * uSpeed) * uAmp * (0.15 + 1.6 * tail * tail);
-                transformed.y += cos(transformed.x * uFreq * 0.5 - uTime * uSpeed * 0.5) * uAmp * 0.12 * tail;
-                `
-              );
-            };
-
-            const koiMesh = new THREE.Mesh(geom, mat);
-            body.add(koiMesh);
-            if (reducedMotion) {
-              stepKoi(performance.now(), true);
-            }
-          },
-          undefined,
-          () => { }
-        );
-
-        // Pose definitions & scroll choreography
-        interface Pose {
-          scrollY: number;
-          x: number;
-          y: number;
-          s: number;
-          yaw: number;
-          pitch: number;
-          roll: number;
-        }
-
-        let poses: Pose[] = [];
-        const computePoses = () => {
+        const easeInOutCubic = (u: number) => (u < 0.5 ? 4 * u * u * u : 1 - Math.pow(-2 * u + 2, 3) / 2);
+        const getPoses = () => {
           const h = window.innerHeight || 1;
-          const isPhone = (document.documentElement.clientWidth || window.innerWidth) <= 820;
-          const absTop = (el: HTMLElement | null) =>
-            el ? layoutTop(el) : 0;
+          const studioTop = layoutTop(studioRef.current);
 
-          const studioTop = absTop(studioRef.current);
-          const dashEl = dashRef.current;
-          const dashTop = dashEl
-            ? absTop(dashEl) + dashEl.offsetHeight * 0.5 - 0.5 * h
-            : studioTop + 0.8 * h;
-          const packsTop = absTop(packsRef.current);
-          const workflowTop = absTop(document.getElementById('workflow'));
-          const endTop = absTop(endRef.current);
-          const maxScroll = Math.max(0, document.documentElement.scrollHeight - h);
-
-          poses = [
-            {
-              scrollY: 0,
-              x: isPhone ? 0.12 : 0.02,
-              y: isPhone ? 0.38 : 0.16,
-              s: isPhone ? 0.46 : 0.72,
-              yaw: 0.18,
-              pitch: -0.92,
-              roll: 0.05,
-            },
-            {
-              scrollY: Math.max(0, studioTop - 24),
-              x: isPhone ? 0.72 : -0.76,
-              y: isPhone ? -0.42 : 0.05,
-              s: isPhone ? 0.24 : 0.42,
-              yaw: 0.5,
-              pitch: 0.2,
-              roll: -0.1,
-            },
-            {
-              scrollY: dashTop,
-              x: isPhone ? -0.35 : 0.5,
-              y: isPhone ? -0.74 : -0.5,
-              s: isPhone ? 0.3 : 0.46,
-              yaw: -0.35,
-              pitch: 0.32,
-              roll: 0.1,
-            },
-            {
-              scrollY: packsTop,
-              x: isPhone ? 0.68 : 0.72,
-              y: isPhone ? -0.65 : -0.62,
-              s: isPhone ? 0.24 : 0.28,
-              yaw: 0.2,
-              pitch: -0.1,
-              roll: 0.04,
-            },
-            {
-              scrollY: workflowTop,
-              x: isPhone ? 0.72 : 0.76,
-              y: isPhone ? -0.65 : -0.62,
-              s: isPhone ? 0.24 : 0.28,
-              yaw: 0.2,
-              pitch: -0.1,
-              roll: 0.04,
-            },
-            {
-              scrollY: Math.min(endTop, maxScroll),
-              x: isPhone ? 0.3 : -0.7,
-              y: isPhone ? -0.74 : 0.56,
-              s: isPhone ? 0.32 : 0.48,
-              yaw: 0.3,
-              pitch: -0.14,
-              roll: 0.05,
-            },
+          return [
+            { scrollY: 0, x: 0.02, y: 0.16, s: 0.72, yaw: 0.18, pitch: -0.92, roll: 0.05, opacity: 0.96 },
+            { scrollY: Math.max(h * 0.85, studioTop - 24), x: -0.35, y: 0.22, s: 0.54, yaw: 0.4, pitch: -0.25, roll: -0.06, opacity: 0 },
           ].sort((a, b) => a.scrollY - b.scrollY);
         };
-
-        computePoses();
-
-        const easeInOutCubic = (t: number) =>
-          t < 0.5 ? 4 * t * t * t : 1 - Math.pow(-2 * t + 2, 3) / 2;
+        let cachedPoses = getPoses();
 
         const getTargetPose = (y: number) => {
-          computePoses();
-          if (poses.length === 0) {
-            return { x: 0.02, y: 0.16, s: 0.72, yaw: 0.18, pitch: -0.92, roll: 0.05 };
-          }
-          if (y <= poses[0].scrollY) return poses[0];
-          const last = poses[poses.length - 1];
+          if (y <= cachedPoses[0].scrollY) return cachedPoses[0];
+          const last = cachedPoses[cachedPoses.length - 1];
           if (y >= last.scrollY) return last;
-
-          for (let i = 0; i < poses.length - 1; i++) {
-            const a = poses[i];
-            const b = poses[i + 1];
+          for (let i = 0; i < cachedPoses.length - 1; i++) {
+            const a = cachedPoses[i], b = cachedPoses[i + 1];
             if (y >= a.scrollY && y <= b.scrollY) {
               const span = Math.max(1, b.scrollY - a.scrollY);
-              const t = easeInOutCubic(clamp((y - a.scrollY) / span, 0, 1));
+              const u = easeInOutCubic(clamp((y - a.scrollY) / span, 0, 1));
               return {
-                x: a.x + (b.x - a.x) * t,
-                y: a.y + (b.y - a.y) * t,
-                s: a.s + (b.s - a.s) * t,
-                yaw: a.yaw + (b.yaw - a.yaw) * t,
-                pitch: a.pitch + (b.pitch - a.pitch) * t,
-                roll: a.roll + (b.roll - a.roll) * t,
+                x: a.x + (b.x - a.x) * u,
+                y: a.y + (b.y - a.y) * u,
+                s: a.s + (b.s - a.s) * u,
+                yaw: a.yaw + (b.yaw - a.yaw) * u,
+                pitch: a.pitch + (b.pitch - a.pitch) * u,
+                roll: a.roll + (b.roll - a.roll) * u,
+                opacity: a.opacity + (b.opacity - a.opacity) * u,
               };
             }
           }
@@ -1000,799 +822,921 @@ export default function HeroLanding() {
         let lastTime = performance.now();
         let elapsed = 0;
         let lastScrollY = getScrollY();
-        let vel = 0;
+        let scrollVel = 0;
+        let turnYaw = 0;
+        let turnPitch = 0;
+        let turnRoll = 0;
         const fh = 2 * Math.tan((15 * Math.PI) / 180) * 10;
 
-        const stepKoi = (now: number, forceSnap = false) => {
+        const syncKoiCanvasFade = (sy: number) => {
+          const h = window.innerHeight || 900;
+          const fadeStart = h * 0.35;
+          const fadeRange = Math.max(1, h * 0.52);
+          const fade = clamp(1 - Math.max(0, sy - fadeStart) / fadeRange, 0, 1);
+          canvas.style.opacity = String(fade);
+          canvas.style.visibility = fade <= 0.01 ? 'hidden' : 'visible';
+          return fade;
+        };
+        syncKoiCanvasFade(getScrollY());
+
+        const tickKoi = (now: number) => {
+          koiRaf = 0;
           if (disposed) return;
-          const dt = Math.min((now - lastTime) / 1000, 0.05);
-          lastTime = now;
-          elapsed += dt;
-
           const sy = getScrollY();
-          updateCrossfade();
-          const instantVel = dt > 0.0001 ? (sy - lastScrollY) / dt : 0;
-          lastScrollY = sy;
-          vel += (instantVel - vel) * 0.1;
-          const speedUp = Math.min(Math.abs(vel) / 1800, 1.4);
+          const heroFade = syncKoiCanvasFade(sy);
+          if (!document.hidden && heroFade > 0.01) {
+            const dt = Math.min((now - lastTime) / 1000, 0.05);
+            lastTime = now;
+            elapsed += dt;
+            // Gentle velocity clamping so rapid scrolling glides calmly without erratic tail/turn bursts
+            const instantVel = clamp(dt > 0.0005 ? (sy - lastScrollY) / dt : 0, -1400, 1400);
+            lastScrollY = sy;
+            scrollVel += (instantVel - scrollVel) * Math.min(1, 5 * dt);
+            const speedUp = Math.min(Math.abs(scrollVel) / 2200, 0.65);
 
-          if (!reducedMotion) {
-            swimUniforms.uTime.value += dt * (1 + speedUp);
-            swimUniforms.uAmp.value = 0.07 + 0.03 * speedUp;
-          }
+            // Continuous idle swimming + scroll-induced acceleration
+            swimUniforms.uTime.value += dt * (1.15 + speedUp * 0.85);
+            swimUniforms.uAmp.value = 0.078 + 0.022 * speedUp;
 
-          const target = getTargetPose(sy);
-          const k = reducedMotion || forceSnap ? 1 : 1 - Math.exp(-3.2 * dt);
-          cur.x += (target.x - cur.x) * k;
-          cur.y += (target.y - cur.y) * k;
-          cur.s += (target.s - cur.s) * k;
-          cur.yaw += (target.yaw - cur.yaw) * k;
-          cur.pitch += (target.pitch - cur.pitch) * k;
-          cur.roll += (target.roll - cur.roll) * k;
+            const tgt = getTargetPose(sy);
+            const dx = tgt.x - cur.x;
+            const dy = tgt.y - cur.y;
+            const k = 1 - Math.exp(-2.4 * dt);
+            cur.x += dx * k;
+            cur.y += dy * k;
+            cur.s += (tgt.s - cur.s) * k;
+            cur.yaw += (tgt.yaw - cur.yaw) * k;
+            cur.pitch += (tgt.pitch - cur.pitch) * k;
+            cur.roll += (tgt.roll - cur.roll) * k;
+            cur.opacity += (tgt.opacity - cur.opacity) * k;
+            if (koiMat) koiMat.opacity = cur.opacity;
 
-          const aspect = (window.innerWidth || 1) / (window.innerHeight || 1);
-          const fw = fh * aspect;
-          const bob = reducedMotion ? 0 : Math.sin(0.9 * elapsed) * 0.018;
+            // Subtle banking & nose steering along scroll arc
+            const kTurn = 1 - Math.exp(-3.6 * dt);
+            turnYaw += clamp(clamp(-dx * 0.38, -0.24, 0.24) - turnYaw, -0.06, 0.06) * kTurn;
+            turnPitch += clamp(clamp(dy * 0.3, -0.18, 0.18) - turnPitch, -0.05, 0.05) * kTurn;
+            turnRoll += clamp(clamp(dx * 0.22, -0.14, 0.14) - turnRoll, -0.04, 0.04) * kTurn;
 
-          rig.position.set((cur.x * fw) / 2, ((cur.y + bob) * fh) / 2, 0);
-          const wobbleRoll = reducedMotion ? 0 : Math.sin(0.7 * elapsed) * 0.04;
-          const wobbleYaw = reducedMotion ? 0 : Math.sin(0.5 * elapsed) * 0.06;
-          rig.rotation.set(cur.roll + wobbleRoll, cur.yaw + wobbleYaw, cur.pitch, 'XYZ');
-          body.scale.setScalar(cur.s * fh);
+            const aspect = window.innerWidth / Math.max(1, window.innerHeight);
+            const fw = fh * aspect;
+            // Subtle idle figure-8 drift so the Koi remains alive even when scrollY is stationary
+            const idleX = Math.sin(0.55 * elapsed) * 0.03;
+            const idleY = Math.sin(0.95 * elapsed) * 0.026;
+            rig.position.set((cur.x + idleX) * fw * 0.5, (cur.y + idleY) * fh * 0.5, 0);
+            const scale = cur.s * fh;
+            body.scale.setScalar(scale);
+            const wobbleRoll = Math.sin(0.8 * elapsed) * 0.048;
+            const wobbleYaw = Math.sin(0.65 * elapsed) * 0.075;
+            rig.rotation.set(
+              cur.roll + turnRoll + wobbleRoll,
+              cur.yaw + turnYaw + wobbleYaw,
+              cur.pitch + turnPitch,
+              'XYZ'
+            );
 
-          if (!reducedMotion) {
-            const kCam = 1 - Math.exp(-dt / 0.1);
+            const kCam = 1 - Math.exp(-dt / 0.12);
             camera.rotation.y += (-pointer.tx * 0.01745 - camera.rotation.y) * kCam;
             camera.rotation.x += (pointer.ty * 0.01745 - camera.rotation.x) * kCam;
-          }
 
-          renderer.render(scene, camera);
-          if (!reducedMotion) {
-            koiRaf = requestAnimationFrame((t) => stepKoi(t, false));
+            koiRenderer.render(scene, camera);
+          } else {
+            lastTime = now;
           }
+          koiRaf = requestAnimationFrame(tickKoi);
         };
+        koiRaf = requestAnimationFrame(tickKoi);
 
-        const onKoiResize = () => {
-          renderer.setSize(window.innerWidth, window.innerHeight);
-          camera.aspect = (window.innerWidth || 1) / (window.innerHeight || 1);
+        const onResizeKoi = () => {
+          if (disposed || !koiRenderer) return;
+          cachedPoses = getPoses();
+          camera.aspect = window.innerWidth / Math.max(1, window.innerHeight);
           camera.updateProjectionMatrix();
-          computePoses();
-          if (reducedMotion) stepKoi(performance.now(), true);
+          koiRenderer.setSize(window.innerWidth, window.innerHeight);
         };
-
-        const onKoiScroll = () => {
-          if (reducedMotion) stepKoi(performance.now(), true);
-        };
-
-        window.addEventListener('resize', onKoiResize);
-        window.addEventListener('scroll', onKoiScroll, { passive: true });
-
-        if (!reducedMotion) {
-          koiRaf = requestAnimationFrame((t) => stepKoi(t, false));
-        } else {
-          stepKoi(performance.now(), true);
+        window.addEventListener('resize', onResizeKoi, { passive: true });
+        let koiResizeObs: ResizeObserver | null = null;
+        if (typeof ResizeObserver !== 'undefined' && pageRef.current) {
+          koiResizeObs = new ResizeObserver(() => {
+            if (!disposed) cachedPoses = getPoses();
+          });
+          koiResizeObs.observe(pageRef.current);
         }
-
-        cleanupKoi = () => {
-          window.removeEventListener('resize', onKoiResize);
-          window.removeEventListener('scroll', onKoiScroll);
+        let fontsCancelled = false;
+        document.fonts?.ready?.then(() => {
+          if (!disposed && !fontsCancelled) cachedPoses = getPoses();
+        });
+        koiCleanup = () => {
+          fontsCancelled = true;
+          window.removeEventListener('resize', onResizeKoi);
+          koiResizeObs?.disconnect();
+          koiGeom?.dispose?.();
+          koiMat?.dispose?.();
+          koiTex?.dispose?.();
+          envTex?.dispose?.();
           pmrem.dispose();
-          renderer.dispose();
         };
-      } catch (err) {
-        console.warn('[Nectarline Koi] Three.js load skipped:', err);
+      } catch {
+        // Degrade gracefully to day/violet/night backdrops
       }
     };
 
-    initKoi();
-
-    const onResizeAll = () => {
-      updateUnit();
-      updateCrossfade();
+    const win = window as unknown as {
+      requestIdleCallback?: (cb: () => void, opts?: { timeout: number }) => number;
+      cancelIdleCallback?: (id: number) => void;
     };
-    window.addEventListener('resize', onResizeAll);
-    window.addEventListener('scroll', updateCrossfade, { passive: true });
-    updateCrossfade();
+    let idleId = 0;
+    let timeoutId = 0;
+    if (isDesktop && !reducedMotion) {
+      if (typeof win.requestIdleCallback === 'function') {
+        idleId = win.requestIdleCallback(() => void initKoi(), { timeout: 500 });
+      } else {
+        timeoutId = window.setTimeout(() => void initKoi(), 180);
+      }
+    }
 
     return () => {
       disposed = true;
-      document.title = prevTitle;
-      window.history.scrollRestoration = previousRestoration;
-      htmlEl.style.overflowY = prevHtmlOverflow;
-      htmlEl.style.maxHeight = prevHtmlMaxH;
-      htmlEl.style.height = prevHtmlH;
-      bodyEl.style.overflowY = prevBodyOverflow;
-      bodyEl.style.maxHeight = prevBodyMaxH;
-      bodyEl.style.height = prevBodyH;
-      blobUrls.forEach((u) => URL.revokeObjectURL(u));
-      if (failsafeTimer) clearTimeout(failsafeTimer);
+      if (idleId && win.cancelIdleCallback) win.cancelIdleCallback(idleId);
+      if (timeoutId) clearTimeout(timeoutId);
+      if (progScrollTimerRef.current) clearTimeout(progScrollTimerRef.current);
+      if (revealFallbackTimer) clearTimeout(revealFallbackTimer);
       if (pondRaf) cancelAnimationFrame(pondRaf);
       if (koiRaf) cancelAnimationFrame(koiRaf);
-      if (revealObserver) revealObserver.disconnect();
-      if (cleanupKoi) cleanupKoi();
-      window.removeEventListener('pointermove', onPointerMove);
-      document.documentElement.removeEventListener('pointerleave', onPointerLeave);
-      window.removeEventListener('resize', onResizeAll);
+      revealObserver?.disconnect();
       window.removeEventListener('scroll', updateCrossfade);
+      document.removeEventListener('visibilitychange', updateCrossfade);
+      window.removeEventListener('pointermove', onPointerMove);
+      window.removeEventListener('pointerleave', onPointerLeave);
+      if (resizePondListener) window.removeEventListener('resize', resizePondListener);
+      if (gl) {
+        if (pondBuf) gl.deleteBuffer(pondBuf);
+        if (pondTex) gl.deleteTexture(pondTex);
+        if (pondProg) gl.deleteProgram(pondProg);
+      }
+      koiCleanup?.();
+      koiRenderer?.dispose?.();
+      if (pondVideoRef.current) {
+        pondVideoRef.current.pause();
+        pondVideoRef.current.removeAttribute('src');
+        pondVideoRef.current.load();
+      }
+      blobUrls.forEach((u) => URL.revokeObjectURL(u));
     };
   }, []);
 
-  const scrollToStudio = () => {
-    if (location.hash === '#studio') scrollToAnchor('#studio');
-    else navigate({ pathname: location.pathname, search: location.search, hash: '#studio' }, { preventScrollReset: true });
-  };
+  // Keep active navigation pill and #end reading-mode flag synchronized with scroll position
+  useEffect(() => {
+    const ids = ['preview', 'features', 'workflow', 'plans'];
+    const syncNav = () => {
+      const sy = window.scrollY || document.documentElement.scrollTop || 0;
+      const readingLine = sy + Math.min(160, (window.innerHeight || 900) * 0.25);
+      const endEl = endRef.current;
+      const endTop = endEl ? endEl.getBoundingClientRect().top + sy : Infinity;
+      pageRef.current?.classList.toggle('nl-ending-reading', sy >= endTop - 80);
+
+      let current = '';
+      for (const id of ids) {
+        const el = document.getElementById(id);
+        if (!el) continue;
+        if (el.getBoundingClientRect().top + sy <= readingLine) current = id;
+      }
+      setActiveNav(current);
+    };
+    syncNav();
+    window.addEventListener('scroll', syncNav, { passive: true });
+    window.addEventListener('resize', syncNav, { passive: true });
+    return () => {
+      window.removeEventListener('scroll', syncNav);
+      window.removeEventListener('resize', syncNav);
+    };
+  }, []);
+
+  const activeSamples = SAMPLE_FIXTURES[objective];
+  const activeSample = activeSamples.find((s) => s.id === selectedCreatorId) ?? activeSamples[0];
+  const memoryItems = t('fourMemory.memories', { returnObjects: true }) as Array<{
+    code: string;
+    name: string;
+    tag: string;
+    desc: string;
+  }>;
+  const activeMemoryItem = memoryItems.find((m) => m.code.toLowerCase() === activeMemory) ?? memoryItems[0];
+
+  const filteredDiscovery = DISCOVERY_SAMPLES.filter((c) => {
+    if (discPlatform !== 'ALL' && c.platform !== discPlatform) return false;
+    if (discSource !== 'ALL' && c.sourceType !== discSource) return false;
+    return true;
+  });
+
+  const allocatedM = DISCOVERY_SAMPLES.filter((c) => selectedMix.includes(c.id)).reduce((sum, c) => sum + c.rateM, 0);
+  const remainingBudgetM = Number((budgetCapM - allocatedM).toFixed(1));
+  const allocatedPct = Number(((allocatedM / budgetCapM) * 100).toFixed(1));
+
+  // Shared-campaign synchronization: Counteroffer on Channel A (f1) + other selected channels against the same budgetCapM
+  const baseRateM = 12;
+  const otherAllocatedM = DISCOVERY_SAMPLES.filter((c) => c.id !== 'f1' && selectedMix.includes(c.id)).reduce(
+    (sum, c) => sum + c.rateM,
+    0
+  );
+  const counterDeltaPct = Number((((counterOfferM - baseRateM) / baseRateM) * 100).toFixed(1));
+  const counterRemainingM = Number((budgetCapM - (counterOfferM + otherAllocatedM)).toFixed(1));
+  const activeStage = LIFECYCLE_STAGES[activeStageIdx] ?? LIFECYCLE_STAGES[0];
 
   return (
-    <div ref={pageRef} id="top" className="nl-page anim" onClick={handleAnchorClick}>
-      {/* ====================================================================
-          5. Fixed Full-Viewport Scene Stack
-          ==================================================================== */}
-      <div className="nl-scene" aria-hidden="true">
-        <div ref={dayLayerRef} className="nl-scene-layer nl-layer-day">
-          <video
-            ref={pondVideoRef}
-            className="nl-pond-video"
-            src={POND_VIDEO_URL}
-            muted
-            loop
-            playsInline
-            preload="auto"
-            crossOrigin="anonymous"
-          />
-          <canvas ref={pondCanvasRef} id="pondfx" className="nl-pondfx" />
+    <MotionConfig reducedMotion="user">
+      <div ref={pageRef} className="nl-page anim">
+        {/* Original 171ac46 Fixed Scene Stack */}
+        <div className="nl-scene" aria-hidden="true">
+          <div ref={dayLayerRef} className="nl-scene-layer nl-layer-day">
+            <video
+              ref={pondVideoRef}
+              className="nl-pond-video"
+              src={POND_VIDEO_URL}
+              poster="/auth-video-poster.webp"
+              muted
+              loop
+              playsInline
+              preload="metadata"
+              crossOrigin="anonymous"
+            />
+            <canvas ref={pondCanvasRef} id="pondfx" className="nl-pondfx" />
+          </div>
+          <div ref={violetLayerRef} className="nl-scene-layer nl-layer-violet" />
+          <div ref={nightLayerRef} className="nl-scene-layer nl-layer-night" />
+          <canvas ref={koiCanvasRef} id="koifx" className="nl-koifx" />
         </div>
-        <div ref={violetLayerRef} className="nl-scene-layer nl-layer-violet" />
-        <div ref={nightLayerRef} className="nl-scene-layer nl-layer-night" />
-        <canvas ref={koiCanvasRef} id="koifx" className="nl-koifx" />
-      </div>
 
-      <main className="nl-main">
-        <section id="hero" data-scroll-section aria-label="Giới thiệu InfluencerMatch">
-          {/* Navigation stays in document flow inside the opening section. */}
-          <nav ref={navRef} className="nl-nav" aria-label="Điều hướng trang chủ" data-in>
-            <BrandLogo href="#top" className="nl-logo" />
+        <main className="nl-main">
+          {/* Section 1: Original Hero + Glass Pill Nav + Official Brand & Slogan */}
+          <section id="hero" data-scroll-section aria-label="Giới thiệu InfluencerMatch">
+            <nav className="nl-nav" aria-label={isEn ? 'Main navigation' : 'Điều hướng chính'} data-in>
+              <BrandLogo href="/" variant="cinematic" className="nl-logo" onClick={(e) => scrollToSection(e, 'top')} />
 
-            <div className="nl-nav-center">
-              {LANDING_NAV.map(item => <a key={item.id} href={'#' + item.id} className={'nl-nav-item' + (activeSection === item.id ? ' is-active' : '')} aria-current={activeSection === item.id ? 'location' : undefined}>{item.label}</a>)}
-            </div>
-
-            <div className="nl-nav-right">
-              <details className="nl-mobile-menu">
-                <summary aria-label="Mở menu điều hướng"><span aria-hidden="true">☰</span></summary>
-                <div>
-                  {LANDING_NAV.map(item => <a key={item.id} href={'#' + item.id} aria-current={activeSection === item.id ? 'location' : undefined}>{item.label}</a>)}
-                </div>
-              </details>
-              <Link to="/login" className="nl-nav-pill grey nl-nav-login">
-                Đăng nhập
-              </Link>
-              <Link to="/register" className="nl-nav-pill primary">
-                Đăng ký
-              </Link>
-            </div>
-          </nav>
-
-          <div className="nl-hero-stage">
-            <div className="nl-hero-copy">
-              <h1 className="nl-hero-h1">
-                <span className="nl-hero-line">
-                  <span ref={heroLine1Ref} data-in>
-                    Khám phá
-                  </span>
-                </span>
-                <span className="nl-hero-line">
-                  <span ref={heroLine2Ref} data-in>
-                    InfluencerMatch
-                  </span>
-                </span>
-              </h1>
-
-              <p ref={heroSubRef} className="nl-hero-sub" data-in>
-                Kết nối thông minh, nâng tầm thương hiệu
-              </p>
-
-              <div ref={heroBtnsRef} className="nl-hero-btns" data-in>
-                <Link to="/register" className="nl-btn fill nl-studio-btn-primary">
-                  <span>Bắt đầu — Miễn phí</span>
-                  <svg className="nl-btn-arrow" viewBox="0 0 16 16" fill="none" aria-hidden="true">
-                    <path d="M2.5 8h11M9.5 4l4 4-4 4" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round" />
-                  </svg>
-                </Link>
-                <Link to="/login" className="nl-btn ghost nl-studio-btn-ghost">
-                  <svg className="nl-btn-play" viewBox="0 0 16 16" fill="currentColor" aria-hidden="true">
-                    <path d="M4.5 3.5v9l8-4.5-8-4.5z" />
-                  </svg>
-                  <span>Đăng nhập hệ thống</span>
-                </Link>
+              <div className="nl-nav-center">
+                {[
+                  { id: 'preview', label: t('nav.aiPreview') },
+                  { id: 'features', label: t('nav.discovery') },
+                  { id: 'workflow', label: t('nav.lifecycle') },
+                  { id: 'plans', label: t('nav.plans') },
+                ].map((item) => (
+                  <a
+                    key={item.id}
+                    href={`#${item.id}`}
+                    className={`nl-nav-item${activeNav === item.id ? ' is-active' : ''}`}
+                    onClick={(e) => scrollToSection(e, item.id)}
+                  >
+                    {activeNav === item.id && (
+                      <motion.span
+                        layoutId="nl-nav-active-pill"
+                        className="nl-nav-active-bg"
+                        transition={{ duration: 0.24, ease: [0.22, 1, 0.36, 1] }}
+                      />
+                    )}
+                    <span className="nl-nav-item-label">{item.label}</span>
+                  </a>
+                ))}
               </div>
 
-            </div>
-
-            <button
-              ref={scrollHintRef}
-              type="button"
-              className="nl-scroll-hint"
-              aria-label="Tìm hiểu nền tảng, cuộn đến phần giới thiệu"
-              onClick={scrollToStudio}
-              data-in
-            >
-              <span>Tìm hiểu nền tảng</span>
-              <svg className="nl-scroll-arrow" viewBox="0 0 22 22" fill="none" aria-hidden="true">
-                <path
-                  d="M11 3 v15 M5 12 l6 6 6 -6"
-                  stroke="currentColor"
-                  strokeWidth="1.6"
-                  strokeLinecap="round"
-                  strokeLinejoin="round"
-                />
-              </svg>
-            </button>
-          </div>
-        </section>
-
-        {/* ── 8.2 Studio & Product Dashboard ─────────────────────────────── */}
-        <section ref={studioRef} id="studio" data-scroll-section aria-labelledby="landing-studio-title">
-          <div className="nl-studio-content">
-            <h2 id="landing-studio-title" className="nl-studio-h2 nl-reveal">
-              Tìm nhà sáng tạo phù hợp,<br />
-              <span className="nl-accent">quản lý hợp tác rõ ràng.
-                <svg className="nl-studio-underline" viewBox="0 0 220 28" fill="none" aria-hidden="true">
-                  <path d="M4 13C63-1 147-1 215 13M46 24C100 12 151 13 184 22" stroke="currentColor" strokeWidth="4" strokeLinecap="round" />
-                </svg>
-              </span>
-            </h2>
-
-            <p className="nl-lede nl-studio-lede nl-reveal">
-              Khám phá kênh, đánh giá mức độ phù hợp và theo dõi quá trình hợp tác.
-            </p>
-
-            <div className="nl-studio-btns nl-reveal">
-              <Link to="/register" className="nl-btn fill">
-                <span>Bắt đầu — miễn phí</span>
-                <svg className="nl-btn-arrow" viewBox="0 0 16 16" fill="none" aria-hidden="true">
-                  <path d="M2.5 8h11M9.5 4l4 4-4 4" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round" />
-                </svg>
-              </Link>
-              <a href="#workflow" className="nl-btn ghost">
-                <svg className="nl-studio-play" viewBox="0 0 16 16" fill="currentColor" aria-hidden="true"><path d="M4 2.5v11L13 8z" /></svg>
-                <span>Xem quy trình</span>
-              </a>
-            </div>
-
-          </div>
-        </section>
-
-        <section id="preview" className="nl-preview" data-scroll-section aria-labelledby="landing-preview-title">
-          <p className="nl-demo-caption">Minh hoạ giao diện — số liệu mô phỏng, không phải kết quả kinh doanh hay dữ liệu người dùng thực.</p>
-          {/* Product Dashboard illustration */}
-          <div ref={dashRef} id="dash" className="nl-reveal">
-            <div className="nl-dash-top">
-              <div className="nl-dash-mini-logo">
-                <img src="/logo.png" alt="InfluencerMatch" className="nl-logo-img" />
-                <span>InfluencerMatch</span>
-              </div>
-              <div className="nl-dash-crumb">
-                Chiến dịch &nbsp;/&nbsp; <strong>Ra mắt Serum Phục Hồi B5</strong>
-              </div>
-              <div className="nl-dash-spacer" />
-              <div className="nl-dash-search">
-                <svg viewBox="0 0 16 16" fill="none">
-                  <circle cx="7" cy="7" r="4.8" stroke="currentColor" strokeWidth="1.4" />
-                  <path d="M10.6 10.6L14 14" stroke="currentColor" strokeWidth="1.4" strokeLinecap="round" />
-                </svg>
-                <span>Tìm kiếm Nhà sáng tạo, chiến dịch...</span>
-                <span className="nl-dash-kbd">⌘K</span>
-              </div>
-              <span className="nl-chip">
-                <span className="nl-live-dot" />
-                Đang chạy
-              </span>
-              <span className="nl-dash-avatar">BR</span>
-            </div>
-
-            <div className="nl-dash-body">
-              <aside className="nl-dash-side">
-                <div className="nl-dash-group">KHÔNG GIAN</div>
-                <div className="nl-dash-nav-item active">
-                  <svg viewBox="0 0 16 16" fill="none">
-                    <path d="M2 12l4-4 3 2.5L14 4" stroke="currentColor" strokeWidth="1.4" strokeLinecap="round" strokeLinejoin="round" />
-                  </svg>
-                  <span>Tổng quan</span>
-                </div>
-                <div className="nl-dash-nav-item">
-                  <svg viewBox="0 0 16 16" fill="none">
-                    <rect x="2.2" y="3" width="11.6" height="10" rx="2" stroke="currentColor" strokeWidth="1.3" />
-                    <path d="M2.2 6.5h11.6" stroke="currentColor" strokeWidth="1.3" />
-                  </svg>
-                  <span>Chiến dịch</span>
-                  <span className="nl-dash-count">12</span>
-                </div>
-                <div className="nl-dash-nav-item">
-                  <svg viewBox="0 0 16 16" fill="none">
-                    <circle cx="8" cy="8" r="5.5" stroke="currentColor" strokeWidth="1.3" />
-                    <path d="M8 5v3.2l2.2 1.4" stroke="currentColor" strokeWidth="1.3" strokeLinecap="round" />
-                  </svg>
-                  <span>Outreach CRM</span>
-                </div>
-                <div className="nl-dash-nav-item">
-                  <svg viewBox="0 0 16 16" fill="none">
-                    <circle cx="6" cy="5.5" r="2.3" stroke="currentColor" strokeWidth="1.3" />
-                    <path d="M2.2 13c.6-2.2 2.1-3.3 3.8-3.3s3.2 1.1 3.8 3.3" stroke="currentColor" strokeWidth="1.3" strokeLinecap="round" />
-                  </svg>
-                  <span>Hợp tác &amp; Vận hành</span>
-                </div>
-
-                <div className="nl-dash-group second">CÔNG CỤ AI</div>
-                <div className="nl-dash-nav-item">
-                  <svg viewBox="0 0 16 16" fill="none">
-                    <path d="M8 2.2L13.8 5.5 8 8.8 2.2 5.5 8 2.2z" stroke="currentColor" strokeWidth="1.3" strokeLinejoin="round" />
-                    <path d="M2.2 9.2L8 12.5l5.8-3.3" stroke="currentColor" strokeWidth="1.3" strokeLinecap="round" strokeLinejoin="round" />
-                  </svg>
-                  <span>Khám phá Hybrid AI</span>
-                  <span className="nl-dash-count">38</span>
-                </div>
-                <div className="nl-dash-nav-item">
-                  <svg viewBox="0 0 16 16" fill="none">
-                    <path d="M3 4h10M3 8h7M3 12h9" stroke="currentColor" strokeWidth="1.3" strokeLinecap="round" />
-                  </svg>
-                  <span>Giỏ Shortlist Nhà sáng tạo</span>
-                  <span className="nl-dash-count">16</span>
-                </div>
-                <div className="nl-dash-nav-item">
-                  <svg viewBox="0 0 16 16" fill="none">
-                    <path d="M8 2l4.8 2.2v3.6c0 3.1-2 5.2-4.8 6.2-2.8-1-4.8-3.1-4.8-6.2V4.2L8 2z" stroke="currentColor" strokeWidth="1.3" />
-                  </svg>
-                  <span>Xác minh kênh</span>
-                </div>
-                <div className="nl-dash-nav-item">
-                  <svg viewBox="0 0 16 16" fill="none">
-                    <rect x="2" y="3.2" width="12" height="8" rx="1.6" stroke="currentColor" strokeWidth="1.3" />
-                    <path d="M5.5 13.5h5" stroke="currentColor" strokeWidth="1.3" strokeLinecap="round" />
-                  </svg>
-                  <span>Báo giá dịch vụ</span>
-                  <span className="nl-dash-count">24</span>
-                </div>
-              </aside>
-
-              <div className="nl-dash-main">
-                <div className="nl-dash-head">
-                  <div className="nl-dash-title">Hiệu suất chiến dịch &amp; Nhà sáng tạo</div>
-                  <span className="nl-chip up">▲ 24.6% so với kỳ trước</span>
-                  <div className="nl-dash-seg">
-                    <span>7 ngày</span>
-                    <span className="active">30 ngày</span>
-                    <span>90 ngày</span>
+              <div className="nl-nav-right">
+                <PreferenceControls compact />
+                <details ref={mobileMenuRef} className="nl-mobile-menu">
+                  <summary aria-label={t('common:actions.openMenu', { ns: 'common' })}>
+                    <span aria-hidden="true">☰</span>
+                  </summary>
+                  <div>
+                    <a href="#preview" onClick={(e) => scrollToSection(e, 'preview')}>{t('nav.aiPreview')}</a>
+                    <a href="#features" onClick={(e) => scrollToSection(e, 'features')}>{t('nav.discovery')}</a>
+                    <a href="#workflow" onClick={(e) => scrollToSection(e, 'workflow')}>{t('nav.lifecycle')}</a>
+                    <a href="#plans" onClick={(e) => scrollToSection(e, 'plans')}>{t('nav.plans')}</a>
+                    <Link to="/login">{t('nav.login')}</Link>
+                    <Link to="/register">{t('nav.register')}</Link>
                   </div>
-                  <Link to="/register" className="nl-dash-new">
-                    + Tạo chiến dịch
+                </details>
+                <Link to="/login" className="nl-nav-pill grey nl-nav-login">
+                  {t('nav.login')}
+                </Link>
+                <Link to="/register" className="nl-nav-pill primary">
+                  {isEn ? 'Register' : 'Đăng ký'}
+                </Link>
+              </div>
+            </nav>
+
+            <div className="nl-hero-stage">
+              <div className="nl-hero-copy">
+                <h1 className="nl-hero-h1">
+                  <span className="nl-hero-line"><span data-in>{t('hero.line1')}</span></span>
+                  <span className="nl-hero-line"><span data-in>{t('hero.line2')}</span></span>
+                </h1>
+                <p className="nl-hero-sub" data-in>{t('hero.subtitle')}</p>
+
+                <div className="nl-hero-btns" data-in>
+                  <Link to="/register" className="nl-btn fill nl-studio-btn-primary">
+                    <span>{isEn ? 'Start — Free' : 'Bắt đầu — Miễn phí'}</span>
+                    <ArrowRightSvg />
                   </Link>
+                  <a href="#preview" className="nl-btn ghost nl-studio-btn-ghost" onClick={(e) => scrollToSection(e, 'preview')}>
+                    <span>{t('hero.ctaPrimary')}</span>
+                  </a>
+                </div>
+              </div>
+
+              <button
+                type="button"
+                className="nl-scroll-hint"
+                aria-label={t('hero.scrollCue')}
+                onClick={scrollToStudio}
+                data-in
+              >
+                <span>{isEn ? 'Explore platform' : 'Tìm hiểu nền tảng'}</span>
+                <svg className="nl-scroll-arrow" viewBox="0 0 22 22" fill="none" aria-hidden="true">
+                  <path d="M11 3 v15 M5 12 l6 6 6 -6" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round" />
+                </svg>
+              </button>
+            </div>
+          </section>
+
+          {/* Section 2: Studio Introduction */}
+          <section ref={studioRef} id="studio" data-scroll-section aria-labelledby="landing-studio-title">
+            <div className="nl-studio-content">
+              <h2 id="landing-studio-title" className="nl-studio-h2 nl-reveal">
+                {isEn ? 'Find suitable creators,' : 'Tìm nhà sáng tạo phù hợp,'}
+                <br />
+                <span className="nl-accent">
+                  {isEn ? 'manage collaborations clearly.' : 'quản lý hợp tác rõ ràng.'}
+                  <svg className="nl-studio-underline" viewBox="0 0 220 28" fill="none" aria-hidden="true">
+                    <path d="M4 13C63-1 147-1 215 13M46 24C100 12 151 13 184 22" stroke="currentColor" strokeWidth="4" strokeLinecap="round" />
+                  </svg>
+                </span>
+              </h2>
+              <p className="nl-lede nl-studio-lede nl-reveal">
+                {isEn
+                  ? 'Discover channels, inspect explainable match evidence, and track agreements from brief to acceptance.'
+                  : 'Khám phá kênh, đối chiếu bằng chứng phù hợp và theo dõi hợp tác từ brief đến nghiệm thu.'}
+              </p>
+              <div className="nl-studio-btns nl-reveal">
+                <Link to="/register" className="nl-btn fill">
+                  <span>{isEn ? 'Start — Free' : 'Bắt đầu — miễn phí'}</span>
+                  <ArrowRightSvg />
+                </Link>
+                <a href="#workflow" className="nl-btn ghost" onClick={(e) => scrollToSection(e, 'workflow')}>
+                  <span>{isEn ? 'View workflow' : 'Xem quy trình'}</span>
+                </a>
+              </div>
+            </div>
+          </section>
+
+          {/* Section 3: Connected Interactive AI Matching + Four-Memory SVG Pipeline */}
+          <section id="preview" data-scroll-section className="nl-preview" aria-labelledby="landing-preview-title">
+            <div ref={dashRef} id="dash" className="nl-reveal">
+              <div className="nl-ai-wrap">
+                <div className="nl-ai-head">
+                  <div>
+                    <h2 id="landing-preview-title" style={{ margin: 0, fontSize: 18, color: '#fff' }}>
+                      {isEn ? 'Interactive Campaign Matching & Four-Memory' : 'Gợi ý AI & Mô hình Four-Memory'}
+                    </h2>
+                  </div>
+                  <span className="nl-sim-pill">{t('preview.simBadge')}</span>
                 </div>
 
-                {/* KPI Tiles */}
-                <div className="nl-kpi-grid">
-                  {[
-                    { label: 'Tổng lượt tiếp cận (Reach)', val: '8,42M', chip: '+18%', up: true, color: 'var(--preview-chart-primary)', id: 'sp0' },
-                    { label: 'Tỷ lệ tương tác (ER TB)', val: '6,8%', chip: '+1,4pt', up: true, color: 'var(--preview-chart-secondary)', id: 'sp1' },
-                    { label: 'Ngân sách đã giải ngân', val: '184,2Tr', chip: '+12%', up: true, color: 'var(--preview-chart-primary)', id: 'sp2' },
-                    { label: 'Nhà sáng tạo đang hợp tác', val: '24', chip: '+5', up: true, color: 'var(--preview-chart-secondary)', id: 'sp3' },
-                  ].map((k, idx) => {
-                    const sp = charts.sparks[idx];
-                    return (
-                      <div key={k.label} className="nl-kpi-tile">
-                        <div className="nl-kpi-lbl">{k.label}</div>
-                        <div className="nl-kpi-val-row">
-                          <span className="nl-kpi-val">{k.val}</span>
-                          <span className={`nl-chip ${k.up ? 'up' : ''}`}>{k.chip}</span>
-                        </div>
-                        <svg className="nl-spark-svg" viewBox="0 0 200 30" preserveAspectRatio="none">
-                          <defs>
-                            <linearGradient id={k.id} x1="0" y1="0" x2="0" y2="1">
-                              <stop offset="0%" stopColor={k.color} stopOpacity="0.35" />
-                              <stop offset="100%" stopColor={k.color} stopOpacity="0" />
-                            </linearGradient>
-                          </defs>
-                          <path d={sp.area} fill={`url(#${k.id})`} className="nl-draw-fill" />
-                          <path
-                            d={sp.line}
-                            fill="none"
-                            stroke={k.color}
-                            strokeWidth="1.6"
-                            vectorEffect="non-scaling-stroke"
-                            pathLength={1}
-                            className="nl-draw-line"
-                          />
-                        </svg>
-                      </div>
-                    );
-                  })}
+                <div className="nl-ai-tabs" role="tablist" aria-label={t('preview.title')}>
+                  {(['conversion', 'awareness', 'launch'] as ObjectiveKey[]).map((key) => (
+                    <button
+                      key={key}
+                      type="button"
+                      role="tab"
+                      aria-selected={objective === key}
+                      className={`nl-ai-tab${objective === key ? ' is-active' : ''}`}
+                      onClick={() => {
+                        setObjective(key);
+                        setSelectedCreatorId(SAMPLE_FIXTURES[key][0].id);
+                        setExpandedId(null);
+                      }}
+                    >
+                      {t(`preview.objectives.${key}`)}
+                    </button>
+                  ))}
                 </div>
 
-                {/* Chart Row */}
-                <div className="nl-chart-row">
-                  <div className="nl-chart-pane">
-                    <div className="nl-pane-head">
-                      <span>Lượt xem thực tế &amp; Tỷ lệ tương tác</span>
-                      <div className="nl-legend">
-                        <span>
-                          <i className="nl-swatch" style={{ background: 'var(--preview-chart-primary)' }} />
-                          Lượt xem
-                        </span>
-                        <span>
-                          <i className="nl-swatch" style={{ background: 'var(--preview-chart-secondary)' }} />
-                          Tương tác
-                        </span>
-                      </div>
+                <div className="nl-ai-stage">
+                  <AnimatePresence mode="popLayout" initial={false}>
+                    <div className="nl-ai-rows">
+                      {activeSamples.map((item, idx) => {
+                        const isExp = expandedId === item.id;
+                        const isSel = activeSample.id === item.id;
+                        return (
+                          <motion.div
+                            key={item.id}
+                            layout
+                            initial={{ opacity: 0, y: 6 }}
+                            animate={{ opacity: 1, y: 0 }}
+                            exit={{ opacity: 0, y: -4 }}
+                            transition={{ duration: 0.2, ease: [0.22, 1, 0.36, 1] }}
+                            className={`nl-ai-card${idx === 0 ? ' is-top' : ''}${isSel ? ' is-selected' : ''}`}
+                            onClick={() => setSelectedCreatorId(item.id)}
+                          >
+                            <div className="nl-ai-card-top">
+                              <div>
+                                <div style={{ display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap', color: '#fff' }}>
+                                  <span className="nl-ai-rank im-tabular">#{idx + 1}</span>
+                                  <strong>{isEn ? item.nameEn : item.nameVi}</strong>
+                                </div>
+                                <div className="im-tabular" style={{ fontSize: 12.5, color: 'rgba(244,242,255,0.72)', marginTop: 2 }}>
+                                  {item.platform} · {item.followers} · {isEn ? item.rateEn : item.rateVi}
+                                </div>
+                              </div>
+
+                              <div className="nl-ai-plate im-tabular">
+                                <strong>{item.score}<small style={{ fontSize: 11, opacity: 0.7 }}>/100</small></strong>
+                                <span className={`nl-ai-conf ${item.strong ? 'is-strong' : 'is-moderate'}`}>
+                                  {isEn ? item.confEn : item.confVi}
+                                </span>
+                              </div>
+                            </div>
+
+                            <p style={{ margin: '8px 0 0', fontSize: 13.5, color: 'rgba(244,242,255,0.88)' }}>
+                              {isEn ? item.reasonEn : item.reasonVi}
+                            </p>
+
+                            <button
+                              type="button"
+                              className="nl-ai-toggle"
+                              aria-expanded={isExp}
+                              onClick={(e) => {
+                                e.stopPropagation();
+                                setSelectedCreatorId(item.id);
+                                setExpandedId(isExp ? null : item.id);
+                              }}
+                            >
+                              {isExp
+                                ? (isEn ? 'Hide rationale ▴' : 'Thu gọn lý do ▴')
+                                : (isEn ? 'Inspect rationale ▾' : 'Xem lý do chi tiết ▾')}
+                            </button>
+
+                            {isExp && (
+                              <div className="nl-ai-drawer">
+                                <div><span>{isEn ? 'Match highlight' : 'Điểm khớp chính'}</span><strong>{isEn ? item.fitEn : item.fitVi}</strong></div>
+                                <div><span>{isEn ? 'Data source' : 'Nguồn dữ liệu'}</span><strong>{isEn ? item.sourceEn : item.sourceVi}</strong></div>
+                                <div>
+                                  <span>{isEn ? 'Score interpretation' : 'Ý nghĩa điểm'}</span>
+                                  <strong>{isEn ? 'Criteria fit, not conversion odds' : 'Độ khớp tiêu chí, không phải tỷ lệ chốt'}</strong>
+                                </div>
+                              </div>
+                            )}
+                          </motion.div>
+                        );
+                      })}
+                    </div>
+                  </AnimatePresence>
+
+                  {/* Connected SVG Four-Memory Pipeline */}
+                  <div className="nl-m14-graph-panel" aria-label={isEn ? 'Four-Memory signal connection' : 'Luồng tín hiệu Four-Memory'}>
+                    <div className="nl-m14-graph-head">
+                      <span style={{ fontSize: 12.5, fontWeight: 700, color: '#fff' }}>
+                        {isEn ? activeSample.nameEn : activeSample.nameVi}
+                      </span>
+                      <span className={`nl-ai-conf ${activeSample.strong ? 'is-strong' : 'is-moderate'}`}>
+                        {isEn ? activeSample.confEn : activeSample.confVi}
+                      </span>
                     </div>
 
-                    <svg className="nl-area-svg" viewBox="0 0 600 190" preserveAspectRatio="none">
-                      <defs>
-                        <linearGradient id="areaSpend" x1="0" y1="0" x2="0" y2="1">
-                          <stop offset="0%" stopColor="var(--preview-chart-primary)" stopOpacity="0.42" />
-                          <stop offset="100%" stopColor="var(--preview-chart-primary)" stopOpacity="0" />
-                        </linearGradient>
-                        <linearGradient id="areaWin" x1="0" y1="0" x2="0" y2="1">
-                          <stop offset="0%" stopColor="var(--preview-chart-secondary)" stopOpacity="0.22" />
-                          <stop offset="100%" stopColor="var(--preview-chart-secondary)" stopOpacity="0" />
-                        </linearGradient>
-                      </defs>
-
-                      {[0, 1, 2, 3, 4].map((i) => {
-                        const gy = 12 + i * 41.5;
+                    <svg className="nl-m14-svg" viewBox="0 0 360 176" role="img" aria-label="M1 to M4 TOPSIS MMR signal diagram">
+                      {/* Animated SVG connections from M1–M4 to TOPSIS */}
+                      {[
+                        { key: 'm1' as MemoryCode, label: 'M1', y: 24, val: activeSample.signals.m1 },
+                        { key: 'm2' as MemoryCode, label: 'M2', y: 64, val: activeSample.signals.m2 },
+                        { key: 'm3' as MemoryCode, label: 'M3', y: 104, val: activeSample.signals.m3 },
+                        { key: 'm4' as MemoryCode, label: 'M4', y: 144, val: activeSample.signals.m4 },
+                      ].map((n) => {
+                        const isNodeActive = activeMemory === n.key;
                         return (
-                          <line
-                            key={i}
-                            x1="0"
-                            y1={gy}
-                            x2="600"
-                            y2={gy}
-                            stroke="rgba(190,170,255,0.08)"
-                            strokeWidth="1"
-                            vectorEffect="non-scaling-stroke"
-                          />
+                          <g key={n.key}>
+                            <path
+                              d={`M 98 ${n.y} C 154 ${n.y}, 158 84, 206 84`}
+                              fill="none"
+                              stroke={isNodeActive ? '#c4b5fd' : 'rgba(196,181,253,0.34)'}
+                              strokeWidth={isNodeActive ? 2.2 : 1.3}
+                              className="nl-m14-flow-line"
+                            />
+                            <rect
+                              x="6"
+                              y={n.y - 14}
+                              width="92"
+                              height="28"
+                              rx="8"
+                              fill={isNodeActive ? 'rgba(109, 40, 217, 0.56)' : 'rgba(255,255,255,0.06)'}
+                              stroke={isNodeActive ? '#c4b5fd' : 'rgba(255,255,255,0.16)'}
+                            />
+                            <text x="16" y={n.y + 4} fill="#c4b5fd" fontSize="11" fontWeight="700">{n.label}</text>
+                            <text x="86" y={n.y + 4} fill="#ffffff" fontSize="11" fontWeight="700" textAnchor="end">{n.val}</text>
+                          </g>
                         );
                       })}
 
-                      <path d={charts.spendArea} fill="url(#areaSpend)" className="nl-draw-fill" />
-                      <path d={charts.winArea} fill="url(#areaWin)" className="nl-draw-fill" />
-
+                      {/* TOPSIS -> MMR */}
                       <path
-                        d={charts.spendLine}
+                        d="M 278 84 L 298 84"
                         fill="none"
-                        stroke="var(--preview-chart-primary)"
+                        stroke="#4ade80"
                         strokeWidth="2"
-                        vectorEffect="non-scaling-stroke"
-                        pathLength={1}
-                        className="nl-draw-line"
+                        className="nl-m14-flow-line"
                       />
-                      <path
-                        d={charts.winLine}
-                        fill="none"
-                        stroke="var(--preview-chart-secondary)"
-                        strokeWidth="1.6"
-                        vectorEffect="non-scaling-stroke"
-                        pathLength={1}
-                        className="nl-draw-line delay"
-                      />
+                      <rect x="206" y="54" width="72" height="60" rx="12" fill="rgba(109, 40, 217, 0.36)" stroke="rgba(196,181,253,0.65)" />
+                      <text x="242" y="76" fill="#c4b5fd" fontSize="10" fontWeight="700" textAnchor="middle">TOPSIS</text>
+                      <text x="242" y="98" fill="#ffffff" fontSize="17" fontWeight="700" textAnchor="middle">{activeSample.score}</text>
 
-                      {charts.marker && (
-                        <g className="nl-draw-fill">
-                          <line
-                            x1={charts.marker.x}
-                            y1="12"
-                            x2={charts.marker.x}
-                            y2="178"
-                            stroke="rgba(220,210,255,0.25)"
-                            strokeDasharray="3 3"
-                            strokeWidth="1"
-                            vectorEffect="non-scaling-stroke"
-                          />
-                          <circle
-                            cx={charts.marker.x}
-                            cy={charts.marker.y}
-                            r="4.5"
-                            fill="var(--navy)"
-                            stroke="var(--preview-chart-primary)"
-                            strokeWidth="2"
-                            vectorEffect="non-scaling-stroke"
-                          />
-                        </g>
-                      )}
+                      <rect x="298" y="60" width="56" height="48" rx="10" fill="rgba(33,107,80,0.32)" stroke="rgba(74,222,128,0.45)" />
+                      <text x="326" y="81" fill="#4ade80" fontSize="10" fontWeight="700" textAnchor="middle">MMR</text>
+                      <text x="326" y="96" fill="#ffffff" fontSize="10" fontWeight="600" textAnchor="middle">
+                        {isEn ? 'Diverse' : 'Đa dạng'}
+                      </text>
                     </svg>
-                  </div>
 
-                  <div className="nl-chart-pane">
-                    <div className="nl-pane-head">
-                      <span>Tỷ trọng nền tảng Nhà sáng tạo</span>
-                    </div>
-                    <div className="nl-bars-list">
-                      {[
-                        { label: 'TikTok Video', val: 38, color: 'var(--preview-chart-primary)', alpha: 'var(--preview-chart-fade)' },
-                        { label: 'Instagram Reels', val: 27, color: 'var(--preview-chart-primary)', alpha: 'var(--preview-chart-fade)' },
-                        { label: 'YouTube Shorts', val: 19, color: 'var(--preview-chart-secondary)', alpha: 'var(--preview-chart-fade)' },
-                        { label: 'Livestream', val: 10, color: 'var(--preview-chart-primary)', alpha: 'var(--preview-chart-fade)' },
-                        { label: 'Bài đăng Review', val: 6, color: 'var(--preview-chart-secondary)', alpha: 'var(--preview-chart-fade)' },
-                      ].map((b) => (
-                        <div key={b.label}>
-                          <div className="nl-bar-label-row">
-                            <span>{b.label}</span>
-                            <code>{b.val}%</code>
-                          </div>
-                          <div className="nl-bar-track">
-                            <div
-                              className="nl-bar-fill"
-                              style={
-                                {
-                                  '--target-w': `${(b.val / 38) * 100}%`,
-                                  background: `linear-gradient(90deg, ${b.color}, ${b.alpha})`,
-                                } as React.CSSProperties
-                              }
-                            />
-                          </div>
-                        </div>
+                    <div className="nl-m14-pills" role="group" aria-label="M1-M4">
+                      {(['m1', 'm2', 'm3', 'm4'] as MemoryCode[]).map((code) => (
+                        <button
+                          key={code}
+                          type="button"
+                          className={`nl-m14-pill-btn${activeMemory === code ? ' is-active' : ''}`}
+                          onClick={() => setActiveMemory(code)}
+                        >
+                          {code.toUpperCase()} · {activeSample.signals[code]}
+                        </button>
                       ))}
                     </div>
+
+                    {activeMemoryItem && (
+                      <div className="nl-m14-note">
+                        <strong style={{ color: '#fff' }}>{activeMemoryItem.code} · {activeMemoryItem.name}: </strong>
+                        <span>{activeMemoryItem.desc}</span>
+                      </div>
+                    )}
                   </div>
                 </div>
 
-                {/* Deals Table */}
-                <div className="nl-deals-table">
-                  <div className="nl-deals-row head">
-                    <span>Đối tác Nhà sáng tạo</span>
-                    <span>Nền tảng</span>
-                    <span className="nl-col-hide-sm">Thù lao</span>
-                    <span className="nl-col-hide-sm">Tương tác (ER)</span>
-                    <span>Trạng thái</span>
+                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: 10 }}>
+                  <span style={{ fontSize: 12, color: 'rgba(244,242,255,0.68)' }}>{t('preview.disclaimer')}</span>
+                  <button type="button" className="nl-ai-toggle" aria-expanded={showTech} onClick={() => setShowTech((v) => !v)}>
+                    {showTech ? t('fourMemory.techToggleHide') : t('fourMemory.techToggleShow')}
+                  </button>
+                </div>
+                {showTech && (
+                  <div style={{ fontSize: 12.5, color: 'rgba(244,242,255,0.84)', padding: '10px 14px', borderRadius: 10, background: 'rgba(255,255,255,0.06)' }}>
+                    {isEn
+                      ? 'TOPSIS computes Match Score from M1–M4; MMR performs subsequent diversity-aware reranking. Evidence Confidence stays distinct from Match Score.'
+                      : 'TOPSIS tính Điểm phù hợp từ M1–M4; MMR tái xếp hạng đa dạng ở bước sau. Độ tin cậy bằng chứng tách riêng với Match Score.'}
                   </div>
-                  <div className="nl-deals-row">
-                    <strong style={{ color: 'var(--ink)', fontWeight: 500 }}>Châu Bùi (@chaukikii)</strong>
-                    <span>TikTok</span>
-                    <span className="nl-mono-num nl-col-hide-sm">25.000.000₫</span>
-                    <span className="nl-mono-num nl-col-hide-sm">7.8%</span>
-                    <span>
-                      <span className="nl-chip">
-                        <span className="nl-live-dot" />
-                        Đã đăng bài
-                      </span>
-                    </span>
+                )}
+              </div>
+            </div>
+          </section>
+
+          {/* Section 4: Interactive Creator Discovery + Commercial Intelligence (Budget & Counteroffer) */}
+          <section ref={packsRef} id="features" data-scroll-section aria-labelledby="landing-features-title">
+            <div className="nl-features-unified">
+              <header className="nl-features-header nl-reveal">
+                <div className="nl-studio-badge">
+                  <span className="nl-studio-badge-sparkle">✦</span>
+                  <span>{isEn ? 'Discovery & Commercial Intelligence' : 'Khám phá & Trí tuệ Thương mại'}</span>
+                </div>
+                <h2 id="landing-features-title" className="nl-packs-h2">
+                  {isEn ? 'Inspect channels, ' : 'Đánh giá kênh, '}
+                  <span className="nl-accent">{isEn ? 'optimize budgets.' : 'tối ưu ngân sách.'}</span>
+                </h2>
+                <p className="nl-lede nl-packs-lede">
+                  {isEn
+                    ? 'Compare OAuth-synced vs public sources, test Rate-Card allocation, and benchmark counteroffers.'
+                    : 'Phân biệt nguồn OAuth với hồ sơ công khai, thử phân bổ theo Rate Card và đối chiếu đề xuất giá.'}
+                </p>
+              </header>
+
+              <div className="nl-suite-stack nl-reveal">
+                {/* Interactive Creator Discovery Showcase */}
+                <div className="nl-disc-showcase">
+                  <div className="nl-disc-toolbar">
+                    <div>
+                      <div className="nl-pack-eyebrow" style={{ marginBottom: 4 }}>
+                        {isEn ? 'CREATOR DISCOVERY (SAMPLE)' : 'KHÁM PHÁ NHÀ SÁNG TẠO (MẪU)'}
+                      </div>
+                      <h3 style={{ margin: 0, fontSize: 17, color: '#fff' }}>
+                        {isEn ? 'Filter by platform & data provenance' : 'Lọc theo nền tảng & tính minh bạch nguồn dữ liệu'}
+                      </h3>
+                    </div>
+
+                    <div className="nl-disc-filters">
+                      {(['ALL', 'TikTok', 'YouTube', 'Instagram'] as DiscoveryPlatform[]).map((p) => (
+                        <button
+                          key={p}
+                          type="button"
+                          className={`nl-disc-chip${discPlatform === p ? ' is-active' : ''}`}
+                          onClick={() => setDiscPlatform(p)}
+                        >
+                          {p === 'ALL' ? (isEn ? 'All' : 'Tất cả') : p}
+                        </button>
+                      ))}
+                      <button
+                        type="button"
+                        className={`nl-disc-chip${discSource === 'oauth' ? ' is-active' : ''}`}
+                        onClick={() => setDiscSource((s) => (s === 'oauth' ? 'ALL' : 'oauth'))}
+                      >
+                        {isEn ? 'OAuth only' : 'Chỉ OAuth'}
+                      </button>
+                      <button
+                        type="button"
+                        className="nl-disc-chip"
+                        onClick={() => setDiscView((v) => (v === 'grid' ? 'list' : 'grid'))}
+                      >
+                        {discView === 'grid' ? (isEn ? 'View: Grid' : 'Xem: Lưới') : (isEn ? 'View: List' : 'Xem: Danh sách')}
+                      </button>
+                    </div>
                   </div>
-                  <div className="nl-deals-row">
-                    <span>Huy Tiện Ích (@huytienich)</span>
-                    <span>YouTube</span>
-                    <span className="nl-mono-num nl-col-hide-sm">15.000.000₫</span>
-                    <span className="nl-mono-num nl-col-hide-sm">6.4%</span>
-                    <span>
-                      <span className="nl-chip">
-                        <span className="nl-live-dot" />
-                        Đang thực hiện
-                      </span>
-                    </span>
+
+                  <div className={`nl-disc-grid${discView === 'list' ? ' is-list' : ''}`}>
+                    <AnimatePresence initial={false}>
+                      {filteredDiscovery.map((c) => (
+                        <motion.div
+                          key={c.id}
+                          layout
+                          initial={{ opacity: 0, scale: 0.97 }}
+                          animate={{ opacity: 1, scale: 1 }}
+                          exit={{ opacity: 0, scale: 0.97 }}
+                          transition={{ duration: 0.2, ease: [0.22, 1, 0.36, 1] }}
+                          className="nl-disc-card"
+                        >
+                          <div className="nl-disc-card-body">
+                            <strong style={{ color: '#fff', fontSize: 14, display: 'block' }}>
+                              {isEn ? c.nameEn : c.nameVi}
+                            </strong>
+                            <div className="im-tabular" style={{ fontSize: 12.5, color: 'rgba(244,242,255,0.74)', marginTop: 4 }}>
+                              {c.platform} · {c.followers} · {formatVnd(c.rateM, isEn)}
+                            </div>
+                          </div>
+                          <div className="nl-disc-card-foot">
+                            <span className={`nl-ai-conf ${c.strong ? 'is-strong' : 'is-moderate'}`}>
+                              {isEn ? c.confEn : c.confVi}
+                            </span>
+                            <span className={`nl-disc-provenance ${c.sourceType === 'oauth' ? 'is-oauth' : 'is-public'}`}>
+                              {c.sourceType === 'oauth'
+                                ? (isEn ? 'OAuth synced' : 'Đồng bộ OAuth')
+                                : (isEn ? 'Public snapshot' : 'Công khai mẫu')}
+                            </span>
+                          </div>
+                        </motion.div>
+                      ))}
+                    </AnimatePresence>
                   </div>
-                  <div className="nl-deals-row">
-                    <span>Linh Nguyễn (@linh.beauty)</span>
-                    <span>Instagram</span>
-                    <span className="nl-mono-num nl-col-hide-sm">12.000.000₫</span>
-                    <span className="nl-mono-num nl-col-hide-sm">—</span>
-                    <span>
-                      <span className="nl-chip">Chờ duyệt bài</span>
-                    </span>
+                </div>
+
+                {/* Commercial Intelligence: Budget Optimizer & Counteroffer Advisor */}
+                <div className="nl-comm-grid">
+                  <div className="nl-comm-panel">
+                    <div>
+                      <div className="nl-pack-eyebrow">{isEn ? 'BUDGET OPTIMIZER (SAMPLE)' : 'BUDGET OPTIMIZER (MẪU)'}</div>
+                      <h3 className="nl-pack-title" style={{ marginTop: 4 }}>
+                        {isEn ? 'Interactive Rate-Card Allocation' : 'Thử phân bổ theo Rate Card'}
+                      </h3>
+                      <div className="nl-disc-filters" style={{ marginTop: 10 }}>
+                        {[25, 35, 45].map((cap) => (
+                          <button
+                            key={cap}
+                            type="button"
+                            className={`nl-disc-chip im-tabular${budgetCapM === cap ? ' is-active' : ''}`}
+                            onClick={() => setBudgetCapM(cap)}
+                          >
+                            {isEn ? `Cap ₫${cap}M` : `Trần ${cap}tr ₫`}
+                          </button>
+                        ))}
+                      </div>
+                      <div className="nl-disc-filters" style={{ marginTop: 8 }}>
+                        {DISCOVERY_SAMPLES.map((c) => {
+                          const on = selectedMix.includes(c.id);
+                          return (
+                            <button
+                              key={c.id}
+                              type="button"
+                              className={`nl-disc-chip im-tabular${on ? ' is-active' : ''}`}
+                              onClick={() =>
+                                setSelectedMix((prev) =>
+                                  prev.includes(c.id) ? prev.filter((x) => x !== c.id) : [...prev, c.id]
+                                )
+                              }
+                            >
+                              {c.platform} ({c.rateM}M)
+                            </button>
+                          );
+                        })}
+                      </div>
+                      <div className="nl-budget-bar" aria-hidden="true" style={{ marginTop: 14 }}>
+                        <div
+                          className="nl-budget-a"
+                          style={{
+                            width: `${Math.min(100, allocatedPct)}%`,
+                            background: remainingBudgetM < 0 ? '#fbbf24' : '#a78bfa',
+                          }}
+                        />
+                      </div>
+                    </div>
+
+                    <div className="nl-comm-metrics im-tabular">
+                      <div>
+                        <span>{isEn ? 'Allocated' : 'Đã phân bổ'}</span>
+                        <strong>{formatVnd(allocatedM, isEn)} ({allocatedPct}%)</strong>
+                      </div>
+                      <div>
+                        <span>{remainingBudgetM < 0 ? (isEn ? 'Over budget' : 'Vượt trần') : (isEn ? 'Remaining' : 'Còn lại')}</span>
+                        <strong style={{ color: remainingBudgetM < 0 ? '#fbbf24' : '#ffffff' }}>
+                          {formatVnd(Math.abs(remainingBudgetM), isEn)}
+                        </strong>
+                      </div>
+                      <div>
+                        <span>{isEn ? 'Status' : 'Trạng thái'}</span>
+                        <strong style={{ color: remainingBudgetM >= 0 ? '#4ade80' : '#fbbf24' }}>
+                          {remainingBudgetM >= 0 ? (isEn ? 'Within cap' : 'Trong hạn mức') : (isEn ? 'Over cap' : 'Vượt hạn mức')}
+                        </strong>
+                      </div>
+                    </div>
+                  </div>
+
+                  <div className="nl-comm-panel">
+                    <div>
+                      <div className="nl-pack-eyebrow">{isEn ? 'COUNTEROFFER ADVISOR (SAMPLE)' : 'COUNTEROFFER ADVISOR (MẪU)'}</div>
+                      <h3 className="nl-pack-title" style={{ marginTop: 4 }}>
+                        {isEn ? 'Live Counteroffer Benchmark' : 'Đối chiếu đề xuất giá trực tiếp'}
+                      </h3>
+                      <p className="nl-pack-body" style={{ marginTop: 2, fontSize: 12.5 }}>
+                        {isEn
+                          ? `Channel A vs ₫12M Rate Card · Cap ₫${budgetCapM}M (+${formatVnd(otherAllocatedM, true)} mix).`
+                          : `Kênh A vs Rate Card 12tr · Trần ${budgetCapM}tr (+${formatVnd(otherAllocatedM, false)} mix).`}
+                      </p>
+                      <div className="nl-disc-filters" style={{ marginTop: 10 }}>
+                        {COUNTEROFFER_OPTIONS.map((opt) => (
+                          <button
+                            key={opt}
+                            type="button"
+                            className={`nl-disc-chip im-tabular${counterOfferM === opt ? ' is-active' : ''}`}
+                            onClick={() => setCounterOfferM(opt)}
+                          >
+                            {opt}M
+                          </button>
+                        ))}
+                      </div>
+                      <div className="nl-budget-bar" aria-hidden="true" style={{ marginTop: 14 }}>
+                        <div className="nl-budget-a" style={{ width: `${Math.min(100, (baseRateM / budgetCapM) * 100)}%` }} />
+                        <div
+                          className="nl-budget-b"
+                          style={{
+                            width: `${Math.min(100, (Math.max(0, counterOfferM - baseRateM) / budgetCapM) * 100)}%`,
+                            background: '#fbbf24',
+                          }}
+                        />
+                      </div>
+                    </div>
+
+                    <div className="nl-comm-metrics im-tabular">
+                      <div>
+                        <span>{isEn ? 'Counteroffer' : 'Đề xuất mới'}</span>
+                        <strong>{formatVnd(counterOfferM, isEn)} (+{counterDeltaPct}%)</strong>
+                      </div>
+                      <div>
+                        <span>
+                          {counterRemainingM < 0
+                            ? (isEn ? `Over (₫${budgetCapM}M)` : `Vượt (trần ${budgetCapM}tr)`)
+                            : (isEn ? `Remaining (₫${budgetCapM}M)` : `Dư (trần ${budgetCapM}tr)`)}
+                        </span>
+                        <strong style={{ color: counterRemainingM < 0 ? '#fbbf24' : '#ffffff' }}>
+                          {formatVnd(Math.abs(counterRemainingM), isEn)}
+                        </strong>
+                      </div>
+                      <div>
+                        <span>{isEn ? 'Budget Check' : 'Kiểm tra'}</span>
+                        <strong style={{ color: counterRemainingM >= 0 ? '#4ade80' : '#fbbf24' }}>
+                          {counterRemainingM >= 0 ? (isEn ? 'Within budget' : 'Đủ ngân sách') : (isEn ? 'Needs trim' : 'Cần điều chỉnh')}
+                        </strong>
+                      </div>
+                    </div>
                   </div>
                 </div>
               </div>
             </div>
-          </div>
-        </section>
+          </section>
 
-        {/* ── 8.3 Features & Tools (Merged into 1 concise section) ────── */}
-        <section ref={packsRef} id="features" data-scroll-section aria-labelledby="landing-features-title">
-          <div className="nl-features-unified">
-            <header className="nl-features-header nl-reveal">
-              <div className="nl-studio-badge">
-                <span className="nl-studio-badge-sparkle">✦</span>
-                <span>Bộ công cụ quy trình hợp tác</span>
-              </div>
-              <h2 id="landing-features-title" className="nl-packs-h2">
-                Các công cụ cho một <span className="nl-accent">quy trình hợp tác rõ ràng.</span>
+          {/* Section 5: 8-Stage Connected Campaign Lifecycle */}
+          <section id="workflow" data-scroll-section className="nl-workflow nl-collaboration" aria-labelledby="landing-workflow-title">
+            <header className="nl-collaboration-header">
+              <h2 id="landing-workflow-title" className="nl-packs-h2">
+                {isEn ? 'Connected campaign ' : 'Quy trình hợp tác '}
+                <span className="nl-accent">{isEn ? 'from brief to reporting.' : 'từ brief đến báo cáo.'}</span>
               </h2>
-              <p className="nl-lede nl-packs-lede">
-                Chuẩn bị chiến dịch, đánh giá kênh phù hợp và chủ động theo dõi hợp tác ở từng bước.
+              <p className="nl-packs-lede">
+                {isEn
+                  ? '8 streamlined, transparent steps helping Brands and Creators collaborate effectively.'
+                  : '8 bước tinh gọn, minh bạch, giúp Thương hiệu và Nhà sáng tạo phối hợp hiệu quả.'}
               </p>
-              <div className="nl-packs-btns">
-                <Link to="/register" className="nl-btn fill nl-studio-btn-primary">
-                  <span>Đăng ký Thương hiệu</span>
-                  <ArrowRightSvg />
-                </Link>
-                <Link to="/login" className="nl-btn ghost nl-studio-btn-ghost">
-                  <span>Cổng Nhà sáng tạo</span>
-                </Link>
-              </div>
             </header>
 
-            <div className="nl-pack-grid nl-reveal">
-              <div className="nl-pack-card lead">
-                <div className="nl-pack-top">
-                  <span className="nl-pack-idx">01</span>
-                  <span className="nl-bare-icon">
-                    <svg viewBox="0 0 22 22" fill="none">
-                      <circle cx="11" cy="11" r="6" stroke="#fff" strokeWidth="1.3" />
-                      <circle cx="11" cy="11" r="2" stroke="#fff" strokeWidth="1.3" />
-                      <path d="M11 2v3M11 17v3M2 11h3M17 11h3" stroke="#fff" strokeWidth="1.3" strokeLinecap="round" />
-                    </svg>
-                  </span>
-                </div>
-                <div className="nl-pack-eyebrow">KHÁM PHÁ VÀ GỢI Ý</div>
-                <h3 className="nl-pack-title">Đánh giá kênh phù hợp</h3>
-                <p className="nl-pack-body">
-                  Tìm kiếm, lưu kênh và nhận gợi ý chuẩn xác theo mục tiêu chiến dịch với công nghệ AI.
-                </p>
-                <div className="nl-pack-meta">
-                  <div>
-                    <div className="nl-pack-meta-cap">Nguồn đánh giá</div>
-                    <div className="nl-pack-metric">Four-Memory</div>
-                  </div>
-                  <Link to="/register" className="nl-arrow-link">
-                    <span>Khám phá</span>
-                    <ArrowRightSvg />
-                  </Link>
-                </div>
-              </div>
-
-              <div className="nl-pack-card nl-glass">
-                <div className="nl-pack-top">
-                  <span className="nl-pack-idx">02</span>
-                  <span className="nl-bare-icon">
-                    <svg viewBox="0 0 22 22" fill="none">
-                      <rect x="4" y="5" width="14" height="9" rx="1.8" stroke="#fff" strokeWidth="1.3" />
-                      <path d="M7.5 17.5h7" stroke="#fff" strokeWidth="1.3" strokeLinecap="round" />
-                    </svg>
-                  </span>
-                </div>
-                <div className="nl-pack-eyebrow">QUẢN LÝ HỢP TÁC</div>
-                <h3 className="nl-pack-title">Theo dõi thỏa thuận &amp; nội dung</h3>
-                <p className="nl-pack-body">
-                  Chuẩn bị hồ sơ tiếp cận, kiểm soát tiến độ đăng bài và xác nhận kết quả theo thời gian thực.
-                </p>
-                <div className="nl-pack-meta">
-                  <div>
-                    <div className="nl-pack-meta-cap">Cách làm việc</div>
-                    <div className="nl-pack-metric">Theo từng bước</div>
-                  </div>
-                  <Link to="/register" className="nl-arrow-link">
-                    <span>Khám phá</span>
-                    <ArrowRightSvg />
-                  </Link>
-                </div>
-              </div>
-
-              <div className="nl-pack-card nl-glass">
-                <div className="nl-pack-top">
-                  <span className="nl-pack-idx">03</span>
-                  <span className="nl-bare-icon">
-                    <svg viewBox="0 0 22 22" fill="none">
-                      <path d="M3 16l5.5-5.5 4 4L19 8" stroke="#fff" strokeWidth="1.3" strokeLinecap="round" strokeLinejoin="round" />
-                      <path d="M14 8h5v5" stroke="#fff" strokeWidth="1.3" strokeLinecap="round" strokeLinejoin="round" />
-                    </svg>
-                  </span>
-                </div>
-                <div className="nl-pack-eyebrow">HỒ SƠ NHÀ SÁNG TẠO</div>
-                <h3 className="nl-pack-title">Quản lý hồ sơ &amp; báo giá</h3>
-                <p className="nl-pack-body">
-                  Nhà sáng tạo cập nhật hồ sơ, công khai bảng giá minh bạch và xác thực quyền sở hữu kênh.
-                </p>
-                <div className="nl-pack-meta">
-                  <div>
-                    <div className="nl-pack-meta-cap">Quyền sở hữu kênh</div>
-                    <div className="nl-pack-metric">Có kiểm duyệt</div>
-                  </div>
-                  <Link to="/register" className="nl-arrow-link">
-                    <span>Khám phá</span>
-                    <ArrowRightSvg />
-                  </Link>
-                </div>
+            <div className="nl-lifecycle-rail nl-reveal">
+              <div className="nl-lifecycle-steps" role="tablist" aria-label={isEn ? 'Campaign lifecycle stages' : 'Các bước chu trình chiến dịch'}>
+                {LIFECYCLE_STAGES.map((stage, idx) => (
+                  <button
+                    key={stage.id}
+                    type="button"
+                    role="tab"
+                    aria-selected={activeStageIdx === idx}
+                    className={`nl-lifecycle-step${activeStageIdx === idx ? ' is-active' : ''}`}
+                    onClick={() => setActiveStageIdx(idx)}
+                  >
+                    <span className="nl-lifecycle-node" aria-hidden="true">
+                      {idx === 0 && (
+                        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round"><rect x="8" y="2" width="8" height="4" rx="1"/><path d="M16 4h2a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2h2"/><path d="M9 12h6M9 16h6"/></svg>
+                      )}
+                      {idx === 1 && (
+                        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round"><circle cx="11" cy="11" r="7"/><path d="m21 21-4.3-4.3"/></svg>
+                      )}
+                      {idx === 2 && (
+                        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round"><path d="m12 3 1.9 5.1L19 10l-5.1 1.9L12 17l-1.9-5.1L5 10l5.1-1.9L12 3z"/><path d="M19 3v3M20.5 4.5h-3"/></svg>
+                      )}
+                      {idx === 3 && (
+                        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round"><path d="m11 17 2 2a1 1 0 1 0 3-3"/><path d="m14 14 2.5 2.5a1 1 0 1 0 3-3l-3.88-3.88a3 3 0 0 0-4.24 0l-.88.88a1 1 0 1 1-3-3l2.81-2.81a5.79 5.79 0 0 1 7.06-.87l.47.28a2 2 0 0 0 1.42.25L21 4"/><path d="m21 3 1 11h-2"/><path d="M3 3 2 14l6.5 6.5a1 1 0 1 0 3-3"/></svg>
+                      )}
+                      {idx === 4 && (
+                        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><path d="M14 2v6h6"/><path d="M8 13h8M8 17h5"/></svg>
+                      )}
+                      {idx === 5 && (
+                        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round"><polygon points="7 4 20 12 7 20 7 4"/></svg>
+                      )}
+                      {idx === 6 && (
+                        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round"><path d="m9 12 2 2 4-4"/><circle cx="12" cy="12" r="9"/></svg>
+                      )}
+                      {idx === 7 && (
+                        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round"><path d="M3 3v18h18"/><rect x="7" y="10" width="3" height="7" rx="0.5"/><rect x="12" y="6" width="3" height="11" rx="0.5"/><rect x="17" y="13" width="3" height="4" rx="0.5"/></svg>
+                      )}
+                    </span>
+                    <span className="nl-lifecycle-step-num im-tabular">0{idx + 1}</span>
+                    <span className="nl-lifecycle-step-name">{isEn ? stage.en : stage.vi}</span>
+                  </button>
+                ))}
               </div>
             </div>
-          </div>
-        </section>
-        <section id="workflow" className="nl-workflow nl-collaboration" data-scroll-section aria-labelledby="landing-workflow-title">
-          <header className="nl-collaboration-header">
-            <h2 id="landing-workflow-title" className="nl-packs-h2">Từ lựa chọn <span className="nl-accent">đến hợp tác.</span></h2>
-            <p className="nl-packs-lede">Một quy trình rõ ràng cho thương hiệu và nhà sáng tạo.</p>
-          </header>
 
-          <div className="nl-staircase">
-            <article className="nl-use-card">
-              <h3 className="nl-use-title">
-                <span className="nl-role-icon" aria-hidden="true">
-                  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor">
-                    <path d="M4 5.5A1.5 1.5 0 0 1 5.5 4H12l8 8a2 2 0 0 1 0 2.8L14.8 20a2 2 0 0 1-2.8 0l-8-8V5.5Z" />
-                    <circle cx="8.2" cy="8.2" r="1.2" />
-                    <path d="m11 15 4-4" />
-                  </svg>
+            <div className="nl-lifecycle-roles nl-reveal">
+              <div className="nl-lifecycle-role-box">
+                <span className="nl-lifecycle-role-icon" aria-hidden="true">
+                  <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round"><path d="m2 7 4.41-4.41A2 2 0 0 1 7.83 2h8.34a2 2 0 0 1 1.42.59L22 7"/><path d="M4 12v8a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-8"/><path d="M15 22v-4a2 2 0 0 0-2-2h-2a2 2 0 0 0-2 2v4"/><path d="M2 7h20"/><path d="M22 7v3a2 2 0 0 1-2 2a2.7 2.7 0 0 1-1.59-.63.7.7 0 0 0-.82 0A2.7 2.7 0 0 1 16 12a2.7 2.7 0 0 1-1.59-.63.7.7 0 0 0-.82 0A2.7 2.7 0 0 1 12 12a2.7 2.7 0 0 1-1.59-.63.7.7 0 0 0-.82 0A2.7 2.7 0 0 1 8 12a2.7 2.7 0 0 1-1.59-.63.7.7 0 0 0-.82 0A2.7 2.7 0 0 1 4 12a2 2 0 0 1-2-2V7"/></svg>
                 </span>
-                Thương hiệu
-              </h3>
-              <p className="nl-use-body">Tạo chiến dịch, tìm kênh phù hợp và quản lý hợp tác.</p>
-              <div className="nl-use-foot">
-                <Link to="/register" className="nl-btn fill">Đăng ký thương hiệu <ArrowRightSvg /></Link>
+                <div>
+                  <strong>{isEn ? 'Brand Workspace' : 'Phía Thương hiệu'}</strong>
+                  <p>{isEn ? activeStage.brandEn : activeStage.brandVi}</p>
+                </div>
               </div>
-            </article>
-            <article className="nl-use-card">
-              <h3 className="nl-use-title">
-                <span className="nl-role-icon" aria-hidden="true">
-                  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor">
-                    <path d="M20 12a5.66 5.66 0 0 0-8-8L4 12v8h8l8-8Z" />
-                    <path d="M16 8 3 21M9 15h6" />
-                  </svg>
+              <div className="nl-lifecycle-role-box">
+                <span className="nl-lifecycle-role-icon" aria-hidden="true">
+                  <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round"><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M22 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/></svg>
                 </span>
-                Nhà sáng tạo
-              </h3>
-              <p className="nl-use-body">Quản lý hồ sơ, báo giá và phản hồi lời mời hợp tác.</p>
-              <div className="nl-use-foot">
-                <Link to="/login" className="nl-btn ghost">Đăng nhập nhà sáng tạo</Link>
-              </div>
-            </article>
-          </div>
-
-          <ol className="nl-steps-strip" aria-label="Ba bước hợp tác">
-            {[
-              ['Chuẩn bị', 'Hoàn thiện yêu cầu chiến dịch hoặc hồ sơ kênh.'],
-              ['Lựa chọn và thỏa thuận', 'Khám phá, so sánh, xem gợi ý và chủ động liên hệ.'],
-              ['Theo dõi hợp tác', 'Quản lý nội dung, tiến độ và kết quả.'],
-            ].map(([title, description], index) => <li className="nl-step-item" key={title}><span className="nl-step-num">{String(index + 1).padStart(2, '0')}</span><div><strong>{title}</strong>{description}</div></li>)}
-          </ol>
-        </section>
-
-        <section ref={endRef} id="end">
-          <LandingPlans />
-
-          <footer id="footer" className="nl-footer" aria-label="Thông tin và liên kết nền tảng">
-            <svg className="nl-footer-wave" viewBox="0 0 600 140" fill="none" aria-hidden="true">
-              <path d="M1 128C172 145 215 24 364 29s173 72 235 91" stroke="currentColor" strokeWidth="1.2" />
-              <path d="M1 137C172 154 215 33 364 38s173 72 235 91" stroke="currentColor" strokeWidth=".5" />
-            </svg>
-            <div className="nl-foot-grid">
-              <div className="nl-foot-brand">
-                <BrandLogo href="#top" className="nl-logo" />
-                <p className="nl-foot-tagline">Kết nối phù hợp. Hợp tác bền lâu.</p>
-              </div>
-
-              <div className="nl-foot-col">
-                <h4>Khám phá</h4>
-                <ul>
-                  <li><a href="#studio">Tìm nhà sáng tạo</a></li>
-                  <li><a href="#features">Gợi ý phù hợp</a></li>
-                  <li><a href="#workflow">Quản lý hợp tác</a></li>
-                </ul>
-              </div>
-
-              <div className="nl-foot-col">
-                <h4>Dành cho bạn</h4>
-                <ul>
-                  <li><a href="#workflow">Thương hiệu</a></li>
-                  <li><a href="#workflow">Nhà sáng tạo</a></li>
-                </ul>
-              </div>
-
-              <div className="nl-foot-col">
-                <h4>Thông tin</h4>
-                <ul>
-                  <li><a href="#studio">Giới thiệu nền tảng</a></li>
-                  <li><a href="#plans">Gói dịch vụ</a></li>
-                </ul>
+                <div>
+                  <strong>{isEn ? 'Creator Workspace' : 'Phía Nhà sáng tạo'}</strong>
+                  <p>{isEn ? activeStage.creatorEn : activeStage.creatorVi}</p>
+                </div>
               </div>
             </div>
 
-            <div className="nl-legal-bar">
-              <span>© 2026 InfluencerMatch. Bảo lưu mọi quyền.</span>
-              <div className="nl-legal-links">
-                <a href="/terms-of-service">Điều khoản dịch vụ</a>
-                <a href="/privacy-policy">Chính sách bảo mật</a>
-              </div>
+            <div className="nl-lifecycle-ctas nl-reveal">
+              <Link to="/register" className="nl-btn fill">{isEn ? 'Register Brand' : 'Đăng ký thương hiệu'} <ArrowRightSvg /></Link>
+              <Link to="/login" className="nl-btn ghost">{isEn ? 'Creator Sign In' : 'Đăng nhập nhà sáng tạo'}</Link>
             </div>
-            <div className="nl-footer-signature" aria-hidden="true">InfluencerMatch</div>
+          </section>
 
-          </footer>
-        </section>
-      </main>
-    </div>
+          {/* Section 6: Original #end with LandingPlans + Original Footer */}
+          <section ref={endRef} id="end" data-scroll-section>
+            <LandingPlans />
+
+            <footer id="footer" className="nl-footer" aria-label={isEn ? 'Platform information and links' : 'Thông tin và liên kết nền tảng'}>
+              <div className="nl-foot-grid">
+                <div className="nl-foot-brand">
+                  <BrandLogo href="/" variant="cinematic" className="nl-logo" onClick={(e) => scrollToSection(e, 'top')} />
+                  <p className="nl-foot-tagline">{t('footer.tagline')}</p>
+                </div>
+                <div className="nl-foot-col">
+                  <h4>{isEn ? 'Explore' : 'Khám phá'}</h4>
+                  <ul>
+                    <li><a href="#features" onClick={(e) => scrollToSection(e, 'features')}>{isEn ? 'Find creators' : 'Tìm nhà sáng tạo'}</a></li>
+                    <li><a href="#preview" onClick={(e) => scrollToSection(e, 'preview')}>{isEn ? 'AI Matching Preview' : 'Gợi ý AI'}</a></li>
+                    <li><a href="#workflow" onClick={(e) => scrollToSection(e, 'workflow')}>{isEn ? 'Workflow' : 'Quản lý hợp tác'}</a></li>
+                  </ul>
+                </div>
+                <div className="nl-foot-col">
+                  <h4>{isEn ? 'Legal' : 'Pháp lý'}</h4>
+                  <ul>
+                    <li><a href="/terms-of-service" target="_blank" rel="noopener noreferrer">{t('footer.terms')}</a></li>
+                    <li><a href="/privacy-policy" target="_blank" rel="noopener noreferrer">{t('footer.privacy')}</a></li>
+                  </ul>
+                </div>
+              </div>
+
+              <div className="nl-foot-bottom">
+                <span>© 2026 InfluencerMatch.</span>
+              </div>
+            </footer>
+          </section>
+        </main>
+      </div>
+    </MotionConfig>
   );
 }

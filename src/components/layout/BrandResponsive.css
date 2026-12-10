@@ -1,5 +1,81 @@
 /* Breakpoints use the space left after the sidebar, including browser zoom. */
 .brand-content { container: brand / inline-size; }
+
+/* Brand Command Center Shell (aligned with unified .app-sider across all roles) */
+.brand-workspace .sidebar-official-logo .brand-logo-mark {
+  width: 28px;
+  height: 28px;
+}
+.brand-workspace .sidebar-official-logo .brand-logo-text {
+  font-size: 16.5px;
+}
+.brand-workspace .sidebar-collapse-btn {
+  width: 30px;
+  height: 30px;
+  border-radius: 8px;
+  border: 1px solid rgba(255, 255, 255, 0.12);
+  background: rgba(255, 255, 255, 0.05);
+  color: rgba(243, 240, 248, 0.78);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  flex-shrink: 0;
+  transition: background-color 150ms ease, color 150ms ease;
+}
+.brand-workspace .sidebar-collapse-btn:hover {
+  background: rgba(255, 255, 255, 0.12);
+  color: #ffffff;
+}
+.brand-workspace .sidebar-nav-item {
+  width: 100%;
+  border: 0;
+  text-align: left;
+  font-family: var(--im-font-sans);
+}
+.brand-workspace .sidebar-user-info-row {
+  background: transparent;
+}
+
+.brand-workspace .sidebar-user-info-row:hover {
+  background: rgba(255, 255, 255, 0.08);
+}
+
+.brand-workspace .sidebar-nav-item:focus-visible,
+.brand-workspace .sidebar-collapse-btn:focus-visible,
+.brand-workspace .sidebar-rail-btn:focus-visible,
+.brand-workspace .sidebar-rail-avatar-btn:focus-visible {
+  outline: 2px solid var(--im-focus-ring);
+  outline-offset: 2px;
+}
+.brand-workspace .app-header {
+  background: color-mix(in srgb, var(--im-canvas) 76%, transparent) !important;
+  backdrop-filter: blur(12px) !important;
+  -webkit-backdrop-filter: blur(12px) !important;
+  border-bottom: 1px solid color-mix(in srgb, var(--im-border) 50%, transparent) !important;
+}
+.brand-workspace .app-header .im-pref-btn,
+.brand-workspace .app-header .standalone-action-btn.notification-bell {
+  background: color-mix(in srgb, var(--im-surface) 58%, transparent) !important;
+  border: 1px solid color-mix(in srgb, var(--im-border) 70%, transparent) !important;
+  color: var(--im-text-2) !important;
+  box-shadow: none !important;
+}
+.brand-workspace .app-header .im-pref-btn:hover,
+.brand-workspace .app-header .standalone-action-btn.notification-bell:hover {
+  background: color-mix(in srgb, var(--im-surface) 86%, transparent) !important;
+  border-color: var(--im-border-strong) !important;
+  color: var(--im-text) !important;
+}
+.brand-workspace .app-header .standalone-action-btn.notification-bell .anticon {
+  color: var(--im-text-2) !important;
+}
+.brand-workspace .header-bc-root {
+  color: var(--im-text-muted);
+}
+.brand-workspace .header-bc-current {
+  color: var(--im-text);
+}
 .brand-workspace .app-page-wrapper,
 .brand-workspace .app-page-wrapper > * { min-width: 0; max-width: 100%; box-sizing: border-box; }
 .brand-workspace .app-header-inner { min-width: 0; max-width: 100%; width: 100%; gap: 16px; }
@@ -95,4 +171,70 @@
   .brand-workspace .header-breadcrumbs > .header-bc-root,
   .brand-workspace .header-breadcrumbs > .anticon { display: none; }
   .brand-workspace .header-breadcrumbs { gap: 8px; font-size: 12px; }
+}
+
+/* Editorial Brand Command Center Shell (Scoped to .brand-workspace) */
+.brand-workspace .sidebar-brand-btn {
+  width: 100%;
+  border: 0;
+  background: transparent;
+  text-align: left;
+  cursor: pointer;
+}
+
+.brand-workspace .sidebar-brand-match {
+  color: #B6A0E5;
+}
+
+.brand-workspace .sidebar-nav-item {
+  position: relative;
+  width: 100%;
+  border: 1px solid transparent;
+  background: transparent;
+  text-align: left;
+  font-family: inherit;
+}
+
+.brand-workspace .sidebar-nav-item > * {
+  position: relative;
+  z-index: 1;
+}
+
+.brand-workspace .sidebar-nav-item.active {
+  background: transparent !important;
+  box-shadow: none !important;
+  color: #FFFFFF !important;
+}
+
+.brand-workspace .sidebar-user-info-row {
+  background: transparent;
+}
+
+.brand-workspace .sidebar-user-info-row:hover {
+  background: rgba(255, 255, 255, 0.08);
+}
+
+.brand-workspace .sidebar-nav-item:focus-visible,
+.brand-workspace .sidebar-brand-btn:focus-visible,
+.brand-workspace .sidebar-rail-btn:focus-visible,
+.brand-workspace .sidebar-rail-avatar-btn:focus-visible,
+.brand-workspace .sidebar-user-info-row:focus-visible,
+.brand-workspace .sidebar-claim-pill-btn:focus-visible {
+  outline: 2px solid var(--im-focus-ring);
+  outline-offset: 2px;
+}
+
+.brand-workspace .app-header {
+  background: color-mix(in srgb, var(--im-canvas) 76%, transparent) !important;
+  backdrop-filter: blur(12px) !important;
+  -webkit-backdrop-filter: blur(12px) !important;
+  border-bottom: 1px solid color-mix(in srgb, var(--im-border) 50%, transparent) !important;
+}
+
+.brand-workspace .header-bc-root {
+  color: var(--im-text-muted);
+}
+
+.brand-workspace .header-bc-current {
+  color: var(--im-text);
 }

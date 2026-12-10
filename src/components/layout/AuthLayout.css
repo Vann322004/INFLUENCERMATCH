@@ -6,8 +6,12 @@
 .al-bg-video { object-fit:cover; }
 .al-root { background:#16102e url('/auth-video-poster.webp') center / cover fixed no-repeat; }
 .al-video-overlay { background:linear-gradient(110deg,#16102e80,#16102e50 45%,#16102eb0); }
-.al-wrap { max-width:1440px; min-height:100svh; margin:auto; padding:24px clamp(20px,4vw,64px) 40px; display:flex; flex-direction:column; gap:40px; }
-.al-header { display:flex; align-items:center; justify-content:space-between; gap:16px; min-height:44px; }
+.al-wrap { max-width:calc(1360px + 2 * clamp(20px,3vw,64px)); min-height:100svh; margin:auto; padding:18px clamp(20px,3vw,64px) 32px; display:flex; flex-direction:column; gap:36px; }
+.al-header { display:flex; align-items:center; justify-content:space-between; gap:16px; min-height:52px; }
+.al-header .brand-logo { gap:10px; }
+.al-header .brand-logo-mark { width:34px; height:34px; filter:drop-shadow(0 2px 10px rgba(109,40,217,.45)); }
+.al-header .brand-logo-text { color:#ffffff; font-size:19px; text-shadow:0 1px 10px rgba(14,8,36,.45); }
+.al-header .brand-logo-match { color:#c4b5fd; }
 .al-lang-pill { min-height:44px; padding:10px 16px; border-radius:24px; border:1px solid #ffffff40; background:#ffffff15; color:#fff; font:inherit; font-size:13px; cursor:pointer; }
 .al-lang-pill:hover { background:#ffffff25; }
 .al-lang-pill:focus-visible,.al-root a:focus-visible { outline:2px solid #ddd4ff; outline-offset:4px; }
@@ -101,16 +105,19 @@
  .al-auth-entry .al-card-col { max-height:100%; overflow-y:auto; border-radius:28px; scrollbar-width:thin; scrollbar-color:#a997d4 transparent; }
 }
 @media(min-width:1001px) and (max-height:760px) {
- .al-auth-entry .al-wrap { padding-block:16px; gap:16px; }
- .al-auth-entry .al-form-card { padding:24px; }
- .al-auth-entry .al-hero-title { font-size:clamp(36px,3.4vw,50px); }
-}
-@media(min-width:1001px) and (max-height:620px) {
- .al-auth-entry .al-wrap { padding-block:12px; gap:12px; }
+ .al-auth-entry .al-wrap { padding-top:18px; padding-bottom:12px; gap:12px; }
  .al-auth-entry .al-form-card { padding:18px 24px; }
- .al-auth-entry .al-form-card :is(.ant-input-outlined,.ant-input-affix-wrapper) { min-height:44px; padding-block:9px; }
- .al-auth-entry .al-form-card .ant-input-affix-wrapper > input.ant-input { min-height:0; padding:0; }
- .al-auth-entry .al-form-card .ant-btn-primary { min-height:44px; padding-block:10px; }
+ .al-auth-entry .al-hero-title { font-size:clamp(36px,3.4vw,50px); }
+ .al-register .al-form-card :is(.ant-input-outlined,.ant-input-affix-wrapper) { min-height:40px; padding-block:7px; font-size:14px; }
+ .al-register .al-form-card .ant-input-affix-wrapper > input.ant-input { min-height:0; padding:0; }
+ .al-register .al-form-card .ant-btn-primary { min-height:40px; padding-block:8px; }
+}
+@media(min-width:1001px) and (max-height:660px) {
+ .al-auth-entry .al-wrap { padding-top:18px; padding-bottom:10px; gap:8px; }
+ .al-auth-entry .al-form-card { padding:16px 22px; }
+ .al-register .al-form-card :is(.ant-input-outlined,.ant-input-affix-wrapper) { min-height:38px; padding-block:6px; font-size:14px; }
+ .al-register .al-form-card .ant-input-affix-wrapper > input.ant-input { min-height:0; padding:0; }
+ .al-register .al-form-card .ant-btn-primary { min-height:38px; padding-block:7px; }
 }
 @media(max-width:1000px) {
  .al-auth-entry .al-main { grid-template-columns:minmax(0,500px); justify-content:center; align-content:center; gap:28px; }

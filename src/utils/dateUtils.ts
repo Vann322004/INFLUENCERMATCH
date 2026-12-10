@@ -1,3 +1,5 @@
+import i18n from '../i18n';
+
 /**
  * Parses a backend ISO/LocalDateTime string as UTC when no explicit offset is present,
  * and formats timestamps in Vietnam time (Asia/Ho_Chi_Minh, UTC+7).
@@ -16,10 +18,11 @@ export function parseBackendUtcDate(value?: string | null): Date | null {
   return Number.isNaN(date.getTime()) ? null : date;
 }
 
-export function formatVietnamDateTime(value?: string | null): string {
+export function formatVietnamDateTime(value?: string | null, lang?: string): string {
   const date = parseBackendUtcDate(value);
-  if (!date) return 'Chưa rõ ngày';
-  return new Intl.DateTimeFormat('vi-VN', {
+  const currentLang = lang || i18n.language || 'vi';
+  if (!date) return currentLang === 'en' ? 'Unknown date' : 'Chưa rõ ngày';
+  return new Intl.DateTimeFormat(currentLang === 'en' ? 'en-US' : 'vi-VN', {
     timeZone: 'Asia/Ho_Chi_Minh',
     day: '2-digit',
     month: '2-digit',
@@ -31,10 +34,11 @@ export function formatVietnamDateTime(value?: string | null): string {
   }).format(date);
 }
 
-export function formatVietnamDate(value?: string | null): string | null {
+export function formatVietnamDate(value?: string | null, lang?: string): string | null {
   const date = parseBackendUtcDate(value);
   if (!date) return null;
-  return new Intl.DateTimeFormat('vi-VN', {
+  const currentLang = lang || i18n.language || 'vi';
+  return new Intl.DateTimeFormat(currentLang === 'en' ? 'en-US' : 'vi-VN', {
     timeZone: 'Asia/Ho_Chi_Minh',
     day: '2-digit',
     month: '2-digit',

@@ -2,6 +2,7 @@ import React, { useState, useEffect } from 'react';
 import { Layout, Dropdown, Tooltip } from 'antd';
 import type { MenuProps } from 'antd';
 import { useNavigate, useLocation } from 'react-router-dom';
+import { useTranslation } from 'react-i18next';
 import {
   AppstoreOutlined,
   TeamOutlined,
@@ -12,6 +13,7 @@ import {
   SettingOutlined,
 } from '@ant-design/icons';
 import { authService } from '../../services/api/authService';
+import BrandLogo from './BrandLogo';
 
 const { Sider } = Layout;
 
@@ -126,6 +128,7 @@ interface AppSiderProps {
 }
 
 export default function AppSider({ collapsed: initialCollapsed = false, inDrawer = false }: AppSiderProps) {
+  const { t } = useTranslation('common');
   const navigate = useNavigate();
   const location = useLocation();
   const currentUser = authService.getCurrentUser();
@@ -167,7 +170,8 @@ export default function AppSider({ collapsed: initialCollapsed = false, inDrawer
   };
 
   const initials = getInitials();
-  const userName = currentUser?.fullName || 'Acme Brand Manager';
+  const userName = currentUser?.fullName || t('actions.brandWorkspace');
+  const userSubline = currentUser?.email || t('actions.brandWorkspace');
 
   // Determine active key from current URL path
   const getActiveKey = (): 'subscription' | 'collaboration' | 'crm' | 'performance' | 'campaigns' | 'dashboard' | 'profile' => {
@@ -199,41 +203,41 @@ export default function AppSider({ collapsed: initialCollapsed = false, inDrawer
   };
 
   const userDropdownItems: MenuProps['items'] = [
-    { key: 'user-profile', icon: <UserOutlined />, label: 'Thông tin cá nhân', onClick: () => navigate('/profile') },
-    { key: 'brand-profile', icon: <SettingOutlined />, label: 'Hồ sơ thương hiệu', onClick: () => navigate('/brand-profile') },
+    { key: 'user-profile', icon: <UserOutlined />, label: t('actions.personalProfile'), onClick: () => navigate('/profile') },
+    { key: 'brand-profile', icon: <SettingOutlined />, label: t('nav.brandProfile'), onClick: () => navigate('/brand-profile') },
     { type: 'divider' },
-    { key: 'logout', icon: <LogoutOutlined />, danger: true, label: 'Đăng xuất', onClick: handleLogout },
+    { key: 'logout', icon: <LogoutOutlined />, danger: true, label: t('actions.logout'), onClick: handleLogout },
   ];
 
-  // Flat 5 Core Business Domains (Phương án 1 - Khớp 100% Backend & Single Source of Discovery)
+  // Flat 5 Core Business Domains
   const navItems = [
     {
       key: 'dashboard',
-      label: 'Tổng quan',
+      label: t('nav.overview'),
       icon: <AppstoreOutlined style={{ fontSize: 18 }} />,
       path: '/dashboard',
     },
     {
       key: 'campaigns',
-      label: 'Chiến dịch',
+      label: t('nav.campaigns'),
       icon: <LibraryBooksIcon size={18} />,
       path: '/campaigns',
     },
     {
       key: 'crm',
-      label: 'Tiếp cận & Kết nối',
+      label: t('nav.outreach'),
       icon: <TeamOutlined style={{ fontSize: 18 }} />,
       path: '/crm',
     },
     {
       key: 'collaboration',
-      label: 'Hợp tác & Vận hành',
+      label: t('nav.collaboration'),
       icon: <CollaborationIcon size={18} />,
       path: '/collaboration',
     },
     {
       key: 'performance',
-      label: 'Báo cáo & Hiệu suất',
+      label: t('nav.performance'),
       icon: <BarChartOutlined style={{ fontSize: 18 }} />,
       path: '/performance',
     },
@@ -262,12 +266,12 @@ export default function AppSider({ collapsed: initialCollapsed = false, inDrawer
           {/* Top Section: Logo that morphs into Sidebar Toggle Icon on hover */}
           <div style={{ width: '100%', display: 'flex', flexDirection: 'column', alignItems: 'center' }}>
             <div style={{ marginBottom: 12 }}>
-              <ChatGptTooltip title="Mở thanh bên" shortcut="Ctrl+Shift+S">
+              <ChatGptTooltip title={t('actions.expandSidebar')} shortcut="Ctrl+Shift+S">
                 <button
                   type="button"
                   className="sidebar-rail-logo-btn"
                   onClick={() => setCollapsed(false)}
-                  aria-label="Mở thanh bên"
+                  aria-label={t('actions.expandSidebar')}
                 >
                   <div className="sidebar-logo-icon-box">
                     <img src="/logo.png" alt="InfluencerMatch Logo" className="sidebar-logo-img" />
@@ -310,12 +314,12 @@ export default function AppSider({ collapsed: initialCollapsed = false, inDrawer
           <div style={{ marginTop: 'auto', paddingTop: 8, display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 6 }}>
             <Dropdown menu={{ items: userDropdownItems }} placement="topRight" trigger={['click']}>
               <div>
-                <ChatGptTooltip title="Tài khoản & Hồ sơ">
-                  <div className="sidebar-rail-avatar-btn">
+                <ChatGptTooltip title={t('actions.accountProfile')}>
+                  <button type="button" className="sidebar-rail-avatar-btn" aria-label={t('actions.accountProfile')}>
                     <span style={{ color: '#FFFFFF', fontWeight: 800, fontSize: 12.5 }}>
                       {initials}
                     </span>
-                  </div>
+                  </button>
                 </ChatGptTooltip>
               </div>
             </Dropdown>
@@ -336,44 +340,53 @@ export default function AppSider({ collapsed: initialCollapsed = false, inDrawer
           {/* Top Section: Brand Logo & Text that morphs into Sidebar Toggle on hover */}
           <div>
             <div className="sidebar-expanded-header">
-              <ChatGptTooltip title="Thu gọn thanh bên" shortcut="Ctrl+Shift+S" placement="bottom">
-                <div
-                  className="sidebar-brand-btn"
-                  onClick={() => setCollapsed(true)}
-                  role="button"
-                  tabIndex={0}
-                  aria-label="Thu gọn thanh bên"
-                >
-                  <div className="sidebar-logo-icon-box">
-                    <img src="/logo.png" alt="InfluencerMatch Logo" className="sidebar-logo-img" />
-                    <span className="sidebar-toggle-glyph">
-                      <SidebarToggleIcon size={20} />
-                    </span>
-                  </div>
-                  <span className="sidebar-brand-name">Influencer<span className="sidebar-brand-match">Match</span></span>
-                </div>
-              </ChatGptTooltip>
+              {inDrawer ? (
+                <BrandLogo href="/dashboard" variant="cinematic" />
+              ) : (
+                <ChatGptTooltip title={t('actions.collapseSidebar')} shortcut="Ctrl+Shift+S" placement="bottom">
+                  <button
+                    type="button"
+                    className="sidebar-brand-btn"
+                    onClick={() => setCollapsed(true)}
+                    aria-label={t('actions.collapseSidebar')}
+                    aria-expanded={!collapsed}
+                  >
+                    <div className="sidebar-logo-icon-box">
+                      <img src="/logo.png" alt="InfluencerMatch Logo" className="sidebar-logo-img" />
+                      <span className="sidebar-toggle-glyph">
+                        <SidebarToggleIcon size={20} />
+                      </span>
+                    </div>
+                    <span className="sidebar-brand-name">Influencer<span className="sidebar-brand-match">Match</span></span>
+                  </button>
+                </ChatGptTooltip>
+              )}
             </div>
 
             {/* Navigation Menu List (Flat 5-Item Domain Architecture) */}
-            <div style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
-              {navItems.map((item) => (
-                <div
-                  key={item.key}
-                  onClick={() => navigate(item.path)}
-                  className={`sidebar-nav-item ${activeKey === item.key ? 'active' : ''}`}
-                >
-                  <span className="sidebar-nav-icon">{item.icon}</span>
-                  <span className="sidebar-nav-label">{item.label}</span>
-                </div>
-              ))}
-            </div>
+            <nav style={{ display: 'flex', flexDirection: 'column', gap: 4 }} aria-label={t('nav.overview')}>
+              {navItems.map((item) => {
+                const isActive = activeKey === item.key;
+                return (
+                  <button
+                    key={item.key}
+                    type="button"
+                    onClick={() => navigate(item.path)}
+                    aria-current={isActive ? 'page' : undefined}
+                    className={`sidebar-nav-item ${isActive ? 'active' : ''}`}
+                  >
+                    <span className="sidebar-nav-icon">{item.icon}</span>
+                    <span className="sidebar-nav-label">{item.label}</span>
+                  </button>
+                );
+              })}
+            </nav>
           </div>
 
-          {/* Bottom Section: User Card + Crown Action Pill */}
+          {/* Bottom Section: User Card + Plan Action Pill */}
           <div className="sidebar-bottom-user-section">
             <Dropdown menu={{ items: userDropdownItems }} placement="topRight" trigger={['click']}>
-              <div className="sidebar-user-info-row" style={{ cursor: 'pointer' }}>
+              <button type="button" className="sidebar-user-info-row" style={{ cursor: 'pointer', width: '100%', textAlign: 'left', border: 0 }}>
                 <div className="sidebar-user-avatar">
                   {initials}
                 </div>
@@ -383,12 +396,12 @@ export default function AppSider({ collapsed: initialCollapsed = false, inDrawer
                     {userName}
                   </div>
                   <div className="sidebar-user-role">
-                    Gói Doanh Nghiệp (Cao cấp)
+                    {userSubline}
                   </div>
                 </div>
 
-                <SettingOutlined style={{ fontSize: 14, color: '#94A3B8', marginLeft: 'auto', flexShrink: 0 }} />
-              </div>
+                <SettingOutlined style={{ fontSize: 14, color: 'rgba(243, 240, 248, 0.56)', marginLeft: 'auto', flexShrink: 0 }} />
+              </button>
             </Dropdown>
 
             <button
@@ -396,8 +409,8 @@ export default function AppSider({ collapsed: initialCollapsed = false, inDrawer
               onClick={() => navigate('/subscription')}
               className="sidebar-claim-pill-btn"
             >
-              <CrownOutlined style={{ fontSize: 13, color: '#7C3AED' }} />
-              <span>Quản lý gói & Hạn mức</span>
+              <CrownOutlined style={{ fontSize: 13, color: '#B6A0E5' }} />
+              <span>{t('nav.billing')}</span>
             </button>
           </div>
         </div>

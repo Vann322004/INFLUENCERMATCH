@@ -1,4 +1,5 @@
 import { apiClient } from '../apiClient';
+import { runBrandCached } from '../brandCache';
 import { runDiscovery } from '../liveDiscovery';
 import { uploadImage, validateImageFile } from './imageUploadService';
 import { readPage } from './pageResponse';
@@ -78,8 +79,14 @@ export const campaignService = {
     return includeArchived ? result.items : result.items.filter(item => item.status !== 'ARCHIVED');
   },
   async getAllCampaigns(): Promise<CampaignResponse[]> {
-    const brand = await this.resolveCurrentBrandId(); const rows: CampaignResponse[] = []; let page = 0;
-    while (true) { const result = await this.getCampaignPage(page, 100, brand); rows.push(...result.items); if (++page >= result.totalPages) return rows; }
+    return runBrandCached(
+      'campaigns:all',
+      async () => {
+        const brand = await this.resolveCurrentBrandId(); const rows: CampaignResponse[] = []; let page = 0;
+        while (true) { const result = await this.getCampaignPage(page, 100, brand); rows.push(...result.items); if (++page >= result.totalPages) return rows; }
+      },
+      { ttl: 60_000, tags: ['brand-campaigns', 'brand-dashboard'] },
+    );
   },
 
   /**

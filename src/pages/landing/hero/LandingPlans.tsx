@@ -1,27 +1,24 @@
 import { useCallback, useSyncExternalStore } from 'react';
 import { Link } from 'react-router-dom';
+import { useTranslation } from 'react-i18next';
 import { useAsyncResource } from '../../../hooks/useAsyncResource';
 import { subscriptionService } from '../../../services/api/subscriptionService';
 import { getAccessToken, getAuthSessionId, getStoredUser, subscribeAuthSession } from '../../../services/authSession';
+import { formatCurrency } from '../../../utils/formatters';
 import type { PlanResponse } from '../../../types/api/subscription.types';
 
 const authScope = () => JSON.stringify([getAuthSessionId(), !!getAccessToken(), getStoredUser()?.permissions]);
-const quota = (value: number) => Number.isSafeInteger(value) && value >= 0 ? value.toLocaleString('vi-VN') : 'Chưa công bố';
-const price = (plan: PlanResponse) => {
-  if (typeof plan.price !== 'number' || !Number.isFinite(plan.price) || plan.price < 0 || !plan.currency) return 'Chưa công bố';
-  if (plan.price === 0) return 'Miễn phí';
-  try { return new Intl.NumberFormat('vi-VN', { style: 'currency', currency: plan.currency, maximumFractionDigits: 2 }).format(plan.price); }
-  catch { return 'Chưa công bố'; }
-};
 
 async function loadPlans(scope: string): Promise<PlanResponse[]> {
   const plans: PlanResponse[] = [];
   for (let page = 0; ; page++) {
-    if (authScope() !== scope) throw new Error('Phiên đăng nhập đã thay đổi.');
+    if (authScope() !== scope) throw new Error('Session changed');
     const response = await subscriptionService.getPlansPage(page, 50);
-    if (authScope() !== scope) throw new Error('Phiên đăng nhập đã thay đổi.');
+    if (authScope() !== scope) throw new Error('Session changed');
     for (const plan of response.items) {
-      if (!plan || typeof plan.id !== 'string' || typeof plan.planName !== 'string' || typeof plan.status !== 'string') throw new Error('Dữ liệu gói dịch vụ không hợp lệ.');
+      if (!plan || typeof plan.id !== 'string' || typeof plan.planName !== 'string' || typeof plan.status !== 'string') {
+        throw new Error('Invalid plan payload');
+      }
       if (plan.status === 'ACTIVE') plans.push(plan);
     }
     if (page + 1 >= response.totalPages) return plans;
@@ -29,6 +26,7 @@ async function loadPlans(scope: string): Promise<PlanResponse[]> {
 }
 
 export default function LandingPlans() {
+  const { t, i18n } = useTranslation('landing');
   const scope = useSyncExternalStore(subscribeAuthSession, authScope);
   const signedIn = !!getAccessToken();
   const permissions: string[] = getStoredUser()?.permissions ?? [];
@@ -36,38 +34,96 @@ export default function LandingPlans() {
   const canSubscribe = permissions.includes('MANAGE_OWN_SUBSCRIPTION');
   const query = useCallback(() => loadPlans(scope), [scope]);
   const plans = useAsyncResource(query, canView);
+  const locale = i18n.language === 'en' ? 'en-US' : 'vi-VN';
+
+  const formatQuota = (value: number) =>
+    Number.isSafeInteger(value) && value >= 0 ? value.toLocaleString(locale) : '—';
+
+  const formatPlanPrice = (plan: PlanResponse) => {
+    if (typeof plan.price !== 'number' || !Number.isFinite(plan.price) || plan.price < 0 || !plan.currency) {
+      return '—';
+    }
+    if (plan.price === 0) return i18n.language === 'en' ? 'Free' : 'Miễn phí';
+    return formatCurrency(plan.price, plan.currency, i18n.language);
+  };
 
   return (
-    <section id="plans" className="nl-pricing" data-scroll-section aria-labelledby="landing-plans-title">
-      <header className="nl-pricing-heading">
-        <h2 id="landing-plans-title">Chọn gói phù hợp<br />với thương hiệu của bạn.</h2>
-        <p>Linh hoạt theo nhu cầu và quy mô chiến dịch.</p>
-      </header>
-      {!canView ? (
-        <div className={`nl-pricing-state${signedIn ? '' : ' nl-pricing-entry'}`}>
-          {signedIn && <h3>Chưa thể xem gói dịch vụ</h3>}
-          <p>{signedIn ? 'Tài khoản hiện tại chưa có quyền xem danh mục gói dịch vụ.' : 'Đăng nhập để xem giá và hạn mức, hoặc tạo tài khoản thương hiệu để bắt đầu.'}</p>
-          {!signedIn && <div className="nl-pricing-state-actions"><Link to="/login" className="nl-btn fill">Đăng nhập xem gói</Link><Link to="/register" className="nl-btn ghost">Đăng ký thương hiệu</Link></div>}
-        </div>
-      ) : plans.status === 'loading' ? (
-        <div className="nl-pricing-state" role="status" aria-live="polite">Đang tải các gói dịch vụ…</div>
-      ) : plans.status === 'error' ? (
-        <div className="nl-pricing-state" role="alert"><h3>Chưa tải được gói dịch vụ</h3><p>Vui lòng thử lại để xem giá và hạn mức hiện tại.</p><button type="button" className="nl-btn ghost" onClick={() => void plans.reload()}>Thử lại</button></div>
-      ) : !plans.data?.length ? (
-        <div className="nl-pricing-state"><h3>Chưa có gói dịch vụ đang mở đăng ký</h3><p>Danh mục sẽ hiển thị tại đây khi có gói được cung cấp.</p></div>
-      ) : (
-        <div className="nl-pricing-grid">{plans.data.map(plan => (
-          <article className="nl-price-card" key={plan.id}>
-            <h3>{plan.planName}</h3>
-            {plan.description && <p className="nl-price-description">{plan.description}</p>}
-            <div className="nl-price-amount">{price(plan)}</div>
-            <p className="nl-price-period">{Number.isSafeInteger(plan.durationDays) && plan.durationDays > 0 ? `Chu kỳ ${plan.durationDays.toLocaleString('vi-VN')} ngày` : 'Chưa công bố thời hạn'}</p>
-            <dl><div><dt>Hạn mức chiến dịch</dt><dd>{quota(plan.campaignQuota)}</dd></div><div><dt>Lượt chạy gợi ý</dt><dd>{quota(plan.recommendationQuota)}</dd></div><div><dt>Lượt cập nhật dữ liệu</dt><dd>{quota(plan.refreshQuota)}</dd></div></dl>
-            <p className="nl-price-quota-note">Hạn mức theo chu kỳ của gói.</p>
-            {canSubscribe ? <Link to="/subscription" className="nl-btn fill">Xem và đăng ký gói</Link> : permissions.includes('MANAGE_PLAN') ? <Link to="/admin/subscriptions" className="nl-btn ghost">Quản lý gói</Link> : <p className="nl-price-quota-note">Tài khoản hiện tại chưa có quyền đăng ký gói.</p>}
-          </article>
-        ))}</div>
-      )}
+    <section id="plans" className="im-lp-section" aria-labelledby="landing-plans-title">
+      <div className="im-lp-container">
+        <header className="im-lp-section-head">
+          <span className="im-lp-eyebrow">{t('plans.eyebrow')}</span>
+          <h2 id="landing-plans-title" className="im-lp-h2">
+            {i18n.language === 'en' ? (
+              <>Choose a plan aligned with <span className="im-lp-h2-accent">your campaign scale.</span></>
+            ) : (
+              <>Chọn gói phù hợp với <span className="im-lp-h2-accent">quy mô chiến dịch.</span></>
+            )}
+          </h2>
+          <p className="im-lp-lead">{t('plans.subtitle')}</p>
+        </header>
+
+        {!canView ? (
+          <div className="im-lp-plan-gate">
+            <div className="im-lp-plan-gate-copy">
+              <p>{signedIn ? t('plans.noPermission') : t('plans.signedOutNote')}</p>
+            </div>
+            {!signedIn && (
+              <div className="im-lp-plan-gate-actions">
+                <Link to="/login" className="im-lp-btn im-lp-btn--primary">{t('plans.loginCta')}</Link>
+                <Link to="/register" className="im-lp-btn im-lp-btn--secondary">{t('plans.registerCta')}</Link>
+              </div>
+            )}
+          </div>
+        ) : plans.status === 'loading' ? (
+          <div className="im-lp-plan-gate" role="status" aria-live="polite">{t('plans.loading')}</div>
+        ) : plans.status === 'error' ? (
+          <div className="im-lp-plan-gate" role="alert">
+            <div className="im-lp-plan-gate-copy">
+              <h3>{t('plans.errorTitle')}</h3>
+              <p>{t('plans.errorDesc')}</p>
+            </div>
+            <button type="button" className="im-lp-btn im-lp-btn--secondary" onClick={() => void plans.reload()}>
+              {i18n.language === 'en' ? 'Retry' : 'Thử lại'}
+            </button>
+          </div>
+        ) : !plans.data?.length ? (
+          <div className="im-lp-plan-gate">
+            <div className="im-lp-plan-gate-copy">
+              <h3>{t('plans.emptyTitle')}</h3>
+              <p>{t('plans.emptyDesc')}</p>
+            </div>
+          </div>
+        ) : (
+          <div className="im-lp-plans-grid">
+            {plans.data.map(plan => (
+              <article className="im-lp-plan-card" key={plan.id}>
+                <h3>{plan.planName}</h3>
+                {plan.description && <p className="im-lp-plan-desc">{plan.description}</p>}
+                <div className="im-lp-plan-price im-tabular">{formatPlanPrice(plan)}</div>
+                <dl className="im-lp-plan-dl">
+                  <div>
+                    <dt>{t('plans.campaignQuota')}</dt>
+                    <dd className="im-tabular">{formatQuota(plan.campaignQuota)}</dd>
+                  </div>
+                  <div>
+                    <dt>{t('plans.aiQuota')}</dt>
+                    <dd className="im-tabular">{formatQuota(plan.recommendationQuota)}</dd>
+                  </div>
+                  <div>
+                    <dt>{t('plans.refreshQuota')}</dt>
+                    <dd className="im-tabular">{formatQuota(plan.refreshQuota)}</dd>
+                  </div>
+                </dl>
+                {canSubscribe ? (
+                  <Link to="/subscription" className="im-lp-btn im-lp-btn--primary">{t('plans.subscribeCta')}</Link>
+                ) : permissions.includes('MANAGE_PLAN') ? (
+                  <Link to="/admin/subscriptions" className="im-lp-btn im-lp-btn--secondary">{t('plans.manageCta')}</Link>
+                ) : null}
+              </article>
+            ))}
+          </div>
+        )}
+      </div>
     </section>
   );
 }
