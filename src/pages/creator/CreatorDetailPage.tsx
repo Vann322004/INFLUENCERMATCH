@@ -22,7 +22,8 @@ import { activeCampaignId } from '../../services/campaignContext';
 import { getStoredUser } from '../../services/authSession';
 import type { CreatorDetail } from '../../types/api/creator.types';
 import CreatorAvatar from './components/discovery/CreatorAvatar';
-import { formatVietnamDate } from '../../utils/dateUtils';
+import { formatVietnamDate, formatVietnamDateTime } from '../../utils/dateUtils';
+import { translateNiche } from '../campaign/components/detail/campaignDetailUtils';
 import AddToShortlistModal from '../../components/discovery/AddToShortlistModal';
 import './CreatorDetailPage.css';
 
@@ -35,6 +36,22 @@ const compactMetricText = (value: unknown) => {
   if (value >= 1_000_000) return `${(value / 1_000_000).toLocaleString('vi-VN', { maximumFractionDigits: 1 })} Tr`;
   if (value >= 1_000) return `${Math.round(value / 1_000).toLocaleString('vi-VN')} N`;
   return Math.round(value).toLocaleString('vi-VN');
+};
+const NICHE_LABELS_VI: Record<string, string> = {
+  MAKEUP: 'Trang điểm',
+  SKINCARE: 'Chăm sóc da',
+  BEAUTY: 'Làm đẹp',
+  LIFESTYLE: 'Phong cách sống',
+  FASHION: 'Thời trang',
+  FOOD: 'Ẩm thực',
+  TECH: 'Công nghệ',
+  FITNESS: 'Thể hình & Sức khỏe',
+  GAMING: 'Game',
+  TRAVEL: 'Du lịch',
+};
+const formatCreatorNiche = (value: string) => {
+  const upper = value.trim().toUpperCase();
+  return NICHE_LABELS_VI[upper] || translateNiche(value, false);
 };
 const safeLink = (value: unknown) => {
   try { const url = new URL(String(value)); return ['http:', 'https:'].includes(url.protocol) ? url.href : undefined; }
@@ -243,7 +260,9 @@ export default function CreatorDetailPage() {
             <span className="cd-dm-stat-label">LƯỢT XEM TRUNG BÌNH</span>
             <strong className="cd-dm-stat-value is-rose">{compactMetricText(creator.avgViews)}</strong>
             <span className="cd-dm-stat-sub">
-              {typeof creator.avgViews === 'number' ? integerText(creator.avgViews) : 'Chưa có dữ liệu'}
+              {typeof creator.avgViews === 'number'
+                ? (creator.avgViews >= 1000 ? integerText(creator.avgViews) : 'Trung bình / video')
+                : 'Chưa có dữ liệu'}
             </span>
           </div>
 
@@ -251,7 +270,9 @@ export default function CreatorDetailPage() {
             <span className="cd-dm-stat-label">LƯỢT THÍCH TRUNG BÌNH</span>
             <strong className="cd-dm-stat-value is-purple">{compactMetricText(creator.avgLikes)}</strong>
             <span className="cd-dm-stat-sub">
-              {typeof creator.avgLikes === 'number' ? `${integerText(creator.avgLikes)} / bài` : 'Chưa có dữ liệu'}
+              {typeof creator.avgLikes === 'number'
+                ? (creator.avgLikes >= 1000 ? `${integerText(creator.avgLikes)} / bài` : 'Trung bình / video')
+                : 'Chưa có dữ liệu'}
             </span>
           </div>
 
@@ -265,11 +286,21 @@ export default function CreatorDetailPage() {
         {/* Thanh meta dưới thẻ */}
         <div className="cd-dm-meta-footer">
           {categories.length > 0 && (
-            <span>Ngành hàng: <strong>{categories.join(', ')}</strong></span>
+            <span>Ngành hàng: <strong>{categories.map(formatCreatorNiche).join(', ')}</strong></span>
           )}
           <span>Khu vực: <strong>{creator.location || 'Chưa có dữ liệu'}</strong></span>
           <span>Phí ước tính: <strong>{feeText}</strong></span>
           <span>Nguồn: <strong>{sourceLabel}</strong></span>
+          {(creator.authorizedAt || location.state?.creator?.observedAt || location.state?.creator?.collectedAt) && (
+            <span>
+              Cập nhật:{' '}
+              <strong>
+                {formatVietnamDateTime(
+                  creator.authorizedAt || location.state?.creator?.observedAt || location.state?.creator?.collectedAt,
+                )}
+              </strong>
+            </span>
+          )}
         </div>
 
         {shortlistError && (

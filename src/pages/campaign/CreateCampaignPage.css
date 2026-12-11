@@ -1276,3 +1276,77 @@
     align-items: stretch;
   }
 }
+
+/* ==========================================================================
+   AI SUMMARY + UNDO & INLINE STEP READINESS BAR
+   ========================================================================== */
+.ccreate-ai-summary-bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 10px 14px;
+  border-radius: 10px;
+  background: var(--im-accent-soft, #F3EEFD);
+  border: 1px solid color-mix(in srgb, var(--im-accent-action, #6D28D9) 26%, var(--im-border, #E2E8F0));
+  color: var(--im-accent-text, #6D28D9);
+  font-size: 13px;
+  line-height: 1.45;
+  flex-wrap: wrap;
+}
+
+.ccreate-ai-summary-copy {
+  min-width: 0;
+}
+
+.ccreate-readiness-bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 9px 14px;
+  border-radius: 10px;
+  font-size: 12.5px;
+  line-height: 1.4;
+}
+
+.ccreate-readiness-bar.is-ready {
+  background: color-mix(in srgb, var(--im-success-bg, #ECFDF5) 75%, var(--im-surface, #FFFFFF));
+  border: 1px solid color-mix(in srgb, var(--im-success, #059669) 28%, var(--im-border, #E2E8F0));
+  color: var(--im-success, #047857);
+}
+
+.ccreate-readiness-bar.is-missing {
+  background: color-mix(in srgb, var(--im-warning-bg, #FFFBEB) 75%, var(--im-surface, #FFFFFF));
+  border: 1px solid color-mix(in srgb, var(--im-warning, #D97706) 28%, var(--im-border, #E2E8F0));
+  color: var(--im-warning, #B45309);
+}
+
+.ccreate-readiness-missing {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+
+.ccreate-readiness-lead {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+}
+
+.ccreate-readiness-pills {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex-wrap: wrap;
+}
+
+.ccreate-readiness-pill {
+  padding: 2px 9px;
+  border-radius: 999px;
+  background: var(--im-surface, #FFFFFF);
+  border: 1px solid color-mix(in srgb, var(--im-warning, #D97706) 34%, var(--im-border, #E2E8F0));
+  font-weight: 600;
+  font-size: 12px;
+}

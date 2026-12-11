@@ -1,5 +1,6 @@
 import React from 'react';
 import { Input, Button, Spin, Popover } from 'antd';
+import { RotateCcw } from 'lucide-react';
 import { ThunderboltFilled } from '@ant-design/icons';
 import { AI_SAMPLE_PROMPTS } from './createCampaignConstants';
 
@@ -8,6 +9,10 @@ interface CreateCampaignAiHeroProps {
   setAiPrompt: (val: string) => void;
   isAiLoading: boolean;
   onAiSuggest: (overridePrompt?: string) => void;
+  isAiAutofilled?: boolean;
+  aiFilledFields?: string[];
+  canUndoAi?: boolean;
+  onUndoAi?: () => void;
 }
 
 export const CreateCampaignAiHero: React.FC<CreateCampaignAiHeroProps> = ({
@@ -15,6 +20,10 @@ export const CreateCampaignAiHero: React.FC<CreateCampaignAiHeroProps> = ({
   setAiPrompt,
   isAiLoading,
   onAiSuggest,
+  isAiAutofilled = false,
+  aiFilledFields = [],
+  canUndoAi = false,
+  onUndoAi,
 }) => {
   return (
     <div className="ccreate-ai-hero-card">
@@ -92,6 +101,25 @@ export const CreateCampaignAiHero: React.FC<CreateCampaignAiHeroProps> = ({
           <span style={{ fontSize: 12.5, color: '#6D28D9', fontWeight: 600 }}>
             Trợ lý AI đang phân tích yêu cầu và tự động điền các thông số vào từng bước...
           </span>
+        </div>
+      )}
+
+      {/* AI Autofill Summary + Quick Undo */}
+      {!isAiLoading && isAiAutofilled && (
+        <div className="ccreate-ai-summary-bar" role="status">
+          <div className="ccreate-ai-summary-copy">
+            <strong>
+              ✨ AI đã điền sẵn {aiFilledFields.length > 0 ? `${aiFilledFields.length} mục` : 'thông tin'}
+            </strong>
+            {aiFilledFields.length > 0 && (
+              <span>: {aiFilledFields.slice(0, 6).join(', ')}{aiFilledFields.length > 6 ? ` (+${aiFilledFields.length - 6})` : ''}</span>
+            )}
+          </div>
+          {canUndoAi && onUndoAi && (
+            <Button size="small" icon={<RotateCcw size={13} />} onClick={onUndoAi}>
+              Hoàn tác AI
+            </Button>
+          )}
         </div>
       )}
     </div>

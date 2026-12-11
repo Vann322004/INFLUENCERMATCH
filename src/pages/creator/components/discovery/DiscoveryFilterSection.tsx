@@ -25,9 +25,12 @@ interface DiscoveryFilterSectionProps {
   selectedCategory: string;
   onCategoryChange: (value: string) => void;
   categoriesList: string[];
+  hideCategoryFilter?: boolean;
   followerTier: string;
+  availableFollowerTiers?: string[];
   onFollowerTierChange: (value: string) => void;
   engagementTier: string;
+  availableEngagementTiers?: string[];
   onEngagementTierChange: (value: string) => void;
   audienceAge: string;
   onAudienceAgeChange: (value: string) => void;
@@ -51,9 +54,12 @@ export const DiscoveryFilterSection: React.FC<DiscoveryFilterSectionProps> = ({
   selectedCategory,
   onCategoryChange,
   categoriesList,
+  hideCategoryFilter = false,
   followerTier,
+  availableFollowerTiers,
   onFollowerTierChange,
   engagementTier,
+  availableEngagementTiers,
   onEngagementTierChange,
   activeFiltersCount,
   onResetFilters,
@@ -155,7 +161,7 @@ export const DiscoveryFilterSection: React.FC<DiscoveryFilterSectionProps> = ({
             /></div>}
 
             {/* 2. Ngành hàng */}
-            <div className="cdiscovery-filter-field"><span className="cdiscovery-filter-field-label">Ngành hàng</span><Select
+            {!hideCategoryFilter && <div className="cdiscovery-filter-field"><span className="cdiscovery-filter-field-label">Ngành hàng</span><Select
               value={selectedCategory}
               onChange={onCategoryChange}
               placement="bottomLeft"
@@ -167,9 +173,10 @@ export const DiscoveryFilterSection: React.FC<DiscoveryFilterSectionProps> = ({
                 { value: 'all', label: 'Tất cả' },
                 ...categoriesList.map((c) => ({ value: c, label: c })),
               ]}
-            /></div>
+            /></div>}
 
             {/* 3. Lượt theo dõi / Quy mô */}
+            {(!availableFollowerTiers || availableFollowerTiers.length > 0) && (
             <div className="cdiscovery-filter-field"><span className="cdiscovery-filter-field-label">Người theo dõi</span><Select
               value={followerTier}
               onChange={onFollowerTierChange}
@@ -184,10 +191,12 @@ export const DiscoveryFilterSection: React.FC<DiscoveryFilterSectionProps> = ({
                 { value: 'micro', label: '50 – dưới 200 nghìn' },
                 { value: 'macro', label: '200 – dưới 500 nghìn' },
                 { value: 'mega', label: 'Từ 500 nghìn' },
-              ]}
+              ].filter(option => option.value === 'all' || !availableFollowerTiers || availableFollowerTiers.includes(option.value))}
             /></div>
+            )}
 
             {/* 4. Tỷ lệ tương tác */}
+            {(!availableEngagementTiers || availableEngagementTiers.length > 0) && (
             <div className="cdiscovery-filter-field"><span className="cdiscovery-filter-field-label">Tỷ lệ tương tác</span><Select
               value={engagementTier}
               onChange={onEngagementTierChange}
@@ -200,8 +209,9 @@ export const DiscoveryFilterSection: React.FC<DiscoveryFilterSectionProps> = ({
                 { value: 'all', label: 'Tất cả' },
                 { value: 'high', label: 'Cao (≥ 5%)' },
                 { value: 'vhigh', label: 'Rất cao (≥ 8%)' },
-              ]}
+              ].filter(option => option.value === 'all' || !availableEngagementTiers || availableEngagementTiers.includes(option.value))}
             /></div>
+            )}
 
             {/* Nút đặt lại nhanh chỉ hiện khi có bộ lọc */}
             {activeFiltersCount > 0 && (

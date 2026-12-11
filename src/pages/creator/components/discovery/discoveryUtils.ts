@@ -110,6 +110,9 @@ export const mapApiCreatorToUi = (item: any): Creator => {
     isVerified,
     isSimilarFallback,
     expansionReasons,
+    campaignEligibility: item.campaignEligibility || 'MEETS_REQUIREMENTS',
+    eligibilityReasons: Array.isArray(item.eligibilityReasons) ? item.eligibilityReasons.map(String) : [],
+    discoveryScope: item.discoveryScope || undefined,
     matchRate: 0,
     matchLevel: 'medium',
     matchReason: item.reason || item.matchReason || fallbackReasonText,
@@ -133,6 +136,18 @@ export const mapApiCreatorToUi = (item: any): Creator => {
       collectedAt: item.collectedAt ?? null,
       observedAt: item.observedAt ?? null,
   };
+};
+
+export const formatEligibilityReasons = (reasons?: string[]): string => {
+  if (!reasons || reasons.length === 0) return '';
+  const labels: Record<string, string> = {
+    PLATFORM_MISMATCH: 'Khác nền tảng yêu cầu',
+    OUTSIDE_FOLLOWER_RANGE: 'Ngoài khoảng follower yêu cầu',
+    EXCLUDED_BY_FEEDBACK: 'Thuộc danh sách loại trừ của chiến dịch',
+    MISSING_PLATFORM: 'Chưa xác định nền tảng',
+    MISSING_FOLLOWERS: 'Chưa có số liệu follower',
+  };
+  return reasons.map((r) => labels[r] || r).join(' · ');
 };
 
 // Display only the profile bio; missing evidence must not become generated prose.
