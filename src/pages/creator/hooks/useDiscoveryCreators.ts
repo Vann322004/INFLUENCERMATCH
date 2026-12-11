@@ -23,7 +23,12 @@ interface UseDiscoveryCreatorsOptions {
   matchedCampaign: BrandCampaignItem | null;
   submittedSearch: string;
   selectedCategory: string;
+  selectedPlatform?: string;
   followerTier: string;
+  engagementTier?: string;
+  systemWideExpanded?: boolean;
+  serverPage?: number;
+  serverPageSize?: number;
   onResetPagination?: () => void;
   cachedCategories?: string[];
 }
@@ -52,11 +57,17 @@ export function useDiscoveryCreators({
   matchedCampaign,
   submittedSearch,
   selectedCategory,
+  selectedPlatform = 'all',
   followerTier,
+  engagementTier = 'all',
+  systemWideExpanded = false,
+  serverPage = 1,
+  serverPageSize = 12,
   onResetPagination,
   cachedCategories,
 }: UseDiscoveryCreatorsOptions) {
   const [creators, setCreators] = useState<Creator[]>([]);
+  const [systemWideTotal, setSystemWideTotal] = useState<number>(0);
   const [loading, setLoading] = useState(true);
   const [isMatching, setIsMatching] = useState(false);
   const [loadError, setLoadError] = useState('');
@@ -71,10 +82,10 @@ export function useDiscoveryCreators({
 
   // Load categories taxonomy
   useEffect(() => {
-    const cacheKey = matchedCampaign
+    const cacheKey = matchedCampaign && !systemWideExpanded
       ? `${matchedCampaign.id}|${submittedSearch}|${selectedCategory}|${followerTier}`
       : '';
-    if (matchedCampaign && requestKey === 0) {
+    if (matchedCampaign && !systemWideExpanded && requestKey === 0) {
       const cached = discoveryCache.get(cacheKey);
       if (cached && Date.now() - cached.timestamp < DISCOVERY_CACHE_TTL_MS) {
         setCreators(cached.creators);
@@ -112,10 +123,10 @@ export function useDiscoveryCreators({
       return;
     }
 
-    const cacheKey = matchedCampaign
+    const cacheKey = matchedCampaign && !systemWideExpanded
       ? `${matchedCampaign.id}|${submittedSearch}|${selectedCategory}|${followerTier}`
       : '';
-    if (matchedCampaign && requestKey === 0) {
+    if (matchedCampaign && !systemWideExpanded && requestKey === 0) {
       const cached = discoveryCache.get(cacheKey);
       if (cached && Date.now() - cached.timestamp < DISCOVERY_CACHE_TTL_MS) {
         setCreators(cached.creators);
@@ -148,7 +159,49 @@ export function useDiscoveryCreators({
     const load = async () => {
       try {
         let result: Creator[];
-        if (matchedCampaign) {
+        if (matchedCampaign && systemWideExpanded) {
+          const requestedRange = followerRange(followerTier);
+          const minEr = engagementTier === 'vhigh' ? 8 : engagementTier === 'high' ? 5 : undefined;
+          const response = await creatorService.discoverCreators(matchedCampaign.id, {
+            scope: 'SYSTEM_WIDE',
+            keyword: submittedSearch || undefined,
+            niche: selectedCategory !== 'all' ? selectedCategory : undefined,
+            platform: selectedPlatform && selectedPlatform !== 'all' ? selectedPlatform.toUpperCase() : undefined,
+            minFollowers: requestedRange?.minFollowers,
+            maxFollowers: requestedRange?.maxFollowers,
+            minEr,
+            page: Math.max(0, serverPage - 1),
+            size: serverPageSize,
+          }, {
+            signal: controller.signal,
+            onProgress: (text) => {
+              if (active && version === requestVersion.current) setLoadingMessage(text);
+            },
+          });
+          const raw: any = response;
+          const payload: any = raw?.data && !Array.isArray(raw) ? raw.data : raw;
+          const rows = Array.isArray(payload) ? payload : payload?.content ?? payload?.items ?? payload?.candidates;
+          if (!Array.isArray(rows)) throw new Error('Dữ liệu gợi ý Creator không đúng định dạng.');
+          const total = Number(payload?.totalElements ?? rows.length);
+          result = rows.map((item) => {
+            const base = mapApiCreatorToUi(item);
+            return {
+              ...base,
+              isSimilarFallback: true,
+              discoveryScope: 'SYSTEM_WIDE',
+              matchRate: 0,
+              matchLevel: 'medium',
+              matchReason: item.reason || item.matchReason || '',
+            };
+          });
+          if (!active || version !== requestVersion.current) return;
+          const shortlist = await shortlistService.all(matchedCampaign.id);
+          if (!active || version !== requestVersion.current) return;
+          const isSaved = buildSavedMatcher(shortlist);
+          result = result.map(creator => ({ ...creator, saved: isSaved(creator) }));
+          setSystemWideTotal(Number.isFinite(total) ? total : result.length);
+          setCreators(result);
+        } else if (matchedCampaign) {
           const requestedRange = followerRange(followerTier);
           const limit = CAMPAIGN_RECOMMENDATION_LIMIT;
           const response = await creatorService.discoverCreators(matchedCampaign.id, {
@@ -207,7 +260,49 @@ export function useDiscoveryCreators({
             verificationMsg = `Đã kiểm tra ${verification.total} tài khoản. ${verification.hidden} tài khoản ngừng đăng bài từ ${verification.inactiveDays} ngày được ẩn; ${verification.unverified} tài khoản chưa xác minh được không đưa vào gợi ý.`;
           }
           if (!active || version !== requestVersion.current) return;
-          if (matchedCampaign) {
+          if (matchedCampaign && systemWideExpanded) {
+          const requestedRange = followerRange(followerTier);
+          const minEr = engagementTier === 'vhigh' ? 8 : engagementTier === 'high' ? 5 : undefined;
+          const response = await creatorService.discoverCreators(matchedCampaign.id, {
+            scope: 'SYSTEM_WIDE',
+            keyword: submittedSearch || undefined,
+            niche: selectedCategory !== 'all' ? selectedCategory : undefined,
+            platform: selectedPlatform && selectedPlatform !== 'all' ? selectedPlatform.toUpperCase() : undefined,
+            minFollowers: requestedRange?.minFollowers,
+            maxFollowers: requestedRange?.maxFollowers,
+            minEr,
+            page: Math.max(0, serverPage - 1),
+            size: serverPageSize,
+          }, {
+            signal: controller.signal,
+            onProgress: (text) => {
+              if (active && version === requestVersion.current) setLoadingMessage(text);
+            },
+          });
+          const raw: any = response;
+          const payload: any = raw?.data && !Array.isArray(raw) ? raw.data : raw;
+          const rows = Array.isArray(payload) ? payload : payload?.content ?? payload?.items ?? payload?.candidates;
+          if (!Array.isArray(rows)) throw new Error('Dữ liệu gợi ý Creator không đúng định dạng.');
+          const total = Number(payload?.totalElements ?? rows.length);
+          result = rows.map((item) => {
+            const base = mapApiCreatorToUi(item);
+            return {
+              ...base,
+              isSimilarFallback: true,
+              discoveryScope: 'SYSTEM_WIDE',
+              matchRate: 0,
+              matchLevel: 'medium',
+              matchReason: item.reason || item.matchReason || '',
+            };
+          });
+          if (!active || version !== requestVersion.current) return;
+          const shortlist = await shortlistService.all(matchedCampaign.id);
+          if (!active || version !== requestVersion.current) return;
+          const isSaved = buildSavedMatcher(shortlist);
+          result = result.map(creator => ({ ...creator, saved: isSaved(creator) }));
+          setSystemWideTotal(Number.isFinite(total) ? total : result.length);
+          setCreators(result);
+        } else if (matchedCampaign) {
             const shortlist = await shortlistService.all(matchedCampaign.id);
             if (!active || version !== requestVersion.current) return;
             const isSaved = buildSavedMatcher(shortlist);
@@ -247,7 +342,19 @@ export function useDiscoveryCreators({
       active = false;
       controller.abort();
     };
-  }, [loadingCampaigns, matchedCampaign, requestKey, submittedSearch, selectedCategory, followerTier]);
+  }, [
+    loadingCampaigns,
+    matchedCampaign,
+    requestKey,
+    submittedSearch,
+    selectedCategory,
+    selectedPlatform,
+    followerTier,
+    engagementTier,
+    systemWideExpanded,
+    serverPage,
+    serverPageSize,
+  ]);
 
   // Refresh single creator
   const [isRefreshingCreator, setIsRefreshingCreator] = useState(false);
@@ -275,6 +382,7 @@ export function useDiscoveryCreators({
   return {
     creators,
     setCreators,
+    systemWideTotal,
     loading,
     isMatching,
     loadError,

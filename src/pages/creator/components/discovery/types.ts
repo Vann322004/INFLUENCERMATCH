@@ -6,6 +6,9 @@ export interface Creator {
   isVerified: boolean;
   isSimilarFallback?: boolean;
   expansionReasons?: string[];
+  campaignEligibility?: 'MEETS_REQUIREMENTS' | 'OUTSIDE_REQUIREMENTS' | 'INSUFFICIENT_DATA';
+  eligibilityReasons?: string[];
+  discoveryScope?: string;
   matchRate: number;
   matchLevel: 'high' | 'medium' | 'low';
   matchReason?: string;

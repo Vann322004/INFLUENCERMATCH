@@ -124,11 +124,17 @@ export interface InvitationResponse {
   createdAt?: string;
 }
 
+export type DiscoveryScope = 'CAMPAIGN_MATCHED' | 'CAMPAIGN_EXPANDED' | 'SYSTEM_WIDE';
+
 export interface DiscoverCreatorsParams {
   keyword?: string;
   niche?: string;
+  platform?: string;
   minFollowers?: number;
   maxFollowers?: number;
+  minEr?: number;
+  sortBy?: string;
+  scope?: DiscoveryScope;
   page?: number;
   size?: number;
 }

@@ -1,5 +1,6 @@
 import React from 'react';
-import { Card, Spin, Typography, Button, Pagination, Select } from 'antd';
+import { Card, Skeleton, Typography, Button, Pagination, Select } from 'antd';
+import { AnimatePresence, motion, useReducedMotion } from 'motion/react';
 import type { Creator, BrandCampaignItem } from './types';
 import CreatorCard from './CreatorCard';
 import CreatorListItem from './CreatorListItem';
@@ -50,23 +51,23 @@ export const CreatorGridList: React.FC<CreatorGridListProps> = ({
   onPageChange,
   onPageSizeChange,
 }) => {
+  const prefersReducedMotion = useReducedMotion();
+
   if (loading || isMatching) {
+    const skeletonCount = viewMode === 'grid' ? 6 : 4;
     return (
-      <Card
-        variant="borderless"
-        style={{
-          borderRadius: 16,
-          border: '1px solid #E2E8F0',
-          textAlign: 'center',
-          padding: '80px 20px',
-          background: '#FFFFFF',
-        }}
-      >
-        <Spin size="large" />
-        <div style={{ marginTop: 16, color: '#64748B', fontWeight: 500, fontSize: 14 }}>
+      <div className="cdiscovery-skeleton-wrap" role="status" aria-live="polite">
+        <div className="cdiscovery-skeleton-status">
           {loadingMessage || 'Đang tải danh sách Nhà sáng tạo từ hệ thống…'}
         </div>
-      </Card>
+        <div className={viewMode === 'grid' ? 'cdiscovery-cards-grid' : 'cdiscovery-skeleton-list'}>
+          {Array.from({ length: skeletonCount }).map((_, idx) => (
+            <Card key={idx} className="cdiscovery-skeleton-card" variant="borderless">
+              <Skeleton active avatar={{ size: 48, shape: 'circle' }} paragraph={{ rows: viewMode === 'grid' ? 3 : 2 }} />
+            </Card>
+          ))}
+        </div>
+      </div>
     );
   }
 
@@ -110,41 +111,51 @@ export const CreatorGridList: React.FC<CreatorGridListProps> = ({
       <header className="cdiscovery-result-group-heading">
         <h3>{group.title}</h3><span>{group.items.length} kênh trên trang này</span>
       </header>
-      {viewMode === 'grid' ? (
-        <div className="cdiscovery-cards-grid">
-          {group.items.map((creator, index) => (
-            <CreatorCard
-              key={creator.id}
-              creator={creator}
-              index={index}
-              isSelected={selectedCreatorIds.has(creator.id)}
-              matchedCampaign={matchedCampaign}
-              safeCurrentPage={safeCurrentPage}
-              onToggleSelect={onToggleSelectCreator}
-              onOpenCreator={onOpenCreator}
-              onOpenShortlist={onOpenShortlist}
-              onPreview={onPreview}
-              onShare={onShare}
-              onMessage={onMessage}
-            />
-          ))}
-        </div>
-      ) : (
-        <div style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
-          {group.items.map((creator, index) => (
-            <CreatorListItem
-              key={creator.id}
-              creator={creator}
-              index={index}
-              isSelected={selectedCreatorIds.has(creator.id)}
-              matchedCampaign={matchedCampaign}
-              onToggleSelect={onToggleSelectCreator}
-              onOpenCreator={onOpenCreator}
-              onOpenShortlist={onOpenShortlist}
-            />
-          ))}
-        </div>
-      )}
+      <AnimatePresence mode="wait" initial={false}>
+        <motion.div
+          key={viewMode}
+          initial={prefersReducedMotion ? false : { opacity: 0, y: 6 }}
+          animate={{ opacity: 1, y: 0 }}
+          exit={prefersReducedMotion ? undefined : { opacity: 0, y: -4 }}
+          transition={{ duration: prefersReducedMotion ? 0 : 0.18, ease: [0.22, 1, 0.36, 1] }}
+        >
+          {viewMode === 'grid' ? (
+            <div className="cdiscovery-cards-grid">
+              {group.items.map((creator, index) => (
+                <CreatorCard
+                  key={creator.id}
+                  creator={creator}
+                  index={index}
+                  isSelected={selectedCreatorIds.has(creator.id)}
+                  matchedCampaign={matchedCampaign}
+                  safeCurrentPage={safeCurrentPage}
+                  onToggleSelect={onToggleSelectCreator}
+                  onOpenCreator={onOpenCreator}
+                  onOpenShortlist={onOpenShortlist}
+                  onPreview={onPreview}
+                  onShare={onShare}
+                  onMessage={onMessage}
+                />
+              ))}
+            </div>
+          ) : (
+            <div style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
+              {group.items.map((creator, index) => (
+                <CreatorListItem
+                  key={creator.id}
+                  creator={creator}
+                  index={index}
+                  isSelected={selectedCreatorIds.has(creator.id)}
+                  matchedCampaign={matchedCampaign}
+                  onToggleSelect={onToggleSelectCreator}
+                  onOpenCreator={onOpenCreator}
+                  onOpenShortlist={onOpenShortlist}
+                />
+              ))}
+            </div>
+          )}
+        </motion.div>
+      </AnimatePresence>
 
       </section>)}
       {/* Phân trang chân trang */}

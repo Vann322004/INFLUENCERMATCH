@@ -123,7 +123,7 @@ export const CreateCampaignStep1: React.FC<CreateCampaignStep1Props> = ({
         <div>
           <div className="ccreate-card-title" style={{ display: 'flex', alignItems: 'center' }}>
             Thông tin chiến dịch & Mục tiêu tiếp thị
-            {isAiAutofilled && <span className="ccreate-ai-badge">✨ AI Autofilled</span>}
+            {isAiAutofilled && <span className="ccreate-ai-badge">✨ AI gợi ý</span>}
           </div>
           <div className="ccreate-card-subtitle">
             Cung cấp các thông tin cơ bản về sản phẩm và định hướng mục tiêu để hệ thống tối ưu hóa đề xuất.

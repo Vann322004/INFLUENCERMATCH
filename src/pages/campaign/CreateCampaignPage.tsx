@@ -2,6 +2,8 @@ import React, { useEffect, useState, useSyncExternalStore } from 'react';
 import { campaignEditor } from '../../services/campaignContext';
 import { getAuthSessionId, subscribeAuthSession } from '../../services/authSession';
 import { Row, Col, Alert, Tag, Input, InputNumber, Button, ConfigProvider, DatePicker, Select } from 'antd';
+import { AlertCircle, CheckCircle2, RotateCcw } from 'lucide-react';
+import { AnimatePresence, motion, useReducedMotion } from 'motion/react';
 import dayjs from 'dayjs';
 import {
   disableDateBeforeTodayOrStart,
@@ -48,6 +50,7 @@ export default function CreateCampaignPage() {
 
 function CampaignEditor({ resolvedCampaignId }: { resolvedCampaignId: string | null }) {
   const navigate = useNavigate();
+  const prefersReducedMotion = useReducedMotion();
   const isEditMode = Boolean(resolvedCampaignId);
   const [imageUploading, setImageUploading] = useState(false);
   const [previewOpen, setPreviewOpen] = useState(false);
@@ -130,11 +133,58 @@ function CampaignEditor({ resolvedCampaignId }: { resolvedCampaignId: string | n
                   setAiPrompt={form.setAiPrompt}
                   isAiLoading={form.isAiLoading}
                   onAiSuggest={form.handleAiSuggest}
+                  isAiAutofilled={form.isAiAutofilled}
+                  aiFilledFields={form.aiFilledFields}
+                  canUndoAi={form.canUndoAi}
+                  onUndoAi={form.handleUndoAi}
                 />}
                 {form.currentStep > 1 && form.isAiAutofilled && (
-                  <p className="ad-note" role="status">Có nội dung AI đề xuất. Vui lòng kiểm tra và chỉnh sửa trước khi lưu.</p>
+                  <div className="ccreate-ai-summary-bar" role="status">
+                    <span>✨ Có nội dung AI gợi ý. Bạn có thể chỉnh sửa trực tiếp từng ô trước khi lưu.</span>
+                    {form.canUndoAi && (!isEditMode || form.campaignStatus === 'DRAFT') && (
+                      <Button size="small" icon={<RotateCcw size={13} />} onClick={form.handleUndoAi}>
+                        Hoàn tác AI
+                      </Button>
+                    )}
+                  </div>
                 )}
 
+                {/* Inline Step Readiness Indicator */}
+                {(!isEditMode || form.campaignStatus === 'DRAFT') && (
+                  <div
+                    className={`ccreate-readiness-bar ${form.stepMissingItems.length === 0 ? 'is-ready' : 'is-missing'}`}
+                    role="status"
+                  >
+                    {form.stepMissingItems.length === 0 ? (
+                      <span className="ccreate-readiness-lead">
+                        <CheckCircle2 size={15} />
+                        <strong>Đã đủ thông tin bắt buộc cho Bước {form.currentStep}.</strong>
+                      </span>
+                    ) : (
+                      <div className="ccreate-readiness-missing">
+                        <span className="ccreate-readiness-lead">
+                          <AlertCircle size={15} />
+                          <strong>Còn thiếu để qua bước:</strong>
+                        </span>
+                        <div className="ccreate-readiness-pills">
+                          {form.stepMissingItems.map((item) => (
+                            <span key={item} className="ccreate-readiness-pill">{item}</span>
+                          ))}
+                        </div>
+                      </div>
+                    )}
+                  </div>
+                )}
+
+                <AnimatePresence mode="wait" initial={false}>
+                  <motion.div
+                    key={form.currentStep}
+                    initial={prefersReducedMotion ? false : { opacity: 0, y: 8 }}
+                    animate={{ opacity: 1, y: 0 }}
+                    exit={prefersReducedMotion ? undefined : { opacity: 0, y: -6 }}
+                    transition={{ duration: prefersReducedMotion ? 0 : 0.18, ease: [0.22, 1, 0.36, 1] }}
+                    style={{ display: 'flex', flexDirection: 'column', gap: 18 }}
+                  >
                 {/* Step 1: Thông tin & Mục tiêu */}
                 {form.currentStep === 1 && (
                   <>
@@ -259,6 +309,8 @@ function CampaignEditor({ resolvedCampaignId }: { resolvedCampaignId: string | n
                     </CreateCampaignStep3>
                   </>
                 )}
+                  </motion.div>
+                </AnimatePresence>
               </div>
             </Col>
           </Row>

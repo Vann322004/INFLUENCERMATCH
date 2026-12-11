@@ -11,7 +11,7 @@ import {
 import type { Creator, BrandCampaignItem } from './types';
 import CreatorAvatar from './CreatorAvatar';
 import CreatorDataAge from './CreatorDataAge';
-import { getDisplayBio } from './discoveryUtils';
+import { getDisplayBio, formatEligibilityReasons } from './discoveryUtils';
 
 interface CreatorCardProps {
   creator: Creator;
@@ -77,9 +77,18 @@ export const CreatorCard: React.FC<CreatorCardProps> = ({
               {creator.isVerified && (
                 <CheckCircleFilled style={{ color: '#8B5CF6', fontSize: 13 }} />
               )}
-              {creator.isSimilarFallback && (
+              {creator.isSimilarFallback && creator.campaignEligibility !== 'OUTSIDE_REQUIREMENTS' && creator.campaignEligibility !== 'INSUFFICIENT_DATA' && (
                 <Tag color="orange" title={creator.matchReason} style={{ borderRadius: 999, fontSize: 10, padding: '0 6px', margin: '0 0 0 4px', lineHeight: '18px', fontWeight: 500 }}>
                   Gần phù hợp
+                </Tag>
+              )}
+              {(creator.campaignEligibility === 'OUTSIDE_REQUIREMENTS' || creator.campaignEligibility === 'INSUFFICIENT_DATA') && (
+                <Tag
+                  color={creator.campaignEligibility === 'INSUFFICIENT_DATA' ? 'default' : 'volcano'}
+                  title={formatEligibilityReasons(creator.eligibilityReasons) || 'Ngoài yêu cầu chiến dịch hiện tại'}
+                  style={{ borderRadius: 999, fontSize: 10, padding: '0 6px', margin: '0 0 0 4px', lineHeight: '18px', fontWeight: 600 }}
+                >
+                  {creator.campaignEligibility === 'INSUFFICIENT_DATA' ? 'Thiếu dữ liệu' : 'Ngoài yêu cầu'}
                 </Tag>
               )}
             </div>
