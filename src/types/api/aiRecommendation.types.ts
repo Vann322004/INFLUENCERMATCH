@@ -160,3 +160,20 @@ export interface RecommendationFeedbackResponse {
   totalExcludedCount?: number;
   message?: string;
 }
+
+export interface CandidatePreflightItem {
+  creatorId: string;
+  creatorName?: string | null;
+  platform?: string | null;
+  status: 'ELIGIBLE' | 'PENDING_VERIFICATION' | 'INELIGIBLE' | string;
+  reasons: string[];
+}
+
+export interface RecommendationPreflightDto {
+  campaignId: string;
+  totalCandidates: number;
+  eligibleCount: number;
+  pendingDataCount: number;
+  ineligibleCount: number;
+  items: CandidatePreflightItem[];
+}

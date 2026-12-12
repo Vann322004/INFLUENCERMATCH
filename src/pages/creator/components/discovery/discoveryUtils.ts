@@ -20,6 +20,185 @@ export const creatorProfileImage = (value: unknown): string => {
   } catch { return ''; }
 };
 
+const NICHE_LABELS_VI: Record<string, string> = {
+  FOOD: 'Ẩm thực',
+  BEAUTY: 'Làm đẹp',
+  SKINCARE: 'Chăm sóc da',
+  MAKEUP: 'Trang điểm',
+  HAIRCARE: 'Chăm sóc tóc',
+  HAIR_CARE: 'Chăm sóc tóc',
+  FRAGRANCE: 'Nước hoa',
+  NAIL_ART: 'Chăm sóc móng',
+  COSMETIC_TATTOO: 'Phun xăm thẩm mỹ',
+  LIP_SWATCH: 'Son môi',
+  COSMETICS_REVIEW: 'Review mỹ phẩm',
+  FASHION: 'Thời trang',
+  LIFESTYLE: 'Đời sống',
+  TECH: 'Công nghệ',
+  TECHNOLOGY: 'Công nghệ',
+  GAMING: 'Gaming',
+  TRAVEL: 'Du lịch',
+  FITNESS: 'Thể thao & Sức khỏe',
+  HEALTH: 'Sức khỏe',
+  AUTOMOTIVE: 'Ô tô & Xe máy',
+  MOM_BABY: 'Mẹ & Bé',
+  MOTHER_BABY: 'Mẹ & Bé',
+  PERSONAL_CARE: 'Chăm sóc cá nhân',
+  FOOD_BEVERAGE: 'Ẩm thực & Đồ uống',
+  SPORTS: 'Thể thao',
+  HOME: 'Gia dụng & Nhà cửa',
+  EDUCATION: 'Giáo dục',
+  FINANCE: 'Tài chính',
+  ENTERTAINMENT: 'Giải trí',
+  PETS: 'Thú cưng',
+};
+
+const NICHE_LABELS_EN: Record<string, string> = {
+  FOOD: 'Food & Beverage',
+  BEAUTY: 'Beauty',
+  SKINCARE: 'Skincare',
+  MAKEUP: 'Makeup',
+  HAIRCARE: 'Haircare',
+  HAIR_CARE: 'Haircare',
+  FRAGRANCE: 'Fragrance',
+  NAIL_ART: 'Nail Art',
+  COSMETIC_TATTOO: 'Cosmetic Tattoo',
+  LIP_SWATCH: 'Lip Swatch',
+  COSMETICS_REVIEW: 'Cosmetics Review',
+  FASHION: 'Fashion',
+  LIFESTYLE: 'Lifestyle',
+  TECH: 'Technology',
+  TECHNOLOGY: 'Technology',
+  GAMING: 'Gaming',
+  TRAVEL: 'Travel',
+  FITNESS: 'Fitness & Health',
+  HEALTH: 'Health & Wellness',
+  AUTOMOTIVE: 'Automotive',
+  MOM_BABY: 'Mom & Baby',
+  MOTHER_BABY: 'Mom & Baby',
+  PERSONAL_CARE: 'Personal Care',
+  FOOD_BEVERAGE: 'Food & Beverage',
+  SPORTS: 'Sports',
+  HOME: 'Home & Living',
+  EDUCATION: 'Education',
+  FINANCE: 'Finance',
+  ENTERTAINMENT: 'Entertainment',
+  PETS: 'Pets',
+};
+
+const NICHE_ALIAS_TO_CODE: Record<string, string> = {
+  'ẩm thực': 'FOOD',
+  'thực phẩm': 'FOOD',
+  'ẩm thực & nhà hàng': 'FOOD',
+  'review đồ ăn': 'FOOD',
+  'review đồ ăn vặt và gia dụng': 'FOOD',
+  'food': 'FOOD',
+  'food & beverage': 'FOOD_BEVERAGE',
+  'làm đẹp': 'BEAUTY',
+  'mỹ phẩm': 'BEAUTY',
+  'mỹ phẩm & làm đẹp': 'BEAUTY',
+  'làm đẹp & mỹ phẩm': 'BEAUTY',
+  'chăm sóc da & làm đẹp': 'BEAUTY',
+  'sức khỏe và làm đẹp': 'BEAUTY',
+  'chăm sóc cá nhân và đời sống': 'BEAUTY',
+  'chăm sóc cá nhân': 'PERSONAL_CARE',
+  'beauty': 'BEAUTY',
+  'cosmetics': 'BEAUTY',
+  'chăm sóc da': 'SKINCARE',
+  'chăm sóc da mặt': 'SKINCARE',
+  'dưỡng da': 'SKINCARE',
+  'skincare': 'SKINCARE',
+  'trang điểm': 'MAKEUP',
+  'makeup': 'MAKEUP',
+  'chăm sóc tóc': 'HAIRCARE',
+  'chăm sóc và tạo kiểu tóc': 'HAIRCARE',
+  'haircare': 'HAIRCARE',
+  'hair care': 'HAIRCARE',
+  'nước hoa': 'FRAGRANCE',
+  'nước hoa và xịt thơm': 'FRAGRANCE',
+  'fragrance': 'FRAGRANCE',
+  'perfume': 'FRAGRANCE',
+  'làm móng': 'NAIL_ART',
+  'chăm sóc và trang trí móng': 'NAIL_ART',
+  'nail art': 'NAIL_ART',
+  'nails': 'NAIL_ART',
+  'phun xăm thẩm mỹ': 'COSMETIC_TATTOO',
+  'cosmetic tattoo': 'COSMETIC_TATTOO',
+  'son môi và thử màu son': 'LIP_SWATCH',
+  'lip swatch': 'LIP_SWATCH',
+  'review mỹ phẩm': 'COSMETICS_REVIEW',
+  'cosmetics review': 'COSMETICS_REVIEW',
+  'thời trang': 'FASHION',
+  'trang phục': 'FASHION',
+  'fashion': 'FASHION',
+  'đời sống': 'LIFESTYLE',
+  'phong cách sống': 'LIFESTYLE',
+  'lối sống & sáng tạo': 'LIFESTYLE',
+  'chăm sóc gia đình': 'LIFESTYLE',
+  'review chân thực': 'LIFESTYLE',
+  'đánh giá sản phẩm': 'LIFESTYLE',
+  'lifestyle': 'LIFESTYLE',
+  'công nghệ': 'TECH',
+  'công nghệ & điện thoại / pc': 'TECH',
+  'đánh giá công nghệ': 'TECH',
+  'điện tử': 'TECH',
+  'tech': 'TECH',
+  'technology': 'TECH',
+  'gia dụng': 'HOME',
+  'đồ gia dụng': 'HOME',
+  'đồ gia dụng thông minh': 'HOME',
+  'đồ gia dụng & săn sale': 'HOME',
+  'đánh giá đồ gia dụng và phụ kiện': 'HOME',
+  'home': 'HOME',
+  'home & living': 'HOME',
+  'thú cưng': 'PETS',
+  'chăm sóc thú cưng': 'PETS',
+  'pets': 'PETS',
+  'sức khỏe': 'HEALTH',
+  'health': 'HEALTH',
+  'mẹ & bé': 'MOTHER_BABY',
+  'mẹ và bé': 'MOTHER_BABY',
+  'mom & baby': 'MOTHER_BABY',
+  'du lịch': 'TRAVEL',
+  'du lịch & trải nghiệm': 'TRAVEL',
+  'travel': 'TRAVEL',
+  'giải trí': 'ENTERTAINMENT',
+  'giải trí, đời sống': 'ENTERTAINMENT',
+  'truyền thông & giải trí': 'ENTERTAINMENT',
+  'entertainment': 'ENTERTAINMENT',
+  'giáo dục': 'EDUCATION',
+  'đồ dùng học tập': 'EDUCATION',
+  'education': 'EDUCATION',
+  'thể thao': 'SPORTS',
+  'sports': 'SPORTS',
+  'game': 'GAMING',
+  'gaming': 'GAMING',
+  'ô tô': 'AUTOMOTIVE',
+  'xe cộ': 'AUTOMOTIVE',
+  'automotive': 'AUTOMOTIVE',
+  'tài chính': 'FINANCE',
+  'finance': 'FINANCE',
+};
+
+const isEnglishDocument = (): boolean =>
+  typeof document !== 'undefined' && document.documentElement.lang?.toLowerCase().startsWith('en');
+
+/**
+ * Translates a canonical niche/category code (or legacy alias) into the active UI language.
+ */
+export const formatCreatorNicheLabel = (val: string, isEn = isEnglishDocument()): string => {
+  const trimmed = String(val || '').trim();
+  if (!trimmed) return '';
+  const codeFromCode = trimmed.toUpperCase().replace(/\s+/g, '_');
+  const resolvedCode = NICHE_LABELS_VI[codeFromCode]
+    ? codeFromCode
+    : NICHE_ALIAS_TO_CODE[trimmed.toLowerCase()];
+  if (resolvedCode) {
+    return (isEn ? NICHE_LABELS_EN[resolvedCode] : NICHE_LABELS_VI[resolvedCode]) ?? trimmed;
+  }
+  return trimmed;
+};
+
 // Hàm chuyển đổi Creator từ Backend sang format hiển thị trên giao diện
 export const mapApiCreatorToUi = (item: any): Creator => {
   const followersNum = item.followers ?? item.follower_count ?? item.followerCount ?? item.followersCount ?? 0;
@@ -68,20 +247,25 @@ export const mapApiCreatorToUi = (item: any): Creator => {
     LOCATION: 'Mở rộng khu vực',
     FOLLOWERS: 'Mở rộng tệp follower (±20%)',
     TOPIC: 'Mở rộng chủ đề liên quan',
+    PLATFORM_MISMATCH: 'Khác nền tảng yêu cầu',
+    OUTSIDE_FOLLOWER_RANGE: 'Ngoài khoảng follower yêu cầu',
+    EXCLUDED_BY_FEEDBACK: 'Thuộc danh sách loại trừ của chiến dịch',
+    MISSING_PLATFORM: 'Chưa xác định nền tảng',
+    MISSING_FOLLOWERS: 'Chưa có số liệu follower',
   };
   const fallbackReasonText = expansionReasons.map(code => expansionReasonLabels[code] ?? code).join(' · ');
   const priceSource = item.priceSource || item.feeSource || item.fee_source || (item.rateCard ? 'RATE_CARD' : 'ESTIMATED');
 
   const cleanNiche = item.niche && String(item.niche).toUpperCase() !== 'UNKNOWN' && String(item.niche).trim() !== ''
     ? String(item.niche)
-    : 'Lối sống & Sáng tạo';
+    : 'LIFESTYLE';
 
   // Tách ngành hàng nếu có dấu phẩy hoặc chấm phẩy thành các tag riêng biệt
   const rawParsed = cleanNiche
     .split(/[,;]/)
-    .map((s: string) => s.trim())
+    .map((s: string) => formatCreatorNicheLabel(s))
     .filter(Boolean);
-  let categoriesList = rawParsed.length > 0 ? rawParsed : [cleanNiche];
+  let categoriesList = rawParsed.length > 0 ? rawParsed : [formatCreatorNicheLabel(cleanNiche)];
 
   // Làm sạch các tag rác: nếu KOC là Nông sản / Thực phẩm / Mẹ & Bé / Làm đẹp nhưng bị gắn nhầm "Điện tử"
   const textProfile = `${cleanName} ${cleanUsername} ${cleanNiche} ${item.contentSummary || ''}`.toLowerCase();
@@ -115,7 +299,11 @@ export const mapApiCreatorToUi = (item: any): Creator => {
     discoveryScope: item.discoveryScope || undefined,
     matchRate: 0,
     matchLevel: 'medium',
-    matchReason: item.reason || item.matchReason || fallbackReasonText,
+    matchReason: formatMatchReasonText(
+      item.reason || item.matchReason || fallbackReasonText,
+      Array.isArray(item.eligibilityReasons) ? item.eligibilityReasons.map(String) : [],
+      item.campaignEligibility,
+    ),
     platforms: [platformLower],
     categories: categoriesList.slice(0, 3),
     sourceCategories: String(item.niche || item.category || '').split(/[,;]/).map(value => value.trim()).filter(Boolean),
@@ -148,6 +336,85 @@ export const formatEligibilityReasons = (reasons?: string[]): string => {
     MISSING_FOLLOWERS: 'Chưa có số liệu follower',
   };
   return reasons.map((r) => labels[r] || r).join(' · ');
+};
+
+const formatCompactCount = (n: number): string => {
+  if (n >= 1_000_000) return `${+(n / 1_000_000).toFixed(1)}M`;
+  if (n >= 1_000) return `${Math.round(n / 1_000)}K`;
+  return String(n);
+};
+
+const platformLabelVi = (p?: string): string => {
+  const low = (p || '').toLowerCase();
+  if (low === 'tiktok') return 'TikTok';
+  if (low === 'instagram') return 'Instagram';
+  if (low === 'facebook') return 'Facebook';
+  if (low === 'youtube') return 'YouTube';
+  return p ? p.toUpperCase() : '';
+};
+
+export const formatMatchReasonText = (
+  rawReason?: string,
+  eligibilityReasons?: string[],
+  campaignEligibility?: string,
+  context?: {
+    creatorFollowers?: string;
+    creatorFollowersCount?: number;
+    creatorPlatform?: string;
+    campaign?: BrandCampaignItem | null;
+  },
+): string => {
+  if (eligibilityReasons && eligibilityReasons.length > 0) {
+    const camp = context?.campaign;
+    const mapped = eligibilityReasons.map((code) => {
+      if (code === 'OUTSIDE_FOLLOWER_RANGE' && camp && (camp.followerMin != null || camp.followerMax != null)) {
+        const minStr = camp.followerMin != null ? formatCompactCount(camp.followerMin) : '0';
+        const maxStr = camp.followerMax != null ? formatCompactCount(camp.followerMax) : '∞';
+        const currentStr = context?.creatorFollowers && context.creatorFollowers !== 'Chưa có'
+          ? context.creatorFollowers
+          : (context?.creatorFollowersCount ? formatCompactCount(context.creatorFollowersCount) : '');
+        return currentStr
+          ? `Ngoài khoảng follower (${currentStr} so với ${minStr} – ${maxStr})`
+          : `Ngoài khoảng follower (${minStr} – ${maxStr})`;
+      }
+      if (code === 'PLATFORM_MISMATCH' && camp?.channels?.length) {
+        const expected = camp.channels.map(platformLabelVi).join('/');
+        const actual = platformLabelVi(context?.creatorPlatform);
+        return actual
+          ? `Khác nền tảng (${actual} · chiến dịch cần ${expected})`
+          : `Khác nền tảng (chiến dịch cần ${expected})`;
+      }
+      return formatEligibilityReasons([code]);
+    });
+    const joined = mapped.join(' · ');
+    if (campaignEligibility === 'INSUFFICIENT_DATA') return `Thiếu dữ liệu: ${joined}`;
+    return joined;
+  }
+
+  const translatedEligibility = formatEligibilityReasons(eligibilityReasons);
+  if (campaignEligibility === 'OUTSIDE_REQUIREMENTS' && translatedEligibility) {
+    return translatedEligibility;
+  }
+  if (campaignEligibility === 'INSUFFICIENT_DATA' && translatedEligibility) {
+    return `Thiếu dữ liệu: ${translatedEligibility}`;
+  }
+  if (!rawReason) return translatedEligibility;
+
+  const codeLabels: Record<string, string> = {
+    OUTSIDE_FOLLOWER_RANGE: 'Ngoài khoảng follower yêu cầu',
+    PLATFORM_MISMATCH: 'Khác nền tảng yêu cầu',
+    EXCLUDED_BY_FEEDBACK: 'Thuộc danh sách loại trừ của chiến dịch',
+    MISSING_PLATFORM: 'Chưa xác định nền tảng',
+    MISSING_FOLLOWERS: 'Chưa có số liệu follower',
+    LOCATION: 'Mở rộng khu vực',
+    FOLLOWERS: 'Mở rộng tệp follower (±20%)',
+    TOPIC: 'Mở rộng chủ đề liên quan',
+  };
+  let formatted = rawReason;
+  for (const [code, label] of Object.entries(codeLabels)) {
+    formatted = formatted.replace(new RegExp(`\\b${code}\\b`, 'g'), label);
+  }
+  return formatted;
 };
 
 // Display only the profile bio; missing evidence must not become generated prose.
@@ -348,6 +615,7 @@ export const mapApiCampaignToItem = (c: CampaignResponse | any): BrandCampaignIt
     suggestedCategory,
     category,
     budget: (c.totalBudget ?? c.budgetMax) != null ? `${((c.totalBudget ?? c.budgetMax)! / 1000000).toFixed(1)}M VND` : undefined,
+    totalBudgetVnd: (c.totalBudget ?? c.budgetMax) != null ? Number(c.totalBudget ?? c.budgetMax) : undefined,
     followerMin: c.followerMin !== undefined && c.followerMin !== null ? Number(c.followerMin) : undefined,
     followerMax: c.followerMax !== undefined && c.followerMax !== null ? Number(c.followerMax) : undefined,
   };

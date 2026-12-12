@@ -1,13 +1,17 @@
-import { useCallback, useMemo } from 'react';
-import { Alert, Button, ConfigProvider, Empty, Skeleton } from 'antd';
+import { useCallback, useMemo, useState } from 'react';
+import { Alert, Button, ConfigProvider, Empty, Skeleton, message } from 'antd';
 import viVN from 'antd/locale/vi_VN';
-import { ArrowLeftOutlined, ArrowRightOutlined } from '@ant-design/icons';
+import { ArrowLeftOutlined, ArrowRightOutlined, SwapOutlined } from '@ant-design/icons';
 import { useLocation, useNavigate } from 'react-router-dom';
 import { activeCampaignId } from '../../services/campaignContext';
 import { shortlistService } from '../../services/api/shortlistService';
+import { aiRecommendationService } from '../../services/api/aiRecommendationService';
+import type { RecommendationPreflightDto } from '../../types/api/aiRecommendation.types';
+import { getErrorMessage } from '../../services/apiClient';
 import { getAuthSessionId, getStoredUser } from '../../services/authSession';
 import { useAsyncResource } from '../../hooks/useAsyncResource';
 import ShortlistComparison from './components/ShortlistComparison';
+import AiPreflightModal from './components/AiPreflightModal';
 import './CreatorShortlistPage.css';
 
 const COMPARE_STORAGE_KEY = 'shortlist_compare_context';
@@ -46,8 +50,11 @@ export default function ShortlistComparePage() {
   );
   const comparison = useAsyncResource(load, canManage && valid);
 
+  const [checkingPreflight, setCheckingPreflight] = useState(false);
+  const [preflightData, setPreflightData] = useState<RecommendationPreflightDto | null>(null);
+
   const goBack = () => navigate('/creators/shortlist', { state: { campaignId: compareCtx.campaignId } });
-  const runAi = () => {
+  const proceedToAi = () => {
     navigate('/campaign-management?tab=recommendation', {
       state: {
         recommendationContext: { sessionId, campaignId: compareCtx.campaignId, creatorIds: compareCtx.creatorIds },
@@ -60,25 +67,42 @@ export default function ShortlistComparePage() {
       },
     });
   };
+  const runAi = async () => {
+    if (!valid || checkingPreflight) return;
+    setCheckingPreflight(true);
+    try {
+      const preflight = await aiRecommendationService.preflightCheck(compareCtx.campaignId, compareCtx.creatorIds);
+      setPreflightData(preflight);
+    } catch (error) {
+      message.error(getErrorMessage(error, 'Chưa kiểm tra được điều kiện chạy AI. Không có lượt AI nào được chạy.'));
+    } finally {
+      setCheckingPreflight(false);
+    }
+  };
 
   return (
     <ConfigProvider locale={viVN}>
       <div className="sl-page sl-compare-page">
         <header className="sl-panel sl-compare-header">
           <div className="sl-compare-header-left">
-            <Button icon={<ArrowLeftOutlined />} onClick={goBack}>
-              Quay lại Danh sách chọn lọc
-            </Button>
+            <div className="sl-compare-title-icon" aria-hidden="true">
+              <SwapOutlined />
+            </div>
             <div>
-              <h1>So sánh kênh ({compareCtx.creatorIds.length} kênh)</h1>
-              <p className="sl-muted">Đối chiếu trực tiếp chỉ số công khai, độ mới dữ liệu và trạng thái xác minh.</p>
+              <h1>So sánh nhà sáng tạo ({compareCtx.creatorIds.length} kênh)</h1>
+              <p className="sl-muted">Đối chiếu trực tiếp hiệu suất công khai, độ tin cậy dữ liệu và trạng thái báo giá để chọn ứng viên phù hợp.</p>
             </div>
           </div>
-          {valid && canRunAi && (
-            <Button type="primary" icon={<ArrowRightOutlined />} iconPlacement="end" onClick={runAi}>
-              Chạy Gợi ý AI ({compareCtx.creatorIds.length} kênh)
+          <div className="sl-compare-header-actions">
+            <Button icon={<ArrowLeftOutlined />} onClick={goBack}>
+              Quay lại danh sách chọn
             </Button>
-          )}
+            {valid && canRunAi && (
+              <Button type="primary" loading={checkingPreflight} icon={<ArrowRightOutlined />} iconPlacement="end" onClick={() => void runAi()}>
+                Chạy Gợi ý AI ({compareCtx.creatorIds.length} kênh)
+              </Button>
+            )}
+          </div>
         </header>
 
         {!canManage ? (
@@ -99,67 +123,17 @@ export default function ShortlistComparePage() {
             action={<Button onClick={() => void comparison.reload()}>Thử lại</Button>}
           />
         ) : comparison.data ? (
-          <>
-            {(() => {
-              const items = comparison.data.creators;
-              const bestBy = (getter: (c: typeof items[number]) => number | null | undefined) => {
-                let winner: typeof items[number] | null = null;
-                let max = -Infinity;
-                for (const item of items) {
-                  const v = getter(item);
-                  if (typeof v === 'number' && Number.isFinite(v) && v > max) {
-                    max = v;
-                    winner = item;
-                  }
-                }
-                return winner && max > 0 ? { item: winner, value: max } : null;
-              };
-              const topFollowers = bestBy(c => c.metrics?.followers);
-              const topEr = bestBy(c => c.metrics?.engagementRate);
-              const topViews = bestBy(c => c.metrics?.avgViews);
-
-              return (
-                <section className="sl-kpi-strip" aria-label="Tóm tắt đối chiếu kênh">
-                  <div className="sl-kpi-tile">
-                    <span className="sl-kpi-lbl">SỐ KÊNH ĐỐI CHIẾU</span>
-                    <strong className="sl-kpi-val">{items.length} kênh</strong>
-                    <span className="sl-kpi-sub">So sánh song song các chỉ số công khai</span>
-                  </div>
-                  <div className="sl-kpi-tile">
-                    <span className="sl-kpi-lbl">NGƯỜI THEO DÕI CAO NHẤT</span>
-                    <strong className="sl-kpi-val">
-                      {topFollowers ? Math.round(topFollowers.value).toLocaleString('vi-VN') : '—'}
-                    </strong>
-                    <span className="sl-kpi-sub">
-                      {topFollowers ? (topFollowers.item.displayName || topFollowers.item.userName || 'Kênh dẫn đầu') : 'Chưa có dữ liệu'}
-                    </span>
-                  </div>
-                  <div className="sl-kpi-tile is-emerald">
-                    <span className="sl-kpi-lbl">TƯƠNG TÁC CAO NHẤT</span>
-                    <strong className="sl-kpi-val">
-                      {topEr ? `${(topEr.value * 100).toLocaleString('vi-VN', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}%` : '—'}
-                    </strong>
-                    <span className="sl-kpi-sub">
-                      {topEr ? (topEr.item.displayName || topEr.item.userName || 'Kênh dẫn đầu') : 'Chưa có dữ liệu'}
-                    </span>
-                  </div>
-                  <div className="sl-kpi-tile is-violet">
-                    <span className="sl-kpi-lbl">LƯỢT XEM TB CAO NHẤT</span>
-                    <strong className="sl-kpi-val">
-                      {topViews ? Math.round(topViews.value).toLocaleString('vi-VN') : '—'}
-                    </strong>
-                    <span className="sl-kpi-sub">
-                      {topViews ? (topViews.item.displayName || topViews.item.userName || 'Kênh dẫn đầu') : 'Chưa có dữ liệu'}
-                    </span>
-                  </div>
-                </section>
-              );
-            })()}
-            <section className="sl-panel sl-compare-board">
-              <ShortlistComparison data={comparison.data} />
-            </section>
-          </>
+          <ShortlistComparison data={comparison.data} />
         ) : null}
+        <AiPreflightModal
+          open={!!preflightData}
+          data={preflightData}
+          onCancel={() => setPreflightData(null)}
+          onConfirm={() => {
+            setPreflightData(null);
+            proceedToAi();
+          }}
+        />
       </div>
     </ConfigProvider>
   );

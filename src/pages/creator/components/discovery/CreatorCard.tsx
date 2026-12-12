@@ -3,15 +3,15 @@ import { Tag, Dropdown } from 'antd';
 import {
   CheckCircleFilled,
   MoreOutlined,
-  EyeOutlined,
   SaveOutlined,
-  MessageOutlined,
-  GlobalOutlined,
+  UnorderedListOutlined,
+  ExportOutlined,
 } from '@ant-design/icons';
+import { useTranslation } from 'react-i18next';
 import type { Creator, BrandCampaignItem } from './types';
 import CreatorAvatar from './CreatorAvatar';
 import CreatorDataAge from './CreatorDataAge';
-import { getDisplayBio, formatEligibilityReasons } from './discoveryUtils';
+import { getDisplayBio, formatEligibilityReasons, formatMatchReasonText, formatCreatorNicheLabel } from './discoveryUtils';
 
 interface CreatorCardProps {
   creator: Creator;
@@ -22,10 +22,19 @@ interface CreatorCardProps {
   onToggleSelect: (id: string) => void;
   onOpenCreator: (creator: Creator) => void;
   onOpenShortlist: (creator: Creator, e?: React.MouseEvent) => void;
-  onPreview: (creator: Creator) => void;
-  onShare: (creator: Creator) => void;
   onMessage: () => void;
 }
+
+const getSocialProfileUrl = (platform: string, username: string): string | null => {
+  const clean = username.replace(/^@+/, '').trim();
+  if (!clean) return null;
+  const p = platform.toLowerCase();
+  if (p === 'tiktok') return `https://www.tiktok.com/@${encodeURIComponent(clean)}`;
+  if (p === 'instagram') return `https://www.instagram.com/${encodeURIComponent(clean)}/`;
+  if (p === 'facebook') return `https://www.facebook.com/${encodeURIComponent(clean)}`;
+  if (p === 'youtube') return `https://www.youtube.com/@${encodeURIComponent(clean)}`;
+  return null;
+};
 
 export const CreatorCard: React.FC<CreatorCardProps> = ({
   creator,
@@ -36,14 +45,18 @@ export const CreatorCard: React.FC<CreatorCardProps> = ({
   onToggleSelect,
   onOpenCreator,
   onOpenShortlist,
-  onPreview,
-  onShare,
   onMessage,
 }) => {
-  const displayTags = (creator.categories || [])
-    .flatMap((cat) => cat.split(/[,;]/).map((s) => s.trim()))
-    .filter(Boolean)
-    .slice(0, 3);
+  const { i18n } = useTranslation();
+  const isEn = i18n.language?.toLowerCase().startsWith('en');
+  const rawTags = (creator.sourceCategories && creator.sourceCategories.length > 0)
+    ? creator.sourceCategories
+    : (creator.categories || []);
+  const displayTags = [...new Set(
+    rawTags
+      .flatMap((cat) => cat.split(/[,;]/).map((s) => formatCreatorNicheLabel(s.trim(), isEn)))
+      .filter(Boolean)
+  )].slice(0, 3);
 
   return (
     <div className={`cdiscovery-card${isSelected ? ' is-selected' : ''}`}>
@@ -159,17 +172,34 @@ export const CreatorCard: React.FC<CreatorCardProps> = ({
           <Dropdown
             menu={{
               items: [
-                { key: 'preview', label: 'Xem nhanh tóm tắt', icon: <EyeOutlined /> },
-                { key: 'shortlist', label: 'Lưu vào danh sách', icon: <SaveOutlined /> },
-                { key: 'message', label: 'Gửi tin nhắn', icon: <MessageOutlined /> },
-                { key: 'share', label: 'Chia sẻ hồ sơ', icon: <GlobalOutlined /> },
+                creator.saved
+                  ? {
+                      key: 'shortlist',
+                      label: 'Mở trong Danh sách chọn lọc',
+                      icon: <UnorderedListOutlined />,
+                    }
+                  : {
+                      key: 'shortlist',
+                      label: 'Lưu vào danh sách',
+                      icon: <SaveOutlined />,
+                    },
+                ...(getSocialProfileUrl(creator.platforms[0] || 'tiktok', creator.username)
+                  ? [{
+                      key: 'social',
+                      label: `Mở kênh ${(creator.platforms[0] || 'tiktok').toUpperCase()}`,
+                      icon: <ExportOutlined />,
+                    }]
+                  : []),
               ],
               onClick: ({ key, domEvent }) => {
                 domEvent.stopPropagation();
-                if (key === 'preview') onPreview(creator);
-                else if (key === 'shortlist') onOpenShortlist(creator);
-                else if (key === 'share') onShare(creator);
-                else if (key === 'message') onMessage();
+                if (key === 'shortlist') {
+                  if (creator.saved) onMessage();
+                  else onOpenShortlist(creator);
+                } else if (key === 'social') {
+                  const url = getSocialProfileUrl(creator.platforms[0] || 'tiktok', creator.username);
+                  if (url) window.open(url, '_blank', 'noopener,noreferrer');
+                }
               },
             }}
             trigger={['click']}
@@ -221,9 +251,22 @@ export const CreatorCard: React.FC<CreatorCardProps> = ({
         {getDisplayBio(creator)}
       </div>
       <CreatorDataAge creator={creator} />
-      {creator.isSimilarFallback && creator.matchReason && (
-        <p style={{ color: '#9A3412', fontSize: 12, margin: '0 0 8px' }}>{creator.matchReason}</p>
-      )}
+      {(creator.isSimilarFallback || creator.campaignEligibility === 'OUTSIDE_REQUIREMENTS' || creator.campaignEligibility === 'INSUFFICIENT_DATA') && (() => {
+        const reasonText = formatMatchReasonText(
+          creator.matchReason,
+          creator.eligibilityReasons,
+          creator.campaignEligibility,
+          {
+            creatorFollowers: creator.followers,
+            creatorFollowersCount: creator.followersCount,
+            creatorPlatform: creator.platforms[0],
+            campaign: matchedCampaign,
+          },
+        );
+        return reasonText ? (
+          <p style={{ color: '#9A3412', fontSize: 12, margin: '0 0 8px' }}>{reasonText}</p>
+        ) : null;
+      })()}
 
       {/* Hàng 5: Nút hành động ở chân thẻ */}
       <div className="cdiscovery-card-actions-row">

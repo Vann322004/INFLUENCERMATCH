@@ -1,6 +1,8 @@
 import { useState } from 'react';
+import { useTranslation } from 'react-i18next';
 import { App, Button, Checkbox, Dropdown } from 'antd';
 import CreatorAvatar from './discovery/CreatorAvatar';
+import { formatCreatorNicheLabel } from './discovery/discoveryUtils';
 import { CheckCircleFilled, CheckOutlined, EditOutlined, MoreOutlined } from '@ant-design/icons';
 import type { ShortlistRecord } from '../../../types/api/shortlist.types';
 import { formatVietnamDate } from '../../../utils/dateUtils';
@@ -50,10 +52,16 @@ export default function ShortlistCreatorCard({
   onRestore: () => void;
   onView: () => void;
 }) {
+  const { i18n } = useTranslation();
+  const isEn = i18n.language?.toLowerCase().startsWith('en');
   const { modal } = App.useApp();
   const [bioExpanded, setBioExpanded] = useState(false);
 
-  const categories = [...new Set([item.niche, item.category].flatMap(value => value?.split(/[,;]/).map(text => text.trim()).filter(Boolean) ?? []))].slice(0, 3);
+  const categories = [...new Set([item.niche, item.category].flatMap(value => value?.split(/[,;]/).map(text => {
+    const cleaned = text.trim();
+    if (!cleaned || cleaned.toUpperCase() === 'UNKNOWN') return '';
+    return formatCreatorNicheLabel(cleaned, isEn);
+  }).filter(Boolean) ?? []))].slice(0, 3);
   const bio = item.contentSummary?.trim();
   const hasBio = !!bio && !/^(creator|koc|kol)$/i.test(bio);
   const longBio = hasBio && bio.length > 96;
@@ -86,7 +94,7 @@ export default function ShortlistCreatorCard({
       <header className="sl-channel-identity">
         <div className="sl-channel-avatar-btn" onClick={onView} role="button" tabIndex={-1}>
           <CreatorAvatar
-            size={44}
+            size={38}
             src={item.avatarUrl || undefined}
             name={item.creatorName || undefined}
             style={{ border: '1.5px solid #E2E8F0', cursor: 'pointer' }}
@@ -147,9 +155,14 @@ export default function ShortlistCreatorCard({
             <dd>{formatEngagement(item.engagementRate)}</dd>
           </div>
         </dl>
-        <div className="sl-channel-fee">
-          <span>{item.actualFee != null ? 'Phí đã ghi nhận' : 'Phí ước tính'}</span>
-          <strong>{formatFee(item)}</strong>
+        <div
+          className="sl-channel-fee"
+          title={item.actualFee != null
+            ? 'Mức báo giá đã ghi nhận từ Creator.'
+            : 'Mức giá tham khảo ước tính theo quy mô kênh; chi phí chính thức sẽ chốt khi thỏa thuận.'}
+        >
+          <span>{item.actualFee != null ? 'Báo giá kênh' : 'Giá tham khảo'}</span>
+          <strong>{item.actualFee == null && (item.estimatedFeeMin != null || item.estimatedFeeMax != null) ? `~ ${formatFee(item)}` : formatFee(item)}</strong>
         </div>
       </div>
 
