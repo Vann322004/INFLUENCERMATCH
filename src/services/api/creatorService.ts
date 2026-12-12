@@ -15,6 +15,7 @@ import type {
   SendInvitationRequest,
   InvitationResponse,
   DiscoverCreatorsParams,
+  RelaxationSuggestion,
   CreatorDiscoveryPageResponse,
 } from '../../types/api/creator.types';
 
@@ -73,6 +74,14 @@ export const creatorService = {
     options?: DiscoveryOptions
   ): Promise<CreatorDiscoveryPageResponse> {
     return runDiscovery(campaignId, params, options);
+  },
+
+  async getRelaxationSuggestions(campaignId: string): Promise<RelaxationSuggestion[]> {
+    const response = await apiClient.get<ApiResponse<RelaxationSuggestion[]>>(
+      `/campaigns/${campaignId}/discovery/relaxation-suggestions`
+    );
+    const data = response.data?.data ?? response.data;
+    return Array.isArray(data) ? data : [];
   },
   /**
    * Lấy danh sách toàn bộ creator công khai

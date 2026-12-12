@@ -116,7 +116,6 @@
   .campaign-sidebar-col { width: 100%; min-width: 0; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .crm-stats-banner, .perf-kpi-grid-primary, .clist-stats-row { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .brand-workspace .outreach-email-grid, .collab-review-grid { grid-template-columns: minmax(0, 1fr); }
-  .brand-workspace .cdiscovery-cards-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .brand-workspace .history-filters { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .brand-workspace .ccreate-formats-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); }
   .brand-workspace .cdetail-finance-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
@@ -125,6 +124,7 @@
 }
 
 @container brand (max-width: 900px) {
+  .brand-workspace .cdiscovery-cards-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .brand-workspace .ant-col:is(.ant-col-lg-12, .ant-col-xl-12) { flex: 0 0 100%; max-width: 100%; }
   .brand-workspace .ant-col.ant-col-md-8 { flex: 0 0 50%; max-width: 50%; }
   .campaign-row-card { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); align-items: start; }
@@ -237,4 +237,11 @@
 
 .brand-workspace .header-bc-current {
   color: var(--im-text);
+}
+
+/* Prevent html/body from creating a second outer scrollbar alongside .brand-main */
+html:has(.brand-workspace),
+body:has(.brand-workspace) {
+  height: 100%;
+  overflow: hidden !important;
 }

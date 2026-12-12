@@ -49,6 +49,8 @@ export interface CreatorDetail {
   sourceType?: 'PUBLIC' | 'AUTHORIZED';
   verifiedByInfluencerMatch?: boolean;
   authorizedAt?: string;
+  collectedAt?: string;
+  observedAt?: string;
   followers?: number;
   avgViews?: number;
   avgLikes?: number;
@@ -126,6 +128,18 @@ export interface InvitationResponse {
 
 export type DiscoveryScope = 'CAMPAIGN_MATCHED' | 'CAMPAIGN_EXPANDED' | 'SYSTEM_WIDE';
 
+export interface RelaxationSuggestion {
+  dimension: 'FOLLOWERS' | 'NICHE' | 'PLATFORM' | string;
+  title: string;
+  fromLabel: string;
+  toLabel: string;
+  additionalCount: number;
+  minFollowers?: number | null;
+  maxFollowers?: number | null;
+  platform?: string | null;
+  niche?: string | null;
+}
+
 export interface DiscoverCreatorsParams {
   keyword?: string;
   niche?: string;
@@ -135,6 +149,7 @@ export interface DiscoverCreatorsParams {
   minEr?: number;
   sortBy?: string;
   scope?: DiscoveryScope;
+  relaxDimension?: 'FOLLOWERS' | 'NICHE' | 'PLATFORM';
   page?: number;
   size?: number;
 }

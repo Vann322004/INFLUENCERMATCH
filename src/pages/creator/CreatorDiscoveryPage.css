@@ -448,14 +448,14 @@
 .cdiscovery-cards-grid {
   display: grid;
   grid-template-columns: repeat(3, minmax(0, 1fr));
-  gap: 18px;
+  gap: 14px;
 }
 
 .cdiscovery-card {
   background: #FFFFFF;
   border: 1px solid #E2E8F0;
   border-radius: 16px;
-  padding: 20px;
+  padding: 16px;
   display: flex;
   flex-direction: column;
   justify-content: space-between;
@@ -715,9 +715,9 @@
 }
 
 /* ── Responsive Hoàn Chỉnh (Mobile, Tablet, Desktop) ── */
-@media (max-width: 1024px) {
+@media (max-width: 900px) {
   .cdiscovery-cards-grid {
-    grid-template-columns: repeat(2, 1fr);
+    grid-template-columns: repeat(2, minmax(0, 1fr));
     gap: 16px;
   }
 }
@@ -1223,12 +1223,13 @@
 }
 
 .cdiscovery-card-top-row {
-  flex-wrap: wrap;
-  row-gap: 10px;
+  flex-wrap: nowrap;
+  align-items: center;
 }
 
 .cdiscovery-card-left-group {
-  flex-basis: 180px;
+  flex: 1 1 0%;
+  min-width: 0;
 }
 
 .cdiscovery-card-right-group {
@@ -1280,12 +1281,6 @@
 
 .cdiscovery-drawer .ant-btn {
   font-weight: 500;
-}
-
-@media (min-width: 1025px) and (max-width: 1200px) {
-  .cdiscovery-cards-grid {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-  }
 }
 
 @media (max-width: 640px) {

@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react';
-import { Alert, Button, Card, Empty, Spin, Tag } from 'antd';
+import { useTranslation } from 'react-i18next';
+import { Alert, Button, Card, Empty, Spin, Tag, message } from 'antd';
 import {
   ArrowLeftOutlined,
   CalendarOutlined,
@@ -11,6 +12,7 @@ import {
   PlayCircleOutlined,
   SafetyCertificateOutlined,
   ShareAltOutlined,
+  SyncOutlined,
 } from '@ant-design/icons';
 import { Bar, BarChart, CartesianGrid, ResponsiveContainer, Tooltip, XAxis, YAxis } from 'recharts';
 import { useLocation, useNavigate, useParams } from 'react-router-dom';
@@ -23,7 +25,7 @@ import { getStoredUser } from '../../services/authSession';
 import type { CreatorDetail } from '../../types/api/creator.types';
 import CreatorAvatar from './components/discovery/CreatorAvatar';
 import { formatVietnamDate, formatVietnamDateTime } from '../../utils/dateUtils';
-import { translateNiche } from '../campaign/components/detail/campaignDetailUtils';
+import { formatCreatorNicheLabel } from './components/discovery/discoveryUtils';
 import AddToShortlistModal from '../../components/discovery/AddToShortlistModal';
 import './CreatorDetailPage.css';
 
@@ -37,22 +39,7 @@ const compactMetricText = (value: unknown) => {
   if (value >= 1_000) return `${Math.round(value / 1_000).toLocaleString('vi-VN')} N`;
   return Math.round(value).toLocaleString('vi-VN');
 };
-const NICHE_LABELS_VI: Record<string, string> = {
-  MAKEUP: 'Trang điểm',
-  SKINCARE: 'Chăm sóc da',
-  BEAUTY: 'Làm đẹp',
-  LIFESTYLE: 'Phong cách sống',
-  FASHION: 'Thời trang',
-  FOOD: 'Ẩm thực',
-  TECH: 'Công nghệ',
-  FITNESS: 'Thể hình & Sức khỏe',
-  GAMING: 'Game',
-  TRAVEL: 'Du lịch',
-};
-const formatCreatorNiche = (value: string) => {
-  const upper = value.trim().toUpperCase();
-  return NICHE_LABELS_VI[upper] || translateNiche(value, false);
-};
+const formatCreatorNiche = (value: string, isEn: boolean) => formatCreatorNicheLabel(value, isEn);
 const safeLink = (value: unknown) => {
   try { const url = new URL(String(value)); return ['http:', 'https:'].includes(url.protocol) ? url.href : undefined; }
   catch { return undefined; }
@@ -110,6 +97,8 @@ const pointerKey = () => `im_creator_detail:${getStoredUser()?.id ?? 'anonymous'
 const storedCreator = () => { try { return sessionStorage.getItem(pointerKey()) || ''; } catch { return ''; } };
 
 export default function CreatorDetailPage() {
+  const { i18n } = useTranslation();
+  const isEn = i18n.language?.toLowerCase().startsWith('en');
   const { id } = useParams();
   const location = useLocation();
   const navigate = useNavigate();
@@ -153,8 +142,76 @@ export default function CreatorDetailPage() {
     return () => { active = false; };
   }, [creatorId, campaignId, retry, signedInUser?.role]);
 
-  const backTarget = location.state?.returnTo || (location.state?.from === 'shortlist' ? '/creators/shortlist' : '/discovery');
-  const backLabel = location.state?.from === 'shortlist' ? 'Quay lại danh sách chọn' : 'Quay lại khám phá';
+  const backTarget = location.state?.returnTo || (location.state?.from === 'compare' ? '/creators/shortlist/compare' : location.state?.from === 'shortlist' ? '/creators/shortlist' : '/discovery');
+  const backLabel = location.state?.from === 'compare' ? 'Quay lại so sánh' : location.state?.from === 'shortlist' ? 'Quay lại danh sách chọn' : 'Quay lại khám phá';
+  const [refreshingData, setRefreshingData] = useState(false);
+  const [pollingRefresh, setPollingRefresh] = useState(false);
+  const [refreshNotice, setRefreshNotice] = useState<string>('');
+
+  useEffect(() => {
+    if (!pollingRefresh || !creatorId) return;
+    let cancelled = false;
+    const creatorAny = creator as (CreatorDetail & { observedAt?: string; collectedAt?: string }) | null;
+    const beforeStamp = creatorAny?.observedAt || creatorAny?.collectedAt || creator?.authorizedAt || '';
+    const beforePostId = creator?.recentPosts?.[0]?.id || '';
+    let attempts = 0;
+    const maxAttempts = 15; // ~60s
+
+    const timer = window.setInterval(async () => {
+      attempts += 1;
+      try {
+        const latest = await creatorService.getCreatorById(creatorId);
+        if (cancelled) return;
+        const latestAny = latest as CreatorDetail & { observedAt?: string; collectedAt?: string };
+        const latestStamp = latestAny.observedAt || latestAny.collectedAt || latest.authorizedAt || '';
+        const latestPostId = latest.recentPosts?.[0]?.id || '';
+        const changed = (latestStamp && latestStamp !== beforeStamp)
+          || (latestPostId && latestPostId !== beforePostId)
+          || latest.followers !== creator?.followers
+          || latest.avgViews !== creator?.avgViews
+          || latest.engagementRate !== creator?.engagementRate;
+        if (changed) {
+          setCreator(latest);
+          setPollingRefresh(false);
+          setRefreshNotice('');
+          message.success('Dữ liệu kênh vừa được cập nhật mới!');
+          return;
+        }
+      } catch {
+        // Keep polling quietly while background crawler finishes
+      }
+      if (attempts >= maxAttempts && !cancelled) {
+        setPollingRefresh(false);
+        setRefreshNotice('Crawler vẫn đang xử lý nền; bạn có thể tải lại trang sau ít phút để xem số liệu mới nhất.');
+      }
+    }, 4000);
+
+    return () => {
+      cancelled = true;
+      window.clearInterval(timer);
+    };
+  }, [pollingRefresh, creatorId, creator]);
+
+  const handleRefreshCreatorData = async () => {
+    if (refreshingData || pollingRefresh || !creatorId) return;
+    if (!campaignId) {
+      message.info('Vui lòng chọn chiến dịch trước khi gửi yêu cầu cập nhật dữ liệu.');
+      return;
+    }
+    setRefreshingData(true);
+    setRefreshNotice('');
+    message.loading({ content: `Đang gửi yêu cầu cào lại dữ liệu cho ${username ? `@${username}` : 'kênh này'}...`, key: 'refresh_detail_creator' });
+    try {
+      const result = await creatorService.requestDataRefresh(campaignId, creatorId, crypto.randomUUID());
+      message.success({ content: result.message || 'Đã ghi nhận yêu cầu. Hệ thống đang tự động kiểm tra dữ liệu mới...', key: 'refresh_detail_creator', duration: 5 });
+      setPollingRefresh(true);
+    } catch (err: any) {
+      message.error({ content: err?.response?.data?.message || err?.message || 'Chưa gửi được yêu cầu cập nhật. Dữ liệu đã lưu vẫn dùng được.', key: 'refresh_detail_creator' });
+    } finally {
+      setRefreshingData(false);
+    }
+  };
+
   const back = () => navigate(backTarget, { state: campaignId ? { campaignId } : undefined });
 
   if (!creatorId) return <div className="creator-detail-container"><Empty description="Chọn một nhà sáng tạo từ trang khám phá hoặc danh sách chọn để xem hồ sơ" /><Button onClick={() => navigate('/discovery')}>Về trang khám phá</Button></div>;
@@ -223,6 +280,14 @@ export default function CreatorDetailPage() {
                 <LinkOutlined /> Mở trang cá nhân ↗
               </a>
             )}
+            <Button
+              icon={<SyncOutlined spin={refreshingData || pollingRefresh} />}
+              loading={refreshingData}
+              disabled={pollingRefresh}
+              onClick={() => void handleRefreshCreatorData()}
+            >
+              {pollingRefresh ? 'Đang chờ cào mới...' : 'Cập nhật dữ liệu'}
+            </Button>
             {canClaim && (
               <Button icon={<SafetyCertificateOutlined style={{ color: '#1D4ED8' }} />} onClick={() => navigate('/creator/social-accounts?claim=new')}>
                 Gửi bằng chứng thủ công
@@ -237,6 +302,15 @@ export default function CreatorDetailPage() {
             </Button>
           </div>
         </div>
+
+        {(pollingRefresh || refreshNotice) && (
+          <Alert
+            type={pollingRefresh ? 'info' : 'warning'}
+            showIcon
+            style={{ marginBottom: 14 }}
+            title={pollingRefresh ? 'Đang cào lại dữ liệu kênh trong nền — trang sẽ tự cập nhật ngay khi có kết quả mới.' : refreshNotice}
+          />
+        )}
 
         {/* Tiểu sử kênh */}
         <div className="cd-dm-bio-box">
@@ -286,7 +360,7 @@ export default function CreatorDetailPage() {
         {/* Thanh meta dưới thẻ */}
         <div className="cd-dm-meta-footer">
           {categories.length > 0 && (
-            <span>Ngành hàng: <strong>{categories.map(formatCreatorNiche).join(', ')}</strong></span>
+            <span>Ngành hàng: <strong>{categories.map((cat) => formatCreatorNiche(cat, isEn)).join(', ')}</strong></span>
           )}
           <span>Khu vực: <strong>{creator.location || 'Chưa có dữ liệu'}</strong></span>
           <span>Phí ước tính: <strong>{feeText}</strong></span>

@@ -2,7 +2,7 @@ export const shortlistNumber = (value: number | null | undefined) => value == nu
 export const shortlistDate = (value: string | null | undefined) => value ? value.replace('T', ' ').replace(/(\.\d{3})\d+/, '$1') : 'Chưa có dữ liệu';
 
 const labels: Record<string, string> = {
-  SAVED: 'Đã lưu', READY_TO_CONTACT: 'Sẵn sàng liên hệ', CONTACTED: 'Đã chuyển bước liên hệ', REMOVED: 'Đã xóa',
+  SAVED: 'Mới lưu', READY_TO_CONTACT: 'Chờ gửi lời mời', CONTACTED: 'Đã gửi lời mời', REMOVED: 'Đã bỏ khỏi danh sách',
   HIGH: 'Cao', MEDIUM: 'Trung bình', LOW: 'Thấp',
   FRESH: 'Mới cập nhật', STALE: 'Cần cập nhật', REFRESH_FAILED: 'Cập nhật chưa thành công',
   VERIFIED: 'Đã xác minh', UNVERIFIED: 'Chưa xác minh', PENDING: 'Đang chờ xử lý', REJECTED: 'Đã từ chối', REVOKED: 'Đã thu hồi',

@@ -58,28 +58,27 @@ export default function CampaignManagementPage() {
 
   useEffect(() => {
     let isMounted = true;
-    const loadData = async () => {
-      setCampaign(null);
-      try {
-        const allCamps = await campaignService.getCampaigns(0, 50).catch(() => []);
-        if (isMounted) setAvailableCampaigns(allCamps);
+    setCampaign(null);
+    const currentCampId = id || campaignIdParam || activeCampaignId() || undefined;
 
-        const currentCampId = id || campaignIdParam || activeCampaignId() || undefined;
-        if (currentCampId) {
-          const campDetail = await campaignService.getCampaignById(currentCampId).catch(() => null);
-          if (isMounted && campDetail) {
-            setCampaign(campDetail);
-            rememberCampaign(campDetail.id);
-            sessionStorage.setItem('current_campaign_name', campDetail.name);
-            localStorage.setItem('IM_SELECTED_CAMPAIGN_NAME', campDetail.name);
-          }
-        }
-      } catch (err) {
+    void campaignService.getCampaigns(0, 50).then(allCamps => {
+      if (isMounted) setAvailableCampaigns(allCamps);
+    }).catch(err => {
+      console.error('Failed to load available campaigns:', err);
+    });
+
+    if (currentCampId) {
+      void campaignService.getCampaignById(currentCampId).then(campDetail => {
+        if (!isMounted) return;
+        setCampaign(campDetail);
+        rememberCampaign(campDetail.id);
+        sessionStorage.setItem('current_campaign_name', campDetail.name);
+        localStorage.setItem('IM_SELECTED_CAMPAIGN_NAME', campDetail.name);
+      }).catch(err => {
         console.error('Failed to load campaign recommendation context:', err);
-      }
-    };
+      });
+    }
 
-    void loadData();
     return () => {
       isMounted = false;
     };
@@ -94,6 +93,7 @@ export default function CampaignManagementPage() {
         initialSelectedCreatorIds={selectedIdsForRun}
         invalidSelection={invalidSelection}
         autoRunToken={autoRunToken}
+        autoRunSkipConfirm={!!autoRunToken && runIntent?.preConfirmed === true}
         onAutoRunConsumed={() => {
           const { recommendationRunIntent: _consumed, ...state } = location.state ?? {};
           navigate({ pathname: location.pathname, search: location.search }, { replace: true, state });

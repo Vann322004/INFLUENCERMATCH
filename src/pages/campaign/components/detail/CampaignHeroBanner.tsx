@@ -260,7 +260,7 @@ export const CampaignHeroBanner: React.FC<CampaignHeroBannerProps> = ({
                     className="cdetail-hero-btn secondary"
                     onClick={() => {
                       rememberCampaign(resolvedId);
-                      navigate('/campaign-management?tab=recommendation', {
+                      navigate(`/campaign-management?tab=recommendation&campaignId=${encodeURIComponent(resolvedId)}`, {
                         state: {
                           recommendationContext: { sessionId, campaignId: resolvedId, creatorIds: [] },
                           recommendationViewRunId: latestRun?.id,

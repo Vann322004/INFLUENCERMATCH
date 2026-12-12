@@ -1,14 +1,12 @@
-import React, { useState } from 'react';
+import React from 'react';
 import { Input, Button, Select } from 'antd';
 import { DOWNWARD_SELECT_PLACEMENTS } from '../../../../utils/selectPlacements';
 import {
   SearchOutlined,
   DownOutlined,
-  UpOutlined,
   AppstoreOutlined,
   UnorderedListOutlined,
   CloseOutlined,
-  SlidersOutlined,
 } from '@ant-design/icons';
 
 interface DiscoveryFilterSectionProps {
@@ -64,10 +62,8 @@ export const DiscoveryFilterSection: React.FC<DiscoveryFilterSectionProps> = ({
   activeFiltersCount,
   onResetFilters,
 }) => {
-  const [isFilterExpanded, setIsFilterExpanded] = useState(false);
-
   return (
-    <div className="cdiscovery-search-filter-card is-sticky">
+    <div className="cdiscovery-search-filter-card">
       {/* Dòng 1: Thanh tìm kiếm gọn, luôn ghim khi cuộn */}
       <div className="cdiscovery-filter-row-top">
         <div className="cdiscovery-search-input-group">
@@ -87,15 +83,6 @@ export const DiscoveryFilterSection: React.FC<DiscoveryFilterSectionProps> = ({
             className="cdiscovery-btn-search"
           >
             Tìm kiếm
-          </Button>
-          <Button
-            type={isFilterExpanded || activeFiltersCount > 0 ? 'default' : 'default'}
-            icon={<SlidersOutlined />}
-            onClick={() => setIsFilterExpanded(!isFilterExpanded)}
-            aria-expanded={isFilterExpanded}
-            className={`cdiscovery-btn-filter-toggle ${isFilterExpanded || activeFiltersCount > 0 ? 'is-active' : ''}`}
-          >
-            Bộ lọc{activeFiltersCount > 0 ? ` (${activeFiltersCount})` : ''} {isFilterExpanded ? <UpOutlined style={{ fontSize: 10 }} /> : <DownOutlined style={{ fontSize: 10 }} />}
           </Button>
         </div>
 
@@ -136,10 +123,7 @@ export const DiscoveryFilterSection: React.FC<DiscoveryFilterSectionProps> = ({
         </div>
       </div>
 
-      {isFilterExpanded && (
-        <>
-
-          {/* Dòng 2: Thanh bộ lọc tinh gọn, sang trọng (Pills Filter Capsules) */}
+          {/* Dòng 2: Thanh bộ lọc tinh gọn 1 hàng */}
           <div className="cdiscovery-filter-pills-row">
             {/* 1. Nền tảng */}
             {campaignPlatforms?.length !== 1 && <div className="cdiscovery-filter-field"><span className="cdiscovery-filter-field-label">Nền tảng</span><Select
@@ -154,9 +138,7 @@ export const DiscoveryFilterSection: React.FC<DiscoveryFilterSectionProps> = ({
                 { value: 'all', label: 'Tất cả' },
                 { value: 'tiktok', label: 'TikTok' },
                 { value: 'instagram', label: 'Instagram' },
-                { value: 'youtube', label: 'YouTube' },
                 { value: 'facebook', label: 'Facebook' },
-                { value: 'x', label: 'X (Twitter)' },
               ].filter(option => option.value === 'all' || !campaignPlatforms?.length || campaignPlatforms.includes(option.value))}
             /></div>}
 
@@ -225,8 +207,6 @@ export const DiscoveryFilterSection: React.FC<DiscoveryFilterSectionProps> = ({
               </Button>
             )}
           </div>
-        </>
-      )}
     </div>
   );
 };

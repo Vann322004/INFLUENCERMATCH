@@ -6,6 +6,7 @@ import {
   RecommendationRun,
   RecommendationFeedbackRequest,
   RecommendationFeedbackResponse,
+  RecommendationPreflightDto,
   DisplayMode,
   CandidateSource,
 } from '../../types/api/aiRecommendation.types';
@@ -18,6 +19,19 @@ export const aiRecommendationService = {
    * OperationId: runRecommendation
    * Quyền yêu cầu: hasAuthority('RUN_RECOMMENDATION')
    */
+  async preflightCheck(campaignId: string, creatorIds?: string[]): Promise<RecommendationPreflightDto> {
+    const response = await apiClient.post<ApiResponse<RecommendationPreflightDto>>(
+      `/campaigns/${campaignId}/ai-recommendations/preflight`,
+      null,
+      { params: { creatorIds: creatorIds?.length ? creatorIds.join(',') : undefined } }
+    );
+    const data = response.data?.data;
+    if (response.data?.success === false || !data || data.campaignId !== campaignId) {
+      throw new Error('Không kiểm tra được điều kiện ứng viên trước khi chạy AI.');
+    }
+    return data;
+  },
+
   async runRecommendation(campaignId: string, limit = 30, options?: { displayMode?: DisplayMode; candidateSource?: CandidateSource; creatorIds?: string[]; idempotencyKey?: string; revision?: number; signal?: AbortSignal }): Promise<RecommendationResponseDto> {
     const headers: Record<string, string> = { 'Idempotency-Key': options?.idempotencyKey ?? crypto.randomUUID() };
     if (options?.revision != null) {

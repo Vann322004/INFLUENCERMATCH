@@ -22,7 +22,6 @@ interface CreatorGridListProps {
   onToggleSelectCreator: (id: string) => void;
   onOpenCreator: (creator: Creator) => void;
   onOpenShortlist: (creator: Creator, e?: React.MouseEvent) => void;
-  onPreview: (creator: Creator) => void;
   onShare: (creator: Creator) => void;
   onMessage: () => void;
   onResetFilters: () => void;
@@ -44,7 +43,6 @@ export const CreatorGridList: React.FC<CreatorGridListProps> = ({
   onToggleSelectCreator,
   onOpenCreator,
   onOpenShortlist,
-  onPreview,
   onShare,
   onMessage,
   onResetFilters,
@@ -101,6 +99,9 @@ export const CreatorGridList: React.FC<CreatorGridListProps> = ({
     );
   }
 
+  const startItem = totalCount === 0 ? 0 : (safeCurrentPage - 1) * pageSize + 1;
+  const endItem = Math.min(safeCurrentPage * pageSize, totalCount);
+
   const groups = [
     { key: 'matched', title: matchedCampaign ? 'Phù hợp yêu cầu' : 'Nhà sáng tạo', items: paginatedCreators.filter(creator => !creator.isSimilarFallback) },
     { key: 'expanded', title: 'Kết quả mở rộng', items: paginatedCreators.filter(creator => creator.isSimilarFallback) },
@@ -109,7 +110,7 @@ export const CreatorGridList: React.FC<CreatorGridListProps> = ({
     <>
       {groups.map(group => group.items.length > 0 && <section key={group.key} className="cdiscovery-result-group">
       <header className="cdiscovery-result-group-heading">
-        <h3>{group.title}</h3><span>{group.items.length} kênh trên trang này</span>
+        <h3>{group.title}</h3><span>Hiển thị {startItem}–{endItem} / {totalCount} kênh</span>
       </header>
       <AnimatePresence mode="wait" initial={false}>
         <motion.div
@@ -132,8 +133,6 @@ export const CreatorGridList: React.FC<CreatorGridListProps> = ({
                   onToggleSelect={onToggleSelectCreator}
                   onOpenCreator={onOpenCreator}
                   onOpenShortlist={onOpenShortlist}
-                  onPreview={onPreview}
-                  onShare={onShare}
                   onMessage={onMessage}
                 />
               ))}
@@ -161,7 +160,7 @@ export const CreatorGridList: React.FC<CreatorGridListProps> = ({
       {/* Phân trang chân trang */}
       <div className="cdiscovery-pagination-row">
         <div className="cdiscovery-pagination-count">
-          Hiển thị <strong style={{ color: '#0F172A' }}>{Math.min(pageSize, totalCount)}</strong> / <strong style={{ color: '#0F172A' }}>{totalCount}</strong> kết quả
+          Hiển thị <strong style={{ color: '#0F172A' }}>{startItem}–{endItem}</strong> / <strong style={{ color: '#0F172A' }}>{totalCount}</strong> kết quả
         </div>
 
         <Pagination

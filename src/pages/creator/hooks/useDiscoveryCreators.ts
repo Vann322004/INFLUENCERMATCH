@@ -11,6 +11,7 @@ import { getErrorMessage } from '../../../services/apiClient';
 interface DiscoveryCacheEntry {
   creators: Creator[];
   verificationMessage: string;
+  totalCount?: number;
   timestamp: number;
 }
 
@@ -27,6 +28,7 @@ interface UseDiscoveryCreatorsOptions {
   followerTier: string;
   engagementTier?: string;
   systemWideExpanded?: boolean;
+  relaxDimension?: 'FOLLOWERS' | 'NICHE' | 'PLATFORM' | null;
   serverPage?: number;
   serverPageSize?: number;
   onResetPagination?: () => void;
@@ -51,6 +53,23 @@ function buildSavedMatcher(shortlist: any[]) {
   };
 }
 
+function dedupeCreatorsByHandle(list: Creator[]): Creator[] {
+  const map = new Map<string, Creator>();
+  for (const c of list) {
+    const handle = c.username?.trim().toLowerCase();
+    const key = handle ? `${c.platforms[0] || 'tiktok'}:${handle}` : c.id;
+    const prev = map.get(key);
+    if (!prev) {
+      map.set(key, c);
+      continue;
+    }
+    const prevScore = (prev.saved ? 4 : 0) + (prev.isVerified ? 2 : 0) + (prev.followersCount > c.followersCount ? 1 : 0);
+    const curScore = (c.saved ? 4 : 0) + (c.isVerified ? 2 : 0) + (c.followersCount > prev.followersCount ? 1 : 0);
+    if (curScore > prevScore) map.set(key, c);
+  }
+  return [...map.values()];
+}
+
 export function useDiscoveryCreators({
   loadingCampaigns,
   selectedCampaignId,
@@ -61,6 +80,7 @@ export function useDiscoveryCreators({
   followerTier,
   engagementTier = 'all',
   systemWideExpanded = false,
+  relaxDimension = null,
   serverPage = 1,
   serverPageSize = 12,
   onResetPagination,
@@ -68,6 +88,8 @@ export function useDiscoveryCreators({
 }: UseDiscoveryCreatorsOptions) {
   const [creators, setCreators] = useState<Creator[]>([]);
   const [systemWideTotal, setSystemWideTotal] = useState<number>(0);
+  const [matchedCountSnapshot, setMatchedCountSnapshot] = useState<number | null>(null);
+  const [shortlistTotal, setShortlistTotal] = useState<number | null>(null);
   const [loading, setLoading] = useState(true);
   const [isMatching, setIsMatching] = useState(false);
   const [loadError, setLoadError] = useState('');
@@ -82,13 +104,20 @@ export function useDiscoveryCreators({
 
   // Load categories taxonomy
   useEffect(() => {
-    const cacheKey = matchedCampaign && !systemWideExpanded
-      ? `${matchedCampaign.id}|${submittedSearch}|${selectedCategory}|${followerTier}`
+    const cacheKey = matchedCampaign
+      ? (systemWideExpanded
+          ? `SYS|${matchedCampaign.id}|${relaxDimension ?? 'ALL'}|${submittedSearch}|${selectedCategory}|${selectedPlatform}|${followerTier}|${engagementTier}|${serverPage}|${serverPageSize}`
+          : `${matchedCampaign.id}|${submittedSearch}|${selectedCategory}|${followerTier}`)
       : '';
-    if (matchedCampaign && !systemWideExpanded && requestKey === 0) {
+    if (matchedCampaign && requestKey === 0 && cacheKey) {
       const cached = discoveryCache.get(cacheKey);
       if (cached && Date.now() - cached.timestamp < DISCOVERY_CACHE_TTL_MS) {
         setCreators(cached.creators);
+        if (systemWideExpanded && typeof cached.totalCount === 'number') {
+          setSystemWideTotal(cached.totalCount);
+        } else {
+          setMatchedCountSnapshot(cached.creators.filter(c => !c.isSimilarFallback).length);
+        }
         setVerificationMessage(cached.verificationMessage);
         setIsMatching(false);
         setLoadError('');
@@ -96,6 +125,7 @@ export function useDiscoveryCreators({
         let activeCache = true;
         void shortlistService.all(matchedCampaign.id).then((shortlist) => {
           if (!activeCache) return;
+          setShortlistTotal(shortlist.filter(r => r.status !== 'REMOVED').length);
           const isSaved = buildSavedMatcher(shortlist);
           const refreshed = cached.creators.map(creator => ({ ...creator, saved: isSaved(creator) }));
           discoveryCache.set(cacheKey, { ...cached, creators: refreshed });
@@ -123,13 +153,20 @@ export function useDiscoveryCreators({
       return;
     }
 
-    const cacheKey = matchedCampaign && !systemWideExpanded
-      ? `${matchedCampaign.id}|${submittedSearch}|${selectedCategory}|${followerTier}`
+    const cacheKey = matchedCampaign
+      ? (systemWideExpanded
+          ? `SYS|${matchedCampaign.id}|${relaxDimension ?? 'ALL'}|${submittedSearch}|${selectedCategory}|${selectedPlatform}|${followerTier}|${engagementTier}|${serverPage}|${serverPageSize}`
+          : `${matchedCampaign.id}|${submittedSearch}|${selectedCategory}|${followerTier}`)
       : '';
-    if (matchedCampaign && !systemWideExpanded && requestKey === 0) {
+    if (matchedCampaign && requestKey === 0 && cacheKey) {
       const cached = discoveryCache.get(cacheKey);
       if (cached && Date.now() - cached.timestamp < DISCOVERY_CACHE_TTL_MS) {
         setCreators(cached.creators);
+        if (systemWideExpanded && typeof cached.totalCount === 'number') {
+          setSystemWideTotal(cached.totalCount);
+        } else {
+          setMatchedCountSnapshot(cached.creators.filter(c => !c.isSimilarFallback).length);
+        }
         setVerificationMessage(cached.verificationMessage);
         setIsMatching(false);
         setLoadError('');
@@ -137,6 +174,7 @@ export function useDiscoveryCreators({
         let activeCache = true;
         void shortlistService.all(matchedCampaign.id).then((shortlist) => {
           if (!activeCache) return;
+          setShortlistTotal(shortlist.filter(r => r.status !== 'REMOVED').length);
           const isSaved = buildSavedMatcher(shortlist);
           const refreshed = cached.creators.map(creator => ({ ...creator, saved: isSaved(creator) }));
           discoveryCache.set(cacheKey, { ...cached, creators: refreshed });
@@ -164,6 +202,7 @@ export function useDiscoveryCreators({
           const minEr = engagementTier === 'vhigh' ? 8 : engagementTier === 'high' ? 5 : undefined;
           const response = await creatorService.discoverCreators(matchedCampaign.id, {
             scope: 'SYSTEM_WIDE',
+            relaxDimension: relaxDimension ?? undefined,
             keyword: submittedSearch || undefined,
             niche: selectedCategory !== 'all' ? selectedCategory : undefined,
             platform: selectedPlatform && selectedPlatform !== 'all' ? selectedPlatform.toUpperCase() : undefined,
@@ -191,15 +230,25 @@ export function useDiscoveryCreators({
               discoveryScope: 'SYSTEM_WIDE',
               matchRate: 0,
               matchLevel: 'medium',
-              matchReason: item.reason || item.matchReason || '',
+              matchReason: base.matchReason,
             };
           });
           if (!active || version !== requestVersion.current) return;
           const shortlist = await shortlistService.all(matchedCampaign.id);
           if (!active || version !== requestVersion.current) return;
+          setShortlistTotal(shortlist.filter(r => r.status !== 'REMOVED').length);
           const isSaved = buildSavedMatcher(shortlist);
-          result = result.map(creator => ({ ...creator, saved: isSaved(creator) }));
-          setSystemWideTotal(Number.isFinite(total) ? total : result.length);
+          result = dedupeCreatorsByHandle(result.map(creator => ({ ...creator, saved: isSaved(creator) })));
+          const resolvedTotal = Number.isFinite(total) ? total : result.length;
+          if (cacheKey) {
+            discoveryCache.set(cacheKey, {
+              creators: result,
+              verificationMessage: '',
+              totalCount: resolvedTotal,
+              timestamp: Date.now(),
+            });
+          }
+          setSystemWideTotal(resolvedTotal);
           setCreators(result);
         } else if (matchedCampaign) {
           const requestedRange = followerRange(followerTier);
@@ -252,7 +301,7 @@ export function useDiscoveryCreators({
               ...base,
               matchRate: score,
               matchLevel: (score >= 80 ? 'high' : score >= 65 ? 'medium' : 'low') as 'high' | 'medium' | 'low',
-              matchReason: item.reason || item.summary || item.matchReason || '',
+              matchReason: base.matchReason || item.summary || '',
             };
           });
           let verificationMsg = '';
@@ -260,55 +309,13 @@ export function useDiscoveryCreators({
             verificationMsg = `Đã kiểm tra ${verification.total} tài khoản. ${verification.hidden} tài khoản ngừng đăng bài từ ${verification.inactiveDays} ngày được ẩn; ${verification.unverified} tài khoản chưa xác minh được không đưa vào gợi ý.`;
           }
           if (!active || version !== requestVersion.current) return;
-          if (matchedCampaign && systemWideExpanded) {
-          const requestedRange = followerRange(followerTier);
-          const minEr = engagementTier === 'vhigh' ? 8 : engagementTier === 'high' ? 5 : undefined;
-          const response = await creatorService.discoverCreators(matchedCampaign.id, {
-            scope: 'SYSTEM_WIDE',
-            keyword: submittedSearch || undefined,
-            niche: selectedCategory !== 'all' ? selectedCategory : undefined,
-            platform: selectedPlatform && selectedPlatform !== 'all' ? selectedPlatform.toUpperCase() : undefined,
-            minFollowers: requestedRange?.minFollowers,
-            maxFollowers: requestedRange?.maxFollowers,
-            minEr,
-            page: Math.max(0, serverPage - 1),
-            size: serverPageSize,
-          }, {
-            signal: controller.signal,
-            onProgress: (text) => {
-              if (active && version === requestVersion.current) setLoadingMessage(text);
-            },
-          });
-          const raw: any = response;
-          const payload: any = raw?.data && !Array.isArray(raw) ? raw.data : raw;
-          const rows = Array.isArray(payload) ? payload : payload?.content ?? payload?.items ?? payload?.candidates;
-          if (!Array.isArray(rows)) throw new Error('Dữ liệu gợi ý Creator không đúng định dạng.');
-          const total = Number(payload?.totalElements ?? rows.length);
-          result = rows.map((item) => {
-            const base = mapApiCreatorToUi(item);
-            return {
-              ...base,
-              isSimilarFallback: true,
-              discoveryScope: 'SYSTEM_WIDE',
-              matchRate: 0,
-              matchLevel: 'medium',
-              matchReason: item.reason || item.matchReason || '',
-            };
-          });
-          if (!active || version !== requestVersion.current) return;
           const shortlist = await shortlistService.all(matchedCampaign.id);
           if (!active || version !== requestVersion.current) return;
+          setShortlistTotal(shortlist.filter(r => r.status !== 'REMOVED').length);
           const isSaved = buildSavedMatcher(shortlist);
           result = result.map(creator => ({ ...creator, saved: isSaved(creator) }));
-          setSystemWideTotal(Number.isFinite(total) ? total : result.length);
-          setCreators(result);
-        } else if (matchedCampaign) {
-            const shortlist = await shortlistService.all(matchedCampaign.id);
-            if (!active || version !== requestVersion.current) return;
-            const isSaved = buildSavedMatcher(shortlist);
-            result = result.map(creator => ({ ...creator, saved: isSaved(creator) }));
-          }
-          const deduped = [...new Map(result.map(creator => [creator.id, creator])).values()];
+          const deduped = dedupeCreatorsByHandle(result);
+          setMatchedCountSnapshot(deduped.filter(c => !c.isSimilarFallback).length);
           if (cacheKey) {
             discoveryCache.set(cacheKey, {
               creators: deduped,
@@ -352,6 +359,7 @@ export function useDiscoveryCreators({
     followerTier,
     engagementTier,
     systemWideExpanded,
+    relaxDimension,
     serverPage,
     serverPageSize,
   ]);
@@ -370,8 +378,37 @@ export function useDiscoveryCreators({
     setIsRefreshingCreator(true);
     message.loading({ content: `Đang kiểm tra lượt cập nhật và gửi yêu cầu cho @${target.username}...`, key: 'refresh_creator' });
     try {
+      const previousTimestamp = target.collectedAt || target.observedAt || '';
       const result = await creatorService.requestDataRefresh(selectedCampaignId, target.id, crypto.randomUUID());
-      message.success({ content: result.message, key: 'refresh_creator', duration: 7 });
+      message.loading({ content: `${result.message} Đang chờ dữ liệu mới...`, key: 'refresh_creator', duration: 10 });
+      for (let attempt = 0; attempt < 15; attempt++) {
+        await new Promise((resolve) => setTimeout(resolve, 4000));
+        try {
+          const latest = await creatorService.getCreatorById(target.id);
+          const nextTimestamp = latest.collectedAt || latest.observedAt || '';
+          if (nextTimestamp && nextTimestamp !== previousTimestamp) {
+            const mapped = mapApiCreatorToUi(latest);
+            const updated: Creator = {
+              ...target,
+              ...mapped,
+              saved: target.saved,
+              matchRate: target.matchRate,
+              matchLevel: target.matchLevel,
+              matchReason: target.matchReason,
+              isSimilarFallback: target.isSimilarFallback,
+              campaignEligibility: target.campaignEligibility,
+              eligibilityReasons: target.eligibilityReasons,
+              discoveryScope: target.discoveryScope,
+            };
+            setCreators((prev) => prev.map((c) => (c.id === target.id ? updated : c)));
+            message.success({ content: `Đã cập nhật dữ liệu mới cho @${target.username}!`, key: 'refresh_creator', duration: 5 });
+            return;
+          }
+        } catch {
+          // Continue polling until timeout
+        }
+      }
+      message.info({ content: `Crawler đang tiếp tục xử lý cho @${target.username}. Bạn có thể tải lại sau ít phút.`, key: 'refresh_creator', duration: 5 });
     } catch (error) {
       message.error({ content: getErrorMessage(error, 'Chưa gửi được yêu cầu cập nhật. Dữ liệu đã lưu vẫn dùng được.'), key: 'refresh_creator' });
     } finally {
@@ -383,6 +420,9 @@ export function useDiscoveryCreators({
     creators,
     setCreators,
     systemWideTotal,
+    matchedCountSnapshot,
+    shortlistTotal,
+    setShortlistTotal,
     loading,
     isMatching,
     loadError,

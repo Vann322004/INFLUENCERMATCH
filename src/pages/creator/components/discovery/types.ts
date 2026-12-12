@@ -47,6 +47,7 @@ export interface BrandCampaignItem {
   channels?: string[];
   status?: string;
   requirements?: string;
+  totalBudgetVnd?: number;
   followerMin?: number;
   followerMax?: number;
 }
