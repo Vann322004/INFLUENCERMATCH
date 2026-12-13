@@ -3252,8 +3252,15 @@ html:has(.nl-page.nl-programmatic-scroll) {
 }
 
 @keyframes nlScrollBob {
-  0%, 100% { transform: translateY(0); }
-  50% { transform: translateY(3px); }
+
+  0%,
+  100% {
+    transform: translateY(0);
+  }
+
+  50% {
+    transform: translateY(3px);
+  }
 }
 
 @media (prefers-reduced-motion: reduce) {
@@ -3361,6 +3368,7 @@ html:has(.nl-page.nl-programmatic-scroll) {
 }
 
 @media (min-width: 1200px) {
+
   #dash,
   .nl-features-unified,
   .nl-lifecycle-rail {

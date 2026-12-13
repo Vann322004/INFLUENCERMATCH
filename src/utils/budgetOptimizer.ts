@@ -25,6 +25,23 @@ export interface BudgetOptimizationResult {
   infeasibleReason?: string;
 }
 
+export const formatVnd = (value: number) => `${Math.round(value).toLocaleString('vi-VN')} ₫`;
+
+/**
+ * Provides a transparent benchmark estimate based on follower tier when a creator
+ * has not published a Rate Card yet (matching Shortlist reference tiers).
+ */
+export function estimateBenchmarkFeeByFollowers(followers?: number | null): number {
+  if (typeof followers !== 'number' || !Number.isFinite(followers) || followers <= 0) {
+    return 1_500_000;
+  }
+  if (followers < 10_000) return 800_000;
+  if (followers < 50_000) return 1_800_000;
+  if (followers < 100_000) return 3_500_000;
+  if (followers < 500_000) return 8_000_000;
+  return 15_000_000;
+}
+
 /**
  * Resolves the best matching Rate Card package price for a candidate on its platform,
  * falling back to any user-provided estimate, or UNKNOWN if no price exists.
