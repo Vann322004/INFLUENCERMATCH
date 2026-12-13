@@ -28,15 +28,18 @@ export default function ShortlistQuickPicker({ open, campaignId, selectedIds, on
           <Button size="small" disabled={maxSelection === 0} onClick={() => setIds(allSelected ? [] : rows.slice(0, maxSelection).map(item => item.creatorId))}>{allSelected ? 'Bỏ chọn tất cả' : rows.length > maxSelection ? `Chọn ${maxSelection} kênh` : 'Chọn tất cả'}</Button>
         </div>
         {stale && <Alert type="warning" title="Có kênh không còn trong danh sách. Vui lòng chọn lại." />}
-        <div className="sl-quick-picker-list">{visible.map(item => <Checkbox className="sl-quick-picker-row" key={item.creatorId}
-          checked={ids.includes(item.creatorId)} disabled={!ids.includes(item.creatorId) && ids.length >= maxSelection}
-          onChange={event => setIds(previous => event.target.checked ? [...new Set([...previous, item.creatorId])] : previous.filter(id => id !== item.creatorId))}>
-          <CreatorAvatar src={item.avatarUrl || undefined} name={item.creatorName || undefined} size={32} />
-          <span><strong>{item.creatorName || 'Kênh chưa có tên'}</strong><small>{[item.userName ? '@' + item.userName.replace(/^@+/, '') : null, item.platform].filter(Boolean).join(' · ')}</small></span>
-        </Checkbox>)}{!visible.length && <Empty image={Empty.PRESENTED_IMAGE_SIMPLE} description="Không có kênh khớp từ khóa" />}</div>
+        <div className="sl-quick-picker-list">{visible.map(item => {
+          const isChecked = ids.includes(item.creatorId);
+          return <Checkbox className={`sl-quick-picker-row${isChecked ? ' is-checked' : ''}`} key={item.creatorId}
+            checked={isChecked} disabled={!isChecked && ids.length >= maxSelection}
+            onChange={event => setIds(previous => event.target.checked ? [...new Set([...previous, item.creatorId])] : previous.filter(id => id !== item.creatorId))}>
+            <CreatorAvatar src={item.avatarUrl || undefined} name={item.creatorName || undefined} size={32} />
+            <span><strong>{item.creatorName || 'Kênh chưa có tên'}</strong><small>{[item.userName ? '@' + item.userName.replace(/^@+/, '') : null, item.platform].filter(Boolean).join(' · ')}</small></span>
+          </Checkbox>;
+        })}{!visible.length && <Empty image={Empty.PRESENTED_IMAGE_SIMPLE} description="Không có kênh khớp từ khóa" />}</div>
       </>}
-    <div className="sl-quick-picker-footer"><Button type="text" disabled={!ids.length} onClick={() => setIds([])}>Bỏ chọn</Button>
-      <div><Button onClick={onClose}>Đóng</Button><Button type="primary" disabled={resource.status !== 'success' || !rows.length || stale || ids.length > maxSelection || (addOnly && !ids.length)} onClick={() => onApply(ids)}>{confirmLabel}{ids.length ? ` (${ids.length})` : addOnly ? '' : ' tất cả'}</Button></div>
+    <div className="sl-quick-picker-footer">{ids.length > 0 ? <Button type="text" onClick={() => setIds([])}>Bỏ chọn</Button> : <span />}
+      <div><Button onClick={onClose}>Đóng</Button><Button type="primary" disabled={resource.status !== 'success' || !rows.length || stale || ids.length > maxSelection || (addOnly && !ids.length)} onClick={() => onApply(ids)}>{ids.length ? `${confirmLabel} (${ids.length})` : addOnly ? confirmLabel : 'Dùng toàn bộ danh sách'}</Button></div>
     </div>
   </div>;
   if (!open) return null;

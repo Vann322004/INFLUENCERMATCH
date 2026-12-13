@@ -1,12 +1,13 @@
-import { useEffect, useMemo, useRef, useState, type CSSProperties } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { Alert, Button, InputNumber, Segmented, Slider, Tag, Tooltip } from 'antd';
-import { CheckOutlined, CloseOutlined, DollarOutlined, FilePdfOutlined, PushpinFilled, PushpinOutlined, ReloadOutlined, ThunderboltOutlined } from '@ant-design/icons';
+import { CheckOutlined, CloseOutlined, DollarOutlined, FilePdfOutlined, PushpinFilled, PushpinOutlined, ReloadOutlined, SlidersOutlined, ThunderboltOutlined } from '@ant-design/icons';
 import CreatorAvatar from '../../pages/creator/components/discovery/CreatorAvatar';
 import ProposalReportModal from './ProposalReportModal';
 import { creatorPortalService, type CreatorRateCardPackage } from '../../services/api/creatorPortalService';
 import type { CampaignResponse } from '../../types/api/campaign.types';
 import type { CreatorRecommendationItemDto } from '../../types/api/aiRecommendation.types';
 import {
+  estimateBenchmarkFeeByFollowers,
   optimizeCreatorsByBudget,
   resolveCandidatePrice,
   type OptimizationStrategy,
@@ -173,51 +174,81 @@ export default function BudgetOptimizerPanel({
     >
       <div className="rec-budget-header">
         <div className="rec-budget-heading">
-          <span className="rec-budget-icon" aria-hidden="true"><DollarOutlined /></span>
+          {open && <span className="rec-budget-icon" aria-hidden="true"><DollarOutlined /></span>}
           <div>
-            <span>Tối ưu đội ngũ</span>
+            <span style={{ color: '#6D28D9' }}>TỐI ƯU ĐỘI NGŨ</span>
             <strong>Theo ngân sách chiến dịch</strong>
           </div>
         </div>
         <div className="rec-budget-header-actions">
-          {!open && selectedIds.length > 0 && (
-            <Button
-              size="small"
-              type="primary"
-              icon={alreadyApplied ? <CheckOutlined /> : <ThunderboltOutlined />}
-              disabled={disabled}
-              onClick={() => onApplySelection(selectedIds)}
-            >
-              {alreadyApplied ? `Đã chọn ${selectedIds.length} kênh` : `Áp dụng (${selectedIds.length} kênh)`}
+          <span
+            style={{
+              padding: '3px 10px',
+              borderRadius: 999,
+              background: '#F1F5F9',
+              color: '#475569',
+              fontSize: 12,
+              fontWeight: 600,
+            }}
+          >
+            {optimization.selected.length} kênh
+          </span>
+          {open && (
+            <Button size="small" onClick={() => setOpen(false)}>
+              Thu gọn
             </Button>
           )}
-          <Button size="small" onClick={() => setOpen(prev => !prev)}>
-            {open ? 'Thu gọn' : 'Mở bộ tối ưu'}
-          </Button>
         </div>
       </div>
 
       {!open && (
-        <div className="rec-budget-summary">
+        <div style={{ marginTop: 12, display: 'flex', flexDirection: 'column', gap: 10 }}>
           <div
-            className="rec-budget-ring"
             style={{
-              '--budget-progress': `${Math.min(100, optimization.allocatedVnd > 0 ? (optimization.allocatedVnd / budgetVnd) * 100 : 0)}%`,
-            } as CSSProperties}
+              background: '#F5F3FF',
+              borderRadius: 10,
+              padding: '12px 14px',
+              display: 'flex',
+              flexDirection: 'column',
+              gap: 6,
+            }}
           >
-            <div>
-              <strong>{optimization.selected.length}</strong>
-              <span>kênh</span>
+            <div style={{ display: 'flex', alignItems: 'baseline', justifyContent: 'space-between', gap: 12 }}>
+              <span style={{ fontSize: 12.5, color: '#64748B', fontWeight: 500 }}>Ngân sách mục tiêu</span>
+              <strong style={{ fontSize: 18, fontWeight: 800, color: '#0F172A', fontVariantNumeric: 'tabular-nums' }}>
+                {formatVnd(budgetVnd)}
+              </strong>
+            </div>
+            <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 12, fontSize: 12 }}>
+              <span style={{ color: '#64748B' }}>
+                Còn lại: {formatVnd(optimization.remainingVnd)}
+              </span>
+              <span style={{ color: '#6D28D9', fontWeight: 600 }}>
+                Chi phí dự kiến: {formatVnd(optimization.allocatedVnd)}
+              </span>
             </div>
           </div>
-          <div className="rec-budget-summary-main">
-            <span>Ngân sách mục tiêu</span>
-            <strong>{formatVnd(budgetVnd)}</strong>
-            <small>{formatVnd(optimization.remainingVnd)} còn lại sau tổ hợp hiện tại</small>
-          </div>
-          <div className="rec-budget-summary-meta">
-            <span><i /> Chi phí dự kiến</span>
-            <strong>{formatVnd(optimization.allocatedVnd)}</strong>
+
+          <div style={{ display: 'flex', gap: 8 }}>
+            <Button
+              type="primary"
+              block
+              icon={<SlidersOutlined />}
+              onClick={() => setOpen(true)}
+              style={{ height: 38, borderRadius: 10, fontWeight: 600 }}
+            >
+              Mở bộ tối ưu
+            </Button>
+            {selectedIds.length > 0 && (
+              <Button
+                icon={alreadyApplied ? <CheckOutlined /> : <ThunderboltOutlined />}
+                disabled={disabled}
+                onClick={() => onApplySelection(selectedIds)}
+                style={{ height: 38, borderRadius: 10, fontWeight: 600 }}
+              >
+                {alreadyApplied ? `Đã chọn ${selectedIds.length} kênh` : `Áp dụng (${selectedIds.length} kênh)`}
+              </Button>
+            )}
           </div>
           {loadingRates && <span className="rec-budget-loading">Đang tải báo giá...</span>}
         </div>
@@ -225,8 +256,8 @@ export default function BudgetOptimizerPanel({
 
       {open && (
         <div style={{ marginTop: 14, display: 'flex', flexDirection: 'column', gap: 14 }}>
-          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(220px, 1fr))', gap: 12, alignItems: 'end' }}>
-            <div>
+          <div style={{ display: 'flex', flexWrap: 'wrap', gap: 16, alignItems: 'flex-start', justifyContent: 'space-between' }}>
+            <div style={{ flex: '1 1 320px', minWidth: 260 }}>
               <label style={{ display: 'block', fontSize: 12, fontWeight: 600, color: '#334155', marginBottom: 4 }}>
                 Ngân sách mục tiêu (VNĐ)
               </label>
@@ -240,7 +271,7 @@ export default function BudgetOptimizerPanel({
                   formatter={v => `${v ?? 0}`.replace(/\B(?=(\d{3})+(?!\d))/g, '.')}
                   parser={v => Number((v ?? '').replace(/\./g, '')) || 0}
                   addonAfter="₫"
-                  style={{ width: 190 }}
+                  style={{ width: 175 }}
                 />
                 <Slider
                   min={1_000_000}
@@ -248,7 +279,7 @@ export default function BudgetOptimizerPanel({
                   step={500_000}
                   value={Math.min(budgetVnd, sliderMax)}
                   onChange={val => setBudgetVnd(val)}
-                  style={{ flex: 1, minWidth: 110 }}
+                  style={{ flex: 1, minWidth: 100 }}
                 />
               </div>
               <div style={{ display: 'flex', gap: 6, marginTop: 6, flexWrap: 'wrap' }}>
@@ -267,7 +298,7 @@ export default function BudgetOptimizerPanel({
               </div>
             </div>
 
-            <div>
+            <div style={{ width: 120 }}>
               <label style={{ display: 'block', fontSize: 12, fontWeight: 600, color: '#334155', marginBottom: 4 }}>
                 Số kênh tối đa
               </label>
@@ -275,14 +306,14 @@ export default function BudgetOptimizerPanel({
                 min={1}
                 max={20}
                 disabled={campaign.creatorMode === 'SINGLE'}
-                placeholder="Không giới hạn"
+                placeholder="Tùy ý"
                 value={campaign.creatorMode === 'SINGLE' ? 1 : maxCreators}
                 onChange={val => setMaxCreators(typeof val === 'number' && val > 0 ? val : null)}
                 style={{ width: '100%' }}
               />
             </div>
 
-            <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
+            <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap', paddingTop: 22 }}>
               {(excludedIds.length > 0 || pinnedIds.length > 0) && (
                 <Button icon={<ReloadOutlined />} onClick={() => { setExcludedIds([]); setPinnedIds([]); }}>
                   Khôi phục ({excludedIds.length + pinnedIds.length})
@@ -457,19 +488,56 @@ export default function BudgetOptimizerPanel({
               ))}
             </div>
           ) : (
-            <div style={{ padding: '8px 12px', background: '#FFFFFF', border: '1px dashed #CBD5E1', borderRadius: 8, fontSize: 12.5, color: '#475569' }}>
-              {optimization.unpriced.length > 0
-                ? 'Các kênh hiện tại chưa có bảng giá công bố. Mở danh sách bên dưới để nhập dự toán nếu muốn tự động phân bổ.'
-                : 'Chưa tìm thấy tổ hợp phù hợp với ngân sách hiện tại. Hãy tăng ngân sách hoặc khôi phục kênh đã bỏ qua.'}
+            <div style={{ padding: '10px 12px', background: '#FAF5FF', border: '1px dashed #C4B5FD', borderRadius: 10, fontSize: 12.5, color: '#334155', display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 10, flexWrap: 'wrap' }}>
+              <span>
+                {optimization.unpriced.length > 0
+                  ? `${optimization.unpriced.length} kênh hiện chưa công bố bảng giá. Bấm nút bên cạnh để tạm tính nhanh theo quy mô kênh hoặc tự nhập bên dưới.`
+                  : 'Chưa tìm thấy tổ hợp phù hợp với ngân sách hiện tại. Hãy tăng ngân sách hoặc khôi phục kênh đã bỏ qua.'}
+              </span>
+              {optimization.unpriced.length > 0 && (
+                <Button
+                  size="small"
+                  type="primary"
+                  icon={<ThunderboltOutlined />}
+                  onClick={() => {
+                    setCustomPrices(prev => {
+                      const next = { ...prev };
+                      for (const cand of optimization.unpriced) {
+                        if (!next[cand.item.creatorId]) {
+                          next[cand.item.creatorId] = estimateBenchmarkFeeByFollowers(cand.item.followers);
+                        }
+                      }
+                      return next;
+                    });
+                  }}
+                >
+                  Tạm tính theo quy mô kênh ({optimization.unpriced.length})
+                </Button>
+              )}
             </div>
           )}
 
           {optimization.unpriced.length > 0 && (
-            <details style={{ fontSize: 12.5, color: '#475569' }}>
-              <summary style={{ cursor: 'pointer', fontWeight: 600 }}>
-                {optimization.unpriced.length} kênh chưa có bảng giá công bố (nhập dự toán nếu muốn đưa vào tối ưu)
+            <details open={optimization.selected.length === 0} style={{ fontSize: 12.5, color: '#475569', background: '#F8FAFC', border: '1px solid #E2E8F0', borderRadius: 10, padding: '10px 12px' }}>
+              <summary style={{ cursor: 'pointer', fontWeight: 600, color: '#0F172A', display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 8, flexWrap: 'wrap' }}>
+                <span>
+                  {optimization.unpriced.length} kênh chưa có bảng giá công bố (có thể chỉnh từng kênh nếu muốn)
+                </span>
+                {Object.values(customPrices).some(v => typeof v === 'number' && v > 0) && (
+                  <Button
+                    size="small"
+                    type="link"
+                    onClick={e => {
+                      e.preventDefault();
+                      setCustomPrices({});
+                    }}
+                    style={{ padding: 0, height: 'auto', fontSize: 12 }}
+                  >
+                    Xóa dự toán
+                  </Button>
+                )}
               </summary>
-              <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(260px, 1fr))', gap: 8, marginTop: 8 }}>
+              <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(240px, 1fr))', gap: 8, marginTop: 10, maxHeight: 205, overflowY: 'auto', paddingRight: 2 }}>
                 {optimization.unpriced.map(cand => (
                   <div
                     key={cand.item.creatorId}
