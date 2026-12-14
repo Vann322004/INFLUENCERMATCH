@@ -15,6 +15,7 @@ import CampaignOutcomeReport from '../history/CampaignOutcomeReport';
 import { CampaignBriefContexts } from '../history/CampaignHistoryDetail';
 import DuplicateBriefModal from '../history/DuplicateBriefModal';
 import { HistoryReadState, useHistoryRead } from '../history/historyView';
+import AllCampaignsReport from './AllCampaignsReport';
 import { PerformanceOverviewSection } from './PerformanceCharts';
 import './PerformancePage.css';
 
@@ -279,21 +280,36 @@ function CampaignReport({ campaignId }: { campaignId: string }) {
   </div>;
 }
 
+const ALL_CAMPAIGNS_KEY = 'all';
+
 export default function PerformancePage() {
   const [params, setParams] = useSearchParams();
   const load = useCallback(() => campaignService.getAllCampaigns(), []);
   const { result, retry } = useHistoryRead(load);
   const campaigns = result.status === 'ready' ? result.data : [];
-  const selected = params.get('campaign');
-  const campaign = selected ? campaigns.find(item => item.id === selected) : campaigns[0];
+  const rawParam = params.get('campaign');
+  const isAllMode = !rawParam || rawParam === ALL_CAMPAIGNS_KEY;
+  const campaign = !isAllMode ? campaigns.find(item => item.id === rawParam) : undefined;
+
+  const selectCampaign = useCallback((id?: string) => {
+    setParams(previous => {
+      const next = new URLSearchParams(previous);
+      next.set('campaign', !id || id === ALL_CAMPAIGNS_KEY ? ALL_CAMPAIGNS_KEY : id);
+      return next;
+    });
+  }, [setParams]);
 
   return <main className="performance-report history-stack">
     <header className="performance-report-heading">
       <div>
-        <h1 className="perf-main-title">Báo cáo & Hiệu suất chiến dịch</h1>
-        <p className="perf-description">Số liệu đối soát từ kết quả hợp tác đã được nghiệm thu và đánh giá cuối.</p>
+        <h1 className="perf-main-title">Báo cáo &amp; Hiệu suất chiến dịch</h1>
+        <p className="perf-description">
+          {isAllMode
+            ? 'Tổng hợp và so sánh hiệu suất đối soát trên toàn bộ danh mục chiến dịch của thương hiệu.'
+            : 'Số liệu đối soát chi tiết từ kết quả hợp tác đã được nghiệm thu và đánh giá cuối.'}
+        </p>
       </div>
-      <Link className="perf-history-btn" to="/campaign-history">Tất cả chiến dịch</Link>
+      <Link className="perf-history-btn" to="/campaign-history">Lịch sử chiến dịch</Link>
     </header>
     {result.status === 'loading' ? <div className="perf-loading-box"><Spin description="Đang tải chiến dịch" /></div>
       : result.status === 'error' ? <RetryAlert error="Không tải được danh sách chiến dịch." retry={retry} />
@@ -301,18 +317,39 @@ export default function PerformancePage() {
         <div className="perf-toolbar-card">
           <Space wrap size={12}>
             <label htmlFor="performance-campaign" className="perf-toolbar-label">Chiến dịch</label>
-            <Select id="performance-campaign" showSearch optionFilterProp="label"
-              className="performance-campaign-select" placeholder="Chọn chiến dịch" value={campaign?.id}
-              options={campaigns.map(item => ({ label: item.name, value: item.id }))}
-              onChange={id => setParams(previous => {
-                const next = new URLSearchParams(previous);
-                next.set('campaign', id);
-                return next;
-              })} />
+            <Select
+              id="performance-campaign"
+              showSearch
+              allowClear={!isAllMode}
+              optionFilterProp="label"
+              className="performance-campaign-select"
+              placeholder="Chọn chiến dịch"
+              value={isAllMode ? ALL_CAMPAIGNS_KEY : campaign?.id}
+              options={[
+                { label: `Toàn bộ chiến dịch (${campaigns.length} chiến dịch)`, value: ALL_CAMPAIGNS_KEY },
+                ...campaigns.map(item => ({ label: item.name, value: item.id })),
+              ]}
+              onChange={value => selectCampaign(value)}
+            />
           </Space>
         </div>
-        {campaign ? <CampaignReport key={campaign.id} campaignId={campaign.id} />
-          : <Alert showIcon type="warning" title="Chiến dịch trong đường dẫn không còn khả dụng. Hãy chọn một chiến dịch." />}
+
+        {isAllMode ? (
+          <AllCampaignsReport campaigns={campaigns} onSelectCampaign={selectCampaign} />
+        ) : campaign ? (
+          <CampaignReport key={campaign.id} campaignId={campaign.id} />
+        ) : (
+          <Alert
+            showIcon
+            type="warning"
+            title="Chiến dịch trong đường dẫn không còn khả dụng. Hãy chọn một chiến dịch khác hoặc xem toàn bộ chiến dịch."
+            action={
+              <Button size="small" onClick={() => selectCampaign(ALL_CAMPAIGNS_KEY)}>
+                Xem toàn bộ chiến dịch
+              </Button>
+            }
+          />
+        )}
       </>}
   </main>;
 }
