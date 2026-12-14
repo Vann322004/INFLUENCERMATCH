@@ -38,7 +38,8 @@ const server = await createServer({
             import DealProposalDrawer from '/src/pages/crm/DealProposalDrawer.tsx';
             createRoot(document.getElementById('root')).render(
               React.createElement(BrowserRouter, null, React.createElement(App, null,
-                React.createElement(DealProposalDrawer, { campaignId: 'campaign', dealId: 'deal', readOnly: false, onSaved() {} }))));
+                React.createElement(DealProposalDrawer, { campaignId: 'campaign', dealId: 'deal', readOnly: false,
+                  availableToInvite: 2_000_000, budgetLoading: false, onBudgetRefresh() {}, onSaved() {} }))));
           </script>`));
       });
     },
@@ -97,6 +98,9 @@ try {
   await page.getByRole('button', { name: 'Áp dụng', exact: true }).click();
   assert.equal(await terms.inputValue(), invitationTemplates.tutorial.terms);
   assert.equal(proposals.length, 0);
+  const send = page.getByRole('button', { name: 'Gửi lời mời', exact: true });
+  await page.getByText('Phí đề xuất vượt ngân sách còn lại.', { exact: false }).waitFor();
+  assert.equal(await send.isDisabled(), true);
 
   await terms.fill('Điều khoản khi lưu');
   const saved = page.waitForResponse(response => response.url().endsWith('/proposals') && response.ok());
@@ -105,12 +109,14 @@ try {
   await page.getByText('Bản đề xuất 2', { exact: false }).first().waitFor();
   assert.equal(proposals[0].terms, 'Điều khoản khi lưu');
 
+  await page.getByRole('spinbutton', { name: 'Tổng phí thỏa thuận (VNĐ)' }).fill('2000000');
   await terms.fill('Điều khoản khi gửi');
-  await page.getByRole('button', { name: 'Gửi lời mời', exact: true }).click();
+  await send.click();
   const sent = page.waitForResponse(response => response.url().endsWith('/invitations') && response.ok());
   await page.getByRole('button', { name: 'Xác nhận gửi', exact: true }).click();
   await sent;
   assert.equal(proposals[1].terms, 'Điều khoản khi gửi');
+  assert.equal(proposals[1].fee, 2_000_000);
   assert.equal(proposals[1].deliverables.length, 2);
   assert.equal(invitations[0].deliveryMethod, 'PORTAL_ONLY');
   assert.equal(invitations[0].expectedRevision, 3);

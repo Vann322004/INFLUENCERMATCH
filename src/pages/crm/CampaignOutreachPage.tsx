@@ -6,6 +6,7 @@ import CampaignImage from '../../components/common/CampaignImage';
 import { useAsyncResource } from '../../hooks/useAsyncResource';
 import { useRealtimePageSync } from '../../hooks/useRealtimePageSync';
 import { getAuthSessionId, getStoredUser, subscribeAuthSession } from '../../services/authSession';
+import { invalidateBrandKey } from '../../services/brandCache';
 import { activeCampaignId, rememberCampaign } from '../../services/campaignContext';
 import { assessmentItems } from '../../services/contactContext';
 import { completedRuns, coveringRun, evaluatedCreatorIds, getIneligibleCreatorIds } from '../../services/recommendationHistory';
@@ -26,6 +27,7 @@ import InvitationListItem from './InvitationListItem';
 import './CampaignOutreachPage.css';
 
 const uuid = /^[\da-f]{8}-[\da-f]{4}-[\da-f]{4}-[\da-f]{4}-[\da-f]{12}$/i;
+const formatBudget = (value?: number | null) => value == null ? '—' : `${value.toLocaleString('vi-VN')} ₫`;
 
 export default function CampaignOutreachPage() {
   const location = useLocation();
@@ -87,7 +89,24 @@ function OutreachWorkspace({ campaignId, initialIds, assessment, campaignSelecto
     return { campaign, records: records.filter(item => item.status !== 'REMOVED'), deals, runs };
   }, [campaignId, canSelect, canViewAI]);
   const resource = useAsyncResource(load, uuid.test(campaignId) && canManage);
-  useRealtimePageSync(() => { void resource.reload(); }, uuid.test(campaignId) && canManage);
+  const loadBudget = useCallback(() => dealService.budget(campaignId), [campaignId]);
+  const budget = useAsyncResource(loadBudget, canManage);
+  const refresh = useCallback(() => {
+    invalidateBrandKey(`deals:list:${campaignId}`);
+    void resource.reload();
+    void budget.reload();
+  }, [campaignId, resource.reload, budget.reload]);
+  useRealtimePageSync(refresh, canManage);
+  useEffect(() => {
+    if (!canManage) return;
+    const onVisible = () => { if (!document.hidden) refresh(); };
+    document.addEventListener('visibilitychange', onVisible);
+    return () => document.removeEventListener('visibilitychange', onVisible);
+  }, [canManage, refresh]);
+  const availableToInvite = budget.data?.availableToInvite ?? null;
+  const editedOffer = resource.data?.deals.find(deal => deal.id === edit?.id) ?? edit;
+  const budgetExpiredRevision = editedOffer?.invitationExpirationReason === 'BUDGET_EXCEEDED'
+    ? editedOffer.proposal?.revision : undefined;
   useEffect(() => {
     if (resource.data?.campaign.id === campaignId) rememberCampaign(campaignId);
   }, [resource.data?.campaign.id, campaignId]);
@@ -104,7 +123,9 @@ function OutreachWorkspace({ campaignId, initialIds, assessment, campaignSelecto
   const ai = useAsyncResource(loadAssessment, canViewAI && resource.status === 'success' && uuid.test(campaignId));
   const records = resource.data?.records ?? [];
   const deals = resource.data?.deals ?? [];
-  const grouped = (deal: Deal) => ['CONFIRMED', 'ACTIVE', 'COMPLETED'].includes(deal.status) ? 'confirmed' : ['DECLINED', 'CANCELLED'].includes(deal.status) ? 'closed' : deal.proposal ? 'discussion' : 'draft';
+  const grouped = (deal: Deal) => ['CONFIRMED', 'ACTIVE', 'COMPLETED'].includes(deal.status) ? 'confirmed'
+    : deal.invitationExpirationReason || ['DECLINED', 'CANCELLED'].includes(deal.status) ? 'closed'
+    : deal.proposal ? 'discussion' : 'draft';
   const visibleDeals = deals.filter(deal => group === 'all' || grouped(deal) === group);
   const savedIds = new Set(deals.flatMap(deal => deal.channels.map(channel => channel.creatorId)));
   const evaluatedIds = evaluatedCreatorIds(resource.data?.runs ?? [], campaignId);
@@ -202,6 +223,17 @@ function OutreachWorkspace({ campaignId, initialIds, assessment, campaignSelecto
           </div>
         </div>
         {campaignSelector}
+        <div className="contact-campaign-budget" aria-label="Ngân sách chiến dịch" aria-live="polite">
+          {budget.status === 'loading' ? <span>Đang tải ngân sách…</span>
+            : budget.status === 'error' || availableToInvite == null
+              ? <><span>{budget.status === 'error' ? 'Không tải được ngân sách.' : 'Chiến dịch chưa có ngân sách VND khả dụng.'}</span>
+                {budget.status === 'error' && <Button size="small" onClick={() => void budget.reload()}>Thử lại</Button>}</>
+              : <dl>
+                <div><dt>Tổng ngân sách</dt><dd>{formatBudget(budget.data?.totalBudget)}</dd></div>
+                <div><dt>Đã ký hoặc đã chốt</dt><dd>{formatBudget(budget.data?.signedOrRecordedBudget)}</dd></div>
+                <div><dt>Còn để mời</dt><dd className="contact-budget-available">{formatBudget(Math.max(0, availableToInvite))}</dd></div>
+              </dl>}
+        </div>
       </section>
     )}
     {!resource.data?.campaign && campaignSelector}
@@ -211,7 +243,7 @@ function OutreachWorkspace({ campaignId, initialIds, assessment, campaignSelecto
         const discussionCount = deals.filter(deal => grouped(deal) === 'discussion').length;
         const waitingBrandConfirmCount = deals.filter(
           deal => !['CONFIRMED', 'ACTIVE', 'COMPLETED', 'DECLINED', 'CANCELLED'].includes(deal.status)
-            && !!deal.proposal && deal.acceptedRevision === deal.proposal.revision
+            && !deal.invitationExpirationReason && !!deal.proposal && deal.acceptedRevision === deal.proposal.revision
         ).length;
         const confirmedCount = deals.filter(deal => grouped(deal) === 'confirmed').length;
         return (
@@ -327,7 +359,7 @@ function OutreachWorkspace({ campaignId, initialIds, assessment, campaignSelecto
               {prepared && <div className="contact-batch-results">{prepared.items.map(item => <p key={item.shortlistItemId}><strong>{item.creatorName || 'Kênh'}</strong> · {outreachLabel(item.contactStatus)}</p>)}</div>}
             </section>
           </>}
-          {workspaceTab === 'invitations' && <section className="contact-panel"><div className="contact-section-heading"><h2>Lời mời & thỏa thuận · {deals.length}</h2><div className="contact-channel-tools"><Select aria-label="Lọc trạng thái lời mời" value={group} onChange={setGroup} options={[['all', 'Tất cả'], ['draft', 'Bản nháp'], ['discussion', 'Đang trao đổi'], ['confirmed', 'Đã xác nhận'], ['closed', 'Đã dừng / Từ chối']].map(([value, label]) => ({ value, label: `${label} · ${value === 'all' ? deals.length : deals.filter(deal => grouped(deal) === value).length}` }))} /><Button icon={<ReloadOutlined />} disabled={busy} onClick={() => void resource.reload()}>Cập nhật</Button></div></div>
+          {workspaceTab === 'invitations' && <section className="contact-panel"><div className="contact-section-heading"><h2>Lời mời & thỏa thuận · {deals.length}</h2><div className="contact-channel-tools"><Select aria-label="Lọc trạng thái lời mời" value={group} onChange={setGroup} options={[['all', 'Tất cả'], ['draft', 'Bản nháp'], ['discussion', 'Đang trao đổi'], ['confirmed', 'Đã xác nhận'], ['closed', 'Đã dừng / Từ chối / Hết hạn']].map(([value, label]) => ({ value, label: `${label} · ${value === 'all' ? deals.length : deals.filter(deal => grouped(deal) === value).length}` }))} /><Button icon={<ReloadOutlined />} disabled={busy} onClick={refresh}>Cập nhật</Button></div></div>
             {prepared && <div className="contact-batch-results">{prepared.items.map(item => <p key={item.shortlistItemId}><strong>{item.creatorName || 'Kênh'}</strong> · {outreachLabel(item.contactStatus)}</p>)}</div>}
             {!visibleDeals.length ? <Empty image={Empty.PRESENTED_IMAGE_SIMPLE} description="Chưa có lời mời trong nhóm này" /> : <div className="contact-deal-list">{visibleDeals.map(deal => <InvitationListItem key={deal.id} deal={deal} name={deal.channels.map(channel => records.find(item => item.creatorId === channel.creatorId)?.creatorName || channel.username || channel.platform).join(' · ')} readOnly={terminal} onOpen={() => setEdit(deal)} onOpenContract={(id, readOnly) => setContract({ id, readOnly })} />)}</div>}
           </section>}
@@ -342,12 +374,16 @@ function OutreachWorkspace({ campaignId, initialIds, assessment, campaignSelecto
       </div>
     </footer>
     {contract ? <EContractPanel key={contract.id} id={contract.id} brand readOnly={contract.readOnly}
-      onClose={() => { setContract(undefined); void resource.reload(); }}
-      onChange={() => void resource.reload()}
+      onClose={() => { setContract(undefined); refresh(); }}
+      onChange={refresh}
       onProfile={() => navigate('/profile')}
       onDelivery={() => navigate('/collaboration/detail', { state: { collaborationId: contract.id } })} />
       : <Modal title="Soạn lời mời hợp tác" className="contact-compose-modal" centered width={920} open={!!edit} onCancel={() => setEdit(null)} footer={null} destroyOnHidden maskClosable={false}>
-      {edit && <DealProposalDrawer key={edit.id} campaignId={campaignId} dealId={edit.id} readOnly={terminal} contactChannel={eligible?.items.find(item => edit.channels.some(channel => channel.creatorId === item.creatorId))?.contactChannel ?? undefined} onSaved={() => { void resource.reload(); setWorkspaceTab('invitations'); }} />}
+      {edit && <DealProposalDrawer key={edit.id} campaignId={campaignId} dealId={edit.id} readOnly={terminal}
+        availableToInvite={availableToInvite} budgetLoading={budget.status === 'loading'} budgetExpiredRevision={budgetExpiredRevision}
+        onBudgetRefresh={() => void budget.reload()}
+        contactChannel={eligible?.items.find(item => edit.channels.some(channel => channel.creatorId === item.creatorId))?.contactChannel ?? undefined}
+        onSaved={() => { refresh(); setWorkspaceTab('invitations'); }} />}
     </Modal>}
   </div >;
 }

@@ -37,8 +37,9 @@ export function analyzePrice(proposal: DealProposal, previous: DealProposal | nu
   }
 
   let balance = 'Chưa thể đối chiếu ngân sách';
-  if (budget?.currency === currency && budget.remainingBudget != null && Number.isFinite(budget.remainingBudget)) {
-    const left = budget.remainingBudget - fee;
+  const available = budget?.availableToInvite === undefined ? budget?.remainingBudget : budget.availableToInvite;
+  if (budget?.currency === currency && available != null && Number.isFinite(available)) {
+    const left = available - fee;
     if (left < 0) {
       balance = 'Vượt ngân sách ' + amount(-left);
       advice = 'Đề nghị giảm ít nhất ' + amount(-left) + ' để phù hợp ngân sách còn lại.';

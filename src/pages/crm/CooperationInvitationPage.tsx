@@ -3,7 +3,7 @@ import { Alert, Button, Form, Input, Skeleton, Space } from 'antd';
 import { isAxiosError } from 'axios';
 import { useLocation, useNavigate } from 'react-router-dom';
 import { getAuthSessionId, getStoredUser, subscribeAuthSession } from '../../services/authSession';
-import { dealService } from '../../services/api/dealService';
+import { budgetExpirationMessage, dealService } from '../../services/api/dealService';
 import { authService } from '../../services/api/authService';
 import { getErrorMessage } from '../../services/apiClient';
 import { useAsyncResource } from '../../hooks/useAsyncResource';
@@ -25,12 +25,18 @@ export default function CooperationInvitationPage() {
     params.delete('token');
     navigate({ pathname: location.pathname, search: params.toString(), hash: location.hash }, { replace: true });
   }, [incoming, location.pathname, location.search, location.hash, navigate]);
-  const query = useCallback(() => dealService.preview(token), [token]);
+  const query = useCallback(async () => {
+    try { return await dealService.preview(token); }
+    catch (error) {
+      if (isAxiosError(error) && error.response?.data?.code === 'INVITATION_BUDGET_EXPIRED') return null;
+      throw error;
+    }
+  }, [token]);
   const resource = useAsyncResource(query, valid);
   const user = getStoredUser();
   const creator = String(user?.role).toUpperCase() === 'CREATOR';
   const contextQuery = useCallback(() => dealService.invitationContext(token), [token, session]);
-  const context = useAsyncResource(contextQuery, valid && creator && resource.status === 'success');
+  const context = useAsyncResource(contextQuery, valid && creator && !!resource.data);
   const channelOAuthResult = location.state?.channelOAuthResult;
   const [register, setRegister] = useState(false), [sent, setSent] = useState<'EMAIL_SUBMITTED' | 'UNKNOWN' | null>(null);
   const [busy, setBusy] = useState(false), [error, setError] = useState('');
@@ -98,6 +104,8 @@ export default function CooperationInvitationPage() {
       }}
     >
       <h1 style={{ margin: 0, fontSize: 24, fontWeight: 700, color: '#0F172A' }}>Lời mời hợp tác</h1>
+      {valid && resource.status === 'success' && !resource.data && <Alert type="warning" showIcon title={budgetExpirationMessage}
+        description="Liên hệ thương hiệu nếu bạn cần một lời mời mới." />}
       {!valid ? <Alert type="warning" title="Đường dẫn lời mời không hợp lệ." /> : resource.status === 'loading' ? <Skeleton active /> : resource.status === 'error' ? <Alert type="warning" title="Không mở được lời mời" description="Lời mời có thể đã hết hạn, được thay thế hoặc kết thúc. Liên hệ thương hiệu để được hỗ trợ." action={<Button onClick={() => void resource.reload()}>Thử lại</Button>} /> : resource.data && <>
         <div style={{ padding: '12px 14px', borderRadius: 10, background: '#F8FAFC', border: '1px solid #E2E8F0' }}>
           <strong style={{ color: '#0F172A', fontSize: 15 }}>{resource.data.brandName}</strong>

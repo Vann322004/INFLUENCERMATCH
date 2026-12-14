@@ -56,12 +56,13 @@ export default function InvitationListItem({ deal, name, readOnly, onOpen, onOpe
   const accepted = !!deal.proposal && deal.acceptedRevision === deal.proposal.revision;
   const final = ['CONFIRMED', 'ACTIVE', 'COMPLETED', 'DECLINED', 'CANCELLED'].includes(deal.status);
   const isCounteroffer = !final && deal.proposal?.kind === 'COUNTEROFFER';
-  const needsBrandConfirm = !final && accepted;
-  const canCopyManualLink = loaded && delivery?.emailStatus === 'MANUAL_REQUIRED' && delivery.active !== false;
+  const budgetExpired = deal.invitationExpirationReason === 'BUDGET_EXCEEDED' || delivery?.expirationReason === 'BUDGET_EXCEEDED';
+  const needsBrandConfirm = !final && accepted && !budgetExpired;
+  const canCopyManualLink = !budgetExpired && loaded && delivery?.emailStatus === 'MANUAL_REQUIRED' && delivery.active !== false;
 
   const responseTagColor = final
     ? ['DECLINED', 'CANCELLED'].includes(deal.status) ? 'red' : 'purple'
-    : isCounteroffer ? 'orange'
+    : isCounteroffer || budgetExpired ? 'orange'
     : needsBrandConfirm ? 'green'
     : 'default';
 
@@ -87,7 +88,7 @@ export default function InvitationListItem({ deal, name, readOnly, onOpen, onOpe
       </div>
       <div className="contact-invitation-buttons">
         <Button type={!readOnly && (needsBrandConfirm || isCounteroffer) ? 'primary' : 'default'} onClick={onOpen}>
-          {readOnly ? 'Xem thỏa thuận' : loaded ? view.action : 'Xem lời mời'}
+          {readOnly ? 'Xem thỏa thuận' : loaded || budgetExpired ? view.action : 'Xem lời mời'}
         </Button>
         {deal.collaborationId && deal.econtractInvitation && deal.status === 'CONFIRMED' &&
           (!readOnly || deal.contractStatus === 'SIGNED') && deal.contractStatus !== 'DECLINED' &&
@@ -103,11 +104,11 @@ export default function InvitationListItem({ deal, name, readOnly, onOpen, onOpe
     </div>
     <dl className="contact-invitation-status-grid">
       <div><dt>Cách gửi</dt><dd><Tag>{loaded ? view.route : status.status === 'error' ? 'Chưa tải được cách gửi' : 'Đang kiểm tra…'}</Tag></dd></div>
-      <div><dt>Trạng thái gửi</dt><dd>{loaded ? view.dispatch : status.status === 'error' ? 'Chưa tải được trạng thái' : 'Đang kiểm tra…'}</dd></div>
+      <div><dt>Trạng thái gửi</dt><dd>{loaded || budgetExpired ? view.dispatch : status.status === 'error' ? 'Chưa tải được trạng thái' : 'Đang kiểm tra…'}</dd></div>
       <div><dt>Phản hồi</dt><dd><Tag color={responseTagColor}>{deal.contractStatus === 'DECLINED' ? 'Hợp đồng bị từ chối' : view.response}</Tag></dd></div>
     </dl>
     {loaded && !deal.plannedContactChannel && !deal.masterId && !status.data && <small className="contact-invitation-hint">API chưa cung cấp cách gửi cho bản nháp này. Chưa có lời mời được gửi.</small>}
-    {loaded ? <small className="contact-invitation-hint">{view.hint}</small> : status.status === 'error' && <Button size="small" type="link" onClick={() => void status.reload()}>Thử tải lại trạng thái</Button>}
+    {loaded || budgetExpired ? <small className="contact-invitation-hint">{view.hint}</small> : status.status === 'error' && <Button size="small" type="link" onClick={() => void status.reload()}>Thử tải lại trạng thái</Button>}
     {resendState.visible && resendState.reason && <small className="contact-invitation-hint">Gửi lại email: {resendState.reason}</small>}
   </article>;
 }

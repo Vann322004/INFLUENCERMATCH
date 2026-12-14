@@ -8,8 +8,9 @@ import type { InvitationTemplateId, ProposalForm } from './proposalForm';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { creatorPortalService, type CreatorRateCardPackage } from '../../services/api/creatorPortalService';
 import { Alert, App, Button, Form, Input, Modal, Select, Skeleton, Tag } from 'antd';
+import { isAxiosError } from 'axios';
 import { useAsyncResource } from '../../hooks/useAsyncResource';
-import { dealService } from '../../services/api/dealService';
+import { budgetExpirationMessage, dealService } from '../../services/api/dealService';
 import type { Deal, Delivery } from '../../services/api/dealService';
 import { getAuthSessionId, getStoredUser } from '../../services/authSession';
 import { useNavigate } from 'react-router-dom';
@@ -23,7 +24,16 @@ import { FormDateTimePicker } from '../../components/common/FormDatePickers';
 
 const deliveryLabel = (status: string) => ({ QUEUED: 'Email đang chờ gửi', PROCESSING: 'Đang gửi email', SENT: 'Email đã gửi', FAILED: 'Gửi email chưa thành công', MANUAL_REQUIRED: 'Cần chia sẻ lời mời trực tiếp', CANCELLED: 'Email đã hủy' }[status] ?? 'Chưa xác định trạng thái gửi');
 
-export default function DealProposalDrawer({ campaignId, dealId, readOnly, onSaved, contactChannel }: { campaignId: string; dealId: string; readOnly: boolean; onSaved: () => void; contactChannel?: string }) {
+type BudgetProps = {
+  availableToInvite: number | null;
+  budgetLoading: boolean;
+  budgetExpiredRevision?: number;
+  onBudgetRefresh: () => void;
+};
+
+export default function DealProposalDrawer({ campaignId, dealId, readOnly, onSaved, contactChannel, ...budget }: {
+  campaignId: string; dealId: string; readOnly: boolean; onSaved: () => void; contactChannel?: string;
+} & BudgetProps) {
   const query = useCallback(async () => {
     const [deal, history] = await Promise.all([dealService.detail(campaignId, dealId), dealService.history(campaignId, dealId)]);
     const invitation = history.events.filter(event => event.action === 'INVITATION_CREATED' && event.revision === deal.proposal?.revision && event.metadata?.invitationId)
@@ -32,10 +42,14 @@ export default function DealProposalDrawer({ campaignId, dealId, readOnly, onSav
     return { deal, delivery, history };
   }, [campaignId, dealId]);
   const resource = useAsyncResource(query);
-  return resource.status === 'loading' ? <Skeleton active /> : resource.status === 'error' || !resource.data ? <Alert type="error" title="Không tải được thỏa thuận" description={resource.error} action={<Button onClick={() => void resource.reload()}>Thử lại</Button>} /> : <ProposalEditor key={[campaignId, dealId, resource.data.deal.revision].join(':')} campaignId={campaignId} deal={resource.data.deal} initialDelivery={resource.data.delivery} history={resource.data.history} readOnly={readOnly} contactChannel={contactChannel} onSaved={() => { onSaved(); void resource.reload(); }} />;
+  return resource.status === 'loading' ? <Skeleton active /> : resource.status === 'error' || !resource.data ? <Alert type="error" title="Không tải được thỏa thuận" description={resource.error} action={<Button onClick={() => void resource.reload()}>Thử lại</Button>} /> : <ProposalEditor key={[campaignId, dealId, resource.data.deal.revision].join(':')} campaignId={campaignId} deal={resource.data.deal} initialDelivery={resource.data.delivery} history={resource.data.history} readOnly={readOnly} contactChannel={contactChannel} {...budget} onSaved={() => { onSaved(); void resource.reload(); }} />;
 }
 
-function ProposalEditor({ campaignId, deal, initialDelivery, history, readOnly, onSaved }: { campaignId: string; deal: Deal; initialDelivery: Delivery | null; history: DealHistory; readOnly: boolean; onSaved: () => void; contactChannel?: string }) {
+function ProposalEditor({ campaignId, deal, initialDelivery, history, readOnly, onSaved, availableToInvite,
+  budgetLoading, budgetExpiredRevision, onBudgetRefresh }: {
+  campaignId: string; deal: Deal; initialDelivery: Delivery | null; history: DealHistory; readOnly: boolean;
+  onSaved: () => void; contactChannel?: string;
+} & BudgetProps) {
   const { message } = App.useApp();
   const [form] = Form.useForm<ProposalForm>();
   const [confirmForm] = Form.useForm();
@@ -47,6 +61,12 @@ function ProposalEditor({ campaignId, deal, initialDelivery, history, readOnly, 
   const [busy, setBusy] = useState(false);
   const [dirty, setDirty] = useState(false);
   const [delivery, setDelivery] = useState(initialDelivery);
+  const fee = Form.useWatch('fee', form);
+  const budgetExpired = deal.invitationExpirationReason === 'BUDGET_EXCEEDED'
+    || delivery?.expirationReason === 'BUDGET_EXCEEDED'
+    || (budgetExpiredRevision !== undefined && budgetExpiredRevision === deal.proposal?.revision);
+  const overBudget = availableToInvite !== null && typeof fee === 'number' && fee > availableToInvite;
+  const sendBlocked = availableToInvite === null || overBudget || (budgetExpired && !dirty);
   const availableMethods = (deal.availableDeliveryMethods ?? []).filter(method => Object.prototype.hasOwnProperty.call(deliveryMethodLabels, method));
   const [deliveryMethod, setDeliveryMethod] = useState<string | undefined>(initialDelivery?.deliveryMethod ?? availableMethods[0]);
   const [manualLink, setManualLink] = useState('');
@@ -88,7 +108,7 @@ function ProposalEditor({ campaignId, deal, initialDelivery, history, readOnly, 
   const lock = useRef(false);
   const sessionId = getAuthSessionId();
   const mutable = !readOnly && ['CONTACTED', 'NEGOTIATING'].includes(deal.status);
-  const accepted = !!deal.proposal && deal.acceptedRevision === deal.proposal.revision;
+  const accepted = !budgetExpired && !!deal.proposal && deal.acceptedRevision === deal.proposal.revision;
   const counteroffer = deal.proposal?.kind === 'COUNTEROFFER' ? deal.proposal : null;
   const previousOffer = counteroffer && history.proposals.reduce<Deal['proposal']>((latest, proposal) => {
     if (proposal.kind !== 'OFFER' || proposal.revision >= counteroffer.revision) return latest;
@@ -97,7 +117,7 @@ function ProposalEditor({ campaignId, deal, initialDelivery, history, readOnly, 
   const canConfirm = (getStoredUser()?.permissions ?? []).includes('MANAGE_OWN_COLLABORATION');
   const canCancel = !readOnly && canConfirm && !deal.hasFinalContract && deal.contractStatus !== 'SIGNED' && (mutable || (deal.status === 'CONFIRMED' && deal.collaborationStatus === 'PLANNED'));
   const cancelLabel = deal.collaborationId ? 'Hủy hợp tác trước khi bắt đầu' : delivery ? 'Rút lời mời' : 'Hủy hồ sơ tiếp cận';
-  const resendState = emailResendState(deal, delivery, readOnly);
+  const resendState = emailResendState(deal, delivery, readOnly || budgetExpired);
   const manual = deliveryMethod === 'MANUAL_LINK';
   const channelDescription = manual ? 'Bạn tự chia sẻ liên kết lời mời. Hệ thống không gửi email hoặc thông báo trong tài khoản InfluencerMatch.'
     : deliveryMethod === 'PORTAL_ONLY' ? 'Chỉ tạo thông báo trong tài khoản InfluencerMatch của Nhà sáng tạo, không gửi email.'
@@ -114,7 +134,14 @@ function ProposalEditor({ campaignId, deal, initialDelivery, history, readOnly, 
     if (lock.current) return;
     lock.current = true; setBusy(true); setError('');
     try { await action(); }
-    catch (error) { if (getAuthSessionId() === sessionId) setError(getErrorMessage(error, 'Chưa thực hiện được. Kiểm tra trạng thái trước khi thử lại.')); }
+    catch (error) {
+      if (getAuthSessionId() === sessionId) {
+        setError(getErrorMessage(error, 'Chưa thực hiện được. Kiểm tra trạng thái trước khi thử lại.'));
+        if (isAxiosError(error) && ['DEAL_BUDGET_EXCEEDED', 'DEAL_BUDGET_UNAVAILABLE'].includes(error.response?.data?.code)) {
+          onBudgetRefresh();
+        }
+      }
+    }
     finally { lock.current = false; if (getAuthSessionId() === sessionId) setBusy(false); }
   };
   const save = (values: ProposalForm) => perform(async () => {
@@ -142,6 +169,7 @@ function ProposalEditor({ campaignId, deal, initialDelivery, history, readOnly, 
       if (!deliveryMethod || !availableMethods.includes(deliveryMethod)) { setError('Chọn một cách gửi khả dụng trước khi tiếp tục.'); return; }
       const values = await form.validateFields();
       const proposal = proposalPayload(values, deal);
+      if (availableToInvite == null || proposal.fee > availableToInvite || (budgetExpired && !dirty)) return;
       Modal.confirm({ title: manual ? 'Tạo liên kết lời mời hợp tác?' : 'Gửi lời mời hợp tác?', content: <><p>{deal.channels.map(channel => '@' + channel.username).join(', ')}</p><p>{proposal.fee.toLocaleString('vi-VN')} ₫ · {proposal.deliverables.reduce((sum, item) => sum + item.quantity, 0)} ấn phẩm</p><p>{channelDescription}</p><p>Phí, điều khoản và ấn phẩm được xem trên trang lời mời. Chưa ghi nhận Nhà sáng tạo đồng ý ở bước này.</p></>, okText: manual ? 'Tạo lời mời' : 'Xác nhận gửi', cancelText: 'Kiểm tra lại', onOk: () => perform(async () => {
         let current = deal;
         if (dirty || current.proposal?.kind !== 'OFFER') {
@@ -173,6 +201,14 @@ function ProposalEditor({ campaignId, deal, initialDelivery, history, readOnly, 
 
   return <div className="contact-proposal">
     <div className="contact-section-heading"><strong>{deal.channels.map(channel => `${channel.platform} · @${channel.username.replace(/^@+/, '')}`).join(' / ')}</strong><Tag>{dealLabel(deal.status)}</Tag></div>
+    {budgetExpired && <Alert type="warning" showIcon title={budgetExpirationMessage}
+      description={mutable ? 'Cập nhật phí và gửi một bản đề xuất mới khi ngân sách cho phép.' : undefined} />}
+    {mutable && <div className="contact-route-summary" aria-live="polite">
+      <strong>{availableToInvite !== null ? `Ngân sách còn để mời · ${Math.max(0, availableToInvite).toLocaleString('vi-VN')} ₫`
+        : budgetLoading ? 'Đang tải ngân sách chiến dịch…' : 'Chưa có ngân sách khả dụng để gửi lời mời.'}</strong>
+      {overBudget && <p>Phí đề xuất vượt ngân sách còn lại. Bạn vẫn có thể lưu bản nháp.</p>}
+      {availableToInvite === null && !budgetLoading && <Button type="link" size="small" onClick={onBudgetRefresh}>Tải lại ngân sách</Button>}
+    </div>}
     {deal.proposal && <div className="contact-section-heading">
       <span className="contact-source">Bản đề xuất {deal.proposal.revision}{accepted ? ' · Nhà sáng tạo đã đồng ý bản này' : counteroffer ? ' · Đang chờ Thương hiệu phản hồi' : ' · Chưa ghi nhận đồng ý bản này'}</span>
       <Button size="small" disabled={busy || dirty || confirmOpen || cancelOpen} onClick={onSaved}>Cập nhật đề xuất</Button>
@@ -230,11 +266,11 @@ function ProposalEditor({ campaignId, deal, initialDelivery, history, readOnly, 
       {delivery.emailStatus === 'SENT' && <p>Email đã được gửi; chưa xác nhận người nhận đã đọc hoặc đồng ý.</p>}
       {delivery.active === false && <p>Lời mời này không còn hiệu lực. Trạng thái email không phải trạng thái đồng thuận của Nhà sáng tạo.</p>}
       <div className="contact-actions">
-        {['QUEUED', 'PROCESSING'].includes(delivery.emailStatus) && (
+        {!budgetExpired && ['QUEUED', 'PROCESSING'].includes(delivery.emailStatus) && (
           <Button disabled={busy} onClick={() => void perform(async () => { const next = await dealService.delivery(delivery.invitationId); if (getAuthSessionId() === sessionId) setDelivery(next); })}>Kiểm tra trạng thái gửi</Button>
         )}
-        {delivery.emailStatus === 'MANUAL_REQUIRED' && delivery.active !== false && <Button disabled={busy} onClick={() => void perform(async () => { const result = await dealService.manualLink(delivery.invitationId); if (getAuthSessionId() !== sessionId) return; setManualLink(result.link); })}>Lấy liên kết lời mời</Button>}
-        {delivery.emailStatus === 'FAILED' && delivery.canRetry && <Button disabled={busy} onClick={() => void perform(async () => { const result = await dealService.retryEmail(delivery.invitationId); if (getAuthSessionId() === sessionId) setDelivery(result); })}>Thử gửi lại email</Button>}
+        {!budgetExpired && delivery.emailStatus === 'MANUAL_REQUIRED' && delivery.active !== false && <Button disabled={busy} onClick={() => void perform(async () => { const result = await dealService.manualLink(delivery.invitationId); if (getAuthSessionId() !== sessionId) return; setManualLink(result.link); })}>Lấy liên kết lời mời</Button>}
+        {!budgetExpired && delivery.emailStatus === 'FAILED' && delivery.canRetry && <Button disabled={busy} onClick={() => void perform(async () => { const result = await dealService.retryEmail(delivery.invitationId); if (getAuthSessionId() === sessionId) setDelivery(result); })}>Thử gửi lại email</Button>}
         {delivery.emailStatus !== 'FAILED' && resendState.visible && (
           <Button disabled={busy || !resendState.enabled} onClick={() => Modal.confirm({ title: 'Gửi lại email lời mời?', content: 'Giữ nguyên liên kết và thời hạn của lời mời, không tạo thỏa thuận mới. Tối đa 5 lần/giờ.', okText: 'Gửi lại email', cancelText: 'Hủy', onOk: () => perform(async () => { await dealService.resendEmail(delivery.invitationId); const next = await dealService.delivery(delivery.invitationId); if (getAuthSessionId() === sessionId) { setDelivery(next); message.success('Đã xếp hàng gửi lại email.'); } }) })}>Gửi lại email</Button>
         )}
@@ -245,7 +281,7 @@ function ProposalEditor({ campaignId, deal, initialDelivery, history, readOnly, 
           {delivery.resendAvailableAt && !resendState.enabled ? ` (Có thể gửi lại lúc ${new Date(delivery.resendAvailableAt).toLocaleTimeString('vi-VN', { timeZone: 'Asia/Ho_Chi_Minh', hour: '2-digit', minute: '2-digit', second: '2-digit' })})` : ''}
         </small>
       )}
-      {manualLink && delivery.active !== false && <Input.TextArea readOnly value={manualLink} aria-label="Liên kết lời mời để chia sẻ trực tiếp" autoSize onFocus={event => event.target.select()} />}
+      {!budgetExpired && manualLink && delivery.active !== false && <Input.TextArea readOnly value={manualLink} aria-label="Liên kết lời mời để chia sẻ trực tiếp" autoSize onFocus={event => event.target.select()} />}
       {delivery.emailStatus === 'MANUAL_REQUIRED' && <p>Chia sẻ liên kết qua kênh liên hệ công khai. Chưa xác nhận Nhà sáng tạo đã nhận hoặc đồng ý.</p>}
     </section>}
     <ProposalHistory history={history} />
@@ -261,14 +297,14 @@ function ProposalEditor({ campaignId, deal, initialDelivery, history, readOnly, 
     {deal.contractStatus === 'DECLINED' && <Alert type="warning" title="Hợp đồng bị từ chối" />}
     {mutable && <div className="contact-proposal-footer"><Button loading={busy} disabled={busy || (!dirty && !!deal.proposal && deal.proposal.kind === 'OFFER')} onClick={() => form.submit()}>Lưu bản nháp</Button>
       {deal.econtractAvailable && <Button type="primary" loading={busy}
-        disabled={!deliveryMethod || !availableMethods.includes(deliveryMethod) || (!!delivery && delivery.active !== false && !dirty && deal.proposal?.kind === 'OFFER')}
+        disabled={sendBlocked || !deliveryMethod || !availableMethods.includes(deliveryMethod) || (!!delivery && delivery.active !== false && !dirty && deal.proposal?.kind === 'OFFER')}
         onClick={() => void reviewAndSend()}>Gửi lời mời</Button>}
       {canConfirm && accepted && !deal.econtractInvitation && !deal.handSignatureRequired && deal.proposal && <Button type={accepted ? 'primary' : 'default'} disabled={busy || dirty} onClick={() => setConfirmOpen(true)}>Xác nhận hợp tác</Button>}
     </div>}
     {!deal.econtractAvailable && deal.proposal?.kind === 'OFFER' && (mutable || !!deal.collaborationId) &&
       <HandSignedContract deal={deal} brand disabled={!mutable || busy || dirty}
-        canSend={!!deliveryMethod && availableMethods.includes(deliveryMethod)}
-        activeInvitation={!!delivery && delivery.active !== false}
+        canSend={!sendBlocked && !!deliveryMethod && availableMethods.includes(deliveryMethod)}
+        activeInvitation={!budgetExpired && !!delivery && delivery.active !== false}
         send={reviewAndSend} />}
     <Modal title="Xác nhận hợp tác" open={confirmOpen} onCancel={() => { if (!busy) setConfirmOpen(false); }} okText="Xác nhận hợp tác" cancelText="Để sau" confirmLoading={busy} onOk={() => confirmForm.submit()} destroyOnHidden>
       <Form form={confirmForm} layout="vertical" onFinish={values => void confirm(values)} disabled={busy}>

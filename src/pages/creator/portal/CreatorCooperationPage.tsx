@@ -5,7 +5,7 @@ import { Alert, App, Button, Card, Drawer, Empty, Form, Modal, Skeleton, Space, 
 import { CarryOutOutlined, MailOutlined, ReloadOutlined } from '@ant-design/icons';
 import { useLocation, useNavigate, useSearchParams } from 'react-router-dom';
 import { dealService } from '../../../services/api/dealService';
-import type { Deal } from '../../../services/api/dealService';
+import { budgetExpirationMessage, type Deal } from '../../../services/api/dealService';
 import { getAuthSessionId, getStoredUser, subscribeAuthSession } from '../../../services/authSession';
 import { getErrorMessage } from '../../../services/apiClient';
 import { useAsyncResource } from '../../../hooks/useAsyncResource';
@@ -88,8 +88,9 @@ function CreatorOffers() {
   if (!canRespond) return <Alert type="warning" showIcon title="Bạn chưa có quyền phản hồi lời mời hợp tác." />;
 
   const deals = resource.data ?? [];
-  const negotiatingCount = deals.filter(d => ['CONTACTED', 'NEGOTIATING'].includes(d.status)).length;
-  const acceptedCount = deals.filter(d => d.status === 'ACCEPTED' || (d.proposal != null && d.acceptedRevision === d.proposal.revision)).length;
+  const negotiatingCount = deals.filter(d => !d.invitationExpirationReason && ['CONTACTED', 'NEGOTIATING'].includes(d.status)).length;
+  const acceptedCount = deals.filter(d => !d.invitationExpirationReason
+    && (d.status === 'ACCEPTED' || (d.proposal != null && d.acceptedRevision === d.proposal.revision))).length;
 
   return (
     <div className="creator-studio-stack">
@@ -130,7 +131,8 @@ function CreatorOffers() {
         ) : (
           <Space orientation="vertical" size={12} style={{ width: '100%' }}>
             {deals.map(deal => {
-              const acceptedThisRevision = deal.acceptedRevision === deal.proposal?.revision && !!deal.proposal;
+              const budgetExpired = deal.invitationExpirationReason === 'BUDGET_EXCEEDED';
+              const acceptedThisRevision = !budgetExpired && deal.acceptedRevision === deal.proposal?.revision && !!deal.proposal;
               const headline = deal.brandName
                 ? `${deal.brandName}${deal.campaignName ? ` · ${deal.campaignName}` : ''}`
                 : deal.channels.map(c => `${c.platform} · @${c.username.replace(/^@+/, '')}`).join(' / ');
@@ -152,8 +154,8 @@ function CreatorOffers() {
                   <div style={{ minWidth: 220, flex: 1 }}>
                     <div style={{ display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
                       <strong style={{ color: '#0f172a', fontSize: 14.5 }}>{headline}</strong>
-                      <Tag color={STATUS_TAG_COLORS[deal.status] ?? 'default'} style={{ margin: 0, fontWeight: 600 }}>
-                        {deal.contractStatus === 'WAITING_BRAND' && deal.status === 'CONFIRMED' ? 'Chưa có hợp đồng' :
+                      <Tag color={budgetExpired ? 'orange' : STATUS_TAG_COLORS[deal.status] ?? 'default'} style={{ margin: 0, fontWeight: 600 }}>
+                        {budgetExpired ? 'Hết hạn do ngân sách' : deal.contractStatus === 'WAITING_BRAND' && deal.status === 'CONFIRMED' ? 'Chưa có hợp đồng' :
                           deal.contractStatus === 'WAITING_CREATOR' ? 'Chưa ký hợp đồng' :
                           deal.contractStatus === 'DECLINED' ? 'Hợp đồng bị từ chối' : dealLabel(deal.status)}
                       </Tag>
@@ -235,8 +237,9 @@ function CreatorResponse({ deal, onSaved }: { deal: Deal; onSaved: () => void })
   const session = getAuthSessionId();
   const lock = useRef(false);
   const errorRef = useRef<HTMLDivElement>(null);
-  const mutable = ['CONTACTED', 'NEGOTIATING'].includes(deal.status) && deal.proposal?.kind === 'OFFER' && !['COMPLETED','ARCHIVED','CLOSED'].includes(deal.campaignStatus ?? '');
-  const accepted = deal.proposal != null && deal.acceptedRevision === deal.proposal.revision;
+  const budgetExpired = deal.invitationExpirationReason === 'BUDGET_EXCEEDED';
+  const mutable = !budgetExpired && ['CONTACTED', 'NEGOTIATING'].includes(deal.status) && deal.proposal?.kind === 'OFFER' && !['COMPLETED','ARCHIVED','CLOSED'].includes(deal.campaignStatus ?? '');
+  const accepted = !budgetExpired && deal.proposal != null && deal.acceptedRevision === deal.proposal.revision;
   const perform = async (action: 'accept' | 'decline' | 'counteroffers', values?: ProposalForm) => {
     if (lock.current || !mutable) return;
     lock.current = true;
@@ -258,7 +261,7 @@ function CreatorResponse({ deal, onSaved }: { deal: Deal; onSaved: () => void })
   };
   if (!deal.proposal) return <Empty description="Thương hiệu chưa phát hành đề xuất" />;
   return <div className="contact-proposal">
-    {!deal.econtractInvitation && !deal.collaborationId && !counter && deal.proposal.kind === 'OFFER' && <HandSignedContract deal={deal} brand={false} disabled={!mutable || busy}
+    {!budgetExpired && !deal.econtractInvitation && !deal.collaborationId && !counter && deal.proposal.kind === 'OFFER' && <HandSignedContract deal={deal} brand={false} disabled={!mutable || busy}
       onPresence={setHandSignedFlow} onRefresh={onSaved} onConfirmed={() => { message.success('Đã xác nhận hợp tác.'); onSaved(); }} />}
     <div style={{
       display: 'flex',
@@ -276,9 +279,10 @@ function CreatorResponse({ deal, onSaved }: { deal: Deal; onSaved: () => void })
       </strong>
       <Tag color="purple" style={{ margin: 0, fontWeight: 600 }}>Bản đề xuất {deal.proposal.revision}</Tag>
     </div>
+    {budgetExpired && <Alert type="warning" showIcon title={budgetExpirationMessage} />}
     {deal.status === 'CONFIRMED' ? <Alert type="success" showIcon title="Hợp tác đã được xác nhận." />
       : accepted && <Alert type="success" showIcon title="Bạn đã đồng ý. Hợp tác chỉ được tạo sau khi thương hiệu xác nhận." />}
-    {counter && !accepted && <Alert type="info" showIcon title="Chế độ đề xuất thay đổi" description="Chỉnh sửa ngân sách, KPI, điều khoản hoặc ấn phẩm bên dưới rồi bấm Gửi đề xuất thay đổi." />}
+    {mutable && counter && !accepted && <Alert type="info" showIcon title="Chế độ đề xuất thay đổi" description="Chỉnh sửa ngân sách, KPI, điều khoản hoặc ấn phẩm bên dưới rồi bấm Gửi đề xuất thay đổi." />}
     {deal.proposal.kind === 'COUNTEROFFER' && <Alert type="info" showIcon title="Đang chờ thương hiệu phản hồi đề xuất thay đổi của bạn." description={<>Phí bạn đã đề xuất <strong>{deal.proposal.fee.toLocaleString('vi-VN')} ₫</strong></>} />}
     {error && <div ref={errorRef}><Alert type="error" showIcon title={error} action={<Button onClick={onSaved}>Tải lại</Button>} /></div>}
     <ProposalFields form={form} deal={deal} initialValues={{ fee: deal.proposal.fee, terms: deal.proposal.terms, kpiType: deal.proposal.kpiType ?? undefined, kpiTarget: deal.proposal.kpiTarget ?? null, units: deal.proposal.deliverables.map(unit => ({ ...unit, dueAt: localDate(unit.dueAt), checklist: unit.acceptanceChecklist.join('\n') })) }} mutable={counter && !!mutable && !accepted} busy={busy} onDirty={() => {}} onFinish={values => void perform('counteroffers', values)} />

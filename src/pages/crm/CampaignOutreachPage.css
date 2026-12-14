@@ -305,6 +305,35 @@
   background: transparent;
 }
 
+.contact-campaign-budget {
+  flex: 1 0 100%;
+  border-top: 1px solid #e2e8f0;
+  padding-top: 12px;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  font-size: 13px;
+  color: #475569;
+}
+
+.contact-campaign-budget dl {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px 36px;
+  margin: 0;
+}
+
+.contact-campaign-budget dd {
+  margin: 3px 0 0;
+  font-size: 16px;
+  font-weight: 700;
+  color: #0f172a;
+}
+
+.contact-campaign-budget .contact-budget-available {
+  color: #6d28d9;
+}
+
 .contact-workspace-card {
   background: #FFFFFF;
   border: 1px solid #E1E7F0;

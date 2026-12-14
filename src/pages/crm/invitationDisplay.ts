@@ -1,7 +1,10 @@
 import type { Deal, Delivery } from '../../services/api/dealService';
+import { budgetExpirationMessage } from '../../services/api/dealService';
 export const deliveryMethodLabels: Record<string, string> = { PORTAL_EMAIL: 'Hệ thống & email', PORTAL_ONLY: 'Thông báo trên hệ thống', EMAIL_ONLY: 'Email liên hệ', MANUAL_LINK: 'Chia sẻ liên kết thủ công' };
 
 export function emailResendState(deal: Deal, delivery: Delivery | null, readOnly = false) {
+  if (deal.invitationExpirationReason === 'BUDGET_EXCEEDED' || delivery?.expirationReason === 'BUDGET_EXCEEDED')
+    return { visible: false, reason: budgetExpirationMessage, enabled: false };
   const visible = !!delivery && !['MANUAL_REQUIRED', 'NOT_REQUESTED'].includes(delivery.emailStatus) && !['MANUAL_LINK', 'PORTAL_ONLY'].includes(delivery.deliveryMethod ?? '');
   let reason = '';
   if (['CONFIRMED', 'ACTIVE', 'COMPLETED'].includes(deal.status)) reason = 'Hai bên đã xác nhận hợp tác; lời mời không còn ở bước chờ phản hồi.';
@@ -33,6 +36,8 @@ export function invitationDisplay(deal: Deal, delivery: Delivery | null) {
     : deal.plannedContactChannel === 'IN_APP_PORTAL' || deal.masterId ? 'Hệ thống & email'
     : deal.plannedContactChannel === 'SYSTEM_EMAIL_OUTBOX' ? 'Email liên hệ'
     : deal.plannedContactChannel === 'MANUAL_SOCIAL_LINK' ? 'Chia sẻ thủ công' : 'Cần kiểm tra cách gửi';
+  if (!final && (deal.invitationExpirationReason === 'BUDGET_EXCEEDED' || delivery?.expirationReason === 'BUDGET_EXCEEDED'))
+    return { route, dispatch: 'Lời mời đã hết hạn', hint: budgetExpirationMessage, response: 'Hết hạn do ngân sách', action: 'Xem và sửa lời mời' };
   let dispatch = !deal.proposal ? 'Chưa soạn nội dung' : 'Chưa gửi bản đề xuất này';
   let hint = !deal.proposal ? 'Hoàn thiện phí, điều khoản và ấn phẩm trước khi gửi.' : 'Bản đề xuất đã lưu, chưa có lời mời cho phiên bản này.';
   let action = deal.proposal ? 'Xem lại & gửi' : 'Soạn lời mời';
