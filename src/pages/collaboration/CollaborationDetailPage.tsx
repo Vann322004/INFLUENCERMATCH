@@ -101,7 +101,12 @@ function Detail({ id, brand }: { id: string; brand: boolean }) {
     return () => { active = false; };
   }, [id, roleAllowed, canRead, validId, refresh]);
 
-  useRealtimePageSync(() => setRefresh(value => value + 1), roleAllowed && canRead && validId);
+  const activeCollaboration = !detail || !['COMPLETED', 'CANCELLED', 'TERMINATED'].includes(detail.status);
+  useRealtimePageSync(
+    () => setRefresh(value => value + 1),
+    roleAllowed && canRead && validId && activeCollaboration,
+    { pollIntervalMs: 6000, syncOnFocus: true },
+  );
 
   return <main ref={page} className="collaboration-page-container collab-detail-page">
     <div className="collab-detail-nav">

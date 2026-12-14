@@ -5,6 +5,7 @@ import { contractService as api, type Contract } from '../../services/api/contra
 import apiClient, { getErrorMessage } from '../../services/apiClient';
 import type { Deal } from '../../services/api/dealService';
 import HandSignedContract from '../crm/HandSignedContract';
+import { useRealtimePageSync } from '../../hooks/useRealtimePageSync';
 
 export default function ContractSectionCard({ id, brand, completed, onAvailability }: { id: string; brand: boolean; completed: boolean;
   onAvailability?: (available: boolean, ready: boolean) => void }) {
@@ -17,16 +18,25 @@ export default function ContractSectionCard({ id, brand, completed, onAvailabili
 
   useEffect(() => {
     let active = true;
-    setLegacyDeal(undefined);
     api.current(id).then(async current => {
       if (!active) return;
       setContract(current);
-      if (current) return;
+      if (current) {
+        setLegacyDeal(undefined);
+        return;
+      }
       const response = await apiClient.get(`/collaborations/${id}/hand-signature-deal`);
-      if (active && response.data.data?.id) setLegacyDeal(response.data.data);
-    }).catch(failure => { if (active) setError(getErrorMessage(failure)); });
+      if (active) setLegacyDeal(response.data.data?.id ? response.data.data : undefined);
+    }).catch(failure => { if (active && reload === 0) setError(getErrorMessage(failure)); });
     return () => { active = false; };
   }, [id, reload]);
+
+  const contractFinalized = contract?.status === 'SIGNED' || contract?.status === 'EXTERNAL_UPLOADED';
+  useRealtimePageSync(
+    () => setReload(value => value + 1),
+    !completed && !contractFinalized && !busy,
+    { pollIntervalMs: 5000, syncOnFocus: true },
+  );
   useEffect(() => () => { if (preview) URL.revokeObjectURL(preview.url); }, [preview]);
 
   async function open(certificate: boolean) {

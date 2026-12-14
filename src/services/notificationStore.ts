@@ -15,7 +15,7 @@ const empty = (): Snapshot => ({ session: '', canView: false, canManage: false, 
   listStatus: 'idle', unreadCount: null, countStatus: 'idle', stream: 'offline', pending: [], markingAll: false, mutationError: null });
 interface Run { scope: string; userId: string; token: string; controller: AbortController }
 let state = empty(), run: Run | null = null;
-const listeners = new Set<() => void>(), eventListeners = new Set<(item: NotificationDto) => void>(), seen = new Set<string>(), toastKeys = new Set<string>();
+const listeners = new Set<() => void>(), eventListeners = new Set<(item: NotificationDto) => void>(), syncListeners = new Set<() => void>(), seen = new Set<string>(), toastKeys = new Set<string>();
 let unwatch: (() => void) | undefined;
 let reconnectTimer: ReturnType<typeof setTimeout> | undefined, syncTimer: ReturnType<typeof setTimeout> | undefined;
 let stableTimer: ReturnType<typeof setTimeout> | undefined;
@@ -61,6 +61,10 @@ function connect(active: Run, attempt = 0) {
       clearTimeout(stableTimer); stableTimer = setTimeout(() => { attempt = 0; }, 30_000);
       return;
     }
+    if (event === 'ENTITY_SYNC') {
+      syncListeners.forEach(listener => listener());
+      return;
+    }
     const item = readNotification(payload);
     if (item.userId !== active.userId) return;
     if (!seen.has(item.id)) {
@@ -70,6 +74,7 @@ function connect(active: Run, attempt = 0) {
       notification.open({ key, message: item.title, description: item.message, className: 'notification-live-toast',
         onClose: () => toastKeys.delete(key) });
       eventListeners.forEach(listener => listener(item));
+      syncListeners.forEach(listener => listener());
     }
     scheduleSync(active);
   }).catch(async error => {
@@ -108,6 +113,10 @@ export const notificationStore = {
   subscribeEvents(listener: (item: NotificationDto) => void) {
     eventListeners.add(listener);
     return () => { eventListeners.delete(listener); };
+  },
+  subscribeSync(listener: () => void) {
+    syncListeners.add(listener);
+    return () => { syncListeners.delete(listener); };
   },
   subscribe(listener: () => void) {
     listeners.add(listener);

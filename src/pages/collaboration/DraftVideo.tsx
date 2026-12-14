@@ -7,8 +7,9 @@ import {
   RotateCcw,
   RotateCw,
 } from 'lucide-react';
-import { useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { getErrorMessage } from '../../services/apiClient';
+import { emitRealtimeSync, useRealtimePageSync } from '../../hooks/useRealtimePageSync';
 import type { SubmissionComment, VideoPlayback } from '../../types/api/collaboration.types';
 import { formatVideoTimestamp, mergeSubmissionComments, sortSubmissionComments } from './videoFeedbackUtils';
 
@@ -136,22 +137,36 @@ export function DraftVideoPlayer({
 
   useEffect(() => () => load.current?.abort(), []);
 
-  useEffect(() => {
+  const refreshComments = useCallback((signal?: AbortSignal) => {
     const fetcher = loadCommentsRef.current;
     if (!fetcher) return;
-    const controller = new AbortController();
-    void fetcher(controller.signal)
+    void fetcher(signal ?? new AbortController().signal)
       .then(loaded => {
-        if (controller.signal.aborted) return;
-        const merged = mergeSubmissionComments(commentsRef.current, loaded);
+        if (signal?.aborted) return;
+        const prev = commentsRef.current;
+        const merged = mergeSubmissionComments(prev, loaded);
+        const unchanged = merged.length === prev.length
+          && merged.every((item, idx) => item.id === prev[idx]?.id);
+        if (unchanged) return;
         setLocalComments(merged);
         onCommentsChangeRef.current?.(merged);
       })
       .catch(() => {
         // Keep initialComments from execution snapshot if standalone refresh fails
       });
-    return () => controller.abort();
   }, []);
+
+  useEffect(() => {
+    const controller = new AbortController();
+    refreshComments(controller.signal);
+    return () => controller.abort();
+  }, [refreshComments]);
+
+  useRealtimePageSync(
+    () => { if (!submitting) refreshComments(); },
+    !!loadComments && !submitting,
+    { pollIntervalMs: 4000, syncOnFocus: true },
+  );
 
   async function open(video?: HTMLVideoElement, play?: boolean) {
     if (load.current) return;
@@ -270,6 +285,7 @@ export function DraftVideoPlayer({
       const merged = mergeSubmissionComments(commentsRef.current, [created]);
       setLocalComments(merged);
       onCommentsChangeRef.current?.(merged);
+      emitRealtimeSync();
       setActiveCommentId(created.id);
       setRoleFilter('ALL');
       setDraftText('');

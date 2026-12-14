@@ -1,7 +1,8 @@
-import { useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { Alert, Button, Image, Spin } from 'antd';
 import ImageUploadButton from '../../components/common/ImageUploadButton';
 import { collaborationService, type EvidenceImage } from '../../services/api/collaborationService';
+import { emitRealtimeSync, useRealtimePageSync } from '../../hooks/useRealtimePageSync';
 
 export default function EvidenceImages({ id, canUpload }: { id: string; canUpload: boolean }) {
   const [images, setImages] = useState<EvidenceImage[]>([]);
@@ -9,24 +10,42 @@ export default function EvidenceImages({ id, canUpload }: { id: string; canUploa
   const [error, setError] = useState(false);
   const [attempt, setAttempt] = useState(0);
 
+  const loadedOnce = useRef(false);
+
+  useEffect(() => {
+    loadedOnce.current = false;
+  }, [id]);
+
   useEffect(() => {
     const controller = new AbortController();
-    setLoading(true);
+    if (!loadedOnce.current) setLoading(true);
     setError(false);
     collaborationService.evidence(id, controller.signal)
       .then(rows => {
         if (!controller.signal.aborted) {
-          setImages(rows.filter(row => row.assetType === 'INSIGHTS_SCREENSHOT'));
+          loadedOnce.current = true;
+          const next = rows.filter(row => row.assetType === 'INSIGHTS_SCREENSHOT');
+          setImages(prev => (
+            prev.length === next.length && prev.every((item, idx) => item.id === next[idx]?.id)
+              ? prev
+              : next
+          ));
         }
       })
       .catch(() => {
-        if (!controller.signal.aborted) setError(true);
+        if (!controller.signal.aborted && !loadedOnce.current) setError(true);
       })
       .finally(() => {
         if (!controller.signal.aborted) setLoading(false);
       });
     return () => controller.abort();
   }, [id, attempt]);
+
+  const silentRefresh = useCallback(() => {
+    if (loadedOnce.current) setAttempt(value => value + 1);
+  }, []);
+
+  useRealtimePageSync(silentRefresh, true, { pollIntervalMs: 6000, syncOnFocus: true });
 
   return (
     <section className="ux-evidence-section" aria-label="Ảnh minh chứng và bàn giao">
@@ -41,7 +60,10 @@ export default function EvidenceImages({ id, canUpload }: { id: string; canUploa
             disabled={loading || error}
             upload={async (file, signal) => {
               const saved = await collaborationService.uploadEvidenceImage(id, file, signal);
-              if (!signal.aborted) setImages(previous => [saved, ...previous]);
+              if (!signal.aborted) {
+                setImages(previous => [saved, ...previous]);
+                emitRealtimeSync();
+              }
             }}
           />
         )}

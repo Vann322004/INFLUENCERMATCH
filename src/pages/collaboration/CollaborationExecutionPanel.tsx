@@ -26,6 +26,7 @@ import { formatTimestampFeedbackReason, sortSubmissionComments } from './videoFe
 import { OutcomeCollectionPicker, PostMetricsPanel } from './PostMetricsPanel';
 import { FlexibleLifecycleControls } from './FlexibleLifecycleControls';
 import { exportCollaborationXlsx } from './exportCollaborationXlsx';
+import { emitRealtimeSync, useRealtimePageSync } from '../../hooks/useRealtimePageSync';
 import { DatePicker } from 'antd';
 import dayjs, { type Dayjs } from 'dayjs';
 import { disableFutureDate, disableFutureTime } from '../../components/common/FormDatePickers';
@@ -372,6 +373,32 @@ const tabs = [
 
 type CollaborationTab = typeof tabs[number]['value'];
 
+function snapshotFingerprint(s: ExecutionSnapshot): string {
+  return JSON.stringify([
+    s.status,
+    s.executionRevision,
+    s.dealRevision,
+    s.assignmentStatus,
+    s.campaignStatus,
+    s.econtractPending,
+    s.hasFinalContract,
+    s.review?.id ?? null,
+    (s.exitRequests ?? []).map(e => [e.id, e.resolution ?? null, e.resolvedAt ?? null]),
+    s.outcomeRevisions.map(o => [o.revision, o.calculation.actualCost, o.payload.gmv, o.payload.revenue]),
+    s.acceptances.map(a => [a.id, a.outcomeRevision, a.reopenedAt]),
+    s.deliverables.map(d => [
+      d.id,
+      d.status,
+      d.revision,
+      d.submissionRevision,
+      d.revisionRounds,
+      d.reviews.length,
+      d.publications.map(p => [p.id, p.url, p.exceptionAcknowledged]),
+      d.submissions.map(sub => [sub.id, sub.revision, sub.comments?.length ?? 0]),
+    ]),
+  ]);
+}
+
 export default function CollaborationExecutionPanel({ summary, brand, permissions, onReviewCompleted, showResults, contractReady }: {
   summary: CollaborationDetail;
   brand: boolean;
@@ -409,7 +436,21 @@ export default function CollaborationExecutionPanel({ summary, brand, permission
   const canRecord = brand && permissions.has('RECORD_OWN_OUTCOME');
   const canReview = brand && permissions.has('RECORD_OWN_CREATOR_REVIEW');
 
+  const silentSyncController = useRef<AbortController | null>(null);
+  const activeIdRef = useRef(id);
+
+  useEffect(() => {
+    activeIdRef.current = id;
+    return () => {
+      activeIdRef.current = '';
+      silentSyncController.current?.abort();
+      silentSyncController.current = null;
+    };
+  }, [id]);
+
   const read = useCallback(async (isCurrent: () => boolean = () => true) => {
+    silentSyncController.current?.abort();
+    silentSyncController.current = null;
     setLoading(true);
     setLoadError(undefined);
     try {
@@ -428,11 +469,39 @@ export default function CollaborationExecutionPanel({ summary, brand, permission
     }
   }, [id]);
 
+  const silentRead = useCallback(async () => {
+    if (pending.current || silentSyncController.current || activeIdRef.current !== id) return;
+    const controller = new AbortController();
+    silentSyncController.current = controller;
+    try {
+      const next = await collaborationService.execution(id, controller.signal);
+      if (controller.signal.aborted || pending.current || activeIdRef.current !== id) return;
+      setSnapshot(prev => {
+        if (!prev) return next;
+        return snapshotFingerprint(prev) === snapshotFingerprint(next) ? prev : next;
+      });
+      setLoadError(undefined);
+    } catch {
+      // Keep current rendered snapshot untouched on background sync hiccups
+    } finally {
+      if (silentSyncController.current === controller) {
+        silentSyncController.current = null;
+      }
+    }
+  }, [id]);
+
   useEffect(() => {
     let current = true;
     void read(() => current);
     return () => { current = false; };
   }, [read]);
+
+  const isActiveLifecycle = !snapshot || !['COMPLETED', 'CANCELLED', 'TERMINATED'].includes(snapshot.status);
+  useRealtimePageSync(
+    () => { if (!action && !busy) void silentRead(); },
+    !busy && !action && isActiveLifecycle,
+    { pollIntervalMs: 4000, syncOnFocus: true },
+  );
 
   useEffect(() => () => uploadRequest.current?.abort(), []);
 
@@ -648,6 +717,7 @@ export default function CollaborationExecutionPanel({ summary, brand, permission
         }
       }
       if (result) setSnapshot(result);
+      emitRealtimeSync();
       message.success(action.kind === 'submit' ? brand ? 'Đã ghi nhận nội dung nhận bên ngoài.' : 'Đã nộp bản nháp.' : 'Đã lưu thay đổi.');
       if (action.kind === 'submit') {
         setVideoFile(undefined);
@@ -912,7 +982,7 @@ export default function CollaborationExecutionPanel({ summary, brand, permission
       <FlexibleLifecycleControls key={id} snapshot={snapshot} brand={brand} permissions={permissions}
         reviewAction={canSendReview && <Button type="primary" disabled={busy || loading}
           onClick={() => startAction({ kind: 'review', outcomeRevision: acceptedOutcome!.revision })}>Đánh giá & hoàn tất (Khuyến nghị)</Button>}
-        onChanged={next => { setSnapshot(next); }} />
+        onChanged={next => { setSnapshot(next); emitRealtimeSync(); }} />
       {renderNextAction()}
       {['LEGACY', 'BRAND_LEGACY_PLAN'].includes(snapshot.executionSource) && <Alert showIcon type="info"
         title="Hợp tác lịch sử" description={snapshot.executionSource === 'BRAND_LEGACY_PLAN'

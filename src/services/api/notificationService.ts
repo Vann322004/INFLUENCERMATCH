@@ -35,7 +35,7 @@ export function createNotificationParser(emit: (event: string, data: unknown) =>
         if (line.startsWith('event:')) event = line.slice(6).trim();
         if (line.startsWith('data:')) lines.push(line.slice(5).replace(/^ /, ''));
       }
-      if (!lines.length || !['CONNECTED', 'NOTIFICATION'].includes(event)) continue;
+      if (!lines.length || !['CONNECTED', 'NOTIFICATION', 'ENTITY_SYNC'].includes(event)) continue;
       let data: unknown;
       try { data = JSON.parse(lines.join('\n')); } catch { throw new Error('Sự kiện thông báo không hợp lệ.'); }
       emit(event, data);

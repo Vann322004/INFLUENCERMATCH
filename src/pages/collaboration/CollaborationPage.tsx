@@ -10,6 +10,7 @@ import { getErrorMessage } from '../../services/apiClient';
 import type { CampaignResponse } from '../../types/api/campaign.types';
 import type { CollaborationStatus, CollaborationSummary, ExecutionSnapshot, PendingAssignment } from '../../types/api/collaboration.types';
 import { RetryAlert, StatusTag, statusOptions } from './CollaborationExecutionPanel';
+import { emitRealtimeSync, useRealtimePageSync } from '../../hooks/useRealtimePageSync';
 import { useCollaborationPermissions } from './useCollaborationPermissions';
 import { channelLabel, formatDate, formatMoney, formatNumber } from './ExecutionForms';
 import { OperationsTable } from './OperationsTables';
@@ -191,12 +192,21 @@ function BrandCollaborations({ campaigns }: { campaigns: CampaignResponse[] }) {
     }, { replace: true, state: { ...locationState, campaignId: nextCampaign } });
   }
 
+  const hasLoadedOnce = useRef(false);
+  useRealtimePageSync(retry, true, { pollIntervalMs: 6000, syncOnFocus: true });
+
+  useEffect(() => {
+    hasLoadedOnce.current = false;
+  }, [selectedCampaign]);
+
   useEffect(() => {
     const controller = new AbortController();
     const { signal } = controller;
     const scope = selectedCampaign ? campaigns.filter(campaign => campaign.id === selectedCampaign) : campaigns;
-    setData(undefined);
-    setLoading(true);
+    if (!hasLoadedOnce.current) {
+      setData(undefined);
+      setLoading(true);
+    }
     async function load() {
       const rows: BrandCollaborationRow[] = [];
       let failed = 0;
@@ -211,6 +221,7 @@ function BrandCollaborations({ campaigns }: { campaigns: CampaignResponse[] }) {
         }
       }
       if (!signal.aborted) {
+        hasLoadedOnce.current = true;
         setData({ rows, failed });
         setLoading(false);
       }
@@ -241,7 +252,6 @@ function BrandCollaborations({ campaigns }: { campaigns: CampaignResponse[] }) {
   useEffect(() => {
     const controller = new AbortController();
     const { signal } = controller;
-    setSnapshots({});
     setSummaryFailures(false);
     async function loadProgress() {
       for (let index = 0; index < visible.length && !signal.aborted; index += 5) {
@@ -346,14 +356,23 @@ export function CreatorCollaborations() {
   const [loading, setLoading] = useState(true);
   const retry = () => setRefresh(value => value + 1);
 
+  const creatorLoadedOnce = useRef(false);
+  useRealtimePageSync(retry, canView && !saving, { pollIntervalMs: 6000, syncOnFocus: true });
+
   useEffect(() => {
     if (!canView) return;
     let active = true;
-    setLoading(true);
+    if (!creatorLoadedOnce.current) setLoading(true);
     setError('');
     Promise.all([collaborationService.listCreator(), collaborationService.pendingAssignments()])
-      .then(([result, waiting]) => { if (active) { setRows(result); setAssignments(waiting); } })
-      .catch(error => { if (active) setError(getErrorMessage(error, 'Không tải được danh sách hợp tác.')); })
+      .then(([result, waiting]) => {
+        if (active) {
+          creatorLoadedOnce.current = true;
+          setRows(result);
+          setAssignments(waiting);
+        }
+      })
+      .catch(error => { if (active && !creatorLoadedOnce.current) setError(getErrorMessage(error, 'Không tải được danh sách hợp tác.')); })
       .finally(() => { if (active) setLoading(false); });
     return () => { active = false; };
   }, [canView, refresh]);
@@ -369,6 +388,7 @@ export function CreatorCollaborations() {
         expectedRevision: selected.dealRevision,
         proposalRevision: selected.proposalRevision,
       }, attempt.current);
+      emitRealtimeSync();
       navigate('/creator/bookings/' + result.collaborationId);
     } catch (cause) {
       setAssignmentError(getErrorMessage(cause, 'Chưa thể xác nhận điều khoản.'));
