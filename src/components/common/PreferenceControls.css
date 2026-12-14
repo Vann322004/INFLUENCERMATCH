@@ -1,0 +1,99 @@
+.im-pref-controls {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.im-pref-item {
+  position: relative;
+}
+
+.im-pref-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  height: 32px;
+  padding: 0 10px;
+  border-radius: var(--im-radius-sm);
+  border: 1px solid var(--im-border);
+  background: var(--im-surface);
+  color: var(--im-text);
+  font-family: var(--im-font-sans);
+  font-size: 12px;
+  font-weight: 600;
+  cursor: pointer;
+  transition: border-color var(--im-motion-fast) var(--im-motion-ease),
+    background-color var(--im-motion-fast) var(--im-motion-ease);
+}
+
+.im-pref-btn:hover {
+  border-color: var(--im-accent-text);
+  background: var(--im-surface-hover);
+}
+
+.im-pref-btn:focus-visible {
+  outline: 2px solid var(--im-focus-ring);
+  outline-offset: 2px;
+}
+
+.im-pref-menu {
+  position: absolute;
+  top: calc(100% + 6px);
+  right: 0;
+  min-width: 148px;
+  padding: 4px;
+  border-radius: var(--im-radius-md);
+  border: 1px solid var(--im-border);
+  background: var(--im-surface);
+  box-shadow: var(--im-shadow-md);
+  z-index: 1200;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.im-pref-option {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  width: 100%;
+  padding: 7px 10px;
+  border: none;
+  border-radius: var(--im-radius-sm);
+  background: transparent;
+  color: var(--im-text);
+  font-family: var(--im-font-sans);
+  font-size: 12.5px;
+  font-weight: 500;
+  text-align: left;
+  cursor: pointer;
+}
+
+.im-pref-option:hover {
+  background: var(--im-surface-hover);
+}
+
+.im-pref-option.is-active {
+  background: var(--im-accent-soft);
+  color: var(--im-accent-text);
+  font-weight: 600;
+}
+
+.im-pref-option:focus-visible {
+  outline: 2px solid var(--im-focus-ring);
+  outline-offset: -2px;
+}
+
+.im-pref-controls--dark-surface .im-pref-btn {
+  background: rgba(255, 255, 255, 0.08);
+  border-color: rgba(255, 255, 255, 0.16);
+  color: #F3F0F8;
+}
+
+.im-pref-controls--dark-surface .im-pref-btn:hover {
+  background: rgba(255, 255, 255, 0.15);
+  border-color: rgba(182, 160, 229, 0.65);
+}

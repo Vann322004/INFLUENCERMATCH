@@ -1,7 +1,7 @@
 import axios from 'axios';
 import type { AxiosError, InternalAxiosRequestConfig } from 'axios';
 import type { ApiProblemDetails } from '../types/api/common.types';
-import { invalidateDataManagerCacheForMutation, invalidateAdminCacheForMutation } from './requestCache';
+import { invalidateDataManagerCacheForMutation, invalidateAdminCacheForMutation, invalidateBrandCacheForMutation } from './requestCache';
 import { getAccessToken, getStoredUser, getAuthSessionId, setAuthSession, clearAuthSession, ownsRefreshCookie, withAuthCookieLock, consumeAccountLogout, redirectToCurrentAccount } from './authSession';
 export { STORAGE_KEYS, getAccessToken, getRefreshToken, getStoredUser, getAuthSessionId, setAuthSession, clearAuthSession } from './authSession';
 
@@ -125,6 +125,7 @@ apiClient.interceptors.response.use(
     if ((response.data as { success?: boolean })?.success !== false) {
       invalidateDataManagerCacheForMutation(config.method, config.url);
       invalidateAdminCacheForMutation(config.method, config.url);
+      invalidateBrandCacheForMutation(config.method, config.url);
     }
     return response;
   },

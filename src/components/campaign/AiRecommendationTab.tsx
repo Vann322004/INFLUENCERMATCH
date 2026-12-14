@@ -4,8 +4,18 @@ import RecommendationCompareModal from './RecommendationCompareModal';
 import CampaignImage from '../common/CampaignImage';
 import { getErrorMessage } from '../../services/apiClient';
 import { useCallback, useEffect, useRef, useState, useSyncExternalStore } from 'react';
-import { Alert, App, Button, Checkbox, Drawer, Dropdown, Empty, Form, Input, Modal, Select, Skeleton, Space, Tabs, Tag, Tooltip } from 'antd';
+import { Alert, App, Button, Checkbox, Drawer, Dropdown, Empty, Form, Input, Modal, Segmented, Select, Skeleton, Space, Tabs, Tag, Tooltip } from 'antd';
+import {
+  PolarAngleAxis,
+  PolarGrid,
+  PolarRadiusAxis,
+  Radar,
+  RadarChart,
+  ResponsiveContainer,
+  Tooltip as ChartTooltip,
+} from 'recharts';
 import CreatorAvatar from '../../pages/creator/components/discovery/CreatorAvatar';
+import { formatCreatorNicheLabel } from '../../pages/creator/components/discovery/discoveryUtils';
 import {
   MoreOutlined,
   EyeOutlined,
@@ -23,7 +33,7 @@ import { creatorService } from '../../services/api/creatorService';
 import { getStoredUser, getAuthSessionId, subscribeAuthSession } from '../../services/authSession';
 import { useAsyncResource } from '../../hooks/useAsyncResource';
 import type { CampaignResponse } from '../../types/api/campaign.types';
-import type { CandidateSource, CreatorRecommendationItemDto, DisplayMode, PriceStatus, RecommendationResponseDto, RecommendationRun } from '../../types/api/aiRecommendation.types';
+import type { CandidateSource, CreatorRecommendationItemDto, DisplayMode, ExcludedCandidate, PriceStatus, RecommendationResponseDto, RecommendationRun } from '../../types/api/aiRecommendation.types';
 import { campaignPath, campaignEditor } from '../../services/campaignContext';
 import { assessmentItems, contactContext } from '../../services/contactContext';
 import { completedRuns, orderedRuns, clearIneligibleCreators, getIneligibleCreatorIds, rememberIneligibleCreators } from '../../services/recommendationHistory';
@@ -83,8 +93,15 @@ const tierLabel = (item: CreatorRecommendationItemDto) => {
 
 function formatExcludedReason(reason: string): string {
   const upper = reason.toUpperCase();
+  if (
+    upper.includes('UNSUPPORTED_OR_MISSING_ER') ||
+    upper.includes('ENGAGEMENT RATE CANNOT BE CALCULATED') ||
+    upper.includes('LACKS FOLLOWERS OR INTERACTIONS')
+  ) {
+    return 'Chưa đủ dữ liệu lượt theo dõi hoặc tương tác để tính tỷ lệ tương tác.';
+  }
   if (upper.includes('EXTREME_OUTLIER_ER') || upper.includes('ENGAGEMENTRATE EXCEEDS')) {
-    return 'Tỷ lệ tương tác (ER) vượt ngưỡng bất thường, hệ thống tạm loại để tránh sai lệch xếp hạng.';
+    return 'Tỷ lệ tương tác vượt ngưỡng bất thường, hệ thống tạm loại để tránh sai lệch xếp hạng.';
   }
   if (upper.includes('EXTREME_OUTLIER_VR') || upper.includes('VIEW')) {
     return 'Lượt xem trung bình có dấu hiệu bất thường so với ngưỡng chuẩn.';
@@ -93,7 +110,7 @@ function formatExcludedReason(reason: string): string {
     return 'Dữ liệu kênh đã cũ, cần làm mới trước khi AI đánh giá.';
   }
   if (upper.includes('EMBEDDING')) {
-    return 'Hồ sơ kênh chưa có dữ liệu phân tích ngữ nghĩa (AI Embedding).';
+    return 'Hồ sơ kênh chưa có dữ liệu phân tích ngữ nghĩa nội dung.';
   }
   if (upper.includes('POST') && (upper.includes('INSUFFICIENT') || upper.includes('MIN') || upper.includes('NO_POST'))) {
     return 'Số lượng bài đăng gần đây chưa đủ để AI đánh giá độ ổn định.';
@@ -105,7 +122,10 @@ function formatExcludedReason(reason: string): string {
     return 'Lĩnh vực nội dung chưa khớp với ngành hàng của chiến dịch.';
   }
   if (upper.includes('FOLLOWER')) {
-    return 'Lượng người theo dõi nằm ngoài phạm vi mục tiêu chiến dịch.';
+    return 'Lượng người theo dõi nằm ngoài phạm vi mục tiêu chiến dịch hoặc chưa có dữ liệu.';
+  }
+  if (upper.includes('EXCLUDED_BY_BRAND') || upper.includes('REJECTED')) {
+    return 'Bạn đã đánh dấu bỏ qua kênh này ở các lượt trước.';
   }
   if (upper.includes('DATA_QUALITY_ERROR')) {
     return 'Chỉ số dữ liệu của kênh chưa đạt chuẩn kiểm định chất lượng.';
@@ -117,18 +137,89 @@ function renderExcludedReasons(reasons: string[]) {
   const formatted = [...new Set(reasons.map(formatExcludedReason))];
   return <ul>{formatted.map((reason, index) => <li key={index}>{reason}</li>)}</ul>;
 }
+function buildTailoredBrandReasons(
+  item: CreatorRecommendationItemDto,
+  pool: CreatorRecommendationItemDto[],
+  position?: number
+): string[] {
+  const b = item.scoreBreakdown;
+  const m1 = b?.m1Availability === 'AVAILABLE' ? b.m1Score ?? null : null;
+  const m2 = b?.m2Score ?? null;
+  const m3 = b?.m3Score ?? null;
+  const m4 = b?.m4EffectiveScore ?? b?.m4Score ?? null;
+  const followers = item.followers ?? 0;
+  const er = item.engagementRate ?? 0;
+
+  const maxM3 = Math.max(0, ...pool.map(c => c.scoreBreakdown?.m3Score ?? 0));
+  const maxM2 = Math.max(0, ...pool.map(c => c.scoreBreakdown?.m2Score ?? 0));
+  const maxEr = Math.max(0, ...pool.map(c => c.engagementRate ?? 0));
+  const maxFollowers = Math.max(0, ...pool.map(c => c.followers ?? 0));
+
+  const lines: string[] = [];
+
+  // Line 1: Điểm mạnh nổi bật riêng của kênh trong tập ứng viên
+  if (m3 != null && maxM3 > 0 && Math.abs(m3 - maxM3) < 0.05 && position === 1) {
+    lines.push(`Khớp nội dung cao nhất nhóm (${m3.toLocaleString('vi-VN', { maximumFractionDigits: 1 })}/100) — chủ đề rất sát brief chiến dịch.`);
+  } else if (er > 0 && maxEr > 0 && Math.abs(er - maxEr) < 1e-6) {
+    lines.push(`Tỷ lệ tương tác dẫn đầu (${(er * 100).toLocaleString('vi-VN', { maximumFractionDigits: 2 })}%) — người xem phản hồi tích cực.`);
+  } else if (followers > 0 && maxFollowers > 0 && followers === maxFollowers && pool.length > 1) {
+    lines.push(`Độ phủ lớn nhất nhóm (${Math.round(followers).toLocaleString('vi-VN')} người theo dõi) — kéo nhận diện rộng.`);
+  } else if (m1 != null && m1 >= 85 && position !== 1) {
+    lines.push(`Lịch sử hợp tác nổi bật (${m1.toLocaleString('vi-VN', { maximumFractionDigits: 1 })}/100) — độ ổn định bàn giao cao.`);
+  } else if (m2 != null && maxM2 > 0 && Math.abs(m2 - maxM2) < 0.05) {
+    lines.push(`Hiệu suất kênh cao nhất nhóm (${m2.toLocaleString('vi-VN', { maximumFractionDigits: 1 })}/100) — lượt xem và tương tác tốt.`);
+  } else if (m4 != null && m4 >= 85) {
+    lines.push(`Rất hợp gu thương hiệu (${m4.toLocaleString('vi-VN', { maximumFractionDigits: 1 })}/100) — sát phong cách Brand ưu tiên.`);
+  } else if (item.reasoning?.reasons?.[0]) {
+    lines.push(item.reasoning.reasons[0]);
+  }
+
+  // Line 2: Tại sao Brand nên chọn / Vai trò phù hợp trong chiến dịch
+  if (m1 == null) {
+    lines.push('Nên chọn khi muốn thử nghiệm tệp KOC mới có chỉ số công khai và nội dung phù hợp.');
+  } else if (followers > 0 && followers < 100_000 && er >= 0.02) {
+    lines.push('Nên chọn làm KOC chủ lực tối ưu chi phí và tỷ lệ tương tác thực tế.');
+  } else if (followers >= 150_000) {
+    lines.push('Nên chọn để mở rộng độ phủ thương hiệu nhờ quy mô kênh lớn và uy tín hợp tác tốt.');
+  } else if (m1 >= 88 && m3 != null && m3 >= 60) {
+    lines.push('Nên chọn làm phương án cân bằng giữa độ an toàn hợp tác và mức độ khớp nội dung.');
+  } else if (m4 != null && m4 >= 90) {
+    lines.push('Nên chọn nếu ưu tiên giữ đúng tông giọng và phong cách thương hiệu đã quen thuộc.');
+  } else if (item.reasoning?.reasons?.[1]) {
+    lines.push(item.reasoning.reasons[1]);
+  }
+
+  return [...new Set(lines)].slice(0, 2);
+}
+
 const m4SourceLabel = (value?: string | null) => ({
   DIRECT_BRAND_CREATOR: 'Lịch sử hợp tác trực tiếp của bạn với nhà sáng tạo',
   COHORT_PLATFORM_NICHE: 'Lịch sử hợp tác của bạn cùng nền tảng và ngành hàng',
   COHORT_PLATFORM_ONLY: 'Lịch sử hợp tác của bạn trên cùng nền tảng',
   EXPLICIT_FALLBACK: 'Tiêu chí hiện tại; chưa đủ bằng chứng lịch sử phù hợp',
 }[value ?? ''] ?? 'Chưa có nguồn đánh giá');
+const isReferenceRecommendation = (item: CreatorRecommendationItemDto) =>
+  item.isProvisional === true || ['LIMITED_HISTORY', 'LIMITED_STABILITY'].includes(item.recommendationTier ?? '');
+function initialRunTab(run: RecommendationRun, requestedIds: string[] = []) {
+  const scored = run.scoringSnapshot ?? [];
+  const availableIds = new Set([
+    ...scored.map(item => item.creatorId),
+    ...(run.excludedCandidates ?? []).map(item => item.creatorId),
+  ]);
+  if (run.candidatesCount > availableIds.size || requestedIds.some(id => !availableIds.has(id))) return 'excluded';
+  if (scored.some(item => !isReferenceRecommendation(item))) return 'main';
+  if ((run.excludedCandidates?.length ?? 0) > 0
+    || (run.runMetadata?.excludedCount ?? 0) > 0
+  ) return 'excluded';
+  return scored.length > 0 ? 'reference' : 'main';
+}
 
 export default function AiRecommendationTab({
   campaign: providedCampaign,
   initialSelectedCreatorIds = [],
   invalidSelection = false,
   autoRunToken = null,
+  autoRunSkipConfirm = false,
   onAutoRunConsumed,
   onAddedToShortlist,
   onCampaignUpdated,
@@ -138,6 +229,7 @@ export default function AiRecommendationTab({
   initialSelectedCreatorIds?: string[];
   invalidSelection?: boolean;
   autoRunToken?: string | null;
+  autoRunSkipConfirm?: boolean;
   onAutoRunConsumed?: () => void;
   availableCampaigns?: CampaignResponse[];
   onSelectCampaign?: (id: string) => void;
@@ -175,6 +267,7 @@ export default function AiRecommendationTab({
   const [error, setError] = useState<string | null>(null);
   const [result, setResult] = useState<RecommendationResponseDto | null>(null);
   const [resultMode, setResultMode] = useState<DisplayMode | null>(null);
+  const [resultCreatorIds, setResultCreatorIds] = useState<string[]>([]);
   const [viewedRun, setViewedRun] = useState<RecommendationRun | null>(null);
   const [contactSelection, setContactSelection] = useState<string[]>([]);
   useEffect(() => { setContactSelection([]); }, [result, viewedRun, sessionId, providedCampaign?.id]);
@@ -188,7 +281,7 @@ export default function AiRecommendationTab({
 
   const campaignId = providedCampaign?.id ?? '';
   useEffect(() => {
-    setRunning(false); setDetail(null); setPhase('idle'); setResult(null); setResultMode(null); setViewedRun(null); setError(null); setMissingFields([]); setServerCampaign(null); setStatusWarning(null); setResultScope(null); setHistoryOpen(false); setCompareOpen(false); setTab('main'); setFeedbackMarks({});
+    setRunning(false); setDetail(null); setPhase('idle'); setResult(null); setResultMode(null); setResultCreatorIds([]); setViewedRun(null); setError(null); setMissingFields([]); setServerCampaign(null); setStatusWarning(null); setResultScope(null); setHistoryOpen(false); setCompareOpen(false); setTab('main'); setFeedbackMarks({});
     return () => { activeRun.current?.abort(); activeRun.current = null; runningLock.current = false; savedRequest.current = null; };
   }, [campaignId, sessionId]);
   const historyQuery = useCallback(() => aiRecommendationService.getRecommendationRuns(campaignId), [campaignId]);
@@ -213,8 +306,8 @@ export default function AiRecommendationTab({
     if (openedSavedRun.current === key) return;
     openedSavedRun.current = key;
     setViewedRun(saved);
-    setTab(saved.scoringSnapshot?.some(item => item.isProvisional !== true && !['LIMITED_HISTORY', 'LIMITED_STABILITY'].includes(item.recommendationTier ?? '')) ? 'main' : saved.scoringSnapshot?.length ? 'reference' : 'main');
-  }, [requestedSavedRunId, history.data, running, result, sessionId, campaignId, autoRunToken]);
+    setTab(initialRunTab(saved, saved.id === requestedSavedRunId ? initialSelectedCreatorIds : []));
+  }, [requestedSavedRunId, history.data, running, result, sessionId, campaignId, autoRunToken, initialSelectedCreatorIds]);
   const reloadHistory = history.reload;
 
   const canRetryEmbedding = permissions.includes('UPDATE_CAMPAIGN');
@@ -227,7 +320,7 @@ export default function AiRecommendationTab({
       setServerCampaign(updated);
       onCampaignUpdated?.(updated);
       setError(null);
-      message.success('Đã gửi yêu cầu chuẩn bị lại dữ liệu ngữ nghĩa (M3). Bạn có thể chạy Đánh giá AI.');
+      message.success('Đã gửi yêu cầu chuẩn bị lại dữ liệu ngữ nghĩa (M3). Bạn có thể chạy đánh giá.');
     } catch (cause) {
       message.error(getErrorMessage(cause, 'Không thể thử lại chuẩn bị dữ liệu. Vui lòng thử lại.'));
     } finally {
@@ -236,7 +329,7 @@ export default function AiRecommendationTab({
     }
   }, [campaign, canRetryEmbedding, running, retryingEmbedding, onCampaignUpdated, message]);
 
-  const run = useCallback(async () => {
+  const run = useCallback(async (skipConfirm = false) => {
     if (!campaign || !canRun || invalidSelection || runningLock.current) return;
     runningLock.current = true;
     const controller = new AbortController(); activeRun.current = controller;
@@ -245,11 +338,11 @@ export default function AiRecommendationTab({
     const request = { limit: 50, displayMode: mode, creatorIds: [...selectedCreatorIds], idempotencyKey: savedRequest.current.key };
     setRunning(true); setDetail(null); setPhase('preparing'); setError(null); setMissingFields([]); setStatusWarning(null);
     try {
-      {
+      if (!skipConfirm) {
         const confirmed = await modal.confirm({
           title: 'Chạy một lượt đánh giá mới?',
-          content: <><p>{selectedCreatorIds.length ? `${selectedCreatorIds.length} kênh đã chọn` : 'Toàn bộ kênh đang lưu trong Shortlist'}. Lượt mới sử dụng 1 lượt AI trong hạn mức gói. {quotaDescription}</p><p>Điểm và thứ hạng thuộc riêng tập kênh của lượt này.</p>{campaign.status === 'DRAFT' && <p>Yêu cầu chiến dịch sẽ được chốt và không thể chỉnh sửa sau bước chuẩn bị, kể cả khi AI chưa hoàn tất.</p>}</>,
-          okText: 'Đánh giá AI', cancelText: 'Để sau',
+          content: <><p>{selectedCreatorIds.length ? `${selectedCreatorIds.length} kênh đã chọn` : 'Toàn bộ kênh đang lưu trong Shortlist'}. Lượt mới sử dụng 1 lượt đánh giá trong hạn mức gói. {quotaDescription}</p><p>Điểm và thứ hạng thuộc riêng tập kênh của lượt này.</p>{campaign.status === 'DRAFT' && <p>Yêu cầu chiến dịch sẽ được chốt và không thể chỉnh sửa sau bước chuẩn bị, kể cả khi lượt đánh giá chưa hoàn tất.</p>}</>,
+          okText: 'Chạy đánh giá', cancelText: 'Để sau',
         });
         if (!confirmed || controller.signal.aborted) return;
       }
@@ -258,9 +351,20 @@ export default function AiRecommendationTab({
         setPhase(next); if (snapshot) { setServerCampaign(snapshot); onCampaignUpdated?.(snapshot); } if (warning) setStatusWarning(warning);
       });
       if (controller.signal.aborted) return;
-      savedRequest.current = null; setResult(data); setResultMode(request.displayMode); setViewedRun(null);
+      savedRequest.current = null; setResult(data); setResultMode(request.displayMode); setResultCreatorIds(request.creatorIds); setViewedRun(null);
       setResultScope(request.creatorIds.length ? `${request.creatorIds.length} kênh đã chọn trong yêu cầu` : 'Toàn bộ danh sách đã lưu tại lúc gửi yêu cầu');
-      setTab(data.recommendations.length ? 'main' : data.provisionalRecommendations?.length ? 'reference' : data.excludedCandidates?.length ? 'excluded' : 'main');
+      const scoredIds = new Set([...data.recommendations, ...(data.provisionalRecommendations ?? [])].map(item => item.creatorId));
+      const excludedIds = new Set((data.excludedCandidates ?? []).map(item => item.creatorId));
+      const missingSelected = request.creatorIds.some(id => !scoredIds.has(id) && !excludedIds.has(id));
+      setTab(missingSelected
+        ? 'excluded'
+        : data.recommendations.length
+          ? 'main'
+          : data.excludedCandidates?.length || (data.runMetadata?.excludedCount ?? 0) > 0
+          ? 'excluded'
+          : data.provisionalRecommendations?.length
+            ? 'reference'
+            : 'main');
       clearIneligibleCreators(campaign.id, [
         ...data.recommendations.map(item => item.creatorId),
         ...(data.provisionalRecommendations ?? []).map(item => item.creatorId),
@@ -286,7 +390,7 @@ export default function AiRecommendationTab({
         missing.length
           ? 'Chiến dịch chưa đủ thông tin. Bổ sung các trường bên dưới rồi thử lại.'
           : isIneligibleSelection
-            ? 'Kênh đã chọn không đủ điều kiện chấm điểm AI (thiếu dữ liệu chỉ số hoặc chưa đạt tiêu chí chiến dịch) và đã được chuyển sang nhóm Chưa phù hợp.'
+            ? 'Kênh đã chọn không đủ điều kiện chấm điểm (thiếu dữ liệu chỉ số hoặc chưa đạt tiêu chí chiến dịch) và đã được chuyển sang nhóm Chưa phù hợp.'
             : getErrorMessage(cause, 'Chưa chạy được gợi ý. Vui lòng thử lại.')
       );
     } finally {
@@ -300,11 +404,11 @@ export default function AiRecommendationTab({
     const timer = window.setTimeout(() => {
       if (consumedAutoRun.current === autoRunToken || runningLock.current) return;
       consumedAutoRun.current = autoRunToken;
-      void run();
+      void run(autoRunSkipConfirm);
       onAutoRunConsumed?.();
     }, 0);
     return () => window.clearTimeout(timer);
-  }, [autoRunToken, campaign, canRun, invalidSelection, run, onAutoRunConsumed]);
+  }, [autoRunToken, autoRunSkipConfirm, campaign, canRun, invalidSelection, run, onAutoRunConsumed]);
 
   const save = async (item: CreatorRecommendationItemDto) => {
     if (!campaign || !canSave) return;
@@ -350,10 +454,40 @@ export default function AiRecommendationTab({
     }
   };
 
-  const candidates = viewedRun ? viewedRun.scoringSnapshot : result ? [...result.recommendations, ...(result.provisionalRecommendations ?? [])] : null;
-  const reference = viewedRun ? (candidates ?? []).filter(item => item.isProvisional === true || ['LIMITED_HISTORY', 'LIMITED_STABILITY'].includes(item.recommendationTier ?? '')) : result?.provisionalRecommendations ?? [];
+  const candidates = viewedRun ? viewedRun.scoringSnapshot ?? [] : result ? [...result.recommendations, ...(result.provisionalRecommendations ?? [])] : null;
+  const reference = viewedRun ? (candidates ?? []).filter(isReferenceRecommendation) : result?.provisionalRecommendations ?? [];
   const main = viewedRun ? (candidates ?? []).filter(item => !reference.includes(item)) : result?.recommendations ?? [];
   const rawExcluded = viewedRun ? viewedRun.excludedCandidates : result?.excludedCandidates;
+  const requestedIds = viewedRun
+    ? [...new Set([
+      ...(viewedRun.runMetadata?.evaluatedCreatorIds ?? []),
+      ...(viewedRun.id === requestedSavedRunId ? initialSelectedCreatorIds : []),
+    ])]
+    : resultCreatorIds;
+  const expectedRunCount = viewedRun?.candidatesCount ?? result?.totalCandidates ?? 0;
+  const inferredRequestedIds = requestedIds.length > 0
+    ? requestedIds
+    : expectedRunCount > 0 && activeCreatorIds.length === expectedRunCount
+      ? activeCreatorIds
+      : [];
+  const returnedIds = new Set([
+    ...(candidates ?? []).map(item => item.creatorId),
+    ...(rawExcluded ?? []).map(item => item.creatorId),
+  ]);
+  const missingFromRun = inferredRequestedIds
+    .filter(id => !returnedIds.has(id))
+    .map(id => {
+      const record = membership.data?.find(item => item.creatorId === id);
+      return {
+        creatorId: id,
+        displayName: record?.creatorName ?? undefined,
+        userName: record?.userName ?? undefined,
+        avatarUrl: record?.avatarUrl ?? undefined,
+        platform: record?.platform ?? undefined,
+        reasons: [] as string[],
+        message: 'Kênh đã chọn nhưng lượt này không trả về kết quả đề xuất. Vui lòng kiểm tra dữ liệu kênh.',
+      };
+    });
   const rememberedIneligible = getIneligibleCreatorIds(campaignId)
     .filter(id => !(rawExcluded ?? []).some(item => item.creatorId === id))
     .map(id => {
@@ -365,13 +499,17 @@ export default function AiRecommendationTab({
         avatarUrl: record?.avatarUrl ?? undefined,
         platform: record?.platform ?? undefined,
         reasons: [] as string[],
-        message: 'Kênh không đủ điều kiện chấm điểm AI (thiếu dữ liệu chỉ số hoặc chưa đạt tiêu chí chiến dịch).',
+        message: 'Kênh không đủ điều kiện chấm điểm (thiếu dữ liệu chỉ số hoặc chưa đạt tiêu chí chiến dịch).',
       };
     });
-  const excluded = rawExcluded
-    ? [...rawExcluded, ...rememberedIneligible]
-    : rememberedIneligible.length > 0 ? rememberedIneligible : undefined;
+  const excludedById = new Map<string, ExcludedCandidate>();
+  for (const item of rawExcluded ?? []) excludedById.set(item.creatorId, item);
+  for (const item of rememberedIneligible) if (!excludedById.has(item.creatorId)) excludedById.set(item.creatorId, item);
+  for (const item of missingFromRun) if (!excludedById.has(item.creatorId)) excludedById.set(item.creatorId, item);
+  const excluded = excludedById.size ? [...excludedById.values()] : undefined;
   const metadata = viewedRun ? viewedRun.runMetadata : result?.runMetadata;
+  const missingCandidateCount = Math.max(0, expectedRunCount - returnedIds.size);
+  const excludedCount = Math.max(excluded?.length ?? 0, metadata?.excludedCount ?? 0, missingCandidateCount);
   const orderedHistory = orderedRuns(history.data ?? [], campaignId);
   const latestAttempt = orderedHistory[0];
   const newerIncompleteAttempt = viewedRun && latestAttempt && latestAttempt.status !== 'COMPLETED' && orderedHistory.findIndex(run => run.id === viewedRun.id) > 0;
@@ -436,7 +574,11 @@ export default function AiRecommendationTab({
         </footer>;
   };
   const renderCandidate = (item: CreatorRecommendationItemDto, detailed = false, position?: number) => {
-    const categories = [...new Set([item.niche, item.category].flatMap(value => value?.split(/[,;]/).map(text => text.trim()).filter(Boolean) ?? []))];
+    const categories = [...new Set([item.niche, item.category].flatMap(value => value?.split(/[,;]/).map(text => {
+      const cleaned = text.trim();
+      if (!cleaned || cleaned.toUpperCase() === 'UNKNOWN') return '';
+      return formatCreatorNicheLabel(cleaned, false);
+    }).filter(Boolean) ?? []))];
     const isSaved = membership.status === 'success' ? activeCreatorIds.includes(item.creatorId) : item.inShortlist === true || ['SAVED', 'READY_TO_CONTACT', 'CONTACTED'].includes(item.shortlistStatus ?? '');
     const provisional = item.isProvisional === true || reference.some(candidate => candidate.creatorId === item.creatorId);
     const scoreReady = item.isScoreReady === true || (item.isScoreReady == null && !provisional);
@@ -528,19 +670,32 @@ export default function AiRecommendationTab({
           <div className="rec-modal-two-col">
             <div className="rec-modal-col-left">
               <section className="rec-modal-card">
-                <h4 className="rec-modal-card-title">{provisional ? 'Nhận xét & lý do tham khảo' : 'Vì sao AI đề xuất kênh này?'}</h4>
+                <h4 className="rec-modal-card-title">{provisional ? 'Nhận xét & lý do tham khảo' : 'Vì sao kênh này được gợi ý?'}</h4>
                 <p className="rec-modal-summary-lead">{item.reasoning?.summary || 'Chưa có phần giải thích cho kết quả này.'}</p>
                 {!!item.reasoning?.reasons?.length && (
                   <ul className="rec-modal-reason-list">
                     {item.reasoning.reasons.map((reason, index) => <li key={index}>{reason}</li>)}
                   </ul>
                 )}
-                {warnings.length > 0 && (
-                  <div className="rec-modal-warning-box">
-                    <strong>Lưu ý dữ liệu</strong>
-                    <ul>{warnings.map(warning => <li key={warning}>{warning}</li>)}</ul>
-                  </div>
-                )}
+                {(() => {
+                  const considerations = [...warnings];
+                  if (item.priceStatus === 'ESTIMATED_OVER_BUDGET' || item.priceStatus === 'CONFIRMED_OVER_BUDGET') {
+                    considerations.push('Chi phí dự kiến cao hơn mức trần ngân sách chiến dịch.');
+                  } else if (item.priceStatus === 'PRICE_UNKNOWN') {
+                    considerations.push('Chưa có báo giá Rate Card công bố; cần thương lượng trước khi chốt.');
+                  }
+                  if (breakdown?.m1Availability === 'UNAVAILABLE') {
+                    considerations.push('Chưa có bằng chứng hợp tác trước đó trên hệ thống (KOC mới / cold-start).');
+                  }
+                  const uniqueConsiderations = [...new Set(considerations)];
+                  if (uniqueConsiderations.length === 0) return null;
+                  return (
+                    <div className="rec-modal-warning-box">
+                      <strong>Điểm cần cân nhắc</strong>
+                      <ul>{uniqueConsiderations.map(warning => <li key={warning}>{warning}</li>)}</ul>
+                    </div>
+                  );
+                })()}
               </section>
 
               <section className="rec-modal-card rec-modal-stats-card">
@@ -561,29 +716,85 @@ export default function AiRecommendationTab({
             <div className="rec-modal-col-right">
               <section className="rec-modal-card">
                 <div className="rec-modal-card-header-inline">
-                  <h4 className="rec-modal-card-title">Điểm thành phần Four-Memory (M1–M4)</h4>
+                  <h4 className="rec-modal-card-title">Biểu đồ năng lực 4 chiều (M1–M4)</h4>
                   <span className="rec-modal-tier-tag">{tierLabel(item)}</span>
                 </div>
-                <div className="rec-score-bars">
-                  {memoryRows.map((row) => {
-                    const hasScore = typeof row.score === 'number' && Number.isFinite(row.score);
-                    const pct = hasScore ? Math.max(0, Math.min(100, row.score!)) : 0;
-                    return (
-                      <div className="rec-score-bar-row" key={row.code}>
-                        <div className="rec-score-bar-head">
-                          <span>{row.label}</span>
-                          <strong style={{ color: hasScore ? '#0F172A' : '#64748B' }}>
-                            {hasScore ? formatScore(row.score) : row.fallback}
-                          </strong>
-                        </div>
-                        <div className="rec-score-bar-track">
-                          <div className="rec-score-bar-fill" style={{ width: `${pct}%`, background: hasScore ? '#6D28D9' : '#E2E8F0' }} />
-                        </div>
-                        <span className="rec-score-bar-desc">{row.desc}</span>
+                {(() => {
+                  const shortAxisLabel: Record<string, string> = {
+                    M1: 'M1 · Hợp tác',
+                    M2: 'M2 · Hiệu suất',
+                    M3: 'M3 · Nội dung',
+                    M4: 'M4 · Gu Brand',
+                  };
+                  const radarData = memoryRows.map(row => ({
+                    axis: shortAxisLabel[row.code] ?? row.code,
+                    score: typeof row.score === 'number' && Number.isFinite(row.score)
+                      ? Number(row.score.toFixed(2))
+                      : 0,
+                    available: typeof row.score === 'number' && Number.isFinite(row.score),
+                  }));
+                  return (
+                    <div style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
+                      <div style={{ width: '100%', height: 200 }}>
+                        <ResponsiveContainer width="100%" height="100%">
+                          <RadarChart data={radarData} outerRadius="72%">
+                            <PolarGrid stroke="#E2E8F0" />
+                            <PolarAngleAxis dataKey="axis" tick={{ fill: '#334155', fontSize: 11.5, fontWeight: 600 }} />
+                            <PolarRadiusAxis domain={[0, 100]} tickCount={5} tick={{ fontSize: 9, fill: '#94A3B8' }} axisLine={false} />
+                            <ChartTooltip
+                              formatter={(val) => [`${Number(val).toLocaleString('vi-VN', { maximumFractionDigits: 2 })} / 100`, 'Điểm']}
+                              contentStyle={{
+                                padding: '6px 9px',
+                                borderRadius: 8,
+                                border: '1px solid #E2E8F0',
+                                background: 'rgba(255, 255, 255, 0.96)',
+                                fontSize: 12,
+                              }}
+                            />
+                            <Radar
+                              name={item.displayName || 'Creator'}
+                              dataKey="score"
+                              stroke="#6D28D9"
+                              fill="#6D28D9"
+                              fillOpacity={0.18}
+                              strokeWidth={2.2}
+                              isAnimationActive={false}
+                              dot={{ r: 3.5, fill: '#6D28D9', stroke: '#FFFFFF', strokeWidth: 1.5 }}
+                            />
+                          </RadarChart>
+                        </ResponsiveContainer>
                       </div>
-                    );
-                  })}
-                </div>
+                      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(2, minmax(0, 1fr))', gap: 8 }}>
+                        {memoryRows.map(row => {
+                          const hasScore = typeof row.score === 'number' && Number.isFinite(row.score);
+                          return (
+                            <div
+                              key={row.code}
+                              title={row.desc}
+                              style={{
+                                background: '#FFFFFF',
+                                border: '1px solid #E2E8F0',
+                                borderRadius: 8,
+                                padding: '7px 10px',
+                                display: 'flex',
+                                alignItems: 'center',
+                                justifyContent: 'space-between',
+                                gap: 6,
+                              }}
+                            >
+                              <span style={{ fontSize: 11.5, color: '#475569', fontWeight: 500, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
+                                {row.label}
+                              </span>
+                              <strong style={{ fontSize: 12.5, fontWeight: 700, color: hasScore ? '#6D28D9' : '#64748B', flexShrink: 0 }}>
+                                {hasScore ? formatScore(row.score) : row.fallback}
+                              </strong>
+                            </div>
+                          );
+                        })}
+                      </div>
+                    </div>
+                  );
+                })()}
                 <p className="rec-modal-card-note">Điểm thành phần phản ánh bằng chứng dữ liệu từng chiều, không phải cam kết doanh số.</p>
               </section>
 
@@ -637,7 +848,11 @@ export default function AiRecommendationTab({
     const scorePct = scoreReady && typeof item.finalScore === 'number' && Number.isFinite(item.finalScore)
       ? Math.max(4, Math.min(100, item.finalScore))
       : 0;
-    const topReasons = (item.reasoning?.reasons ?? []).filter(Boolean).slice(0, 2);
+    const currentPool = [...(viewedRun ? (candidates ?? []) : [...(result?.recommendations ?? []), ...(result?.provisionalRecommendations ?? [])])];
+    const tailoredReasons = !detailed ? buildTailoredBrandReasons(item, currentPool, position) : [];
+    const topReasons = tailoredReasons.length > 0
+      ? tailoredReasons
+      : (item.reasoning?.reasons ?? []).filter(Boolean).slice(0, 2);
 
     return (
       <article className={`${detailed ? 'rec-creator-card rec-card-detail' : 'rec-creator-card rec-card-compact'}${rankClass}`} key={item.creatorId}>
@@ -664,7 +879,7 @@ export default function AiRecommendationTab({
           </div>
         )}
         <header className="rec-identity">
-          <CreatorAvatar size={44} src={item.avatarUrl || undefined} name={item.displayName || item.userName} />
+          <CreatorAvatar size={detailed ? 44 : 38} src={item.avatarUrl || undefined} name={item.displayName || item.userName} />
           <div className="rec-author">
             <h3><button type="button" title={item.displayName || undefined} onClick={() => detailed ? navigate(campaignPath('/creators/' + item.creatorId, campaign.id)) : setDetail(item)}>{item.displayName || 'Kênh chưa có tên'}</button></h3>
             <p>{item.userName ? '@' + item.userName.replace(/^@+/, '') : 'Chưa có tên tài khoản'}</p>
@@ -735,16 +950,22 @@ export default function AiRecommendationTab({
               {breakdown && (
                 <div className="rec-card-memories" aria-label="Điểm 4 chiều M1 đến M4">
                   {[
-                    { code: 'M1', title: 'Lịch sử hợp tác', val: breakdown.m1Availability === 'AVAILABLE' ? breakdown.m1Score : null },
-                    { code: 'M2', title: 'Hiệu suất công khai', val: breakdown.m2Score ?? null },
-                    { code: 'M3', title: 'Phù hợp nội dung', val: breakdown.m3Score ?? null },
-                    { code: 'M4', title: 'Gu thương hiệu', val: breakdown.m4EffectiveScore ?? breakdown.m4Score ?? null },
+                    { code: 'M1', short: 'Hợp tác', title: 'Lịch sử hợp tác', val: breakdown.m1Availability === 'AVAILABLE' ? breakdown.m1Score : null },
+                    { code: 'M2', short: 'Hiệu suất', title: 'Hiệu suất công khai', val: breakdown.m2Score ?? null },
+                    { code: 'M3', short: 'Nội dung', title: 'Phù hợp nội dung', val: breakdown.m3Score ?? null },
+                    { code: 'M4', short: 'Gu Brand', title: 'Gu thương hiệu', val: breakdown.m4EffectiveScore ?? breakdown.m4Score ?? null },
                   ].map(mem => {
                     const hasVal = typeof mem.val === 'number' && Number.isFinite(mem.val);
+                    const pct = hasVal ? Math.max(0, Math.min(100, mem.val!)) : 0;
                     return (
-                      <div key={mem.code} className="rec-mini-mem" title={mem.title}>
-                        <span>{mem.code}</span>
-                        <strong>{hasVal ? mem.val!.toLocaleString('vi-VN', { maximumFractionDigits: 1 }) : '—'}</strong>
+                      <div key={mem.code} className="rec-mini-mem" title={`${mem.code} · ${mem.title}`}>
+                        <div className="rec-mini-mem-head" style={{ flexDirection: 'column', alignItems: 'center', gap: 1 }}>
+                          <span>{mem.short}</span>
+                          <strong>{hasVal ? mem.val!.toLocaleString('vi-VN', { maximumFractionDigits: 1 }) : '—'}</strong>
+                        </div>
+                        <div className="rec-mini-mem-track" aria-hidden="true">
+                          <div className="rec-mini-mem-fill" style={{ width: `${pct}%` }} />
+                        </div>
                       </div>
                     );
                   })}
@@ -803,7 +1024,13 @@ export default function AiRecommendationTab({
         </details>}
         {detailed && renderRunMetadata()}
         {detailed ? null : <footer className="rec-compact-footer">
-          <Button size="small" onClick={() => setDetail(item)}>Chi tiết M1–M4</Button>
+          <Button
+            size="small"
+            type="default"
+            onClick={() => setDetail(item)}
+          >
+            Xem lý do
+          </Button>
           <Button
             size="small"
             type="primary"
@@ -822,7 +1049,10 @@ export default function AiRecommendationTab({
   return (
     <div className="workflow-page recommendation-page">
       <header className="rec-page-heading">
-        <div><h1>Gợi ý nhà sáng tạo</h1></div>
+        <div>
+          <h1>Gợi ý nhà sáng tạo</h1>
+          <p>AI chấm điểm và giải trình từng nhà sáng tạo theo kinh nghiệm hợp tác, hiệu suất thực tế, độ hợp nội dung và phong cách thương hiệu của bạn.</p>
+        </div>
       </header>
       <section className="rec-hero-unified" aria-label="Chiến dịch và thiết lập gợi ý">
         <div className="rec-hero-unified-top">
@@ -837,19 +1067,36 @@ export default function AiRecommendationTab({
         </div>
         <div className="rec-hero-unified-bar">
           <div className="rec-run-toolbar">
-            <div className="rec-run-scope">
-              <Button disabled={running} aria-expanded={quickOpen} onClick={() => setQuickOpen(value => !value)}>{selectedCreatorIds.length ? selectedCreatorIds.length + ' kênh đã chọn' : 'Toàn bộ danh sách'} <DownOutlined /></Button>
+            <div className="rec-run-scope" style={{ display: 'inline-flex', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
+              <span style={{ fontSize: 12, fontWeight: 600, color: '#475569', whiteSpace: 'nowrap' }}>
+                Phạm vi kênh:
+              </span>
+              <Button disabled={running} aria-expanded={quickOpen} onClick={() => setQuickOpen(value => !value)}>
+                {selectedCreatorIds.length ? `${selectedCreatorIds.length} kênh đã chọn` : 'Toàn bộ danh sách'} <DownOutlined />
+              </Button>
               {selectedCreatorIds.length > 0 && <Button type="text" disabled={running} onClick={() => {
                 updateSelection([]);
               }}>Dùng tất cả</Button>}
             </div>
-            <div className="rec-run-actions">
-              <Tooltip title="Áp dụng cho lượt chạy mới, không sắp lại kết quả đang xem."><div className="rec-mode-field"><Select
-                disabled={running} aria-label="Cách sắp xếp" value={mode} onChange={setMode}
-                options={Object.entries(displayModes).map(([value, option]) => ({ value, label: option.label }))}
-              /></div></Tooltip>
+            <div className="rec-run-actions" style={{ display: 'flex', alignItems: 'center', gap: 10, flexWrap: 'wrap' }}>
+              <div style={{ display: 'inline-flex', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
+                <span style={{ fontSize: 12, fontWeight: 600, color: '#475569', whiteSpace: 'nowrap' }}>
+                  Ưu tiên lượt mới:
+                </span>
+                <Segmented
+                  disabled={running}
+                  aria-label="Ưu tiên lượt mới"
+                  value={mode}
+                  onChange={val => setMode(val as DisplayMode)}
+                  options={[
+                    { label: 'Phù hợp nhất', value: 'BEST_MATCH' },
+                    { label: 'Rõ chi phí', value: 'BUDGET_READY_FIRST' },
+                    { label: 'Đa dạng kênh', value: 'DIVERSIFIED_MATCH' },
+                  ]}
+                />
+              </div>
               <Button className="rec-run-button" type="primary" disabled={!canRun || invalidSelection || running} loading={running} onClick={() => void run()}>
-                {running ? phase === 'preparing' ? 'Đang chuẩn bị dữ liệu' : 'Đang chạy gợi ý' : error ? 'Thử lại yêu cầu' : result || viewedRun ? 'Đánh giá lượt mới' : 'Đánh giá AI'}
+                {running ? phase === 'preparing' ? 'Đang chuẩn bị dữ liệu' : 'Đang chạy đánh giá' : error ? 'Thử lại yêu cầu' : result || viewedRun ? 'Chạy lượt mới' : 'Chạy đánh giá'}
               </Button>
             </div>
           </div>
@@ -881,7 +1128,7 @@ export default function AiRecommendationTab({
           showIcon
           title="Chuẩn bị dữ liệu ngữ nghĩa (M3) thất bại"
           description={canRetryEmbedding
-            ? 'Cần thử lại chuẩn bị dữ liệu trước khi chạy gợi ý AI.'
+            ? 'Cần thử lại chuẩn bị dữ liệu trước khi chạy gợi ý.'
             : 'Bạn chưa có quyền cập nhật chiến dịch để thử lại chuẩn bị dữ liệu.'}
           action={canRetryEmbedding ? (
             <Button
@@ -899,7 +1146,7 @@ export default function AiRecommendationTab({
 
       {!running && candidates != null && (() => {
         const allScored = [...main, ...reference];
-        const excludedTotal = excluded?.length ?? metadata?.excludedCount ?? 0;
+        const excludedTotal = excludedCount;
         const totalAnalyzed = allScored.length + excludedTotal;
         const validScores = allScored
           .map(c => c.finalScore)
@@ -910,33 +1157,19 @@ export default function AiRecommendationTab({
         ).length;
 
         return (
-          <section className="rec-kpi-strip" aria-label="Tổng quan kết quả đánh giá AI">
-            <div className="rec-kpi-tile">
-              <span className="rec-kpi-lbl">KÊNH ĐÃ PHÂN TÍCH</span>
-              <strong className="rec-kpi-val">{totalAnalyzed} kênh</strong>
-              <span className="rec-kpi-sub">{allScored.length} kênh đạt ngưỡng chấm điểm</span>
-            </div>
-            <div className="rec-kpi-tile is-violet">
-              <span className="rec-kpi-lbl">ĐIỂM MATCH CAO NHẤT</span>
-              <strong className="rec-kpi-val">
-                {topScore != null ? `${topScore.toLocaleString('vi-VN', { minimumFractionDigits: 1, maximumFractionDigits: 1 })} / 100` : '—'}
-              </strong>
-              <span className="rec-kpi-sub">Xếp hạng tổng hợp 4 chiều M1–M4</span>
-            </div>
-            <div className={`rec-kpi-tile ${budgetCovered > 0 ? 'is-rose' : ''}`}>
-              <span className="rec-kpi-lbl">ĐỘ PHỦ NGÂN SÁCH DỰ KIẾN</span>
-              <strong className="rec-kpi-val">
-                {allScored.length > 0 ? `${budgetCovered}/${allScored.length} kênh` : '—'}
-              </strong>
-              <span className="rec-kpi-sub">Phù hợp hoặc ước tính trong ngân sách</span>
-            </div>
-            <div className={`rec-kpi-tile ${main.length > 0 ? 'is-emerald' : ''}`}>
-              <span className="rec-kpi-lbl">KÊNH KHUYẾN NGHỊ CHỐT</span>
-              <strong className="rec-kpi-val">{main.length} kênh</strong>
-              <span className="rec-kpi-sub">
-                {main.length > 0 ? 'Sẵn sàng mời hợp tác ngay' : 'Xem thêm ở tab Tham khảo'}
-              </span>
-            </div>
+          <section className="rec-summary-strip" aria-label="Tổng quan kết quả gợi ý">
+            <article>
+              <div><strong>{totalAnalyzed}</strong><small>Kênh đã xét</small></div>
+            </article>
+            <article>
+              <div><strong>{topScore != null ? topScore.toLocaleString('vi-VN', { maximumFractionDigits: 1 }) : '—'}</strong><small>Điểm cao nhất</small></div>
+            </article>
+            <article>
+              <div><strong>{budgetCovered}/{allScored.length}</strong><small>Đã có thông tin ngân sách</small></div>
+            </article>
+            <article>
+              <div><strong>{main.length}</strong><small>Ứng viên nên xem</small></div>
+            </article>
           </section>
         );
       })()}
@@ -965,19 +1198,21 @@ export default function AiRecommendationTab({
           <div className="rec-result-tools">
             {candidates != null && (
               <Tooltip title={displayedOrder?.description || 'Máy chủ chưa lưu chế độ của lượt này.'}>
-                <Tag>Thứ tự: {displayedOrder?.label ?? 'Chưa có thông tin'}</Tag>
+                <Tag style={{ margin: 0, color: '#6D28D9', background: '#F5F3FF', borderColor: '#DDD6FE', fontWeight: 600 }}>
+                  Thứ tự: {displayedOrder?.label ?? 'Chưa có thông tin'}
+                </Tag>
               </Tooltip>
             )}
             <Button
               icon={<InfoCircleOutlined />}
               onClick={() => setArchOpen(prev => !prev)}
             >
-              {archOpen ? 'Ẩn cách chấm điểm' : 'Cách AI chấm điểm'}
+              {archOpen ? 'Ẩn cách chấm điểm' : 'Cách chấm điểm'}
             </Button>
             <Button disabled={running} onClick={() => setHistoryOpen(true)}>Lịch sử đánh giá</Button>
             {canView && (history.data?.some(r => r.status === 'COMPLETED' && (r.scoringSnapshot?.length ?? 0) > 0) ?? false) && (
               <Button disabled={running} icon={<SwapOutlined />} onClick={() => setCompareOpen(true)}>
-                So sánh Before – After
+                Đối chiếu các lượt chạy
               </Button>
             )}
           </div>
@@ -1007,54 +1242,67 @@ export default function AiRecommendationTab({
         )}
         {running ? <Skeleton active /> : candidates == null ? <div className="rec-empty-results"><Empty image={Empty.PRESENTED_IMAGE_SIMPLE} description="Chưa có kết quả đánh giá" /><Button onClick={() => setHistoryOpen(true)}>Xem lịch sử đã lưu</Button></div> : <Tabs activeKey={tab} onChange={setTab} items={[
           { key: 'main', label: `Đề xuất chính · ${main.length}`, children: <>
-            {main.length > 0 && (() => {
-              const selectableIds = main.map(item => item.creatorId).filter(id => activeCreatorIds.includes(id));
-              const allSelected = selectableIds.length > 0 && selectableIds.every(id => contactSelection.includes(id));
-              return selectableIds.length > 0 ? (
-                <div className="rec-tab-select-bar">
-                  <Checkbox
-                    checked={allSelected}
-                    disabled={running || !canSave || membership.status !== 'success'}
-                    onChange={event => setContactSelection(prev => event.target.checked
-                      ? [...new Set([...prev, ...selectableIds])].slice(0, 100)
-                      : prev.filter(id => !selectableIds.includes(id)))}
-                  >
-                    {allSelected ? 'Bỏ chọn tất cả nhóm này' : `Chọn tất cả nhóm này (${selectableIds.length} kênh)`}
-                  </Checkbox>
-                </div>
-              ) : null;
-            })()}
-            {main.length ? <div className="rec-cards-grid">{main.map((item, index) => renderCandidate(item, false, index + 1))}</div> : <Empty description={candidates == null ? 'Chưa có kết quả. Mở lịch sử hoặc chủ động chạy mới.' : 'Lượt này không có đề xuất chính'} />}
+            {main.length ? (
+              <div className="rec-results-list">
+                  {(() => {
+                    const selectableIds = main.map(item => item.creatorId).filter(id => activeCreatorIds.includes(id));
+                    const allSelected = selectableIds.length > 0 && selectableIds.every(id => contactSelection.includes(id));
+                    return selectableIds.length > 0 ? (
+                      <div className="rec-tab-select-bar">
+                        <Checkbox
+                          checked={allSelected}
+                          disabled={running || !canSave || membership.status !== 'success'}
+                          onChange={event => setContactSelection(prev => event.target.checked
+                            ? [...new Set([...prev, ...selectableIds])].slice(0, 100)
+                            : prev.filter(id => !selectableIds.includes(id)))}
+                        >
+                          {allSelected ? 'Bỏ chọn tất cả nhóm này' : `Chọn tất cả nhóm này (${selectableIds.length} kênh)`}
+                        </Checkbox>
+                      </div>
+                    ) : null;
+                  })()}
+                  <div className="rec-cards-grid">{main.map((item, index) => renderCandidate(item, false, index + 1))}</div>
+              </div>
+            ) : <Empty description={candidates == null ? 'Chưa có kết quả. Mở lịch sử hoặc chủ động chạy mới.' : 'Lượt này không có đề xuất chính'} />}
           </> },
           { key: 'reference', label: `Tham khảo · ${reference.length}`, children: <>
-            <div className="rec-tab-select-bar">
-              <p className="rec-pool-note" style={{ margin: 0 }}>Đánh giá tham khảo; chưa thuộc nhóm xếp hạng chính.</p>
-              {(() => {
-                const selectableIds = reference.map(item => item.creatorId).filter(id => activeCreatorIds.includes(id));
-                const allSelected = selectableIds.length > 0 && selectableIds.every(id => contactSelection.includes(id));
-                return selectableIds.length > 0 ? (
-                  <Checkbox
-                    checked={allSelected}
-                    disabled={running || !canSave || membership.status !== 'success'}
-                    onChange={event => setContactSelection(prev => event.target.checked
-                      ? [...new Set([...prev, ...selectableIds])].slice(0, 100)
-                      : prev.filter(id => !selectableIds.includes(id)))}
-                  >
-                    {allSelected ? 'Bỏ chọn nhóm tham khảo' : `Chọn tất cả (${selectableIds.length})`}
-                  </Checkbox>
-                ) : null;
-              })()}
-            </div>
-            {reference.length ? <div className="rec-cards-grid">{reference.map((item, index) => renderCandidate(item, false, index + 1))}</div> : <Empty description="Không có kênh tham khảo trong dữ liệu lượt này" />}
+            {reference.length ? (
+              <div className="rec-results-list">
+                  <div className="rec-tab-select-bar">
+                    <p className="rec-pool-note" style={{ margin: 0 }}>Đánh giá tham khảo; chưa thuộc nhóm xếp hạng chính.</p>
+                    {(() => {
+                      const selectableIds = reference.map(item => item.creatorId).filter(id => activeCreatorIds.includes(id));
+                      const allSelected = selectableIds.length > 0 && selectableIds.every(id => contactSelection.includes(id));
+                      return selectableIds.length > 0 ? (
+                        <Checkbox
+                          checked={allSelected}
+                          disabled={running || !canSave || membership.status !== 'success'}
+                          onChange={event => setContactSelection(prev => event.target.checked
+                            ? [...new Set([...prev, ...selectableIds])].slice(0, 100)
+                            : prev.filter(id => !selectableIds.includes(id)))}
+                        >
+                          {allSelected ? 'Bỏ chọn nhóm tham khảo' : `Chọn tất cả (${selectableIds.length})`}
+                        </Checkbox>
+                      ) : null;
+                    })()}
+                  </div>
+                  <div className="rec-cards-grid">{reference.map((item, index) => renderCandidate(item, false, index + 1))}</div>
+              </div>
+            ) : <Empty description="Không có kênh tham khảo trong dữ liệu lượt này" />}
           </> },
-          { key: 'excluded', label: `Chưa phù hợp${excluded ? ' · ' + excluded.length : viewedRun && metadata?.excludedCount != null ? ' · ' + metadata.excludedCount : ''}`, children: <>
-            <p className="rec-pool-note">Các kênh dưới đây tạm thời chưa được đưa vào bảng xếp hạng do lệch tiêu chí chiến dịch hoặc chỉ số dữ liệu cần kiểm định lại.</p>
+          { key: 'excluded', label: `Chưa phù hợp · ${excludedCount}`, children: <>
+            <p className="rec-pool-note">Các kênh dưới đây chưa nằm trong bảng xếp hạng chính của lượt đánh giá. Mở từng kênh để xem lý do.</p>
             {excluded ? excluded.length ? <div className="rec-cards-grid">{excluded.map(item => <article className="rec-creator-card rec-card-compact" key={item.creatorId}>
               <header className="rec-identity"><CreatorAvatar size={44} src={item.avatarUrl} name={item.displayName || item.userName} /><div className="rec-author"><h3>{item.displayName || item.userName || 'Kênh chưa có tên'}</h3><p>{item.userName ? '@' + item.userName.replace(/^@+/, '') : 'Chưa có tên tài khoản'}</p></div></header>
               {item.platform && <div className="rec-statuses"><Tag>{item.platform}</Tag></div>}
-              <div className="rec-reason-summary"><h4>Lý do chưa đề xuất</h4><p>{item.message || 'Dữ liệu kênh chưa đáp ứng tiêu chí đánh giá của lượt này.'}</p></div>
-              {!!item.reasons?.length && <details className="rec-details"><summary>Xem chi tiết lý do</summary>{renderExcludedReasons(item.reasons)}</details>}
-            </article>)}</div> : <Empty description="Không có kênh nào bị loại trong lượt này" /> : <Empty description={viewedRun ? 'Lịch sử không cung cấp danh sách và lý do chi tiết.' : 'Chưa có dữ liệu từ lượt đánh giá'} />}
+              <div className="rec-reason-summary">
+                <h4>Lý do chưa đề xuất</h4>
+                <p>{item.message ? formatExcludedReason(item.message) : 'Dữ liệu kênh chưa đáp ứng tiêu chí đánh giá của lượt này.'}</p>
+              </div>
+              {!!item.reasons?.some(r => formatExcludedReason(r) !== (item.message ? formatExcludedReason(item.message) : '')) && (
+                <details className="rec-details"><summary>Xem chi tiết lý do</summary>{renderExcludedReasons(item.reasons!)}</details>
+              )}
+            </article>)}</div> : <Empty description="Không có kênh nào bị loại trong lượt này" /> : <Empty description={excludedCount > 0 ? `Không thể xác định ${excludedCount} kênh từ dữ liệu lịch sử của lượt này.` : viewedRun ? 'Lịch sử không cung cấp danh sách và lý do chi tiết.' : 'Chưa có dữ liệu từ lượt đánh giá'} />}
           </> },
         ]} />}
         </div>
@@ -1067,9 +1315,8 @@ export default function AiRecommendationTab({
             <td>{formatRecommendationDate(run.createdAt)}</td><td>{formatNumber(run.candidatesCount)}</td>
             <td>{run.status === 'COMPLETED' ? 'Đã hoàn tất' : run.status === 'FAILED' ? 'Chưa hoàn tất' : 'Đang xử lý'}</td>
             <td><Button onClick={() => {
-              setDetail(null); setViewedRun(run); setResult(null); setHistoryOpen(false);
-              const saved = run.scoringSnapshot ?? [];
-              setTab(saved.some(item => item.isProvisional !== true && !['LIMITED_HISTORY', 'LIMITED_STABILITY'].includes(item.recommendationTier ?? '')) ? 'main' : saved.length ? 'reference' : 'main');
+              setDetail(null); setViewedRun(run); setResult(null); setResultCreatorIds([]); setHistoryOpen(false);
+              setTab(initialRunTab(run, run.runMetadata?.evaluatedCreatorIds ?? []));
             }}>Xem kết quả</Button></td>
           </tr>)}</tbody>
         </table></div>}
@@ -1084,8 +1331,8 @@ export default function AiRecommendationTab({
           setDetail(null);
           setViewedRun(run);
           setResult(null);
-          const saved = run.scoringSnapshot ?? [];
-          setTab(saved.some(item => item.isProvisional !== true && !['LIMITED_HISTORY', 'LIMITED_STABILITY'].includes(item.recommendationTier ?? '')) ? 'main' : saved.length ? 'reference' : 'main');
+          setResultCreatorIds([]);
+          setTab(initialRunTab(run, run.runMetadata?.evaluatedCreatorIds ?? []));
         }}
         onClose={() => setCompareOpen(false)}
       />

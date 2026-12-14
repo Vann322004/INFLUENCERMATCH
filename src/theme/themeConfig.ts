@@ -1,72 +1,156 @@
-import type { ThemeConfig } from 'antd';
+import { theme, type ThemeConfig } from 'antd';
 
-export const themeConfig: ThemeConfig = {
-  token: {
-    colorPrimary: '#7C3AED',
-    colorInfo: '#7C3AED',
-    colorSuccess: '#10B981',
-    colorWarning: '#F59E0B',
-    colorError: '#EF4444',
-    borderRadius: 12,
-    fontFamily: "'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif",
-    colorBgLayout: '#F6F0FF',
-    colorBgContainer: '#FFFFFF',
-    colorTextHeading: '#1E1B4B',
-    colorText: '#334155',
-    colorTextSecondary: '#64748B',
-    colorBorder: '#E9D5FF',
-    colorBorderSecondary: '#F3E8FF',
-  },
-  components: {
-    Card: {
-      colorBorderSecondary: '#E9D5FF',
-      borderRadiusLG: 20,
-      boxShadowTertiary: '0 10px 28px rgba(109, 40, 217, 0.05)',
-    },
-    Button: {
-      borderRadius: 12,
-      fontWeight: 600,
-      colorPrimary: '#7C3AED',
-      colorPrimaryHover: '#6D28D9',
-    },
-    Table: {
-      borderRadius: 14,
-      headerBg: '#FAF5FF',
-      headerColor: '#4C1D95',
-      rowHoverBg: '#FDFBFF',
-    },
-    Tag: {
-      borderRadiusSM: 999,
-      fontSizeSM: 11,
-      lineHeightSM: 1.8,
-    },
-    Input: {
+export type EditorialThemeMode = 'light' | 'dark';
+
+const FONT_FAMILY = "'Be Vietnam Pro', 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif";
+
+export function createEditorialTheme(mode: EditorialThemeMode = 'light'): ThemeConfig {
+  const isDark = mode === 'dark';
+
+  const canvas = isDark ? '#140F1F' : '#F8F7F4';
+  const surface = isDark ? '#1D152C' : '#FFFFFF';
+  const surfaceElevated = isDark ? '#251C38' : '#F2EFE8';
+  const textPrimary = isDark ? '#F3F0F8' : '#242131';
+  const textSecondary = isDark ? '#B8B0C8' : '#5E586E';
+  const border = isDark ? '#312647' : '#E5E1DA';
+  const borderSecondary = isDark ? '#281F3B' : '#EFECE5';
+  const accentAction = '#6D28D9';
+  const accentActionHover = isDark ? '#7C3AED' : '#5B21B6';
+  const accentText = isDark ? '#B6A0E5' : '#6D28D9';
+  const accentSoft = isDark ? '#2A1F3F' : '#EDE7F6';
+
+  return {
+    algorithm: isDark ? theme.darkAlgorithm : theme.defaultAlgorithm,
+    token: {
+      colorPrimary: accentAction,
+      colorPrimaryHover: accentActionHover,
+      colorLink: accentText,
+      colorLinkHover: isDark ? '#D0C2F2' : '#5B21B6',
+      colorInfo: isDark ? '#60A5FA' : '#1D4ED8',
+      colorSuccess: isDark ? '#4ADE80' : '#216B50',
+      colorWarning: isDark ? '#FBBF24' : '#9A5B00',
+      colorError: isDark ? '#F87171' : '#B91C1C',
       borderRadius: 10,
-      colorBgContainer: '#FFFFFF',
-      colorBorder: '#E9D5FF',
+      borderRadiusSM: 6,
+      borderRadiusLG: 12,
+      fontFamily: FONT_FAMILY,
+      fontSize: 14,
+      colorBgLayout: canvas,
+      colorBgContainer: surface,
+      colorBgElevated: surface,
+      colorFillAlter: surfaceElevated,
+      colorTextHeading: textPrimary,
+      colorText: textPrimary,
+      colorTextSecondary: textSecondary,
+      colorBorder: border,
+      colorBorderSecondary: borderSecondary,
+      boxShadowSecondary: isDark
+        ? '0 12px 28px rgba(0, 0, 0, 0.38)'
+        : '0 8px 24px rgba(27, 17, 43, 0.08)',
     },
-    Select: {
-      borderRadius: 10,
+    components: {
+      Button: {
+        borderRadius: 10,
+        fontWeight: 600,
+        colorPrimary: accentAction,
+        colorPrimaryHover: accentActionHover,
+        primaryColor: '#FFFFFF',
+        defaultBg: surface,
+        defaultBorderColor: border,
+        defaultColor: textPrimary,
+      },
+      Input: {
+        borderRadius: 8,
+        colorBgContainer: surface,
+        colorBorder: border,
+        activeBorderColor: accentText,
+        hoverBorderColor: accentText,
+      },
+      Select: {
+        borderRadius: 8,
+        colorBgContainer: surface,
+        colorBorder: border,
+        optionSelectedBg: accentSoft,
+        optionSelectedColor: accentText,
+      },
+      Form: {
+        labelColor: textPrimary,
+        labelFontSize: 13,
+        verticalLabelPadding: '0 0 6px',
+      },
+      Card: {
+        colorBgContainer: surface,
+        colorBorderSecondary: border,
+        borderRadiusLG: 12,
+        boxShadowTertiary: isDark
+          ? '0 4px 14px rgba(0, 0, 0, 0.25)'
+          : '0 2px 8px rgba(27, 17, 43, 0.04)',
+      },
+      Table: {
+        borderRadius: 12,
+        headerBg: surfaceElevated,
+        headerColor: textSecondary,
+        rowHoverBg: isDark ? '#251C38' : '#F8F7F4',
+        borderColor: border,
+      },
+      Tag: {
+        borderRadiusSM: 999,
+        fontSizeSM: 12,
+        lineHeightSM: 1.6,
+      },
+      Badge: {
+        colorError: isDark ? '#F87171' : '#B91C1C',
+      },
+      Modal: {
+        contentBg: surface,
+        headerBg: surface,
+        borderRadiusLG: 16,
+      },
+      Drawer: {
+        colorBgElevated: surface,
+      },
+      Tooltip: {
+        colorBgSpotlight: isDark ? '#2A1F3F' : '#1B112B',
+        colorTextLightSolid: '#F3F0F8',
+        borderRadius: 8,
+      },
+      Dropdown: {
+        colorBgElevated: surface,
+        borderRadiusLG: 10,
+      },
+      Tabs: {
+        inkBarColor: accentText,
+        itemSelectedColor: accentText,
+        itemHoverColor: textPrimary,
+        itemColor: textSecondary,
+      },
+      Menu: {
+        itemBorderRadius: 8,
+        itemSelectedBg: accentSoft,
+        itemSelectedColor: accentText,
+      },
+      Pagination: {
+        borderRadius: 8,
+        itemActiveBg: surface,
+      },
+      DatePicker: {
+        borderRadius: 8,
+        colorBgContainer: surface,
+        colorBorder: border,
+        hoverBorderColor: accentText,
+        activeBorderColor: accentText,
+        cellActiveWithRangeBg: accentSoft,
+        cellHoverBg: surfaceElevated,
+      },
+      Alert: {
+        borderRadiusLG: 10,
+      },
+      Notification: {
+        colorBgElevated: surface,
+        borderRadiusLG: 12,
+      },
     },
-    DatePicker: {
-      borderRadius: 10,
-      colorBgContainer: '#FFFFFF',
-      colorBorder: '#E2E8F0',
-      hoverBorderColor: '#A78BFA',
-      activeBorderColor: '#7C3AED',
-      activeShadow: '0 0 0 3px rgba(124, 58, 237, 0.12)',
-      cellActiveWithRangeBg: '#F3E8FF',
-      cellHoverBg: '#FAF5FF',
-      cellHeight: 28,
-      cellWidth: 36,
-    },
-    Tabs: {
-      inkBarColor: '#7C3AED',
-      itemSelectedColor: '#7C3AED',
-      itemHoverColor: '#6D28D9',
-    },
-    Pagination: {
-      borderRadius: 8,
-    },
-  },
-};
+  };
+}
+
+export const themeConfig: ThemeConfig = createEditorialTheme('light');

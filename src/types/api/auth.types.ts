@@ -26,7 +26,7 @@ export interface RegisterRequest {
   password: string;
   fullName: string;
   businessName?: string;
-  contractProfile: Record<string,string>;
+  contractProfile?: Record<string, string>;
   phoneNumber: string;
   policyAcceptance: {
     acceptedTerms: boolean;

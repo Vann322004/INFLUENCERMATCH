@@ -45,8 +45,10 @@ export const dataQualityService = {
     }
     return result;
   },
-  async approve(metricId: string, niche: string): Promise<QualityItem> {
-    const response = await apiClient.put(`/data/quality/${encodeURIComponent(metricId)}/approve`, { niche: niche.trim() });
+  async approve(metricId: string, niche: string, creatorType?: 'KOC' | 'KOL', reason?: string): Promise<QualityItem> {
+    const response = await apiClient.put(`/data/quality/${encodeURIComponent(metricId)}/approve`, {
+      niche: niche.trim(), creatorType, reason: reason?.trim(),
+    });
     return response.data.data;
   },
   async reject(metricId: string, reason: string, reclassifiedType: string): Promise<QualityItem> {

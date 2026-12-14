@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useRef } from 'react';
 import {
   App,
   Typography,
@@ -16,8 +16,10 @@ import {
   Checkbox,
   Alert,
   Tooltip,
+  Steps,
 } from 'antd';
 import { Navigate, useNavigate } from 'react-router-dom';
+import { useTranslation } from 'react-i18next';
 import {
   ShopOutlined,
   CheckCircleFilled,
@@ -33,8 +35,10 @@ import { brandService } from '../../services/api/brandService';
 import { authService } from '../../services/api/authService';
 import { deferBrandOnboarding, hasDeferredBrandOnboarding } from '../../services/brandOnboarding';
 import type { BrandRequest, BrandResponse } from '../../types/api/brand.types';
-import { getErrorMessage } from '../../services/apiClient';
+import apiClient, { getErrorMessage } from '../../services/apiClient';
 import GoogleLinkModal from './GoogleLinkModal';
+import ContractProfileFields, { brandFields } from '../collaboration/ContractProfileFields';
+import ContractProfileEditor from '../collaboration/ContractProfileEditor';
 import './BrandProfilePage.css';
 import ImageUploadButton from '../../components/common/ImageUploadButton';
 import CreatorAvatar from '../creator/components/discovery/CreatorAvatar';
@@ -104,6 +108,11 @@ function toForm(brand: BrandResponse | null): BrandProfileState {
   };
 }
 
+function hasCompleteBrandContractProfile(data: Record<string, string> | null | undefined): boolean {
+  if (!data) return false;
+  return Object.keys(brandFields).every((key) => typeof data[key] === 'string' && data[key].trim().length > 0);
+}
+
 export function BrandOnboardingPage() {
   const user = authService.getCurrentUser();
   if (!authService.isAuthenticated() || !user?.id) return <Navigate to="/login" replace />;
@@ -117,6 +126,7 @@ export function BrandOnboardingPage() {
 
 export default function BrandProfilePage({ onboardingUserId }: { onboardingUserId?: string }) {
   const isOnboarding = !!onboardingUserId;
+  const { t } = useTranslation(['brand']);
   const { modal, message } = App.useApp();
   const [profile, setProfile] = useState<BrandProfileState>(EMPTY_BRAND_PROFILE);
   const [brand, setBrand] = useState<BrandResponse | null>(null);
@@ -132,6 +142,12 @@ export default function BrandProfilePage({ onboardingUserId }: { onboardingUserI
   const [inputSubCat, setInputSubCat] = useState('');
   const [isAddingSubCat, setIsAddingSubCat] = useState(false);
   const [linkGoogleOpen, setLinkGoogleOpen] = useState(false);
+  const [onboardingStep, setOnboardingStep] = useState<0 | 1>(0);
+  const initialLoadCheckedRef = useRef(false);
+  const [contractForm] = Form.useForm<Record<string, string>>();
+  const [contractSaved, setContractSaved] = useState(false);
+  const [contractSaving, setContractSaving] = useState(false);
+  const [contractError, setContractError] = useState('');
   const navigate = useNavigate();
   const pending = brand?.onboardingStatus !== 'COMPLETED';
   const permissions = authService.getCurrentUser()?.permissions ?? [];
@@ -144,26 +160,47 @@ export default function BrandProfilePage({ onboardingUserId }: { onboardingUserI
     let mounted = true;
     setLoading(true);
     setLoadError('');
-    brandService.getMyBrandForEdit()
-      .then((editable) => {
+    const currentUser = authService.getCurrentUser();
+    Promise.all([
+      brandService.getMyBrandForEdit(),
+      currentUser?.role === 'BRAND'
+        ? apiClient.get<{ data?: Record<string, string> }>('/me/contract-profile').catch(() => null)
+        : Promise.resolve(null),
+    ])
+      .then(([editable, contractResponse]) => {
         if (!mounted) return;
         const loaded = editable?.brand ?? null;
-        if (isOnboarding && loaded?.onboardingStatus === 'COMPLETED') {
+        if (isOnboarding && !initialLoadCheckedRef.current && loaded?.onboardingStatus === 'COMPLETED') {
+          initialLoadCheckedRef.current = true;
           navigate('/dashboard', { replace: true });
           return;
         }
+        initialLoadCheckedRef.current = true;
         setBrand(loaded);
         setProfile(toForm(loaded));
         setEtag(editable?.etag ?? null);
         setFieldErrors({});
         setConflict(false);
+
+        const rawContract = contractResponse?.data?.data ?? {};
+        const completeContract = hasCompleteBrandContractProfile(rawContract);
+        setContractSaved(completeContract);
+        contractForm.setFieldsValue(
+          completeContract
+            ? rawContract
+            : {
+                client_name: loaded?.businessName?.trim() || undefined,
+                client_rep: currentUser?.fullName?.trim() || undefined,
+                ...rawContract,
+              },
+        );
       })
       .catch((err) => {
         if (mounted) setLoadError(getErrorMessage(err, 'Không tải được hồ sơ. Vui lòng thử lại.'));
       })
       .finally(() => { if (mounted) setLoading(false); });
     return () => { mounted = false; };
-  }, [isOnboarding, loadAttempt, navigate]);
+  }, [contractForm, isOnboarding, loadAttempt, navigate]);
 
   function showFieldErrors(errors: Record<string, string>) {
     setFieldErrors(errors);
@@ -222,7 +259,19 @@ export default function BrandProfilePage({ onboardingUserId }: { onboardingUserI
       setEtag(completed.etag);
       if (completed.brand.onboardingStatus !== 'COMPLETED') throw new Error('Hệ thống chưa xác nhận hoàn tất hồ sơ.');
       message.success('Đã hoàn tất hồ sơ thương hiệu.');
-      navigate('/dashboard', { replace: true });
+      if (isOnboarding) {
+        if (!contractSaved) {
+          const currentBrandName = completed.brand.businessName?.trim();
+          const currentRepName = authService.getCurrentUser()?.fullName?.trim();
+          contractForm.setFieldsValue({
+            ...(currentBrandName ? { client_name: currentBrandName } : {}),
+            ...(currentRepName ? { client_rep: currentRepName } : {}),
+          });
+        }
+        setOnboardingStep(1);
+      } else {
+        navigate('/dashboard', { replace: true });
+      }
     } catch (err) {
       const result = (err as { response?: { status?: number; data?: { fieldErrors?: Record<string, string[]> } } }).response;
       if (result?.status === 409) setConflict(true);
@@ -289,6 +338,30 @@ export default function BrandProfilePage({ onboardingUserId }: { onboardingUserI
     }));
   };
 
+  async function handleSaveContractProfile(values: Record<string, string>) {
+    if (contractSaving) return;
+    setContractSaving(true);
+    setContractError('');
+    try {
+      const clean = Object.fromEntries(
+        Object.keys(brandFields).map((key) => [key, (values[key] ?? '').trim()]),
+      );
+      await apiClient.put('/me/contract-profile', clean);
+      setContractSaved(true);
+      message.success(t('brand:onboarding.contractSavedToast'));
+      navigate('/dashboard', { replace: true });
+    } catch (cause) {
+      setContractError(getErrorMessage(cause, 'Không lưu được thông tin hợp đồng. Vui lòng kiểm tra lại.'));
+    } finally {
+      setContractSaving(false);
+    }
+  }
+
+  function handleSkipContractStep() {
+    if (contractSaving) return;
+    navigate('/dashboard', { replace: true });
+  }
+
   return (
     <div className={isOnboarding ? 'brand-profile-container brand-onboarding' : 'brand-profile-container'}>
       {linkGoogleOpen && <GoogleLinkModal onClose={() => setLinkGoogleOpen(false)} />}
@@ -305,11 +378,11 @@ export default function BrandProfilePage({ onboardingUserId }: { onboardingUserI
         >
           <div>
             <Title level={2} style={{ margin: 0, fontWeight: 800, color: '#0F172A', letterSpacing: -0.5 }}>
-              {isOnboarding ? 'Thiết lập hồ sơ thương hiệu' : 'Hồ sơ thương hiệu'}
+              {isOnboarding ? t('brand:onboarding.title') : 'Hồ sơ thương hiệu'}
             </Title>
             <Paragraph style={{ color: '#64748B', fontSize: 13, margin: '4px 0 0 0' }}>
               {isOnboarding
-                ? 'Điền thông tin thương hiệu để chuẩn bị cho chiến dịch đầu tiên. Bạn có thể hoàn tất sau trong Hồ sơ thương hiệu.'
+                ? t('brand:onboarding.subtitle')
                 : 'Quản lý thông tin thương hiệu, ngành hàng và khách hàng mục tiêu.'}
             </Paragraph>
           </div>
@@ -317,17 +390,42 @@ export default function BrandProfilePage({ onboardingUserId }: { onboardingUserI
           <Space wrap className="brand-profile-actions">
             {!isOnboarding && authService.getCurrentUser()?.role === 'BRAND' &&
               <Button onClick={() => setLinkGoogleOpen(true)}>Liên kết Google</Button>}
-            {isOnboarding && (
-              <Button onClick={handleDefer} disabled={action !== null}>Để sau</Button>
+            {isOnboarding && onboardingStep === 0 && (
+              <>
+                <Button onClick={handleDefer} disabled={action !== null}>{t('brand:onboarding.defer')}</Button>
+                <Button onClick={() => handleSaveProfile(false)} loading={action === 'save'} disabled={writeDisabled}>
+                  {t('brand:onboarding.saveDraft')}
+                </Button>
+                {canComplete && (
+                  <Button type="primary" onClick={() => handleSaveProfile(true)}
+                    loading={action === 'complete'} disabled={writeDisabled}>
+                    {t('brand:onboarding.saveAndContinue')}
+                  </Button>
+                )}
+              </>
             )}
-            {isOnboarding && pending && canComplete && (
-              <Button type="primary" onClick={() => handleSaveProfile(true)}
-                loading={action === 'complete'} disabled={writeDisabled}>
-                Hoàn tất hồ sơ
-              </Button>
+            {isOnboarding && onboardingStep === 1 && (
+              <>
+                <Button onClick={() => setOnboardingStep(0)} disabled={contractSaving}>{t('brand:onboarding.back')}</Button>
+                <Button onClick={handleSkipContractStep} disabled={contractSaving}>{t('brand:onboarding.skipForNow')}</Button>
+                <Button type="primary" onClick={() => contractForm.submit()} loading={contractSaving}>
+                  {t('brand:onboarding.saveAndFinish')}
+                </Button>
+              </>
             )}
           </Space>
         </div>
+        {isOnboarding && (
+          <div style={{ marginTop: 16 }}>
+            <Steps
+              current={onboardingStep}
+              items={[
+                { title: t('brand:onboarding.step1Title'), description: t('brand:onboarding.step1Desc') },
+                { title: t('brand:onboarding.step2Title'), description: t('brand:onboarding.step2Desc') },
+              ]}
+            />
+          </div>
+        )}
       </div>
 
       {loadError && <Alert type="error" showIcon title="Không tải được hồ sơ" description={loadError}
@@ -424,6 +522,47 @@ export default function BrandProfilePage({ onboardingUserId }: { onboardingUserI
           </>}
 
           {/* 3. Form Content in Tabs (2-Column Format aligned with /data-manager/jobs) */}
+          {isOnboarding && onboardingStep === 1 ? (
+            <Card className="brand-form-card" styles={{ body: { padding: 28 } }}>
+              <Space orientation="vertical" size={16} style={{ width: '100%' }}>
+                <Alert
+                  type="info"
+                  showIcon
+                  title={t('brand:onboarding.step2BannerTitle')}
+                  description={t('brand:onboarding.step2BannerDesc')}
+                />
+                <Alert
+                  type={contractSaved ? 'success' : 'warning'}
+                  showIcon
+                  title={contractSaved ? t('brand:onboarding.confirmedNotice') : t('brand:onboarding.prefillNotice')}
+                />
+                {contractError && <Alert type="error" showIcon title={contractError} />}
+                <Form
+                  form={contractForm}
+                  layout="vertical"
+                  onFinish={handleSaveContractProfile}
+                  disabled={contractSaving}
+                >
+                  <Row gutter={[20, 4]}>
+                    <Col xs={24} md={24}>
+                      <ContractProfileFields brand />
+                    </Col>
+                  </Row>
+                  <div style={{ display: 'flex', justifyContent: 'flex-end', gap: 10, marginTop: 12, flexWrap: 'wrap' }}>
+                    <Button onClick={() => setOnboardingStep(0)} disabled={contractSaving}>
+                      {t('brand:onboarding.back')}
+                    </Button>
+                    <Button onClick={handleSkipContractStep} disabled={contractSaving}>
+                      {t('brand:onboarding.skipForNow')}
+                    </Button>
+                    <Button type="primary" htmlType="submit" loading={contractSaving}>
+                      {t('brand:onboarding.saveAndFinish')}
+                    </Button>
+                  </div>
+                </Form>
+              </Space>
+            </Card>
+          ) : (
           <Card className="brand-form-card" styles={{ body: { padding: 0 } }}>
             <div className="brand-setup-shell">
               <div className="brand-setup-main">
@@ -443,6 +582,20 @@ export default function BrandProfilePage({ onboardingUserId }: { onboardingUserI
                   children: (
                     <div style={{ marginTop: 16 }}>
                       <Form layout="vertical" disabled={busy || !!loadError || !canEdit}>
+                        {isOnboarding && (
+                          <div style={{ display: 'flex', alignItems: 'center', gap: 16, marginBottom: 20 }}>
+                            <CreatorAvatar src={profile.logo} name={profile.brandName || 'Brand'} size={56} />
+                            <div>
+                              <div style={{ fontWeight: 600, marginBottom: 6 }}>Logo thương hiệu (tùy chọn)</div>
+                              <ImageUploadButton
+                                label={profile.logo ? 'Đổi logo' : 'Tải logo'}
+                                disabled={writeDisabled || !brand}
+                                upload={(file, signal) => uploadBrandImage('logo', file, signal)}
+                                onBusyChange={setImageUploading}
+                              />
+                            </div>
+                          </div>
+                        )}
                         <Row gutter={[20, 16]}>
                           <Col xs={24} md={12}>
                             <Form.Item
@@ -772,6 +925,12 @@ export default function BrandProfilePage({ onboardingUserId }: { onboardingUserI
                       {pending ? 'Chưa hoàn tất' : 'Đã hoàn tất'}
                     </strong>
                   </div>
+                  <div className="brand-summary-row">
+                    <span>{t('brand:onboarding.contractStatusLabel')}</span>
+                    <strong style={{ color: contractSaved ? '#059669' : '#64748B' }}>
+                      {contractSaved ? t('brand:onboarding.contractReady') : t('brand:onboarding.contractPending')}
+                    </strong>
+                  </div>
                 </div>
                 {!isOnboarding && (
                   <div className="brand-sidebar-actions">
@@ -795,11 +954,15 @@ export default function BrandProfilePage({ onboardingUserId }: { onboardingUserI
                         Hoàn tất hồ sơ
                       </Button>
                     )}
+                    {authService.getCurrentUser()?.role === 'BRAND' && (
+                      <ContractProfileEditor brand name={authService.getCurrentUser()?.fullName ?? ''} />
+                    )}
                   </div>
                 )}
               </aside>
             </div>
           </Card>
+          )}
         </div>
       </Spin>
     </div>

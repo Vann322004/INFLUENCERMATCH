@@ -31,6 +31,7 @@ import { dataQualityService } from '../../../services/api/dataQualityService';
 import { nicheService } from '../../../services/api/nicheService';
 import type { QualityItem } from './types';
 import { PLATFORM_COLOR_MAP } from './types';
+import type { CrawlPlatform } from '../../../types/api/crawler.types';
 import './DataQualityPage.css';
 
 function errorText(error: any) {
@@ -76,7 +77,7 @@ function joinNiches(values: string[]): string {
 
 function creatorTypeLabel(type?: string) {
   const normalized = (type || '').trim().toUpperCase();
-  if (!normalized || normalized === 'KOC' || normalized === 'KOL') return 'Nhà sáng tạo';
+  if (normalized === 'KOC' || normalized === 'KOL') return normalized;
   if (normalized === 'BRAND') return 'Nhãn hàng / Thương mại';
   return 'Nhà sáng tạo';
 }
@@ -139,6 +140,7 @@ export default function DataQualityPage() {
   const [selected, setSelected] = useState<QualityItem | null>(null);
   const [decision, setDecision] = useState<'approve' | 'reject'>('approve');
   const [saving, setSaving] = useState(false);
+  const [collectionRequests, setCollectionRequests] = useState<Record<string, string>>({});
   const [niches, setNiches] = useState<string[]>([]);
   const [nichesError, setNichesError] = useState('');
   const [nichesLoading, setNichesLoading] = useState(false);
@@ -154,6 +156,7 @@ export default function DataQualityPage() {
       form.resetFields();
       form.setFieldsValue({
         niches: parseNiches(item.niche),
+        creatorType: ['KOC', 'KOL'].includes(item.creatorType || '') ? item.creatorType : undefined,
         reclassifiedType: 'REJECTED',
         reason: '',
         checked: false,
@@ -224,11 +227,17 @@ export default function DataQualityPage() {
     }
     if (!selected || !visibleItems.some((item) => item.metricId === selected.metricId)) {
       selectProfile(visibleItems[0]);
+    } else {
+      const refreshed = visibleItems.find(item => item.metricId === selected.metricId);
+      if (refreshed && refreshed !== selected) selectProfile(refreshed);
     }
   }, [loading, visibleItems, selected, selectProfile]);
 
   useEffect(() => {
-    if (!selected) return;
+    if (!selected || selected.staging) {
+      setNichesLoading(false);
+      return;
+    }
     let active = true;
     setNichesError('');
     setNichesLoading(true);
@@ -276,6 +285,27 @@ export default function DataQualityPage() {
 
   const submitDecision = async () => {
     if (!selected || savingRef.current) return;
+    // Staging profiles must collect evidence before a quality approval is possible.
+    if (selected.staging && decision === 'approve') {
+      if (collectionRequests[selected.metricId]) return;
+      savingRef.current = true;
+      setSaving(true);
+      try {
+        const result = await crawlerService.enqueueCandidate(
+          selected.platform.toUpperCase() as CrawlPlatform, selected.userName, true);
+        if (result?.status !== 'success' || !result?.task_id) {
+          throw new Error('Chưa xác nhận được yêu cầu thu thập. Vui lòng làm mới dữ liệu trước khi thử lại.');
+        }
+        setCollectionRequests(current => ({ ...current, [selected.metricId]: String(result.task_id) }));
+        message.success(`Đã gửi @${selected.userName} vào hàng chờ thu thập bổ sung.`);
+      } catch (err) {
+        message.error(errorText(err));
+      } finally {
+        savingRef.current = false;
+        setSaving(false);
+      }
+      return;
+    }
     let values;
     try {
       values = await form.validateFields();
@@ -288,16 +318,14 @@ export default function DataQualityPage() {
     try {
       if (selected.staging) {
         if (!selected.candidateId) throw new Error('Dịch vụ thu thập chưa trả mã hồ sơ. Cần cập nhật dịch vụ trước khi xử lý.');
-        await crawlerService.reviewCandidate(selected.candidateId,
-          decision === 'approve' ? 'APPROVE_KOC' : 'REJECT',
-          decision === 'approve' ? joinNiches(values.niches) : values.reason);
+        await crawlerService.reviewCandidate(selected.candidateId, 'REJECT', values.reason);
       }
-      else if (decision === 'approve') await dataQualityService.approve(selected.metricId, joinNiches(values.niches));
+      else if (decision === 'approve') await dataQualityService.approve(
+        selected.metricId, joinNiches(values.niches), values.creatorType, values.classificationReason);
       else await dataQualityService.reject(selected.metricId, values.reason, values.reclassifiedType);
       message.success(
         decision === 'approve'
-          ? selected.staging ? `Đã gửi @${selected.userName} đi thu thập bổ sung; hồ sơ chưa được duyệt chính thức.`
-            : `Đã duyệt hồ sơ @${selected.userName} với ngành hàng: ${joinNiches(values.niches)}.`
+          ? `Đã duyệt hồ sơ @${selected.userName} là ${values.creatorType} với ngành hàng: ${joinNiches(values.niches)}.`
           : `Đã ghi nhận kết quả kiểm định hồ sơ @${selected.userName}.`
       );
       setSelected(null);
@@ -425,8 +453,8 @@ export default function DataQualityPage() {
                       <header className="quality-config-title">
                         <h2>Hồ sơ chờ phân loại & duyệt ngành</h2>
                         <p>
-                          Các hồ sơ nhà sáng tạo đã thu thập đủ dữ liệu. Quản lý kiểm tra và duyệt ngành hàng để chính
-                          thức đưa nhà sáng tạo lên sàn tìm kiếm.
+                          Thu thập bổ sung cho hồ sơ thiếu dữ liệu. Với hồ sơ đã thu thập, kiểm tra và duyệt ngành hàng
+                          để đưa nhà sáng tạo lên sàn tìm kiếm.
                         </p>
                       </header>
 
@@ -596,6 +624,10 @@ export default function DataQualityPage() {
 
                             <div className="quality-summary-list">
                               <div className="quality-summary-row">
+                                <span>Phân loại hệ thống đề xuất</span>
+                                <strong>{selected.creatorType || 'Chưa xác định'}</strong>
+                              </div>
+                              <div className="quality-summary-row">
                                 <span>Ngành hàng AI gợi ý</span>
                                 <strong className={selectedNiches.length ? '' : 'is-muted'} style={{ display: 'flex', flexWrap: 'wrap', gap: 4 }}>
                                   {selectedNiches.length
@@ -622,14 +654,43 @@ export default function DataQualityPage() {
                                 optionType="button"
                                 buttonStyle="solid"
                                 options={[
-                                  { value: 'approve', label: 'Duyệt hồ sơ' },
+                                  { value: 'approve', label: selected.staging ? 'Thu thập bổ sung' : 'Duyệt hồ sơ' },
                                   { value: 'reject', label: 'Từ chối' },
                                 ]}
                               />
 
                               <Form form={form} layout="vertical" disabled={saving} key={selected.metricId}>
-                                {decision === 'approve' ? (
+                                {decision === 'approve' && selected.staging ? (
+                                  <Alert
+                                    type={collectionRequests[selected.metricId] ? 'info' : 'warning'}
+                                    showIcon
+                                    title={collectionRequests[selected.metricId]
+                                      ? 'Đã gửi yêu cầu thu thập bổ sung'
+                                      : 'Hồ sơ chưa đủ dữ liệu để kiểm định'}
+                                    description={
+                                      <>
+                                        <p>{collectionRequests[selected.metricId]
+                                          ? 'Yêu cầu đã vào hàng chờ. Xem tiến trình và làm mới danh sách khi thu thập hoàn tất.'
+                                          : 'Thu thập thêm nội dung và chỉ số của kênh trước khi phân loại. Bạn chưa cần chọn ngành hàng hoặc xác nhận duyệt.'}</p>
+                                        <Link to={DATA_MANAGER_ROUTES.JOBS}>Xem tiến trình thu thập</Link>
+                                      </>
+                                    }
+                                  />
+                                ) : decision === 'approve' ? (
                                   <>
+                                    <Form.Item name="creatorType" label="Phân loại đã đối chiếu"
+                                      extra="Nếu hệ thống nhận sai, chọn lại KOL hoặc KOC trước khi duyệt."
+                                      rules={[{ required: true, message: 'Chọn KOL hoặc KOC sau khi đối chiếu.' }]}>
+                                      <Select options={[{ value: 'KOL', label: 'KOL' }, { value: 'KOC', label: 'KOC' }]} />
+                                    </Form.Item>
+                                    {!selected.staging && <Form.Item noStyle shouldUpdate={(before, after) => before.creatorType !== after.creatorType}>
+                                      {({ getFieldValue }) => getFieldValue('creatorType') && getFieldValue('creatorType') !== selected.creatorType ? (
+                                        <Form.Item name="classificationReason" label="Lý do sửa phân loại"
+                                          rules={[{ required: true, whitespace: true, message: 'Ghi rõ lý do sửa KOL/KOC.' }, { max: 255 }]}>
+                                          <Input.TextArea rows={2} maxLength={255} showCount placeholder="Bằng chứng từ kênh và nội dung đã đối chiếu" />
+                                        </Form.Item>
+                                      ) : null}
+                                    </Form.Item>}
                                     <Form.Item
                                       name="niches"
                                       label="Ngành hàng đã đối chiếu"
@@ -690,7 +751,7 @@ export default function DataQualityPage() {
                                   </>
                                 ) : (
                                   <>
-                                    <Form.Item
+                                    {!selected.staging && <Form.Item
                                       name="reclassifiedType"
                                       label="Kết quả phân loại"
                                       rules={[{ required: true, message: 'Chọn kết quả kiểm định.' }]}
@@ -701,7 +762,7 @@ export default function DataQualityPage() {
                                           { value: 'BRAND', label: 'Tài khoản thương mại / Nhãn hàng' },
                                         ]}
                                       />
-                                    </Form.Item>
+                                    </Form.Item>}
                                     <Form.Item
                                       name="reason"
                                       label="Lý do từ chối"
@@ -719,7 +780,7 @@ export default function DataQualityPage() {
                                     </Form.Item>
                                   </>
                                 )}
-                                <Form.Item
+                                {(!selected.staging || decision === 'reject') && <Form.Item
                                   name="checked"
                                   valuePropName="checked"
                                   rules={[
@@ -732,7 +793,7 @@ export default function DataQualityPage() {
                                   ]}
                                 >
                                   <Checkbox>Tôi đã đối chiếu kênh và nội dung hồ sơ này.</Checkbox>
-                                </Form.Item>
+                                </Form.Item>}
                               </Form>
                             </div>
                           </>
@@ -746,21 +807,25 @@ export default function DataQualityPage() {
                           size="large"
                           block
                           loading={saving}
-                          disabled={!selected || loading}
+                          disabled={!selected || loading || Boolean(selected.staging && decision === 'approve' && collectionRequests[selected.metricId])}
                           onClick={submitDecision}
                         >
                           {saving
-                            ? 'Đang lưu…'
+                            ? selected?.staging && decision === 'approve' ? 'Đang gửi yêu cầu…' : 'Đang lưu…'
                             : decision === 'reject'
                               ? 'Xác nhận từ chối'
-                              : 'Xác nhận duyệt hồ sơ'}
+                              : selected?.staging
+                                ? collectionRequests[selected.metricId] ? 'Đã gửi yêu cầu thu thập' : 'Thu thập bổ sung'
+                                : 'Xác nhận duyệt hồ sơ'}
                         </Button>
                         <p className={selected ? 'quality-ready-hint' : 'quality-start-hint'} aria-live="polite">
                           {!selected
                             ? 'Chọn một hồ sơ bên trái để bắt đầu.'
                             : decision === 'reject'
                               ? 'Hồ sơ sẽ rời danh sách chờ kiểm định.'
-                              : 'Lưu ngành hàng và duyệt hồ sơ vào hệ thống.'}
+                              : selected.staging
+                                ? 'Sau khi có dữ liệu kiểm định, bạn mới phân loại và duyệt hồ sơ.'
+                                : 'Lưu ngành hàng và duyệt hồ sơ vào hệ thống.'}
                         </p>
                       </div>
                     </aside>

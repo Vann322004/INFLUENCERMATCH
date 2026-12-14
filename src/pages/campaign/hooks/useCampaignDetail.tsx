@@ -135,6 +135,8 @@ export function useCampaignDetail() {
               platform: c.platform?.toLowerCase() || '—',
               followers: '—',
               fee: c.agreedFee != null && c.currency ? `${c.agreedFee.toLocaleString('vi-VN')} ${c.currency}` : 'Chưa có dữ liệu',
+              agreedFee: c.agreedFee ?? null,
+              currency: c.currency ?? null,
               stageText: st.text,
               stageColor: st.color,
               deliverableStatus: st.deliverable,
@@ -204,7 +206,8 @@ export function useCampaignDetail() {
           if (resolvedId) {
             const updated = await campaignService.activateCampaign(resolvedId);
             if (updated) {
-              setRawCampaign(updated);            }
+              setRawCampaign(updated);
+            }
           }
           setCurrentStatus('running');
           message.success({ content: 'Chiến dịch đã được kích hoạt thành công!', key: 'act_camp' });
@@ -241,7 +244,8 @@ export function useCampaignDetail() {
           if (resolvedId) {
             const updated = await campaignService.updateStatus(resolvedId, 'COMPLETED');
             if (updated) {
-              setRawCampaign(updated);            }
+              setRawCampaign(updated);
+            }
           }
           setCurrentStatus('completed');
           setCompletionBlocked(null);
@@ -267,7 +271,8 @@ export function useCampaignDetail() {
       message.loading({ content: 'Đang lưu trữ chiến dịch...', key: 'arch_camp' });
       if (resolvedId) {
         const updated = await campaignService.archiveCampaign(resolvedId);
-        setRawCampaign(updated);      }
+        setRawCampaign(updated);
+      }
       setCurrentStatus('cancelled');
       setIsCancelModalOpen(false);
       message.success({ content: 'Chiến dịch đã được lưu trữ thành công.', key: 'arch_camp' });

@@ -1,5 +1,6 @@
 import { collectionOutcomeLabel } from '../../../../../services/collectionDecision';
 import { collectionOutcome } from '../../../../../services/collectionDecision';
+import { collectionDatabaseStatus, collectionDatabaseLabel } from '../../../../../services/collectionDecision';
 import { saveCollectionResults, restoreCrawledAvatars } from '../../../../../services/collectionResults';
 import { useCollectionState } from '../../../../../hooks/useCollectionState';
 import type { LiveCrawlResult } from '../../../../../types/api/crawler.types';
@@ -223,14 +224,7 @@ export default function AutoHunterTab({ mode = 'category' }: { mode?: 'category'
 
           const isKol = r.primary_type === 'KOL' || r.decision === 'AUTO_ACCEPT_KOL';
 
-          let itemStatus: DiscoveredKocItem['status'] = 'DISCOVERED';
-          if (isRejected) {
-            itemStatus = 'REJECTED';
-          } else if (r.database_synced) {
-            itemStatus = 'INGESTED';
-          } else if (isReview) {
-            itemStatus = 'QUEUED';
-          }
+          const itemStatus = collectionDatabaseStatus(r);
 
           return {
             id: `koc_${r.author_id || username}_${idx}`,
@@ -255,6 +249,8 @@ export default function AutoHunterTab({ mode = 'category' }: { mode?: 'category'
       saveCollectionResults(res.results || [], mode === 'custom' ? 'manual' : 'automatic');
 
       const totalExcluded = failedCnt + rejectedCount;
+      const savedCount = mappedList.filter(item => item.status === 'INGESTED').length;
+      const saveProblemCount = mappedList.filter(item => ['FAILED', 'UNCONFIRMED'].includes(item.status)).length;
       setScannedCount(totalReq);
       setFilteredOutCount(totalExcluded);
       setMatchedCount(acceptedCount);
@@ -266,6 +262,7 @@ export default function AutoHunterTab({ mode = 'category' }: { mode?: 'category'
         const newLogs = [
           `[${now()}] Đã cào và thẩm định ${mappedList.length}/${totalReq} kênh mục tiêu: ${acceptedCount} đạt chuẩn KOC/KOL, ${rejectedCount} bị từ chối/không đạt${reviewCount > 0 ? `, ${reviewCount} chờ kiểm định` : ''}.`,
         ];
+        newLogs.push(`[${now()}] Đã xác nhận lưu DB ${savedCount}/${mappedList.length} kênh${saveProblemCount ? `; ${saveProblemCount} kênh lưu lỗi hoặc chưa có xác nhận` : ''}.`);
         if (rejectedCount > 0) {
           newLogs.push(`[${now()}] Đã phân loại từ chối ${rejectedCount} tài khoản (Shop/Brand/Spam hoặc không đủ tiêu chí): ${rejectedNames.slice(0, 5).join(', ')}${rejectedNames.length > 5 ? '...' : ''}`);
         }
@@ -274,8 +271,12 @@ export default function AutoHunterTab({ mode = 'category' }: { mode?: 'category'
         }
         setLogLines(newLogs);
 
-        if (acceptedCount > 0) {
+        if (saveProblemCount > 0) {
+          message.warning(`Thu thập xong ${mappedList.length} kênh; ${saveProblemCount} kênh chưa được xác nhận lưu DB. Xem trạng thái lưu dữ liệu.`);
+        } else if (acceptedCount > 0) {
           message.success(`Đã thu thập ${mappedList.length} kênh; ${acceptedCount} kênh đạt chuẩn KOC/KOL.`);
+        } else if (reviewCount > 0) {
+          message.warning(`Đã thu thập ${mappedList.length} kênh; ${reviewCount} kênh cần kiểm định. Đã xác nhận lưu DB ${savedCount} kênh.`);
         } else {
           message.warning(`Đã cào ${mappedList.length} kênh; tất cả đều bị từ chối do không đủ tiêu chuẩn KOC.`);
         }
@@ -398,16 +399,22 @@ export default function AutoHunterTab({ mode = 'category' }: { mode?: 'category'
               { title: 'Nền tảng', dataIndex: 'platform' },
               { title: 'Người theo dõi', key: 'followers', render: (_, row) =>
                 row.followers == null ? '—' : row.followers.toLocaleString('vi-VN') },
-              { title: 'Kết quả', key: 'outcome', render: (_, row) => {
+              { title: 'Thu thập', key: 'collection', render: (_, row) => row.status === 'success' ? 'Đã thu thập xong' : 'Thu thập thất bại' },
+              { title: 'Phân loại', key: 'outcome', render: (_, row) => {
                 const outcome = collectionOutcome(row.decision, row.primary_type);
                 return <Tag color={row.status === 'error' || outcome === 'rejected' ? 'red' : outcome === 'accepted' ? 'green' : 'orange'}>
                   {row.status === 'error' ? 'Lỗi thu thập'
                     : row.reason_codes?.includes('INSUFFICIENT_VIETNAM_EVIDENCE') ? 'Chờ xác minh thị trường'
                       : collectionOutcomeLabel(outcome)}</Tag>;
               } },
+              { title: 'Lưu dữ liệu', key: 'persistence', render: (_, row) => {
+                const state = collectionDatabaseStatus(row);
+                return <Tag color={state === 'INGESTED' ? 'green' : state === 'FAILED' ? 'red' : 'orange'}>{collectionDatabaseLabel(state)}</Tag>;
+              } },
               { title: 'Lý do / chi tiết', key: 'reason', render: (_, row) =>
-                row.error || row.sync_error || (row.reason_codes?.length ? row.reason_codes.join(', ') :
-                  row.decision === 'SKIP_INSUFFICIENT' ? 'Chưa đủ dữ liệu xác minh' : row.decision || 'Chưa có lý do từ crawler') },
+                <div>{row.error || row.sync_error || (row.reason_codes?.length ? row.reason_codes.join(', ') :
+                  row.decision === 'SKIP_INSUFFICIENT' ? 'Chưa đủ dữ liệu xác minh' : row.decision || 'Chưa có lý do từ crawler')}
+                  {row.crawl_run_id && <div>Mã lượt thu thập: {row.crawl_run_id}</div>}</div> },
               { title: 'Thao tác', key: 'details', width: 120, render: (_, row) => <Button size="small"
                 disabled={row.status === 'error'} onClick={() => { setInspectUsername(row.username); setInspectModalOpen(true); }}>Xem chi tiết</Button> },
             ]} />

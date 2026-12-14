@@ -31,7 +31,7 @@ export function filterDiscoveryCreators(creators: Creator[], filters: DiscoveryF
     if (query && ![creator.name, creator.username, creator.bio, ...(creator.sourceCategories || creator.categories)]
       .some(text => normalizeDiscoveryText(text).includes(query))) return false;
     if (filters.platform !== 'all' && !creator.platforms.includes(filters.platform as any)) return false;
-    if (filters.category !== 'all' && !(creator.sourceCategories || creator.categories)
+    if (filters.category !== 'all' && ![...(creator.categories || []), ...(creator.sourceCategories || [])]
       .some(value => normalizeDiscoveryText(value).includes(category))) return false;
     if (range && (creator.followersCount < range.minFollowers || (range.maxFollowers != null && creator.followersCount > range.maxFollowers))) return false;
     if (filters.engagementTier !== 'all') {

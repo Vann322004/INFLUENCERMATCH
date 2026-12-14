@@ -2,7 +2,9 @@ import CrawlAvatar from '../../../../../components/common/CrawlAvatar';
 import React from 'react';
 import { Card, Table, Tag, Button, Space, message, Tooltip } from 'antd';
 import type { TableColumnsType } from 'antd';
+import './DiscoveredFeedCard.css';
 import { formatViNumber, formatFullNumber } from '../../../../../utils/formatters';
+import { collectionDatabaseLabel, type CollectionDatabaseStatus } from '../../../../../services/collectionDecision';
 
 export interface DiscoveredKocItem {
   id: string;
@@ -20,7 +22,7 @@ export interface DiscoveredKocItem {
   decision?: string;
   bio?: string;
   latencyMs?: number;
-  status: 'DISCOVERED' | 'QUEUED' | 'INGESTED' | 'REJECTED';
+  status: CollectionDatabaseStatus;
 }
 
 interface DiscoveredFeedCardProps {
@@ -74,7 +76,7 @@ export default function DiscoveredFeedCard({
       `"${r.topicKeyword}"`,
       r.primaryType || 'KOC',
       r.decision || 'Đạt chuẩn',
-      r.status === 'INGESTED' ? 'Đã lưu vào DB' : r.status === 'QUEUED' ? 'Đã vào hàng đợi' : 'Chờ gửi',
+      collectionDatabaseLabel(r.status),
     ]);
 
     const csvContent =
@@ -192,6 +194,7 @@ export default function DiscoveredFeedCard({
       key: 'decision',
       width: 170,
       render: (_, r) => {
+        if (r.status === 'COLLECTION_FAILED') return <Tag>Chưa có dữ liệu phân loại</Tag>;
         if (r.status === 'REJECTED' || r.decision === 'AUTO_REJECT' || r.primaryType === 'BRAND' || r.primaryType === 'SPAM') {
           const reason = r.primaryType === 'BRAND' ? 'Thương hiệu/Brand'
             : r.primaryType === 'SPAM' ? 'Spam bán hàng'
@@ -202,7 +205,7 @@ export default function DiscoveredFeedCard({
             </Tag>
           );
         }
-        if (r.decision === 'NEEDS_MANAGER_REVIEW' || r.status === 'QUEUED') {
+        if (['NEEDS_MANAGER_REVIEW', 'SKIP_INSUFFICIENT', 'RETRY_PREFLIGHT', 'REVIEW'].includes(r.decision || '')) {
           return (
             <Tag color="warning" style={{ borderRadius: 6, fontWeight: 700, padding: '2px 8px' }}>
               Chờ kiểm định
@@ -229,16 +232,16 @@ export default function DiscoveredFeedCard({
         if (st === 'REJECTED') {
           return (
             <Tag color="error" style={{ borderRadius: 6, fontWeight: 600 }}>
-              Đã loại bỏ
+              {collectionDatabaseLabel('REJECTED')}
             </Tag>
           );
         }
         return (
           <Tag
-            color={st === 'INGESTED' ? 'success' : 'processing'}
+            color={st === 'INGESTED' ? 'success' : st === 'FAILED' ? 'error' : 'warning'}
             style={{ borderRadius: 6, fontWeight: 600 }}
           >
-            {st === 'INGESTED' ? 'Đã lưu vào DB' : st === 'QUEUED' ? 'Đã vào hàng đợi' : 'Chờ gửi'}
+            {collectionDatabaseLabel(st as CollectionDatabaseStatus)}
           </Tag>
         );
       },
@@ -292,6 +295,7 @@ export default function DiscoveredFeedCard({
 
   return (
     <Card
+      className="discovered-feed-card"
       style={{
         borderRadius: 12,
         border: '1px solid #E2E8F0',

@@ -20,7 +20,7 @@ body {
    Sidebar: Full-height Deep Plum-Violet Panel (Unified Across All 4 Roles)
    ========================================================================== */
 .app-sider {
-  background: linear-gradient(180deg, #231433 0%, #341E4E 54%, #492A6D 100%) !important;
+  background: linear-gradient(180deg, #332052 0%, #442C6A 36%, #573C84 70%, #6D4FA1 100%) !important;
   border: 0 !important;
   border-right: 1px solid rgba(255, 255, 255, 0.12) !important;
   border-radius: 0 !important;
@@ -306,6 +306,8 @@ body {
 .sidebar-rail-avatar-btn {
   width: 34px;
   height: 34px;
+  border: 0;
+  padding: 0;
   border-radius: 50%;
   background: linear-gradient(135deg, #A370FF 0%, #7C4DFF 100%);
   display: flex;

@@ -318,10 +318,6 @@ export default function CreatorPortalPage() {
                     <span className="creator-live-dot" />
                     {isVerified ? 'Có kênh đã xác minh' : 'Hồ sơ nhà sáng tạo'}
                   </span>
-                  <span className="creator-lavender-pill">
-                    <StarFilled style={{ fontSize: 11, color: '#6D28D9', marginRight: 5 }} />
-                    Điểm uy tín AI: 98.5%
-                  </span>
                 </div>
 
                 <h1 className="creator-editorial-title">
@@ -329,13 +325,10 @@ export default function CreatorPortalPage() {
                 </h1>
 
                 <p className="creator-hero-bio">
-                  Nhà sáng tạo nội dung Thời trang, Phong cách sống & Làm đẹp cao cấp • Hồ sơ hiển thị công khai trên Creator Catalog cho Doanh nghiệp.
+                  Hồ sơ Nhà sáng tạo trên InfluencerMatch • Kết nối và xác minh kênh để đồng bộ số liệu hiển thị cho Thương hiệu.
                 </p>
 
                 <div className="creator-hero-chips">
-                  <span className="creator-meta-chip">
-                    <GlobalOutlined /> Thời trang & High Fashion
-                  </span>
                   <span className="creator-meta-chip">
                     <strong>Kênh đã liên kết:</strong> {connectedChannelsCount ?? '—'}
                   </span>

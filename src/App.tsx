@@ -1,71 +1,89 @@
-import React, { useEffect, useState } from 'react';
-import { ConfigProvider, Drawer, Grid, Layout, App as AntdApp } from 'antd';
-import viVN from 'antd/locale/vi_VN';
-import dayjs from 'dayjs';
-import 'dayjs/locale/vi';
+import React, { useEffect, lazy, Suspense } from 'react';
 import { BrowserRouter, Routes, Route, Navigate, useSearchParams, useParams, useLocation } from 'react-router-dom';
-import { themeConfig } from './theme/themeConfig';
+import './i18n';
+import { LanguageProvider } from './contexts/LanguageContext';
+import { ThemeProvider } from './contexts/ThemeContext';
+import { RouteErrorBoundary, RouteSkeleton } from './components/common/RouteFallback';
 
-dayjs.locale('vi');
-import AppSider from './components/layout/AppSider';
-import AppHeader from './components/layout/AppHeader';
-import DashboardPage from './pages/dashboard/DashboardPage';
-import CampaignPage from './pages/campaign/CampaignPage';
-import LoginPage from './pages/auth/LoginPage';
-import RegisterPage from './pages/auth/RegisterPage';
-import ForgotPasswordPage from './pages/auth/ForgotPasswordPage';
-import ResetPasswordPage from './pages/auth/ResetPasswordPage';
-import AuthLayout from './components/layout/AuthLayout';
-import CreateCampaignPage from './pages/campaign/CreateCampaignPage';
-import CreatorDiscoveryPage from './pages/creator/CreatorDiscoveryPage';
-import CreatorDetailPage from './pages/creator/CreatorDetailPage';
-import CreatorShortlistPage from './pages/creator/CreatorShortlistPage';
-import ShortlistComparePage from './pages/creator/ShortlistComparePage';
-import CampaignManagementPage from './pages/campaign/CampaignManagementPage';
-import CampaignListPage from './pages/campaign/CampaignListPage';
-import CampaignDetailPage from './pages/campaign/CampaignDetailPage';
-import SubscriptionPage from './pages/subscription/SubscriptionPage';
-import BrandProfilePage, { BrandOnboardingPage } from './pages/brand/BrandProfilePage';
-import OutreachCrmPage from './pages/crm/CampaignOutreachPage';
-import CooperationInvitationPage from './pages/crm/CooperationInvitationPage';
-import CreatorRegisterPage from './pages/auth/CreatorRegisterPage';
-import UserProfilePage from './pages/auth/UserProfilePage';
-import CollaborationPage from './pages/collaboration/CollaborationPage';
-import CollaborationDetailPage from './pages/collaboration/CollaborationDetailPage';
-import PerformancePage from './pages/performance/PerformancePage';
-import CampaignHistoryPage from './pages/history/CampaignHistoryPage';
-import LandingPage from './pages/landing/hero/HeroLanding';
+const AntdShell = lazy(() => import('./components/common/AntdShell'));
+const MainLayout = lazy(() => import('./components/layout/MainLayout'));
+const DashboardPage = lazy(() => import('./pages/dashboard/DashboardPage'));
+const CampaignPage = lazy(() => import('./pages/campaign/CampaignPage'));
+const LoginPage = lazy(() => import('./pages/auth/LoginPage'));
+const RegisterPage = lazy(() => import('./pages/auth/RegisterPage'));
+const ForgotPasswordPage = lazy(() => import('./pages/auth/ForgotPasswordPage'));
+const ResetPasswordPage = lazy(() => import('./pages/auth/ResetPasswordPage'));
+const AuthLayout = lazy(() => import('./components/layout/AuthLayout'));
+const CreateCampaignPage = lazy(() => import('./pages/campaign/CreateCampaignPage'));
+const CreatorDiscoveryPage = lazy(() => import('./pages/creator/CreatorDiscoveryPage'));
+const CreatorDetailPage = lazy(() => import('./pages/creator/CreatorDetailPage'));
+const CreatorShortlistPage = lazy(() => import('./pages/creator/CreatorShortlistPage'));
+const ShortlistComparePage = lazy(() => import('./pages/creator/ShortlistComparePage'));
+const CampaignManagementPage = lazy(() => import('./pages/campaign/CampaignManagementPage'));
+const CampaignListPage = lazy(() => import('./pages/campaign/CampaignListPage'));
+const CampaignDetailPage = lazy(() => import('./pages/campaign/CampaignDetailPage'));
+const SubscriptionPage = lazy(() => import('./pages/subscription/SubscriptionPage'));
+const BrandProfilePage = lazy(() => import('./pages/brand/BrandProfilePage'));
+const BrandOnboardingPage = lazy(() => import('./pages/brand/BrandProfilePage').then(m => ({ default: m.BrandOnboardingPage })));
+const OutreachCrmPage = lazy(() => import('./pages/crm/CampaignOutreachPage'));
+const CooperationInvitationPage = lazy(() => import('./pages/crm/CooperationInvitationPage'));
+const CreatorRegisterPage = lazy(() => import('./pages/auth/CreatorRegisterPage'));
+const UserProfilePage = lazy(() => import('./pages/auth/UserProfilePage'));
+const CollaborationPage = lazy(() => import('./pages/collaboration/CollaborationPage'));
+const CollaborationDetailPage = lazy(() => import('./pages/collaboration/CollaborationDetailPage'));
+const PerformancePage = lazy(() => import('./pages/performance/PerformancePage'));
+const CampaignHistoryPage = lazy(() => import('./pages/history/CampaignHistoryPage'));
+const LandingPage = lazy(() => import('./pages/landing/hero/HeroLanding'));
 import './styles/custom.css';
-import './components/layout/BrandResponsive.css';
 
 // ── Admin Imports ────────────────────────────────────
-import AdminLayout from './components/admin/AdminLayout';
-import AdminProtectedRoute from './components/admin/AdminProtectedRoute';
-import AdminDashboardPage from './pages/admin/dashboard/AdminDashboardPage';
-import AccountManagementPage from './pages/admin/accounts/AccountManagementPage';
-import AccountDetailPage from './pages/admin/accounts/AccountDetailPage';
-import SubscriptionPlansPage from './pages/admin/subscriptions/SubscriptionPlansPage';
-import PaymentsPage from './pages/admin/payments/PaymentsPage';
-import AuditLogPage from './pages/admin/audit/AuditLogPage';
+const AdminLayout = lazy(() => import('./components/admin/AdminLayout'));
+const AdminProtectedRoute = lazy(() => import('./components/admin/AdminProtectedRoute'));
+const AdminDashboardPage = lazy(() => import('./pages/admin/dashboard/AdminDashboardPage'));
+const AccountManagementPage = lazy(() => import('./pages/admin/accounts/AccountManagementPage'));
+const AccountDetailPage = lazy(() => import('./pages/admin/accounts/AccountDetailPage'));
+const SubscriptionPlansPage = lazy(() => import('./pages/admin/subscriptions/SubscriptionPlansPage'));
+const PaymentsPage = lazy(() => import('./pages/admin/payments/PaymentsPage'));
+const AuditLogPage = lazy(() => import('./pages/admin/audit/AuditLogPage'));
 
 // ── Data Manager Imports ─────────────────────────────
-import DataManagerDashboardPage from './pages/data-manager/dashboard/DataManagerDashboardPage';
-import CreatorCatalogPage from './pages/data-manager/creators/CreatorCatalogPage';
-import CreatorClaimReviewPage from './pages/data-manager/claims/CreatorClaimReviewPage';
-import CollectionJobsPage from './pages/data-manager/jobs/CollectionJobsPage';
-import DataQualityPage from './pages/data-manager/quality/DataQualityPage';
-import DataSourcesPage from './pages/data-manager/datasources/DataSourcesPage';
-import ScoringConfigPage from './pages/data-manager/scoring/ScoringConfigPage';
+const DataManagerDashboardPage = lazy(() => import('./pages/data-manager/dashboard/DataManagerDashboardPage'));
+const CreatorCatalogPage = lazy(() => import('./pages/data-manager/creators/CreatorCatalogPage'));
+const CreatorClaimReviewPage = lazy(() => import('./pages/data-manager/claims/CreatorClaimReviewPage'));
+const CollectionJobsPage = lazy(() => import('./pages/data-manager/jobs/CollectionJobsPage'));
+const DataQualityPage = lazy(() => import('./pages/data-manager/quality/DataQualityPage'));
+const DataSourcesPage = lazy(() => import('./pages/data-manager/datasources/DataSourcesPage'));
+const ScoringConfigPage = lazy(() => import('./pages/data-manager/scoring/ScoringConfigPage'));
 
 // ── Creator Actor Imports ──────────────────────────────
-import CreatorLayout from './components/creator/CreatorLayout';
-import CreatorProtectedRoute from './components/creator/CreatorProtectedRoute';
-import CreatorPortalPage from './pages/creator/portal/CreatorPortalPage';
+const CreatorLayout = lazy(() => import('./components/creator/CreatorLayout'));
+const CreatorProtectedRoute = lazy(() => import('./components/creator/CreatorProtectedRoute'));
+const CreatorPortalPage = lazy(() => import('./pages/creator/portal/CreatorPortalPage'));
 import { useAccountLogoutSync } from './hooks/useAccountLogoutSync';
 import { getAccessToken, getStoredUser, getAuthSessionId } from './services/authSession';
 
+const DevDesignSystemShowcase = import.meta.env.DEV
+  ? lazy(() => import('./pages/dev/DesignSystemShowcasePage'))
+  : null;
 
-const { Content } = Layout;
+// Chuyển hướng trang pháp lý tĩnh để tránh rơi vào fallback route
+function LegalDocumentRedirect({ href }: { href: string }) {
+  useEffect(() => {
+    window.location.replace(href);
+  }, [href]);
+  return null;
+}
+
+// Guard cho /brand-onboarding (chỉ cho phép tài khoản BRAND đã đăng nhập)
+function BrandOnboardingRoute({ children }: { children: React.ReactNode }) {
+  if (!getAccessToken()) return <Navigate to="/login" replace />;
+  const role = getStoredUser()?.role?.toUpperCase();
+  if (['ADMIN', 'SUPER_ADMIN'].includes(role)) return <Navigate to="/admin/dashboard" replace />;
+  if (['MANAGER', 'DATA_MANAGER'].includes(role)) return <Navigate to="/data-manager/dashboard" replace />;
+  if (['CREATOR', 'INFLUENCER'].includes(role)) return <Navigate to="/creator/dashboard" replace />;
+  if (role !== 'BRAND') return <Navigate to="/login" replace />;
+  return <>{children}</>;
+}
 
 // Đồng bộ đăng xuất cùng tài khoản và làm sạch UUID trên thanh URL.
 function SessionSyncHandler() {
@@ -137,134 +155,26 @@ function CollaborationListRouteDispatcher() {
   return <MainLayout collaborationNavigation><CollaborationPage /></MainLayout>;
 }
 
-// Main App Layout Wrapper with Light Linear Sidebar & Top Header
-function MainLayout({ children }: {
-  children: React.ReactNode;
-  collaborationNavigation?: boolean;
-}) {
-  const mobile = Grid.useBreakpoint().md === false;
-  const location = useLocation();
-  const [menuOpen, setMenuOpen] = useState(false);
-  useEffect(() => { setMenuOpen(false); }, [location.key, mobile]);
-  // Reject a stale Brand URL before mounting its pages or issuing Brand APIs.
-  if (!getAccessToken()) return <Navigate to="/login" replace />;
-  const role = getStoredUser()?.role?.toUpperCase();
-  if (['ADMIN', 'SUPER_ADMIN'].includes(role)) return <Navigate to="/admin/dashboard" replace />;
-  if (['MANAGER', 'DATA_MANAGER'].includes(role)) return <Navigate to="/data-manager/dashboard" replace />;
-  if (['CREATOR', 'INFLUENCER'].includes(role)) return <Navigate to="/creator/dashboard" replace />;
-  if (role !== 'BRAND') return <Navigate to="/login" replace />;
-  return (
-    <Layout
-      className="brand-workspace"
-      hasSider={!mobile}
-      style={{
-        minHeight: '100vh',
-        maxHeight: '100vh',
-        overflow: 'hidden',
-        width: '100%',
-        background: 'linear-gradient(135deg, #F4ECFF 0%, #FAF5FF 48%, #EFE4FF 100%)',
-      }}
-    >
-      {/* Floating Plum-Violet Sidebar */}
-      {mobile ? <Drawer
-        title={<span style={{ color: '#FFFFFF', fontWeight: 700 }}>Điều hướng</span>}
-        placement="left"
-        size="min(280px, 88vw)"
-        open={menuOpen}
-        onClose={() => setMenuOpen(false)}
-        closeIcon={<span style={{ color: '#E2E8F0', fontSize: 16 }}>✕</span>}
-        styles={{
-          header: { background: '#231433', borderBottom: '1px solid rgba(255, 255, 255, 0.1)' },
-          body: { padding: 0, background: 'linear-gradient(180deg, #231433 0%, #341E4E 54%, #492A6D 100%)' },
-        }}
-        destroyOnHidden
-      >
-        <AppSider inDrawer />
-      </Drawer> : <AppSider />}
+function RouteShell() {
+  const { pathname } = useLocation();
+  const isLightweightPublic = pathname === '/' || pathname === '/landing' || pathname === '/terms-of-service' || pathname === '/privacy-policy';
 
-      {/* Main Content Area - Scrollbar runs from top of screen */}
-      <Layout
-        className="brand-main"
-        style={{
-          background: 'transparent',
-          height: '100vh',
-          overflowY: 'auto',
-          overflowX: 'hidden',
-          minWidth: 0,
-          flex: 1,
-          scrollBehavior: 'smooth',
-          boxSizing: 'border-box',
-        }}
-      >
-        <AppHeader onOpenNavigation={mobile ? () => setMenuOpen(true) : undefined} />
-
-        <Content
-          className="brand-content"
-          style={{
-            background: 'transparent',
-            padding: mobile ? '12px 12px 24px' : '12px 24px 32px',
-            overflow: 'visible',
-            boxSizing: 'border-box',
-            minWidth: 0,
-            width: '100%',
-          }}
-        >
-          <div className="app-page-wrapper" style={{ width: '100%', maxWidth: '100%' }}>
-            {children}
-          </div>
-        </Content>
-      </Layout>
-    </Layout>
-  );
-}
-
-export default function App() {
-  return (
-    <ConfigProvider locale={viVN} theme={themeConfig}>
-      <AntdApp>
-        <SessionSyncHandler />
-        <BrowserRouter>
-        <Routes>
+  const routes = (
+    <Routes>
           {/* Public Landing Page / Homepage */}
           <Route path="/" element={<LandingPage />} />
           <Route path="/landing" element={<LandingPage />} />
+          <Route path="/terms-of-service" element={<LegalDocumentRedirect href="/terms-of-service.html" />} />
+          <Route path="/privacy-policy" element={<LegalDocumentRedirect href="/privacy-policy.html" />} />
           <Route path="/contracts/sign" element={<p>Link ký bằng OTP đã đóng. Hãy đăng nhập Creator Portal để kiểm tra hợp đồng ký tay.</p>} />
           <Route path="/cooperation-invitations" element={<CooperationInvitationPage />} />
           <Route path="/auth/creator/register" element={<AuthLayout><CreatorRegisterPage /></AuthLayout>} />
 
           {/* Auth Routes */}
-          <Route
-            path="/login"
-            element={
-              <AuthLayout>
-                <LoginPage />
-              </AuthLayout>
-            }
-          />
-          <Route
-            path="/register"
-            element={
-              <AuthLayout>
-                <RegisterPage />
-              </AuthLayout>
-            }
-          />
-          <Route
-            path="/forgot-password"
-            element={
-              <AuthLayout>
-                <ForgotPasswordPage />
-              </AuthLayout>
-            }
-          />
-          <Route
-            path="/reset-password"
-            element={
-              <AuthLayout>
-                <ResetPasswordPage />
-              </AuthLayout>
-            }
-          />
+          <Route path="/login" element={<AuthLayout><LoginPage /></AuthLayout>} />
+          <Route path="/register" element={<AuthLayout><RegisterPage /></AuthLayout>} />
+          <Route path="/forgot-password" element={<AuthLayout><ForgotPasswordPage /></AuthLayout>} />
+          <Route path="/reset-password" element={<AuthLayout><ResetPasswordPage /></AuthLayout>} />
 
           {/* Dashboard Page Route */}
           <Route
@@ -670,7 +580,7 @@ export default function App() {
           />
 
           {/* Brand Profile Routes */}
-          <Route path="/brand-onboarding" element={<BrandOnboardingPage />} />
+          <Route path="/brand-onboarding" element={<BrandOnboardingRoute><BrandOnboardingPage /></BrandOnboardingRoute>} />
           <Route
             path="/brand-profile"
             element={
@@ -688,10 +598,6 @@ export default function App() {
             }
           />
 
-          {/* Landing Page Route */}
-          <Route path="/" element={<LandingPage />} />
-          <Route path="/landing" element={<LandingPage />} />
-
           {/* ── Admin Routes (/admin/*) ─────────────────────── */}
           {/* Admin login dùng chung trang /login của Brand */}
           <Route path="/admin/login" element={<Navigate to="/login" replace />} />
@@ -700,13 +606,13 @@ export default function App() {
           <Route
             path="/admin"
             element={
-              <AdminProtectedRoute>
+              <AdminProtectedRoute requireAdmin>
                 <AdminLayout />
               </AdminProtectedRoute>
             }
           >
             <Route index element={<Navigate to="/admin/dashboard" replace />} />
-            <Route path="dashboard" element={<AdminDashboardPage />} />
+            <Route path="dashboard" element={<AdminProtectedRoute requireAdmin><AdminDashboardPage /></AdminProtectedRoute>} />
             {/* Phase 3 — Account Management (Admin only) */}
             <Route path="accounts" element={<AdminProtectedRoute requireAdmin><AccountManagementPage /></AdminProtectedRoute>} />
             <Route path="accounts/detail" element={<AdminProtectedRoute requireAdmin><AccountDetailPage /></AdminProtectedRoute>} />
@@ -723,7 +629,7 @@ export default function App() {
           <Route
             path="/data-manager"
             element={
-              <AdminProtectedRoute>
+              <AdminProtectedRoute requireManager>
                 <AdminLayout />
               </AdminProtectedRoute>
             }
@@ -762,14 +668,45 @@ export default function App() {
             <Route path="profile" element={<UserProfilePage />} />
           </Route>
 
-          {/* Admin root redirect */}
-          <Route path="/admin" element={<Navigate to="/admin/dashboard" replace />} />
+          {/* Development-only Design System Showcase (excluded from production routes) */}
+          {DevDesignSystemShowcase && (
+            <Route
+              path="/__dev/design-system"
+              element={
+                <Suspense fallback={null}>
+                  <DevDesignSystemShowcase />
+                </Suspense>
+              }
+            />
+          )}
 
           {/* Fallback */}
           <Route path="*" element={<Navigate to="/dashboard" replace />} />
         </Routes>
-      </BrowserRouter>
-      </AntdApp>
-    </ConfigProvider>
+  );
+
+  return isLightweightPublic ? routes : <AntdShell>{routes}</AntdShell>;
+}
+
+function AppShell() {
+  return (
+    <BrowserRouter>
+      <SessionSyncHandler />
+      <RouteErrorBoundary>
+        <Suspense fallback={<RouteSkeleton />}>
+          <RouteShell />
+        </Suspense>
+      </RouteErrorBoundary>
+    </BrowserRouter>
+  );
+}
+
+export default function App() {
+  return (
+    <ThemeProvider>
+      <LanguageProvider>
+        <AppShell />
+      </LanguageProvider>
+    </ThemeProvider>
   );
 }

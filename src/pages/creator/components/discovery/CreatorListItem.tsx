@@ -4,6 +4,7 @@ import { CheckCircleFilled } from '@ant-design/icons';
 import type { Creator, BrandCampaignItem } from './types';
 import CreatorAvatar from './CreatorAvatar';
 import CreatorDataAge from './CreatorDataAge';
+import { formatEligibilityReasons, formatMatchReasonText } from './discoveryUtils';
 
 interface CreatorListItemProps {
   creator: Creator;
@@ -57,14 +58,34 @@ export const CreatorListItem: React.FC<CreatorListItemProps> = ({
                   {creator.isVerified && (
                     <CheckCircleFilled style={{ color: '#8B5CF6', fontSize: 13 }} />
                   )}
-                  {creator.isSimilarFallback && (
+                  {creator.isSimilarFallback && creator.campaignEligibility !== 'OUTSIDE_REQUIREMENTS' && creator.campaignEligibility !== 'INSUFFICIENT_DATA' && (
                     <Tag color="orange" title={creator.matchReason} style={{ borderRadius: 999, fontSize: 10, padding: '0 6px', margin: '0 0 0 4px', lineHeight: '18px', fontWeight: 500 }}>
                       Gần phù hợp
                     </Tag>
                   )}
-                  {creator.isSimilarFallback && creator.matchReason && (
-                    <span style={{ color: '#9A3412', fontSize: 12 }}>{creator.matchReason}</span>
+                  {(creator.campaignEligibility === 'OUTSIDE_REQUIREMENTS' || creator.campaignEligibility === 'INSUFFICIENT_DATA') && (
+                    <Tag
+                      color={creator.campaignEligibility === 'INSUFFICIENT_DATA' ? 'default' : 'volcano'}
+                      title={formatEligibilityReasons(creator.eligibilityReasons) || 'Ngoài yêu cầu chiến dịch hiện tại'}
+                      style={{ borderRadius: 999, fontSize: 10, padding: '0 6px', margin: '0 0 0 4px', lineHeight: '18px', fontWeight: 600 }}
+                    >
+                      {creator.campaignEligibility === 'INSUFFICIENT_DATA' ? 'Thiếu dữ liệu' : 'Ngoài yêu cầu'}
+                    </Tag>
                   )}
+                  {(creator.isSimilarFallback || creator.campaignEligibility === 'OUTSIDE_REQUIREMENTS' || creator.campaignEligibility === 'INSUFFICIENT_DATA') && (() => {
+                    const reasonText = formatMatchReasonText(
+                      creator.matchReason,
+                      creator.eligibilityReasons,
+                      creator.campaignEligibility,
+                      {
+                        creatorFollowers: creator.followers,
+                        creatorFollowersCount: creator.followersCount,
+                        creatorPlatform: creator.platforms[0],
+                        campaign: matchedCampaign,
+                      },
+                    );
+                    return reasonText ? <span style={{ color: '#9A3412', fontSize: 12 }}>{reasonText}</span> : null;
+                  })()}
                   {matchedCampaign && creator.matchRate > 0 ? (
                     <span className="cdiscovery-match-tag-pill">
                       ✦ {creator.matchRate}% Phù hợp

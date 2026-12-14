@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import { Alert, Button } from 'antd';
+import { useTranslation } from 'react-i18next';
 import type { GoogleChallenge } from '../../types/api/auth.types';
 import { getErrorMessage } from '../../services/apiClient';
 
@@ -20,7 +21,7 @@ type GoogleIdentity = {
     shape?: 'rectangular' | 'pill' | 'circle' | 'square';
     text: 'signin_with' | 'continue_with';
     width: number;
-    locale: 'vi';
+    locale: 'vi' | 'en';
   }): void;
 };
 
@@ -96,6 +97,8 @@ export default function GoogleIdentityButton({ start, onCredential, disabled, li
   disabled: boolean;
   linking?: boolean;
 }) {
+  const { i18n } = useTranslation();
+  const isEn = i18n.language === 'en';
   const container = useRef<HTMLDivElement>(null);
   const callback = useRef(onCredential);
   const disabledRef = useRef(disabled);
@@ -164,7 +167,7 @@ export default function GoogleIdentityButton({ start, onCredential, disabled, li
         el.replaceChildren();
         google.renderButton(el, {
           type: 'standard', theme: 'outline', size: 'large', shape: 'pill',
-          text: linking ? 'continue_with' : 'signin_with', width, locale: 'vi',
+          text: linking ? 'continue_with' : 'signin_with', width, locale: isEn ? 'en' : 'vi',
         });
       };
       renderButton();
@@ -198,18 +201,22 @@ export default function GoogleIdentityButton({ start, onCredential, disabled, li
           {phase === 'loading' ? (
             <>
               <span className="google-identity-spinner" aria-hidden="true" />
-              Đang mở Google…
+              {isEn ? 'Connecting to Google…' : 'Đang mở Google…'}
             </>
           ) : (
             <>
               <GoogleIcon />
-              <span>{linking ? 'Tiếp tục với Google' : 'Đăng nhập với Google'}</span>
+              <span>
+                {linking
+                  ? (isEn ? 'Continue with Google' : 'Tiếp tục với Google')
+                  : (isEn ? 'Sign in with Google' : 'Đăng nhập với Google')}
+              </span>
             </>
           )}
         </button>
       )}
     </div>
     {error && <Alert type="warning" showIcon title={error}
-      action={<Button size="small" disabled={disabled} onClick={() => void activateGoogle()}>Thử lại</Button>} />}
+      action={<Button size="small" disabled={disabled} onClick={() => void activateGoogle()}>{isEn ? 'Retry' : 'Thử lại'}</Button>} />}
   </div>;
 }

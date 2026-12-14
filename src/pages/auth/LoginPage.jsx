@@ -2,6 +2,7 @@ import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { Alert, App, Form, Input, Button, Checkbox } from 'antd';
 import { ArrowRightOutlined } from '@ant-design/icons';
 import { Link, useNavigate, useLocation } from 'react-router-dom';
+import { useTranslation } from 'react-i18next';
 import { ROUTES } from '../../constants/routes';
 import { authService } from '../../services/api/authService';
 import { brandService } from '../../services/api/brandService';
@@ -21,6 +22,7 @@ import './LoginPage.css';
 import { cooperationPath, pendingCooperation, rememberCooperation, validCooperationToken } from '../../services/cooperationContinuation';
 
 export default function LoginPage() {
+  const { t } = useTranslation(['auth', 'validation']);
   const [form] = Form.useForm();
   const { message } = App.useApp();
   const navigate = useNavigate();
@@ -215,8 +217,8 @@ export default function LoginPage() {
     <div className="login-card-inner">
       {/* ── Title & Welcome Subtitle (Matching Mockup Serif/Editorial Title) ── */}
       <div className="login-heading-group">
-        <h2 className="login-title">Đăng nhập</h2>
-        <p className="login-welcome-text">Chào mừng trở lại!</p>
+        <h2 className="login-title">{t('auth:login.title')}</h2>
+        <p className="login-welcome-text">{t('auth:login.subtitle')}</p>
       </div>
 
       {/* ── Form Inputs ── */}
@@ -234,8 +236,8 @@ export default function LoginPage() {
         <Form.Item
           name="email"
           rules={[
-            { required: true, message: 'Vui lòng nhập email!' },
-            { type: 'email', message: 'Địa chỉ email không hợp lệ!' },
+            { required: true, message: t('validation:emailRequired') },
+            { type: 'email', message: t('validation:emailInvalid') },
           ]}
           className="login-form-field"
         >
@@ -243,7 +245,8 @@ export default function LoginPage() {
             id="login-email"
             name="email"
             type="email"
-            placeholder="Email"
+            aria-label={t('auth:login.emailLabel')}
+            placeholder={t('auth:login.emailPlaceholder')}
             autoComplete="username"
             disabled={loading}
             className="luxe-input"
@@ -252,13 +255,14 @@ export default function LoginPage() {
 
         <Form.Item
           name="password"
-          rules={[{ required: true, message: 'Vui lòng nhập mật khẩu!' }]}
+          rules={[{ required: true, message: t('validation:passwordRequired') }]}
           className="login-form-field"
         >
           <Input.Password
             id="login-password"
             name="password"
-            placeholder="Mật khẩu"
+            aria-label={t('auth:login.passwordLabel')}
+            placeholder={t('auth:login.passwordPlaceholder')}
             autoComplete="current-password"
             disabled={loading}
             className="luxe-input"
@@ -269,7 +273,7 @@ export default function LoginPage() {
         <div className="login-options-row">
           <Form.Item name="remember" valuePropName="checked" noStyle>
             <Checkbox className="luxe-checkbox">
-              Ghi nhớ đăng nhập
+              {t('auth:login.rememberMe')}
             </Checkbox>
           </Form.Item>
 
@@ -277,16 +281,16 @@ export default function LoginPage() {
             to={ROUTES.AUTH.FORGOT_PASSWORD || '/forgot-password'}
             className="login-forgot-link"
           >
-            Quên mật khẩu?
+            {t('auth:login.forgotPassword')}
           </Link>
         </div>
 
         {linkRequired && !googleLink && <Alert type="info" showIcon
-          title="Email Google này đã có tài khoản"
-          description="Nhập email và mật khẩu của Brand ở trên, rồi chọn Liên kết Google để dùng Google từ lần sau."
+          title={t('auth:login.googleLinkTitle')}
+          description={t('auth:login.googleLinkDesc')}
           style={{ marginBottom: 16 }}
           action={<Button size="small" disabled={loading} onClick={() => void linkExistingGoogle()}>
-            Liên kết Google
+            {t('auth:login.googleLinkBtn')}
           </Button>} />}
 
         {/* ── Submit Button with Arrow Icon ── */}
@@ -299,7 +303,7 @@ export default function LoginPage() {
             disabled={loading}
             className="luxe-primary-btn"
           >
-            <span>{loading ? 'Đang xác thực...' : 'Đăng nhập'}</span>
+            <span>{loading ? t('auth:login.submitting') : t('auth:login.submit')}</span>
             {!loading && <ArrowRightOutlined className="btn-arrow-icon" />}
           </Button>
         </Form.Item>
@@ -308,7 +312,7 @@ export default function LoginPage() {
       {/* ── Divider ── */}
       <div className="luxe-divider" style={cooperationInvitation ? { display: 'none' } : undefined}>
         <span className="luxe-divider-line" />
-        <span className="luxe-divider-text">hoặc tiếp tục với</span>
+        <span className="luxe-divider-text">{t('auth:login.orContinueWith')}</span>
         <span className="luxe-divider-line" />
       </div>
 
@@ -320,13 +324,13 @@ export default function LoginPage() {
         onClose={() => { setRegistration(null); setGoogleAttempt(value => value + 1); }}
         onSuccess={finishGoogleLogin} />}
       {googleLink && <GoogleLinkModal initialStep={googleLink.initialStep}
-        initialError={googleLink.initialError} closeLabel="Tiếp tục vào tài khoản" onClose={closeGoogleLink} />}
+        initialError={googleLink.initialError} closeLabel={t('auth:login.googleLinkClose')} onClose={closeGoogleLink} />}
 
       {/* ── Footer Registration Banner (Matching Mockup grey pill box) ── */}
       <div className="login-register-banner">
-        <span className="register-prompt">Chưa có tài khoản?</span>
+        <span className="register-prompt">{t('auth:login.noAccount')}</span>
         <Link to={cooperationInvitation ? cooperationPath() : ROUTES.AUTH.REGISTER || '/register'} className="register-now-link">
-          <span>Đăng ký ngay</span>
+          <span>{t('auth:login.registerNow')}</span>
           <ArrowRightOutlined style={{ fontSize: 11, marginLeft: 4 }} />
         </Link>
       </div>

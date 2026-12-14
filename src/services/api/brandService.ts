@@ -1,4 +1,5 @@
 import { apiClient } from '../apiClient';
+import { brandRequestCache } from '../requestCache';
 import { uploadImage } from './imageUploadService';
 import type { ApiResponse, PageResponse } from '../../types/api/common.types';
 import type { BrandRequest, BrandResponse } from '../../types/api/brand.types';
@@ -79,6 +80,7 @@ export const brandService = {
   clearBrandCache() {
     cachedBrand = null;
     inFlightBrandPromise = null;
+    brandRequestCache.clear();
     try {
       sessionStorage.removeItem(STORAGE_KEY_BRAND);
     } catch {}

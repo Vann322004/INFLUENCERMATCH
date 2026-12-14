@@ -1,5 +1,7 @@
 import React from 'react';
 import { Alert, Button, Input, Modal, Spin } from 'antd';
+import { motion, MotionConfig } from 'motion/react';
+import { useTranslation } from 'react-i18next';
 import './CampaignDetailPage.css';
 import { useCampaignDetail } from './hooks/useCampaignDetail';
 import { useCampaignWorkspace } from '../../hooks/useCampaignWorkspace';
@@ -16,6 +18,8 @@ import { CampaignCancelModal } from './components/detail/CampaignCancelModal';
 import { translateObjective, translateNiche } from './components/detail/campaignDetailUtils';
 
 export default function CampaignDetailPage() {
+  const { i18n } = useTranslation();
+  const isEn = i18n.language === 'en';
   const workspace = useCampaignWorkspace();
   const {
     isCloseModalOpen, setIsCloseModalOpen, closureReason, setClosureReason, closing, closeCampaign,
@@ -33,6 +37,7 @@ export default function CampaignDetailPage() {
     setCancelReason,
     campaignTitle,
     campaignBudgetFormatted,
+    totalBudget,
     allocatedBudget,
     remainingBudget,
     progressPercent,
@@ -51,6 +56,7 @@ export default function CampaignDetailPage() {
   } = useCampaignDetail();
 
   return (
+    <MotionConfig reducedMotion="user">
     <div className="campaign-detail-container" style={{ maxWidth: 1400, width: '100%', minWidth: 0, margin: '0 auto', padding: '0 0 24px' }}>
       <Modal open={isCloseModalOpen} title="Đóng chiến dịch?" okText="Đóng chiến dịch" cancelText="Quay lại"
         onCancel={() => !closing && setIsCloseModalOpen(false)} onOk={() => void closeCampaign()}
@@ -66,7 +72,13 @@ export default function CampaignDetailPage() {
         </div>
       )}
 
-      {relatedErrors.length > 0 && <Alert type="warning" title="Không tải được một số dữ liệu ngân sách, danh sách đã chọn hoặc hợp tác." action={<Button onClick={reload}>Thử lại</Button>} />}
+      {relatedErrors.length > 0 && (
+        <Alert
+          type="warning"
+          title={isEn ? 'Some budget, shortlist, or collaboration data could not be loaded.' : 'Không tải được một số dữ liệu ngân sách, danh sách đã chọn hoặc hợp tác.'}
+          action={<Button onClick={reload}>{isEn ? 'Retry' : 'Thử lại'}</Button>}
+        />
+      )}
       {completionBlocked && <Alert showIcon type="warning" title="Chiến dịch chưa đủ điều kiện hoàn thành" description={completionBlocked} action={<div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}><Button onClick={openPendingCollaborations}>Xem các hợp tác</Button><Button onClick={openPendingDeals}>Xử lý lời mời còn mở</Button></div>} />}
       {loadError ? <Alert type="error" title="Không tải được chiến dịch" description={loadError} action={<Button onClick={reload}>Thử lại</Button>} /> : !resolvedId ? null : isLoadingDetail && !rawCampaign ? (
         <div style={{ padding: '60px 0', textAlign: 'center' }}>
@@ -119,6 +131,12 @@ export default function CampaignDetailPage() {
             />
 
             <div className="cdetail-tab-content-wrap">
+            <motion.div
+              key={activeTab}
+              initial={{ opacity: 0, y: 6 }}
+              animate={{ opacity: 1, y: 0 }}
+              transition={{ duration: 0.2, ease: [0.22, 1, 0.36, 1] }}
+            >
             {activeTab === 'overview' && (
               <CampaignOverviewTab
                 rawCampaign={rawCampaign}
@@ -141,12 +159,14 @@ export default function CampaignDetailPage() {
             {activeTab === 'budget' && (
               <CampaignBudgetTab
                 campaignBudgetFormatted={campaignBudgetFormatted}
+                plannedBudget={totalBudget}
                 allocatedBudget={allocatedBudget}
                 remainingBudget={remainingBudget}
                 confirmedCreatorCount={confirmedCreatorCount}
                 participatingCreators={participatingCreators}
                 campaignTitle={campaignTitle}
                 collaborationsError={collaborationsError}
+                isCompleted={currentStatus === 'completed'}
               />
             )}
 
@@ -157,6 +177,7 @@ export default function CampaignDetailPage() {
             {activeTab === 'guidelines' && (
               <CampaignGuidelinesTab rawCampaign={rawCampaign} />
             )}
+            </motion.div>
             </div>
           </div>
 
@@ -172,5 +193,6 @@ export default function CampaignDetailPage() {
         </>
       )}
     </div>
+    </MotionConfig>
   );
 }

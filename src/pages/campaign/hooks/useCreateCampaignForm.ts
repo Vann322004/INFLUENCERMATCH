@@ -67,6 +67,30 @@ export function useCreateCampaignForm({
   }, [resolvedCampaignId]);
   const [aiExplanation, setAiExplanation] = useState<string | null>(null);
   const [isAiAutofilled, setIsAiAutofilled] = useState<boolean>(false);
+  const [aiFilledFields, setAiFilledFields] = useState<string[]>([]);
+  const [preAiSnapshot, setPreAiSnapshot] = useState<{
+    campaignName: string;
+    product: string;
+    selectedObjectives: string[];
+    selectedPlatforms: string[];
+    selectedAges: string[];
+    selectedGender: string;
+    audienceDescription: string;
+    interests: string;
+    formLocation: string;
+    creatorMode: 'SINGLE' | 'MULTI';
+    creatorQuantity: number;
+    creatorTier: string;
+    minFollowers: string;
+    budgetTotal: number;
+    savedStartDate: string;
+    savedEndDate: string;
+    campaignDuration: string;
+    creatorBrief: string;
+    deliverables: typeof deliverables;
+    creatorFeeMin?: number;
+    creatorFeeMax?: number;
+  } | null>(null);
 
   // ================= Step 2 State =================
   const [creatorMode, setCreatorMode] = useState<'SINGLE' | 'MULTI'>('SINGLE');
@@ -381,31 +405,58 @@ export function useCreateCampaignForm({
       }
       const result = await campaignService.autofillCampaign(prompt, controller.signal);
       if (controller.signal.aborted) return;
-      if (result.name != null) setCampaignName(result.name);
-      if (result.productService != null) setProduct(result.productService);
-      if (result.objective) setSelectedObjectives([({ CONVERSION: 'sales', ENGAGEMENT: 'engagement', TRAFFIC: 'traffic', AWARENESS: 'awareness' } as Record<string, string>)[result.objective]]);
-      if (result.platforms) setSelectedPlatforms(result.platforms.map(value => value.toLowerCase()).filter(value => ['tiktok', 'instagram', 'youtube'].includes(value)));
-      if (result.targetAudiences) applyTargetAudiences(result.targetAudiences);
-      if (result.niches) setInterests(result.niches.join(', '));
-      if (result.locations) setFormLocation(result.locations[0] ?? '');
+      setPreAiSnapshot({
+        campaignName,
+        product,
+        selectedObjectives: [...selectedObjectives],
+        selectedPlatforms: [...selectedPlatforms],
+        selectedAges: [...selectedAges],
+        selectedGender,
+        audienceDescription,
+        interests,
+        formLocation,
+        creatorMode,
+        creatorQuantity,
+        creatorTier,
+        minFollowers,
+        budgetTotal,
+        savedStartDate,
+        savedEndDate,
+        campaignDuration,
+        creatorBrief,
+        deliverables: [...deliverables],
+        creatorFeeMin,
+        creatorFeeMax,
+      });
+      const filled: string[] = [];
+      if (result.name != null) { setCampaignName(result.name); filled.push('Tên chiến dịch'); }
+      if (result.productService != null) { setProduct(result.productService); filled.push('Sản phẩm'); }
+      if (result.objective) { setSelectedObjectives([({ CONVERSION: 'sales', ENGAGEMENT: 'engagement', TRAFFIC: 'traffic', AWARENESS: 'awareness' } as Record<string, string>)[result.objective]]); filled.push('Mục tiêu'); }
+      if (result.platforms) { setSelectedPlatforms(result.platforms.map(value => value.toLowerCase()).filter(value => ['tiktok', 'instagram', 'youtube'].includes(value))); filled.push('Nền tảng'); }
+      if (result.targetAudiences) { applyTargetAudiences(result.targetAudiences); filled.push('Khán giả'); }
+      if (result.niches) { setInterests(result.niches.join(', ')); filled.push('Ngành hàng'); }
+      if (result.locations) { setFormLocation(result.locations[0] ?? ''); filled.push('Khu vực'); }
       if (result.creatorMode || result.targetCreatorCount != null) {
         const nextMode = result.creatorMode ?? (result.targetCreatorCount! > 1 ? 'MULTI' : 'SINGLE');
         setCreatorMode(nextMode);
         setCreatorQuantity(result.targetCreatorCount ?? (nextMode === 'SINGLE' ? 1 : 2));
+        filled.push('Số lượng nhà sáng tạo');
       }
       if (result.followerMin != null || result.followerMax != null) {
         const { selection, tier } = matchStandardSelection(result.followerMin, result.followerMax);
         setCreatorTier(tier); setMinFollowers(selection);
         savedFollowerRange.current = null;
+        filled.push('Quy mô kênh');
       }
       const budget = result.totalBudget ?? result.budgetMax ?? result.budgetMin;
-      if (budget != null) setBudgetTotal(budget);
-      if (result.startDate) setSavedStartDate(result.startDate);
-      if (result.endDate) { setSavedEndDate(result.endDate); setCampaignDuration(''); }
-      if (result.brief != null) setCreatorBrief(result.brief);
-      if (result.deliverables) setDeliverables(result.deliverables);
+      if (budget != null) { setBudgetTotal(budget); filled.push('Ngân sách'); }
+      if (result.startDate) { setSavedStartDate(result.startDate); filled.push('Ngày bắt đầu'); }
+      if (result.endDate) { setSavedEndDate(result.endDate); setCampaignDuration(''); filled.push('Ngày kết thúc'); }
+      if (result.brief != null) { setCreatorBrief(result.brief); filled.push('Brief chi tiết'); }
+      if (result.deliverables) { setDeliverables(result.deliverables); filled.push('Ấn phẩm bàn giao'); }
       if (result.creatorFeeMin != null) setCreatorFeeMin(result.creatorFeeMin);
       if (result.creatorFeeMax != null) setCreatorFeeMax(result.creatorFeeMax);
+      setAiFilledFields(filled);
       setAiExplanation(result.aiExplanation ?? null); setIsAiAutofilled(true);
       message.info('Đã nhận gợi ý. Rà soát nội dung và lưu bản nháp để ghi nhận thay đổi.');
       return true;
@@ -545,6 +596,58 @@ export function useCreateCampaignForm({
   };
   const handleUpdateCampaign = saveDraft;
   const handleSaveDraft = saveDraft;
+
+  const handleUndoAi = () => {
+    if (!preAiSnapshot || (isEditMode && campaignStatus !== 'DRAFT')) return;
+    setCampaignName(preAiSnapshot.campaignName);
+    setProduct(preAiSnapshot.product);
+    setSelectedObjectives(preAiSnapshot.selectedObjectives);
+    setSelectedPlatforms(preAiSnapshot.selectedPlatforms);
+    setSelectedAges(preAiSnapshot.selectedAges);
+    setSelectedGender(preAiSnapshot.selectedGender);
+    setAudienceDescription(preAiSnapshot.audienceDescription);
+    setInterests(preAiSnapshot.interests);
+    setFormLocation(preAiSnapshot.formLocation);
+    setCreatorMode(preAiSnapshot.creatorMode);
+    setCreatorQuantity(preAiSnapshot.creatorQuantity);
+    setCreatorTier(preAiSnapshot.creatorTier);
+    setMinFollowers(preAiSnapshot.minFollowers);
+    setBudgetTotal(preAiSnapshot.budgetTotal);
+    setSavedStartDate(preAiSnapshot.savedStartDate);
+    setSavedEndDate(preAiSnapshot.savedEndDate);
+    setCampaignDuration(preAiSnapshot.campaignDuration);
+    setCreatorBrief(preAiSnapshot.creatorBrief);
+    setDeliverables(preAiSnapshot.deliverables);
+    setCreatorFeeMin(preAiSnapshot.creatorFeeMin);
+    setCreatorFeeMax(preAiSnapshot.creatorFeeMax);
+    setPreAiSnapshot(null);
+    setAiFilledFields([]);
+    setAiExplanation(null);
+    setIsAiAutofilled(false);
+    message.info('Đã hoàn tác các thông tin AI vừa điền.');
+  };
+
+  const stepMissingItems: string[] = (() => {
+    if (currentStep === 1) {
+      const missing: string[] = [];
+      if (!campaignName.trim()) missing.push('Tên chiến dịch');
+      if (!product.trim()) missing.push('Sản phẩm / dịch vụ');
+      if (selectedObjectives.length === 0) missing.push('Mục tiêu chiến dịch');
+      return missing;
+    }
+    if (currentStep === 2) {
+      const missing: string[] = [];
+      if (selectedPlatforms.length === 0) missing.push('Ít nhất 1 nền tảng');
+      if (!creatorQuantity || creatorQuantity < 1) missing.push('Số lượng nhà sáng tạo');
+      else if (creatorMode === 'MULTI' && creatorQuantity < 2) missing.push('Tối thiểu 2 nhà sáng tạo cho mô hình nhóm');
+      return missing;
+    }
+    const missing: string[] = [];
+    if (budgetTotal !== 0 && (!Number.isSafeInteger(budgetTotal) || budgetTotal < 0)) missing.push('Ngân sách hợp lệ');
+    if (savedStartDate && savedEndDate && savedEndDate < savedStartDate) missing.push('Ngày kết thúc phải sau ngày bắt đầu');
+    if (creatorFeeMin != null && creatorFeeMax != null && creatorFeeMin > creatorFeeMax) missing.push('Phí tối đa >= phí tối thiểu');
+    return missing;
+  })();
 
   const handleNextStep = async () => {
     if (isLoadingCampaign || loadError || draftRequest.current || saving.current) return;
@@ -694,6 +797,10 @@ export function useCreateCampaignForm({
     togglePlatform,
     handleMinFollowersChange,
     handleAiSuggest,
+    aiFilledFields,
+    canUndoAi: Boolean(preAiSnapshot && isAiAutofilled),
+    handleUndoAi,
+    stepMissingItems,
     handleUpdateCampaign,
     handleSaveDraft,
     handleNextStep,
