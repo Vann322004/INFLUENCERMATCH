@@ -285,7 +285,18 @@ function CampaignEditor({ resolvedCampaignId }: { resolvedCampaignId: string | n
                                     { label: 'Sau 4 tuần', value: () => baseForEnd.add(28, 'day') },
                                     { label: 'Sau 8 tuần', value: () => baseForEnd.add(56, 'day') },
                                   ]}
-                                  onChange={date => form.setSavedEndDate(date ? date.format('YYYY-MM-DD') : '')}
+                                  onChange={date => {
+                                    if (!date) {
+                                      form.setSavedEndDate('');
+                                      return;
+                                    }
+                                    const nextEnd = date.format('YYYY-MM-DD');
+                                    if (nextEnd < startStr) {
+                                      form.setSavedEndDate('');
+                                      return;
+                                    }
+                                    form.setSavedEndDate(nextEnd);
+                                  }}
                                 />
                               </label>
                             </>
