@@ -1,0 +1,28 @@
+.discovered-feed-card .ant-table-thead > tr > th {
+  background: #faf5ff;
+  color: #4c1d95;
+}
+
+.discovered-feed-card.ant-card .ant-tag.ant-tag-success:not(.ant-tag-disabled) {
+  background: #ecfdf5;
+  border-color: #a7f3d0;
+  color: #047857;
+}
+
+.discovered-feed-card.ant-card .ant-tag.ant-tag-warning:not(.ant-tag-disabled) {
+  background: #fffbeb;
+  border-color: #fde68a;
+  color: #92400e;
+}
+
+.discovered-feed-card.ant-card .ant-tag.ant-tag-error:not(.ant-tag-disabled) {
+  background: #fef2f2;
+  border-color: #fecaca;
+  color: #b91c1c;
+}
+
+.discovered-feed-card.ant-card .ant-tag.ant-tag-purple:not(.ant-tag-disabled) {
+  background: #faf5ff;
+  border-color: #e9d5ff;
+  color: #6d28d9;
+}

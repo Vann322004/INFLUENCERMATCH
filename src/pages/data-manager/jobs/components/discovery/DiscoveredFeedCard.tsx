@@ -2,6 +2,7 @@ import CrawlAvatar from '../../../../../components/common/CrawlAvatar';
 import React from 'react';
 import { Card, Table, Tag, Button, Space, message, Tooltip } from 'antd';
 import type { TableColumnsType } from 'antd';
+import './DiscoveredFeedCard.css';
 import { formatViNumber, formatFullNumber } from '../../../../../utils/formatters';
 import { collectionDatabaseLabel, type CollectionDatabaseStatus } from '../../../../../services/collectionDecision';
 
@@ -294,6 +295,7 @@ export default function DiscoveredFeedCard({
 
   return (
     <Card
+      className="discovered-feed-card"
       style={{
         borderRadius: 12,
         border: '1px solid #E2E8F0',
