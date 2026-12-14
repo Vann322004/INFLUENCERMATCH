@@ -1,4 +1,4 @@
-import type { ReactNode } from 'react';
+import { useState, type ReactNode } from 'react';
 import { Button, InputNumber } from 'antd';
 
 interface Props {
@@ -13,7 +13,10 @@ export const CreateCampaignStep3 = ({
   setBudgetTotal,
   isAiAutofilled,
   children,
-}: Props) => (
+}: Props) => {
+  const [budgetInputError, setBudgetInputError] = useState<string>('');
+
+  return (
   <div className={`ccreate-card ${isAiAutofilled ? 'ai-highlight-card' : ''}`}>
     <div className="ccreate-card-header">
       <div className="ccreate-card-badge">3</div>
@@ -30,20 +33,36 @@ export const CreateCampaignStep3 = ({
     </label>
     <InputNumber<number>
       id="campaign-total-budget"
-      min={1}
       max={Number.MAX_SAFE_INTEGER}
       precision={0}
       controls={false}
+      status={budgetInputError ? 'error' : undefined}
       value={budgetTotal > 0 ? budgetTotal : null}
       placeholder="Nhập tổng ngân sách"
-      onChange={(value) =>
-        setBudgetTotal(value != null && Number.isSafeInteger(value) && value > 0 ? value : 0)
-      }
+      onChange={(value) => {
+        if (value == null || Number.isNaN(value)) {
+          setBudgetInputError('');
+          setBudgetTotal(0);
+          return;
+        }
+        if (!Number.isSafeInteger(value) || value <= 0) {
+          setBudgetInputError('Ngân sách phải là số nguyên lớn hơn 0.');
+          setBudgetTotal(0);
+          return;
+        }
+        setBudgetInputError('');
+        setBudgetTotal(value);
+      }}
       formatter={(value) => (value == null ? '' : `${value}`.replace(/\B(?=(\d{3})+(?!\d))/g, '.'))}
       parser={(value) => Number((value ?? '').replace(/\./g, ''))}
       suffix="₫"
       style={{ width: '100%' }}
     />
+    {budgetInputError && (
+      <div role="alert" style={{ color: '#cf1322', fontSize: 12, marginTop: 6 }}>
+        {budgetInputError}
+      </div>
+    )}
     <div style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: 8, marginTop: 10 }}>
       <span className="ad-note">Chọn nhanh:</span>
       {[5_000_000, 10_000_000, 20_000_000, 50_000_000].map((value) => (
@@ -52,7 +71,10 @@ export const CreateCampaignStep3 = ({
           size="small"
           type={budgetTotal === value ? 'primary' : 'default'}
           aria-pressed={budgetTotal === value}
-          onClick={() => setBudgetTotal(value)}
+          onClick={() => {
+            setBudgetInputError('');
+            setBudgetTotal(value);
+          }}
         >
           {value / 1_000_000} triệu
         </Button>
@@ -61,6 +83,7 @@ export const CreateCampaignStep3 = ({
 
     {children}
   </div>
-);
+  );
+};
 
 export default CreateCampaignStep3;
