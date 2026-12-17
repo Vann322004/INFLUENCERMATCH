@@ -17,7 +17,7 @@ import {
   channelVerificationService as verification,
   type ConnectionOption, type LinkedChannel, type OAuthFlow, type OAuthPlatform, type OAuthSession,
 } from '../../../services/api/channelVerificationService';
-import { getAuthSessionId, getErrorMessage } from '../../../services/apiClient';
+import { getApiErrorCodeMessage, getAuthSessionId, getErrorMessage } from '../../../services/apiClient';
 import { getStoredUser, subscribeAuthSession } from '../../../services/authSession';
 import { consentUrl } from '../../../services/channelOAuthContract';
 import type { ClaimResponse, ClaimStatus } from '../../../types/api/claim.types';
@@ -48,7 +48,7 @@ const matchLabels = {
   ALREADY_LINKED: 'Đã liên kết với bạn',
   UNMATCHED: 'Chưa khớp mã kênh trong hệ thống',
   UNAVAILABLE: 'Không thể liên kết do quyền sở hữu hoặc điều kiện kênh',
-  INSUFFICIENT_EVIDENCE: 'OAuth chưa đủ bằng chứng về quyền phù hợp; cần xác minh thủ công',
+  INSUFFICIENT_EVIDENCE: 'Nền tảng chưa cung cấp đủ bằng chứng về quyền quản lý. Bạn có thể gửi bằng chứng xác minh thủ công.',
 };
 const linkActions: Partial<Record<keyof typeof matchLabels, string>> = {
   AVAILABLE: 'Liên kết kênh',
@@ -60,8 +60,8 @@ const matchReasons = {
   CHANNEL_NOT_FOUND: 'Mã kênh chưa khớp hồ sơ trong hệ thống.',
   UNSTABLE_CHANNEL_ID: 'Hồ sơ hiện chưa có mã kênh chính thức để đối chiếu.',
   MISSING_PAGE_MANAGEMENT: 'Tài khoản Facebook chưa có quyền quản lý Trang cần thiết.',
-  TARGET_MISMATCH: 'Tài khoản này quản lý kênh khác với kênh được mời.',
-  OWNERSHIP_CONFLICT: 'Kênh đang thuộc tài khoản khác hoặc có xung đột sở hữu.',
+  TARGET_MISMATCH: 'Tài khoản này quản lý kênh khác với kênh được mời. Hãy chọn đúng tài khoản quản lý kênh.',
+  OWNERSHIP_CONFLICT: 'Kênh đã được liên kết hoặc quyền quản lý chưa khớp. Hãy kiểm tra lại tài khoản đang cấp quyền.',
 };
 
 function verificationLabel(channel: LinkedChannel) {
@@ -283,7 +283,7 @@ export default function ChannelVerification({ canVerify, canViewClaims, linked, 
           if (!updated
               || (pending.flow === 'TIKTOK_LOGIN' && !result.creatorId)
               || (result.creatorId && !updated.some(channel => channel.id === result.creatorId))) {
-            setError('BE đã xác nhận phiên. Chưa đọc được kênh vừa liên kết, hãy kiểm tra lại phiên.');
+            setError('Phiên xác minh đã hoàn tất, nhưng danh sách kênh chưa tải được. Hãy tải lại để xem kênh vừa liên kết.');
             return;
           }
           clearPending();
@@ -358,7 +358,7 @@ export default function ChannelVerification({ canVerify, canViewClaims, linked, 
         authSessionId, flow, targetCreatorId: startContext.creatorId ?? null }));
       window.location.assign(url);
     } catch (cause) {
-      setError(getErrorMessage(cause, 'Không bắt đầu được xác minh.'));
+      setError(getErrorMessage(cause, 'Chưa thể bắt đầu xác minh kênh. Hãy thử lại hoặc gửi bằng chứng xác minh thủ công.'));
     } finally {
       busy.current = false;
       setWorking('');
@@ -380,7 +380,7 @@ export default function ChannelVerification({ canVerify, canViewClaims, linked, 
       if (pending.authSessionId !== getAuthSessionId()) return;
       if (!updated?.some(channel => channel.id === channelId)) {
         setSession(null);
-        setError('BE đã xác nhận phiên. Chưa đọc được kênh vừa liên kết, hãy kiểm tra lại phiên.');
+        setError('Phiên xác minh đã hoàn tất, nhưng danh sách kênh chưa tải được. Hãy tải lại để xem kênh vừa liên kết.');
         return;
       }
       clearPending();
@@ -388,7 +388,7 @@ export default function ChannelVerification({ canVerify, canViewClaims, linked, 
       if (invitationToken) navigate(cooperationPath(), { state: { channelOAuthResult: 'VERIFIED' } });
     } catch (cause) {
       if (pending.authSessionId === getAuthSessionId()) {
-        setError(getErrorMessage(cause, 'Chưa xác nhận được liên kết.'));
+        setError(getErrorMessage(cause, 'Chưa xác nhận được kết quả liên kết. Hãy tải lại danh sách kênh trước khi thử lại.'));
         setStatusRetry(value => value + 1);
       }
     } finally {
@@ -419,7 +419,7 @@ export default function ChannelVerification({ canVerify, canViewClaims, linked, 
       await reloadLinked();
     } catch (cause) {
       if (accountSession === getAuthSessionId())
-        setUnlinkError(getErrorMessage(cause, 'Không gỡ được liên kết kênh.'));
+        setUnlinkError(getErrorMessage(cause, 'Chưa xác nhận được việc gỡ liên kết. Hãy tải lại danh sách kênh trước khi thử lại.'));
     } finally {
       busy.current = false;
       setWorking('');
@@ -586,11 +586,11 @@ export default function ChannelVerification({ canVerify, canViewClaims, linked, 
                 type="warning"
                 showIcon
                 title={
-                  session.failureCode === 'CHANNEL_PLATFORM_ALREADY_LINKED'
-                    ? matchReasons.CHANNEL_PLATFORM_ALREADY_LINKED
-                    : returnHint === 'cancelled' ? 'Bạn đã hủy cấp quyền.'
-                    : returnHint === 'conflict' ? 'Không thể liên kết vì có xung đột quyền sở hữu hoặc phiên xác minh.'
-                    : 'Nền tảng không hoàn tất cấp quyền.'
+                  getApiErrorCodeMessage(session.failureCode) ?? (
+                    returnHint === 'cancelled' ? 'Bạn đã hủy cấp quyền. Bạn có thể bắt đầu lại khi sẵn sàng.'
+                    : returnHint === 'conflict' ? 'Thông tin kênh hoặc phiên xác minh chưa khớp. Hãy kiểm tra tài khoản đang dùng và bắt đầu lại.'
+                    : 'Nền tảng chưa hoàn tất cấp quyền. Hãy thử lại hoặc gửi bằng chứng xác minh thủ công.'
+                  )
                 }
                 action={canOpenManual ? (
                   <Button size="small" disabled={!!working} onClick={() => setManual({
@@ -604,7 +604,7 @@ export default function ChannelVerification({ canVerify, canViewClaims, linked, 
               <Alert
                 type="warning"
                 showIcon
-                title="Phiên xác minh đã hết hạn."
+                title="Phiên xác minh đã hết hạn. Hãy bắt đầu xác minh lại."
                 action={canOpenManual ? (
                   <Button size="small" disabled={!!working} onClick={() => setManual({
                     platform: pending.flow === 'TIKTOK_LOGIN' ? 'TIKTOK' : session.platform,

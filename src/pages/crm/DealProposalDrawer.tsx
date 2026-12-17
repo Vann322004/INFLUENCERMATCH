@@ -41,7 +41,7 @@ export default function DealProposalDrawer({ campaignId, dealId, readOnly, onSav
     const delivery = invitation?.metadata.invitationId ? await dealService.delivery(invitation.metadata.invitationId) : null;
     return { deal, delivery, history };
   }, [campaignId, dealId]);
-  const resource = useAsyncResource(query);
+  const resource = useAsyncResource(query, true, 'Chưa tải được đề xuất và lịch sử thỏa thuận. Hãy thử lại.');
   return resource.status === 'loading' ? <Skeleton active /> : resource.status === 'error' || !resource.data ? <Alert type="error" title="Không tải được thỏa thuận" description={resource.error} action={<Button onClick={() => void resource.reload()}>Thử lại</Button>} /> : <ProposalEditor key={[campaignId, dealId, resource.data.deal.revision].join(':')} campaignId={campaignId} deal={resource.data.deal} initialDelivery={resource.data.delivery} history={resource.data.history} readOnly={readOnly} contactChannel={contactChannel} {...budget} onSaved={() => { onSaved(); void resource.reload(); }} />;
 }
 

@@ -24,6 +24,7 @@ import ShortlistQuickPicker from '../../components/campaign/ShortlistQuickPicker
 import EContractPanel from '../collaboration/EContractPanel';
 import DealProposalDrawer from './DealProposalDrawer';
 import InvitationListItem from './InvitationListItem';
+import { outreachExclusionMessage } from './cooperationDisplay';
 import './CampaignOutreachPage.css';
 
 const uuid = /^[\da-f]{8}-[\da-f]{4}-[\da-f]{4}-[\da-f]{4}-[\da-f]{12}$/i;
@@ -43,14 +44,14 @@ export default function CampaignOutreachPage() {
     const checked = await Promise.all(campaigns.map(async campaign => ({ campaign, runs: await aiRecommendationService.getRecommendationRuns(campaign.id) })));
     return checked.filter(item => completedRuns(item.runs, item.campaign.id).length > 0).map(item => item.campaign);
   }, [sessionId]);
-  const campaigns = useAsyncResource(campaignQuery, permissions.includes('MANAGE_OWN_RELATIONSHIP') && permissions.includes('VIEW_OWN_RECOMMENDATION'));
+  const campaigns = useAsyncResource(campaignQuery, permissions.includes('MANAGE_OWN_RELATIONSHIP') && permissions.includes('VIEW_OWN_RECOMMENDATION'), 'Chưa tải được danh sách chiến dịch. Hãy thử lại.');
   useEffect(() => {
     if (!legacyId) return;
     rememberCampaign(legacyId);
     const params = new URLSearchParams(location.search); params.delete('campaignId');
     navigate({ pathname: location.pathname, search: params.toString() }, { replace: true, state: { ...location.state, campaignId: legacyId } });
   }, [legacyId, location.pathname, location.search, location.state, navigate]);
-  const selector = <div className="contact-campaign-selector"><label htmlFor="outreach-campaign">Chiến dịch</label><Select id="outreach-campaign" showSearch optionFilterProp="label" placeholder="Chọn chiến dịch đã có kết quả AI" loading={campaigns.status === 'loading'} value={campaigns.data?.some(item => item.id === campaignId) ? campaignId : undefined} options={(campaigns.data ?? []).map(item => ({ value: item.id, label: item.name }))} onChange={id => { rememberCampaign(id); navigate(location.pathname, { replace: true, state: { campaignId: id } }); }} />{campaigns.status === 'error' && <Alert type="error" title="Không tải được danh sách chiến dịch" action={<Button onClick={() => void campaigns.reload()}>Thử lại</Button>} />}{campaigns.status === 'success' && !campaigns.data?.length && <p>Chưa có chiến dịch đang hoạt động đã hoàn tất đánh giá AI.</p>}</div>;
+  const selector = <div className="contact-campaign-selector"><label htmlFor="outreach-campaign">Chiến dịch</label><Select id="outreach-campaign" showSearch optionFilterProp="label" placeholder="Chọn chiến dịch đã có kết quả AI" loading={campaigns.status === 'loading'} value={campaigns.data?.some(item => item.id === campaignId) ? campaignId : undefined} options={(campaigns.data ?? []).map(item => ({ value: item.id, label: item.name }))} onChange={id => { rememberCampaign(id); navigate(location.pathname, { replace: true, state: { campaignId: id } }); }} />{campaigns.status === 'error' && <Alert type="error" title="Không tải được danh sách chiến dịch" description={campaigns.error} action={<Button onClick={() => void campaigns.reload()}>Thử lại</Button>} />}{campaigns.status === 'success' && !campaigns.data?.length && <p>Chưa có chiến dịch đang hoạt động đã hoàn tất đánh giá AI.</p>}</div>;
   if (!uuid.test(campaignId)) return <div className="contact-workspace contact-brand-workspace"><header className="contact-heading"><h1>Lời mời & thỏa thuận</h1></header>{selector}<Empty description="Chọn chiến dịch để xem các kênh và lời mời đã lưu" /></div>;
   return <OutreachWorkspace key={sessionId + ':' + campaignId} campaignId={campaignId} campaignSelector={selector}
     initialIds={Array.isArray(context?.creatorIds) && context.creatorIds.length <= 100 && context.creatorIds.every((id: unknown) => typeof id === 'string' && uuid.test(id)) ? context.creatorIds : []}
@@ -88,9 +89,9 @@ function OutreachWorkspace({ campaignId, initialIds, assessment, campaignSelecto
     ]);
     return { campaign, records: records.filter(item => item.status !== 'REMOVED'), deals, runs };
   }, [campaignId, canSelect, canViewAI]);
-  const resource = useAsyncResource(load, uuid.test(campaignId) && canManage);
+  const resource = useAsyncResource(load, uuid.test(campaignId) && canManage, 'Chưa tải được danh sách kênh và lời mời của chiến dịch. Hãy thử lại.');
   const loadBudget = useCallback(() => dealService.budget(campaignId), [campaignId]);
-  const budget = useAsyncResource(loadBudget, canManage);
+  const budget = useAsyncResource(loadBudget, canManage, 'Chưa kiểm tra được ngân sách khả dụng. Hãy thử tải lại ngân sách.');
   const refresh = useCallback(() => {
     invalidateBrandKey(`deals:list:${campaignId}`);
     void resource.reload();
@@ -226,7 +227,7 @@ function OutreachWorkspace({ campaignId, initialIds, assessment, campaignSelecto
         <div className="contact-campaign-budget" aria-label="Ngân sách chiến dịch" aria-live="polite">
           {budget.status === 'loading' ? <span>Đang tải ngân sách…</span>
             : budget.status === 'error' || availableToInvite == null
-              ? <><span>{budget.status === 'error' ? 'Không tải được ngân sách.' : 'Chiến dịch chưa có ngân sách VND khả dụng.'}</span>
+              ? <><span>{budget.status === 'error' ? budget.error : 'Chiến dịch chưa có ngân sách VND khả dụng.'}</span>
                 {budget.status === 'error' && <Button size="small" onClick={() => void budget.reload()}>Thử lại</Button>}</>
               : <dl>
                 <div><dt>Tổng ngân sách</dt><dd>{formatBudget(budget.data?.totalBudget)}</dd></div>
@@ -286,7 +287,7 @@ function OutreachWorkspace({ campaignId, initialIds, assessment, campaignSelecto
                 type="warning"
                 showIcon
                 title={`Đã bỏ qua ${excludedInSelection.length} kênh không đủ điều kiện chấm điểm AI`}
-                description={excludedInSelection.map(c => `${c.creatorName || c.userName || 'Kênh'}: ${excludedMap.get(c.creatorId)?.message || 'Thiếu dữ liệu đánh giá'}`).join(' · ')}
+                description={excludedInSelection.map(c => `${c.creatorName || c.userName || 'Kênh'} · ${outreachExclusionMessage(excludedMap.get(c.creatorId))}`).join(' ')}
               />
             )}
             {unevaluatedInSelection.length > 0 && (

@@ -53,7 +53,8 @@ try {
     if (relative.endsWith('/file') || relative === '/document') {
       if (failNextPdf) {
         failNextPdf = false;
-        return route.fulfill({ status: 500, json: { title: 'Không tải được tài liệu' } });
+        return route.fulfill({ status: 503, contentType: 'application/problem+json',
+          json: { code: 'ECONTRACT_UNAVAILABLE', detail: 'eContract chưa trả PDF đã ký.' } });
       }
       if (state.finalReady) finalPdfLoads++;
       return route.fulfill({ contentType: 'application/pdf', body: documentBytes });
@@ -77,9 +78,9 @@ try {
   await page.getByText('Cả hai bên chưa đủ thông tin hợp đồng').waitFor();
   await page.getByRole('button', { name: 'Đi đến hồ sơ' }).waitFor();
   state = { ...state, missingParties: ['BRAND'] };
-  await page.getByText('Brand chưa đủ thông tin hợp đồng', { exact: true }).waitFor();
+  await page.getByText('Nhãn hàng chưa bổ sung đủ thông tin hợp đồng', { exact: true }).waitFor();
   state = { ...state, missingParties: ['CREATOR'] };
-  await page.getByText('Creator chưa đủ thông tin hợp đồng', { exact: true }).waitFor();
+  await page.getByText('Nhà sáng tạo chưa bổ sung đủ thông tin hợp đồng', { exact: true }).waitFor();
   assert.equal(await page.getByRole('button', { name: 'Đi đến hồ sơ' }).count(), 0);
   state = { ...state, prepareReady: true, missingParties: [] };
   await pdf.waitFor();
@@ -101,7 +102,7 @@ try {
   await signingPage.waitForURL('https://econtract.online/sign/test');
   state = { ...state, brandSigned: true, released: true };
   await signingPage.close();
-  await page.getByText('Brand đã ký · Chờ Creator ký', { exact: true }).waitFor();
+  await page.getByText('Nhãn hàng đã ký · Chờ nhà sáng tạo ký', { exact: true }).waitFor();
   await pdf.waitFor();
   const delivery = page.getByRole('button', { name: 'Quản lý bàn giao' });
   await delivery.click();
@@ -136,6 +137,7 @@ try {
   await page.setViewportSize({ width: 390, height: 844 });
   failNextPdf = true;
   await page.reload();
+  await page.getByText('Bản hợp đồng đã ký chưa được đồng bộ. Hãy tải lại sau ít phút.', { exact: true }).waitFor();
   await page.getByRole('button', { name: 'Thử lại', exact: true }).click();
   await pdf.waitFor();
   assert.ok(await pdf.evaluate(node => node.getBoundingClientRect().right <= window.innerWidth));

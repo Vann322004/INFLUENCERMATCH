@@ -32,11 +32,11 @@ export default function CooperationInvitationPage() {
       throw error;
     }
   }, [token]);
-  const resource = useAsyncResource(query, valid);
+  const resource = useAsyncResource(query, valid, 'Chưa tải được lời mời. Hãy thử mở lại liên kết nhãn hàng đã gửi.');
   const user = getStoredUser();
   const creator = String(user?.role).toUpperCase() === 'CREATOR';
   const contextQuery = useCallback(() => dealService.invitationContext(token), [token, session]);
-  const context = useAsyncResource(contextQuery, valid && creator && !!resource.data);
+  const context = useAsyncResource(contextQuery, valid && creator && !!resource.data, 'Chưa kiểm tra được quyền xem lời mời. Hãy thử lại.');
   const channelOAuthResult = location.state?.channelOAuthResult;
   const [register, setRegister] = useState(false), [sent, setSent] = useState<'EMAIL_SUBMITTED' | 'UNKNOWN' | null>(null);
   const [busy, setBusy] = useState(false), [error, setError] = useState('');
@@ -105,8 +105,8 @@ export default function CooperationInvitationPage() {
     >
       <h1 style={{ margin: 0, fontSize: 24, fontWeight: 700, color: '#0F172A' }}>Lời mời hợp tác</h1>
       {valid && resource.status === 'success' && !resource.data && <Alert type="warning" showIcon title={budgetExpirationMessage}
-        description="Liên hệ thương hiệu nếu bạn cần một lời mời mới." />}
-      {!valid ? <Alert type="warning" title="Đường dẫn lời mời không hợp lệ." /> : resource.status === 'loading' ? <Skeleton active /> : resource.status === 'error' ? <Alert type="warning" title="Không mở được lời mời" description="Lời mời có thể đã hết hạn, được thay thế hoặc kết thúc. Liên hệ thương hiệu để được hỗ trợ." action={<Button onClick={() => void resource.reload()}>Thử lại</Button>} /> : resource.data && <>
+        description="Hãy liên hệ nhãn hàng nếu bạn vẫn muốn hợp tác." />}
+      {!valid ? <Alert type="warning" title="Đường dẫn lời mời không hợp lệ. Hãy mở lại liên kết nhãn hàng đã gửi." /> : resource.status === 'loading' ? <Skeleton active /> : resource.status === 'error' ? <Alert type="warning" title="Không mở được lời mời" description={resource.error} action={<Button onClick={() => void resource.reload()}>Thử lại</Button>} /> : resource.data && <>
         <div style={{ padding: '12px 14px', borderRadius: 10, background: '#F8FAFC', border: '1px solid #E2E8F0' }}>
           <strong style={{ color: '#0F172A', fontSize: 15 }}>{resource.data.brandName}</strong>
           <p style={{ margin: '4px 0 0', color: '#475569' }}>{resource.data.campaignName}</p>

@@ -170,11 +170,12 @@ const KNOWN_ERROR_MESSAGES: Record<string, string> = {
   'Campaign is read only': 'Chiến dịch đã đóng hoặc kết thúc. Bạn chỉ có thể xem hồ sơ.',
   'Channel CRM state no longer permits confirmation': 'Trạng thái tiếp cận của kênh đã thay đổi. Hãy tải lại lời mời và kiểm tra với Brand.',
   'Acceptance owner is no longer valid': 'Tài khoản hiện tại không còn đủ điều kiện xác nhận lời mời này.',
-  'Deal revision changed': 'Đã có phiên bản lời mời mới. Hãy tải lại để xem bản hiện hành.',
+  'Deal revision changed': 'Đề xuất đã có phiên bản mới. Hãy tải lại để xem và phản hồi bản mới nhất.',
   'Deal is no longer negotiable': 'Lời mời này đã được xử lý. Hãy tải lại để xem trạng thái hợp tác.',
 
-  'Invalid invitation': 'Đường dẫn lời mời không hợp lệ.',
-  'Invitation expired, replaced or no longer open': 'Lời mời hợp tác đã hết hạn, được thay thế hoặc đã đóng.',
+  'Invalid invitation': 'Đường dẫn lời mời không hợp lệ. Hãy mở lại liên kết nhãn hàng đã gửi.',
+  'Invitation expired, replaced or no longer open': 'Lời mời này không còn hiệu lực. Hãy kiểm tra xem nhãn hàng đã gửi lời mời mới chưa.',
+  'Lời mời đã hết hạn hoặc đề xuất chưa được gửi.': 'Lời mời đã hết hạn hoặc đề xuất chưa được gửi. Hãy tải lại để xem trạng thái mới nhất.',
   'Recipient proof is no longer available; contact the Brand': 'Không còn thông tin người nhận lời mời; vui lòng liên hệ Thương hiệu.',
   'Recipient email is unavailable': 'Email người nhận lời mời không khả dụng.',
   'A cooperation invitation and target channel are required': 'Cần có lời mời hợp tác và kênh mục tiêu hợp lệ.',
@@ -189,8 +190,8 @@ const KNOWN_ERROR_MESSAGES: Record<string, string> = {
   'Deal has no channels': 'Thỏa thuận chưa có kênh nào.',
   'Master account is unavailable': 'Hồ sơ Creator chủ quản hiện không khả dụng.',
   'Channel ownership changed; recreate the deal': 'Quyền sở hữu kênh đã thay đổi; vui lòng tạo lại thỏa thuận mới.',
-  'Positive VND fee, terms and deliverables required': 'Vui lòng nhập mức phí VND hợp lệ, điều khoản và hạng mục bàn giao.',
-  'Invalid deliverable channel or content': 'Kênh hoặc nội dung hạng mục bàn giao không hợp lệ.',
+  'Positive VND fee, terms and deliverables required': 'Đề xuất cần có mức phí hợp lệ bằng đồng Việt Nam, điều khoản và ít nhất một hạng mục bàn giao.',
+  'Invalid deliverable channel or content': 'Kênh hoặc nội dung bàn giao chưa hợp lệ. Hãy chọn lại kênh và kiểm tra nội dung của từng hạng mục.',
   'Every channel needs a deliverable': 'Mỗi kênh trong thỏa thuận cần có ít nhất một hạng mục bàn giao.',
   'Issue a Brand OFFER before sending an invitation': 'Thương hiệu cần phát hành đề xuất (OFFER) trước khi gửi lời mời.',
   'Verified active Creator required': 'Cần tài khoản Creator đang hoạt động và đã xác minh.',
@@ -202,7 +203,22 @@ const KNOWN_ERROR_MESSAGES: Record<string, string> = {
   'Shortlist is empty': 'Danh sách chọn lọc hiện chưa có kênh nào.',
   'No candidates found': 'Không tìm thấy kênh phù hợp để đánh giá.',
   'Campaign is not ready for recommendation': 'Chiến dịch chưa ở trạng thái sẵn sàng để chạy gợi ý AI.',
-  'Network Error': 'Không thể kết nối đến máy chủ. Vui lòng kiểm tra kết nối mạng.',
+  'Phí đề xuất vượt ngân sách còn lại của chiến dịch.': 'Phí đề xuất vượt ngân sách còn lại. Hãy kiểm tra ngân sách hoặc trao đổi lại về mức phí.',
+  'Một hồ sơ đang chờ ký dùng phần ngân sách này. Vui lòng thử lại sau.': 'Phần ngân sách này đang được giữ cho một hợp tác chờ ký. Hãy tải lại để kiểm tra ngân sách trước khi xác nhận.',
+  'Chưa có ngân sách chiến dịch hợp lệ để gửi lời mời.': 'Chiến dịch chưa có ngân sách khả dụng. Hãy kiểm tra ngân sách trước khi gửi lời mời.',
+  'Budget is below existing commitments': 'Ngân sách mới thấp hơn số tiền đã cam kết. Hãy điều chỉnh số tiền rồi lưu lại.',
+  'Không thể hoàn tất yêu cầu với eContract. Vui lòng thử lại.': 'Dịch vụ ký hợp đồng điện tử đang gián đoạn. Hãy thử lại sau ít phút.',
+  'eContract chưa trả bản xem trước.': 'Dịch vụ ký điện tử chưa gửi bản xem trước. Hãy thử tải lại hợp đồng.',
+  'eContract chưa trả PDF đã ký.': 'Bản hợp đồng đã ký chưa được đồng bộ. Hãy tải lại sau ít phút.',
+  'Chưa xác minh được PDF đã ký từ eContract.': 'Hệ thống chưa xác minh được bản hợp đồng đã ký. Hãy tải lại sau ít phút.',
+  'Electronic contract not found': 'Chưa tìm thấy hợp đồng điện tử. Hãy tải lại hồ sơ hợp tác để kiểm tra.',
+  'You already have a pending claim for this channel': 'Kênh này đã có yêu cầu đang chờ duyệt. Bạn có thể theo dõi kết quả trong mục Yêu cầu nhận kênh.',
+  'Only a PENDING claim can be reviewed': 'Yêu cầu xác minh này đã được xử lý. Hãy tải lại danh sách để xem kết quả.',
+  'Only the active approved claim can be revoked': 'Chỉ có thể thu hồi yêu cầu đã được duyệt và còn hiệu lực. Hãy tải lại hồ sơ để kiểm tra.',
+  'Approval requires valid evidence': 'Chưa thể duyệt vì bằng chứng chưa hợp lệ. Hãy đối chiếu bằng chứng trước khi ghi nhận quyết định.',
+  'You cannot review your own claim': 'Bạn không thể xét duyệt yêu cầu do chính mình gửi. Hãy nhờ một người xét duyệt khác xử lý.',
+  'Channel already has an owner': 'Kênh này đã được liên kết với tài khoản khác. Hãy kiểm tra lại kênh hoặc liên hệ hỗ trợ nếu bạn đang quản lý kênh này.',
+  'Network Error': 'Không thể kết nối đến máy chủ. Hãy kiểm tra kết nối mạng rồi thử lại.',
   'Access Denied': 'Bạn không có quyền thực hiện thao tác này.',
   'Access is denied': 'Bạn không có quyền thực hiện thao tác này.',
   'Forbidden': 'Bạn không có quyền thực hiện thao tác này.',
@@ -224,14 +240,50 @@ const KNOWN_ERROR_MESSAGES: Record<string, string> = {
   'Internal Server Error': 'Hệ thống đang gặp sự cố. Vui lòng thử lại sau.',
 };
 
+const API_ERROR_CODE_MESSAGES: Record<string, string> = {
+  DEAL_REVISION_CONFLICT: KNOWN_ERROR_MESSAGES['Deal revision changed'],
+  DEAL_BUDGET_EXCEEDED: 'Ngân sách còn lại của chiến dịch không đủ cho mức phí này. Hãy kiểm tra ngân sách hoặc trao đổi lại về mức phí.',
+  DEAL_BUDGET_UNAVAILABLE: 'Chưa kiểm tra được ngân sách khả dụng. Hãy tải lại chiến dịch để xem ngân sách và các khoản đã cam kết.',
+  INVITATION_BUDGET_EXPIRED: 'Lời mời đã hết hạn vì ngân sách còn lại của chiến dịch không đủ. Hãy mở lại hồ sơ để kiểm tra lời mời mới nhất.',
+  INVITATION_EXPIRED: 'Lời mời đã hết hạn. Hãy mở liên kết mới nhất hoặc yêu cầu gửi một lời mời mới.',
+  INVITATION_ALREADY_PROCESSED: 'Lời mời này đã được xử lý. Hãy tải lại để xem trạng thái hiện tại.',
+  ECONTRACT_UNAVAILABLE: 'Dịch vụ ký hợp đồng điện tử đang gián đoạn. Hãy thử lại sau ít phút.',
+  CREATOR_ALREADY_LINKED: 'Kênh này đã được liên kết. Hãy kiểm tra mục Kênh liên kết hoặc liên hệ hỗ trợ nếu bạn không tìm thấy kênh.',
+  CHANNEL_PLATFORM_ALREADY_LINKED: 'Bạn đã liên kết một kênh trên nền tảng này. Hãy gỡ liên kết kênh hiện tại trước khi thêm kênh khác.',
+  CHANNEL_UNLINK_BLOCKED: 'Kênh đang có lời mời hoặc hợp tác còn hiệu lực. Hãy xử lý hồ sơ liên quan trước khi gỡ liên kết.',
+  IDENTITY_MISMATCH: 'Tài khoản đã cấp quyền quản lý một kênh khác. Hãy chọn đúng tài khoản quản lý kênh bạn muốn xác minh.',
+  META_ACCOUNT_NOT_MATCHED: 'Chưa tìm thấy kênh khớp với tài khoản vừa cấp quyền. Hãy kiểm tra tài khoản hoặc gửi bằng chứng xác minh thủ công.',
+  META_OAUTH_SESSION_EXPIRED: 'Phiên xác minh đã hết hạn. Hãy bắt đầu xác minh lại.',
+  TIKTOK_SESSION_EXPIRED: 'Phiên xác minh TikTok đã hết hạn. Hãy bắt đầu xác minh lại.',
+  META_OAUTH_INVALID_STATE: 'Không xác nhận được phiên xác minh hiện tại. Hãy quay lại trang Kênh liên kết và bắt đầu lại.',
+  TIKTOK_INVALID_STATE: 'Không xác nhận được phiên xác minh TikTok. Hãy quay lại trang Kênh liên kết và bắt đầu lại.',
+  META_OAUTH_ALREADY_PROCESSED: 'Phiên xác minh đã được xử lý. Hãy tải lại danh sách kênh liên kết để xem kết quả.',
+  TIKTOK_ALREADY_PROCESSED: 'Phiên xác minh TikTok đã được xử lý. Hãy tải lại danh sách kênh liên kết để xem kết quả.',
+  META_AUTHORIZATION_REJECTED: 'Facebook hoặc Instagram chưa cấp quyền. Hãy thử lại với tài khoản có quyền quản lý kênh.',
+  TIKTOK_AUTHORIZATION_REJECTED: 'TikTok chưa cấp quyền. Hãy thử lại với đúng tài khoản quản lý kênh.',
+  META_OAUTH_UNAVAILABLE: 'Xác minh qua Facebook đang tạm gián đoạn. Hãy thử lại sau hoặc gửi bằng chứng thủ công.',
+  INSTAGRAM_OAUTH_UNAVAILABLE: 'Xác minh qua Instagram đang tạm gián đoạn. Hãy thử lại sau hoặc gửi bằng chứng thủ công.',
+  META_PROVIDER_ERROR: 'Facebook hoặc Instagram chưa trả về kết quả xác minh. Hãy thử lại sau hoặc gửi bằng chứng thủ công.',
+  TIKTOK_OAUTH_UNAVAILABLE: 'Xác minh qua TikTok đang tạm gián đoạn. Hãy thử lại sau hoặc gửi bằng chứng thủ công.',
+  TIKTOK_PROVIDER_ERROR: 'TikTok chưa trả về kết quả xác minh. Hãy thử lại sau hoặc gửi bằng chứng thủ công.',
+  TIKTOK_IDENTITY_RESOLUTION_FAILED: 'Chưa đối chiếu được kênh TikTok vừa cấp quyền. Hãy kiểm tra tài khoản hoặc gửi bằng chứng thủ công.',
+};
+
+export function getApiErrorCodeMessage(code: unknown): string | undefined {
+  return typeof code === 'string' && Object.prototype.hasOwnProperty.call(API_ERROR_CODE_MESSAGES, code)
+    ? API_ERROR_CODE_MESSAGES[code]
+    : undefined;
+}
+
 const HAS_VIETNAMESE_DIACRITIC = /[àáảãạăằắẳẵặâầấẩẫậèéẻẽẹêềếểễệìíỉĩịòóỏõọôồốổỗộơờớởỡợùúủũụưừứửữựỳýỷỹỵđ]/i;
+const GENERIC_ERROR_TITLES = /^(bad request|unauthorized|forbidden|not found|conflict|internal server error)$/i;
 
 const HTTP_STATUS_MESSAGES: Record<number, string> = {
   400: 'Thông tin gửi lên chưa hợp lệ. Vui lòng kiểm tra lại.',
   401: 'Phiên đăng nhập đã hết hạn hoặc chưa được xác thực. Vui lòng đăng nhập lại.',
   403: 'Bạn không có quyền thực hiện thao tác này.',
   404: 'Không tìm thấy dữ liệu yêu cầu.',
-  409: 'Dữ liệu đã thay đổi hoặc bị trùng lặp. Vui lòng tải lại và thử lại.',
+  409: 'Thao tác chưa phù hợp với trạng thái hiện tại. Hãy tải lại để kiểm tra trước khi thử lại.',
   413: 'Tệp hoặc dữ liệu tải lên vượt quá dung lượng cho phép.',
   422: 'Dữ liệu chưa đáp ứng điều kiện xử lý. Vui lòng kiểm tra lại.',
   429: 'Bạn gửi quá nhiều yêu cầu. Vui lòng đợi một lát rồi thử lại.',
@@ -241,10 +293,9 @@ const HTTP_STATUS_MESSAGES: Record<number, string> = {
   504: 'Hết thời gian chờ phản hồi từ máy chủ. Vui lòng thử lại.',
 };
 
-function localizeErrorMessage(message: string, fallback?: string): string | undefined {
+function translateKnownError(message: string): string | undefined {
   const trimmed = message.trim();
-  if (!trimmed) return fallback;
-  if (KNOWN_ERROR_MESSAGES[trimmed]) return KNOWN_ERROR_MESSAGES[trimmed];
+  if (Object.prototype.hasOwnProperty.call(KNOWN_ERROR_MESSAGES, trimmed)) return KNOWN_ERROR_MESSAGES[trimmed];
   const lower = trimmed.toLowerCase();
   const matchedKey = Object.keys(KNOWN_ERROR_MESSAGES).find(key => key.toLowerCase() === lower);
   if (matchedKey) return KNOWN_ERROR_MESSAGES[matchedKey];
@@ -256,36 +307,33 @@ function localizeErrorMessage(message: string, fallback?: string): string | unde
   if (/^Request failed with status code 429$/i.test(trimmed)) return HTTP_STATUS_MESSAGES[429];
   if (/^Request failed with status code 5\d\d$/i.test(trimmed)) return HTTP_STATUS_MESSAGES[500];
   if (/^Request failed with status code \d+$/i.test(trimmed)) return 'Yêu cầu chưa thể thực hiện. Vui lòng thử lại.';
-  if (HAS_VIETNAMESE_DIACRITIC.test(trimmed)) return trimmed;
-  return fallback;
 }
 
-// Helper function to extract friendly error message from API
+function vietnameseError(message: string): string | undefined {
+  const trimmed = message.trim();
+  return HAS_VIETNAMESE_DIACRITIC.test(trimmed) ? trimmed : undefined;
+}
+
 export const getErrorMessage = (error: unknown, defaultMessage = 'Đã có lỗi xảy ra. Vui lòng thử lại.'): string => {
   if (axios.isAxiosError(error)) {
     const status = error.response?.status;
+    const data = error.response?.data as (ApiProblemDetails & { message?: string }) | string | undefined;
+    const problem = typeof data === 'string' ? undefined : data;
+    const details = [problem?.detail, problem?.message, typeof data === 'string' ? data : undefined]
+      .filter((value): value is string => typeof value === 'string');
+    const knownMessage = details.filter(message => !GENERIC_ERROR_TITLES.test(message.trim()))
+      .map(translateKnownError).find(Boolean) ?? getApiErrorCodeMessage(problem?.code);
+    if (knownMessage) return knownMessage;
     const statusFallback = status ? HTTP_STATUS_MESSAGES[status] : undefined;
-    const data = error.response?.data as (ApiProblemDetails & { message?: string }) | undefined;
-    if (data?.detail) {
-      const localized = localizeErrorMessage(data.detail, statusFallback ?? defaultMessage);
-      if (localized) return localized;
-    }
-    if (data?.message) {
-      const localized = localizeErrorMessage(data.message, statusFallback ?? defaultMessage);
-      if (localized) return localized;
-    }
-    if (data?.title) {
-      const localized = localizeErrorMessage(data.title, statusFallback ?? defaultMessage);
-      if (localized) return localized;
-    }
-    if (typeof error.response?.data === 'string') {
-      const localized = localizeErrorMessage(error.response.data, statusFallback ?? defaultMessage);
-      if (localized) return localized;
-    }
-    if (statusFallback) return statusFallback;
-    return localizeErrorMessage(error.message, defaultMessage) ?? defaultMessage;
+    if (status && status >= 500) return statusFallback ?? HTTP_STATUS_MESSAGES[500];
+    const message = details.map(vietnameseError).find(Boolean);
+    const title = typeof problem?.title === 'string'
+      ? translateKnownError(problem.title) ?? vietnameseError(problem.title)
+      : undefined;
+    return message ?? title ?? statusFallback ?? details.map(translateKnownError).find(Boolean)
+      ?? translateKnownError(error.message) ?? defaultMessage;
   }
-  if (error instanceof Error) return localizeErrorMessage(error.message, defaultMessage) ?? defaultMessage;
+  if (error instanceof Error) return translateKnownError(error.message) ?? vietnameseError(error.message) ?? defaultMessage;
   return defaultMessage;
 };
 

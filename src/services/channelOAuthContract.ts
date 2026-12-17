@@ -8,15 +8,18 @@ export function consentUrl(raw: string, flow: string, origin: string): string {
   }
   const provider = tiktok ? 'https://www.tiktok.com' : direct ? 'https://www.instagram.com' : 'https://www.facebook.com';
   const callbackPath = '/api/v1/integrations/' + (tiktok ? 'tiktok' : direct ? 'instagram' : unified ? 'instagram-unified' : 'meta') + '/callback';
-  const url = new URL(raw);
-  const callback = new URL(url.searchParams.get('redirect_uri') ?? '');
+  const redirectError = 'Địa chỉ chuyển hướng xác minh chưa được cấu hình đúng. Hãy liên hệ bộ phận hỗ trợ hoặc chọn xác minh thủ công.';
+  let url: URL;
+  let callback: URL;
+  try {
+    url = new URL(raw);
+    callback = new URL(url.searchParams.get('redirect_uri') ?? '');
+  } catch {
+    throw new Error(redirectError);
+  }
   const expectedCallback = new URL(callbackPath, origin).href;
   if (callback.href !== expectedCallback) {
-    // Show only the callback origin and recognized path, never authorization URL,
-    // query parameters, state, provider code or credentials.
-    const safePath = /^\/api\/v1\/integrations\/(meta|instagram|instagram-unified|tiktok)\/callback\/?$/.test(callback.pathname)
-      ? callback.pathname : '/[duong-dan-khac]';
-    throw new Error(`Callback OAuth chưa khớp. BE đang dùng ${callback.origin}${safePath}; trang này cần ${expectedCallback}. Cập nhật redirect URI của BE và Meta Dashboard cho khớp.`);
+    throw new Error(redirectError);
   }
   if (url.origin !== provider || url.username || url.password || url.hash
       || unified && (!/^\/(?:v\d+\.\d+\/)?dialog\/oauth\/?$/.test(url.pathname)
@@ -25,7 +28,7 @@ export function consentUrl(raw: string, flow: string, origin: string): string {
         || !/^\d+$/.test(url.searchParams.get('config_id') ?? '')
         || !/^[a-f0-9]{64}$/.test(url.searchParams.get('state') ?? '')
         || url.searchParams.has('scope'))) {
-    throw new Error('Địa chỉ chuyển hướng OAuth chưa khớp với trang hiện tại.');
+    throw new Error(redirectError);
   }
   return url.href;
 }

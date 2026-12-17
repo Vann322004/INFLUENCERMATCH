@@ -14,7 +14,7 @@ export interface DealProposal {
   kpiTarget?: number | null;
   createdAt: string;
 }
-export const budgetExpirationMessage = 'Lời mời hết hạn do ngân sách chiến dịch không còn đủ.';
+export const budgetExpirationMessage = 'Lời mời đã hết hạn vì ngân sách còn lại của chiến dịch không đủ.';
 export interface Deal { hasFinalContract?: boolean; contractStatus?: 'WAITING_BRAND' | 'WAITING_CREATOR' | 'SIGNED' | 'DECLINED'; econtractInvitation?: boolean; econtractAvailable?: boolean; handSignatureRequired?: boolean; id: string; campaignId: string; campaignName?: string; campaignStatus?: string; brandName?: string; plannedContactChannel?: string; availableDeliveryMethods?: string[]; masterId: string | null; status: string; revision: number; acceptedRevision: number | null; collaborationId: string | null; collaborationStatus?: string; channels: DealChannel[]; proposal: DealProposal | null; agreedFee: number | null; invitationExpirationReason?: 'BUDGET_EXCEEDED' | null }
 export interface CooperationBudget { status: string; totalBudget: number | null; currency: string | null; committedBudget: number | null; remainingBudget: number | null; confirmedCreatorCount: number; negotiatingBudget: number | null; signedOrRecordedBudget?: number | null; pendingSignatureBudget?: number | null; availableToInvite?: number | null }
 export interface Delivery { invitationId: string; dealId?: string; deliveryMethod?: string; emailStatus: string; sentAt?: string | null; canRetry?: boolean; canResend?: boolean; resendUnavailableReason?: string; resendAvailableAt?: string; portalNotificationCreated?: boolean; active?: boolean; invitationStatus?: string; expiresAt?: string; expirationReason?: 'BUDGET_EXCEEDED' | null }

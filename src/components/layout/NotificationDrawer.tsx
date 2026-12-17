@@ -62,7 +62,7 @@ export default function NotificationDrawer({ onClose }: { onClose: () => void })
           : state.listStatus === 'error' ? <div className="notification-state" role="alert"><p>Không thể tải thông báo.</p><Button onClick={() => notificationStore.retry()}>Thử lại</Button></div>
           : state.items.length === 0 ? <Empty image={Empty.PRESENTED_IMAGE_SIMPLE} description="Chưa có thông báo" />
           : <ul>{state.items.map(item => <li key={item.id} className={item.read ? '' : 'is-unread'}>
-              <div className="notification-item-title"><h3>{item.title}</h3>{!item.read && <span className="notification-unread-dot" aria-label="Chưa đọc" />}</div>
+              <div className="notification-item-title"><h3>{item.type === 'COOPERATION_COUNTEROFFER' ? 'Nhà sáng tạo gửi đề xuất thay đổi' : item.title}</h3>{!item.read && <span className="notification-unread-dot" aria-label="Chưa đọc" />}</div>
               <p>{item.message}</p><time>{formatNotificationTime(item.createdAt)}</time>
               {!item.read && state.canManage && <Button type="link" loading={state.pending.includes(item.id)} disabled={state.markingAll}
                 onClick={() => void notificationStore.markRead(item.id)}>Đánh dấu đã đọc</Button>}

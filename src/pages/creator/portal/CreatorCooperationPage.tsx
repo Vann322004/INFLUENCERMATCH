@@ -69,7 +69,7 @@ function CreatorOffers() {
   const location = useLocation();
   const canRespond = (getStoredUser()?.permissions ?? []).includes('RESPOND_OWN_COOPERATION');
   const query = useCallback(() => { if (getAuthSessionId() !== session) throw new Error('Phiên đã thay đổi.'); return dealService.portalList(); }, [session]);
-  const resource = useAsyncResource(query, canRespond);
+  const resource = useAsyncResource(query, canRespond, 'Chưa tải được danh sách lời mời hợp tác. Hãy thử lại.');
   useRealtimePageSync(() => { void resource.reload(); }, canRespond);
   const [contract, setContract] = useState<{ id: string; readOnly?: boolean }>();
   const [selected, setSelected] = useState<string | null>(null);
@@ -210,7 +210,7 @@ function CreatorOffer({ id, onSaved, onOpenContract }: {
   id: string; onSaved: () => void; onOpenContract: (id: string, readOnly: boolean) => void;
 }) {
   const query = useCallback(() => dealService.portalDetail(id), [id]);
-  const resource = useAsyncResource(query);
+  const resource = useAsyncResource(query, true, 'Chưa tải được chi tiết đề xuất. Hãy mở lại lời mời.');
   useRealtimePageSync(() => { void resource.reload(); });
   if (resource.status === 'loading') return <Skeleton active />;
   const deal = resource.data;
@@ -251,7 +251,7 @@ function CreatorResponse({ deal, onSaved }: { deal: Deal; onSaved: () => void })
       message.success(action === 'accept' ? (deal.econtractInvitation ? 'Đã xác nhận hợp tác. Hai bên có thể bổ sung thông tin hợp đồng.' : 'Đã ghi nhận đồng ý. Chờ thương hiệu xác nhận hợp tác.') : action === 'decline' ? 'Đã từ chối lời mời.' : 'Đã gửi đề xuất thay đổi.'); onSaved();
     } catch (error) {
       if (getAuthSessionId() === session) {
-        const msg = getErrorMessage(error, 'Đề xuất có thể đã thay đổi. Tải lại trước khi phản hồi.');
+        const msg = getErrorMessage(error, 'Chưa xác nhận được phản hồi của bạn. Hãy tải lại lời mời để kiểm tra trước khi thử lại.');
         setError(msg);
         message.error(msg);
         requestAnimationFrame(() => errorRef.current?.scrollIntoView({ behavior: 'smooth', block: 'center' }));
@@ -279,7 +279,7 @@ function CreatorResponse({ deal, onSaved }: { deal: Deal; onSaved: () => void })
       </strong>
       <Tag color="purple" style={{ margin: 0, fontWeight: 600 }}>Bản đề xuất {deal.proposal.revision}</Tag>
     </div>
-    {budgetExpired && <Alert type="warning" showIcon title={budgetExpirationMessage} />}
+    {budgetExpired && <Alert type="warning" showIcon title={budgetExpirationMessage} description="Hãy liên hệ nhãn hàng nếu bạn vẫn muốn hợp tác." />}
     {deal.status === 'CONFIRMED' ? <Alert type="success" showIcon title="Hợp tác đã được xác nhận." />
       : accepted && <Alert type="success" showIcon title="Bạn đã đồng ý. Hợp tác chỉ được tạo sau khi thương hiệu xác nhận." />}
     {mutable && counter && !accepted && <Alert type="info" showIcon title="Chế độ đề xuất thay đổi" description="Chỉnh sửa ngân sách, KPI, điều khoản hoặc ấn phẩm bên dưới rồi bấm Gửi đề xuất thay đổi." />}
