@@ -47,6 +47,26 @@ export type PriceStatus =
   | 'ESTIMATED_OVER_BUDGET'
   | 'CONFIRMED_OVER_BUDGET';
 
+export type FeeEstimateSource =
+  | 'RATE_CARD'
+  | 'HISTORICAL_MEDIAN'
+  | 'MARKET_BENCHMARK'
+  | 'QUOTE_REQUIRED';
+
+export interface FeeEstimateDto {
+  source: FeeEstimateSource;
+  estimatedFeeVnd: number | null;
+  minFeeVnd?: number | null;
+  maxFeeVnd?: number | null;
+  unitFeeVnd?: number | null;
+  quantity?: number | null;
+  deliverableSummary?: string | null;
+  assumedSingleDeliverable?: boolean | null;
+  benchmarkLevel?: 'SPECIFIC' | 'GENERAL' | null;
+  pricingConfidence?: 'HIGH' | 'MEDIUM' | 'LOW' | null;
+  basis?: string | null;
+}
+
 export interface CreatorRecommendationItemDto {
   creatorId: string;
   masterId?: string;
@@ -66,6 +86,7 @@ export interface CreatorRecommendationItemDto {
   scoreBreakdown?: ScoreBreakdownDto;
   reasoning?: ReasoningCardDto;
   priceStatus?: PriceStatus;
+  feeEstimate?: FeeEstimateDto | null;
   isScoreReady?: boolean;
   isProvisional?: boolean;
   claimed?: boolean;

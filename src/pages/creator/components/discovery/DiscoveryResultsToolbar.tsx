@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import { Button, Checkbox, Input, Popover } from 'antd';
+import { Button, Checkbox, Input, Popover, Tooltip } from 'antd';
 import { ArrowRightOutlined, SearchOutlined, UnorderedListOutlined } from '@ant-design/icons';
 import type { Creator, BrandCampaignItem } from './types';
 
@@ -9,6 +9,7 @@ interface DiscoveryResultsToolbarProps {
   matchedCampaign: BrandCampaignItem | null;
   filteredCount: number;
   savedCount?: number;
+  isPaginatedScope?: boolean;
   availableCreators: Creator[];
   selectedCreatorIds: Set<string>;
   onBulkAddToShortlist: () => void;
@@ -22,6 +23,7 @@ export const DiscoveryResultsToolbar: React.FC<DiscoveryResultsToolbarProps> = (
   matchedCampaign,
   filteredCount,
   savedCount = 0,
+  isPaginatedScope = false,
   availableCreators,
   selectedCreatorIds,
   onBulkAddToShortlist,
@@ -92,18 +94,30 @@ export const DiscoveryResultsToolbar: React.FC<DiscoveryResultsToolbarProps> = (
             : `Nhà sáng tạo · ${filteredCount.toLocaleString('vi-VN')} hồ sơ`}
         </span>
         {!busy && selectable.length > 0 && (
-          <Checkbox
-            checked={allSelected}
-            indeterminate={someSelected}
-            onChange={event => onQuickSelect(selectable.map(creator => creator.id), event.target.checked)}
+          <Tooltip
+            title={
+              isPaginatedScope
+                ? 'Chỉ chọn các kênh chưa lưu trên trang hiện tại'
+                : 'Chọn tất cả các kênh chưa lưu trong danh sách hiện tại'
+            }
           >
-            Chọn tất cả
-          </Checkbox>
+            <Checkbox
+              checked={allSelected}
+              indeterminate={someSelected}
+              onChange={event => onQuickSelect(selectable.map(creator => creator.id), event.target.checked)}
+            >
+              {isPaginatedScope ? `Chọn trang này (${selectable.length})` : `Chọn tất cả (${selectable.length})`}
+            </Checkbox>
+          </Tooltip>
         )}
         {!busy && availableCreators.length > 0 && (
           <Popover
             content={quickPickContent}
-            title={`Chọn nhanh trên cả ${availableCreators.length} kênh`}
+            title={
+              isPaginatedScope
+                ? `Chọn nhanh trên trang hiện tại (${availableCreators.length} kênh)`
+                : `Chọn nhanh trên cả ${availableCreators.length} kênh`
+            }
             trigger="click"
             open={quickOpen}
             onOpenChange={setQuickOpen}

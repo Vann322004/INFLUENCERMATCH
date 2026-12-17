@@ -1,7 +1,13 @@
 import type { CreatorRecommendationItemDto } from '../types/api/aiRecommendation.types';
 import type { CreatorRateCardPackage } from '../services/api/creatorPortalService';
 
-export type PriceSource = 'RATE_CARD' | 'CUSTOM_ESTIMATE' | 'UNKNOWN';
+export type PriceSource =
+  | 'RATE_CARD'
+  | 'HISTORICAL_MEDIAN'
+  | 'MARKET_BENCHMARK'
+  | 'QUOTE_REQUIRED'
+  | 'CUSTOM_ESTIMATE'
+  | 'UNKNOWN';
 export type OptimizationStrategy = 'MATCH' | 'CONFIDENCE' | 'VALUE';
 
 export interface OptimizerCandidate {
@@ -10,6 +16,14 @@ export interface OptimizerCandidate {
   costVnd: number | null;
   priceSource: PriceSource;
   packageName?: string;
+  feeBasis?: string | null;
+  minFeeVnd?: number | null;
+  maxFeeVnd?: number | null;
+  deliverableSummary?: string | null;
+  assumedSingleDeliverable?: boolean | null;
+  benchmarkLevel?: 'SPECIFIC' | 'GENERAL' | null;
+  pricingConfidence?: 'HIGH' | 'MEDIUM' | 'LOW' | null;
+  informationalReferenceVnd?: number | null;
   selectableForOutreach: boolean;
 }
 
@@ -27,53 +41,110 @@ export interface BudgetOptimizationResult {
 
 export const formatVnd = (value: number) => `${Math.round(value).toLocaleString('vi-VN')} ₫`;
 
-/**
- * Provides a transparent benchmark estimate based on follower tier when a creator
- * has not published a Rate Card yet (matching Shortlist reference tiers).
- */
-export function estimateBenchmarkFeeByFollowers(followers?: number | null): number {
-  if (typeof followers !== 'number' || !Number.isFinite(followers) || followers <= 0) {
-    return 1_500_000;
-  }
-  if (followers < 10_000) return 800_000;
-  if (followers < 50_000) return 1_800_000;
-  if (followers < 100_000) return 3_500_000;
-  if (followers < 500_000) return 8_000_000;
-  return 15_000_000;
+export interface ResolvedCandidatePrice {
+  costVnd: number | null;
+  priceSource: PriceSource;
+  packageName?: string;
+  feeBasis?: string | null;
+  minFeeVnd?: number | null;
+  maxFeeVnd?: number | null;
+  deliverableSummary?: string | null;
+  assumedSingleDeliverable?: boolean | null;
+  benchmarkLevel?: 'SPECIFIC' | 'GENERAL' | null;
+  pricingConfidence?: 'HIGH' | 'MEDIUM' | 'LOW' | null;
+  informationalReferenceVnd?: number | null;
+}
+
+export interface ResolvePriceOptions {
+  acceptGeneralReference?: boolean;
 }
 
 /**
- * Resolves the best matching Rate Card package price for a candidate on its platform,
- * falling back to any user-provided estimate, or UNKNOWN if no price exists.
+ * Resolves candidate pricing from user override, Backend feeEstimate
+ * (RATE_CARD -> HISTORICAL_MEDIAN -> MARKET_BENCHMARK -> QUOTE_REQUIRED),
+ * or non-mixed Rate Cards for legacy cached runs.
+ * GENERAL market references are informational by default and require explicit opt-in
+ * before being used as actionable costs in Budget Optimizer.
  */
 export function resolveCandidatePrice(
   item: CreatorRecommendationItemDto,
   rateCards: CreatorRateCardPackage[] | undefined,
-  customPrices: Record<string, number | null | undefined>
-): { costVnd: number | null; priceSource: PriceSource; packageName?: string } {
+  customPrices: Record<string, number | null | undefined>,
+  options: ResolvePriceOptions = {}
+): ResolvedCandidatePrice {
   const override = customPrices[item.creatorId];
   if (typeof override === 'number' && Number.isFinite(override) && override > 0) {
     return { costVnd: Math.round(override), priceSource: 'CUSTOM_ESTIMATE' };
   }
 
+  const feeEstimate = item.feeEstimate;
+  if (feeEstimate) {
+    if (feeEstimate.source === 'QUOTE_REQUIRED') {
+      return {
+        costVnd: null,
+        priceSource: 'QUOTE_REQUIRED',
+        feeBasis: feeEstimate.basis ?? null,
+        deliverableSummary: feeEstimate.deliverableSummary ?? null,
+        assumedSingleDeliverable: feeEstimate.assumedSingleDeliverable ?? null,
+      };
+    }
+    if (
+      typeof feeEstimate.estimatedFeeVnd === 'number' &&
+      Number.isFinite(feeEstimate.estimatedFeeVnd) &&
+      feeEstimate.estimatedFeeVnd > 0
+    ) {
+      if (feeEstimate.benchmarkLevel === 'GENERAL' && !options.acceptGeneralReference) {
+        return {
+          costVnd: null,
+          priceSource: 'QUOTE_REQUIRED',
+          feeBasis: feeEstimate.basis ?? null,
+          minFeeVnd: feeEstimate.minFeeVnd ?? null,
+          maxFeeVnd: feeEstimate.maxFeeVnd ?? null,
+          deliverableSummary: feeEstimate.deliverableSummary ?? null,
+          assumedSingleDeliverable: feeEstimate.assumedSingleDeliverable ?? null,
+          benchmarkLevel: 'GENERAL',
+          pricingConfidence: feeEstimate.pricingConfidence ?? 'LOW',
+          informationalReferenceVnd: Math.round(feeEstimate.estimatedFeeVnd),
+        };
+      }
+      return {
+        costVnd: Math.round(feeEstimate.estimatedFeeVnd),
+        priceSource: feeEstimate.source,
+        feeBasis: feeEstimate.basis ?? null,
+        minFeeVnd: feeEstimate.minFeeVnd ?? null,
+        maxFeeVnd: feeEstimate.maxFeeVnd ?? null,
+        deliverableSummary: feeEstimate.deliverableSummary ?? null,
+        assumedSingleDeliverable: feeEstimate.assumedSingleDeliverable ?? null,
+        benchmarkLevel: feeEstimate.benchmarkLevel ?? null,
+        pricingConfidence: feeEstimate.pricingConfidence ?? null,
+      };
+    }
+  }
+
   const activePackages = (rateCards ?? []).filter(
-    pkg => pkg && typeof pkg.priceVnd === 'number' && pkg.priceVnd > 0
+    pkg =>
+      pkg &&
+      typeof pkg.priceVnd === 'number' &&
+      pkg.priceVnd > 0 &&
+      pkg.platform !== 'MULTI_PLATFORM' &&
+      pkg.format !== 'COMBO'
   );
   if (activePackages.length > 0) {
     const itemPlatform = (item.platform || '').toUpperCase();
     const platformMatches = activePackages.filter(
       pkg => (pkg.platform || '').toUpperCase() === itemPlatform
     );
-    const pool = platformMatches.length > 0 ? platformMatches : activePackages;
-    const chosen = [...pool].sort((a, b) => a.priceVnd - b.priceVnd)[0];
-    return {
-      costVnd: Math.round(chosen.priceVnd),
-      priceSource: 'RATE_CARD',
-      packageName: chosen.name,
-    };
+    if (platformMatches.length > 0) {
+      const chosen = [...platformMatches].sort((a, b) => a.priceVnd - b.priceVnd)[0];
+      return {
+        costVnd: Math.round(chosen.priceVnd),
+        priceSource: 'RATE_CARD',
+        packageName: chosen.name,
+      };
+    }
   }
 
-  return { costVnd: null, priceSource: 'UNKNOWN' };
+  return { costVnd: null, priceSource: 'QUOTE_REQUIRED' };
 }
 
 /**
