@@ -41,15 +41,20 @@ const server = await createServer({
             import { createEditorialTheme } from '/src/theme/themeConfig.ts';
             import '/src/styles/tokens.css';
             import '/src/pages/crm/CampaignOutreachPage.css';
-            const compose = React.createElement(Modal, {
+            import InvitationPage from '/src/pages/crm/CooperationInvitationPage.tsx';
+            function Composer() {
+              const [open, setOpen] = React.useState(true);
+              return React.createElement(Modal, {
               title: React.createElement('span', { className: 'contact-compose-title' },
                 React.createElement('span', { 'aria-hidden': true }, React.createElement(MailOutlined)),
                 'Soạn lời mời hợp tác'),
               className: 'contact-compose-modal',
               classNames: { container: 'contact-compose-shell', header: 'contact-compose-header', body: 'contact-compose-body' },
-              centered: true, open: true, width: 944, footer: null,
+              centered: true, open, width: 944, footer: null,
             }, React.createElement(DealProposalDrawer, { campaignId: 'campaign', dealId: 'deal', readOnly: false,
-              availableToInvite: 2_000_000, budgetLoading: false, onBudgetRefresh() {}, onSaved() {} }));
+              availableToInvite: 2_000_000, budgetLoading: false, onBudgetRefresh() {}, onSaved() {}, onSent() { setOpen(false); } }));
+            }
+            const compose = React.createElement(location.search ? InvitationPage : Composer);
             createRoot(document.getElementById('root')).render(
               React.createElement(ConfigProvider, { locale: viVN, theme: createEditorialTheme('light') },
                 React.createElement(BrowserRouter, null, React.createElement(App, null, compose))));
@@ -75,6 +80,9 @@ try {
     const request = route.request();
     const path = new URL(request.url()).pathname;
     let data = deal;
+    if (path.endsWith('/preview')) data = {
+      brandName: 'LumiSkin Beauty Demo', campaignName: 'Launch organic shampoo for Gen Z', expiresAt: '2030-12-20T10:00:00Z',
+    };
     if (path.endsWith('/history')) data = { events: [], proposals: [] };
     if (path.endsWith('/rate-cards')) data = [];
     if (path.endsWith('/proposals')) {
@@ -145,17 +153,36 @@ try {
   await page.getByText('Bản đề xuất 2', { exact: false }).first().waitFor();
   assert.equal(proposals[0].terms, 'Điều khoản khi lưu');
 
-  await page.getByRole('spinbutton', { name: 'Tổng phí thỏa thuận (VNĐ)' }).fill('2000000');
+  const feeField = page.getByRole('spinbutton', { name: 'Tổng phí thỏa thuận (VNĐ)' });
+  await feeField.fill('');
+  await feeField.blur();
+  assert.equal(await feeField.inputValue(), '');
+  await send.click();
+  await page.getByText('Vui lòng nhập tổng phí thỏa thuận.', { exact: true }).first().waitFor();
+  assert.equal(invitations.length, 0);
+  await feeField.fill('2000000');
   await terms.fill('Điều khoản khi gửi');
   await send.click();
   const sent = page.waitForResponse(response => response.url().endsWith('/invitations') && response.ok());
   await page.getByRole('button', { name: 'Xác nhận gửi', exact: true }).click();
   await sent;
+  await send.waitFor({ state: 'hidden' });
+
   assert.equal(proposals[1].terms, 'Điều khoản khi gửi');
   assert.equal(proposals[1].fee, 2_000_000);
   assert.equal(proposals[1].deliverables.length, 2);
   assert.equal(invitations[0].deliveryMethod, 'PORTAL_ONLY');
   assert.equal(invitations[0].expectedRevision, 3);
+  await page.goto(`http://127.0.0.1:${server.httpServer.address().port}/__invitation_templates?token=${'a'.repeat(64)}`);
+  await page.getByText('Launch organic shampoo for Gen Z').waitFor({ timeout: 10000 });
+  assert.ok(!page.url().includes('token='));
+  for (const width of [1440, 390]) {
+    await page.setViewportSize({ width, height: 850 });
+    assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth));
+    assert.ok(await page.getByText('Đăng nhập để xem đề xuất').isVisible());
+  }
+  await page.getByText('Tạo tài khoản Creator', { exact: true }).click();
+  await page.getByLabel('Email nhận lời mời').waitFor();
   console.log('Invitation templates, confirmation, draft save and send passed');
 } finally {
   await browser?.close();

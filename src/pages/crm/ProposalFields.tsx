@@ -24,11 +24,11 @@ export default function ProposalFields({ form, deal, initialValues, mutable, bus
       <section className={compose ? 'contact-compose-terms' : undefined}>
         {compose && <h3>Chi phí &amp; cam kết</h3>}
         <div className="contact-form-grid-3">
-          <Form.Item name="fee" label="Tổng phí thỏa thuận (VNĐ)" rules={[{ required: true, message: 'Nhập phí hợp tác.' }]}>
-            <InputNumber
-              min={1} max={Number.MAX_SAFE_INTEGER} precision={0} controls={false} suffix="₫" style={{ width: '100%' }}
+          <Form.Item name="fee" label="Tổng phí thỏa thuận (VNĐ)" rules={[{ required: true, message: 'Vui lòng nhập tổng phí thỏa thuận.' }, { type: 'number', min: 1, message: 'Tổng phí thỏa thuận phải lớn hơn 0 đồng.' }]}>
+            <InputNumber<number | string>
+              placeholder="Nhập tổng phí thỏa thuận" max={Number.MAX_SAFE_INTEGER} precision={0} controls={false} suffix="₫" style={{ width: '100%' }}
               formatter={value => value == null ? '' : `${value}`.replace(/\B(?=(\d{3})+(?!\d))/g, '.')}
-              parser={value => Number((value ?? '').replace(/\./g, ''))}
+              parser={value => (value ?? '').replace(/\./g, '')}
             />
           </Form.Item>
           <Form.Item name="kpiType" label="KPI cam kết trước khi bắt đầu">

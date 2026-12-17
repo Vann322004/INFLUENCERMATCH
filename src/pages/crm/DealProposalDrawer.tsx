@@ -33,7 +33,7 @@ type BudgetProps = {
 };
 
 export default function DealProposalDrawer({ campaignId, dealId, readOnly, onSaved, contactChannel, ...budget }: {
-  campaignId: string; dealId: string; readOnly: boolean; onSaved: () => void; contactChannel?: string;
+  campaignId: string; dealId: string; readOnly: boolean; onSaved: () => void; onSent: (manualId?: string) => void; contactChannel?: string;
 } & BudgetProps) {
   const query = useCallback(async () => {
     const [deal, history] = await Promise.all([dealService.detail(campaignId, dealId), dealService.history(campaignId, dealId)]);
@@ -46,10 +46,10 @@ export default function DealProposalDrawer({ campaignId, dealId, readOnly, onSav
   return resource.status === 'loading' ? <Skeleton active /> : resource.status === 'error' || !resource.data ? <Alert type="error" title="Không tải được thỏa thuận" description={resource.error} action={<Button onClick={() => void resource.reload()}>Thử lại</Button>} /> : <ProposalEditor key={[campaignId, dealId, resource.data.deal.revision].join(':')} campaignId={campaignId} deal={resource.data.deal} initialDelivery={resource.data.delivery} history={resource.data.history} readOnly={readOnly} contactChannel={contactChannel} {...budget} onSaved={() => { onSaved(); void resource.reload(); }} />;
 }
 
-function ProposalEditor({ campaignId, deal, initialDelivery, history, readOnly, onSaved, availableToInvite,
+function ProposalEditor({ campaignId, deal, initialDelivery, history, readOnly, onSaved, onSent, availableToInvite,
   budgetLoading, budgetExpiredRevision, onBudgetRefresh }: {
   campaignId: string; deal: Deal; initialDelivery: Delivery | null; history: DealHistory; readOnly: boolean;
-  onSaved: () => void; contactChannel?: string;
+  onSaved: () => void; onSent: (manualId?: string) => void; contactChannel?: string;
 } & BudgetProps) {
   const { message, modal } = App.useApp();
   const [form] = Form.useForm<ProposalForm>();
@@ -180,7 +180,7 @@ function ProposalEditor({ campaignId, deal, initialDelivery, history, readOnly, 
         const body = { expectedRevision: current.revision, deliveryMethod, signedDocumentId };
         const result = await dealService.write(campaignId, deal.id, 'invitations', body, await writeKey(deal.id + ':invitations:' + (delivery?.invitationId ?? 'first'), body)) as Delivery;
         if (getAuthSessionId() !== sessionId) return;
-        setDelivery(result); onSaved();
+        onSent(manual ? result.invitationId : undefined);
       }) });
     } catch (error) { if (!(error as { errorFields?: unknown }).errorFields) setError(getErrorMessage(error)); }
   };
