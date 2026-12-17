@@ -134,8 +134,7 @@ export default function PaymentsPage() {
     try {
       const updated = await adminService.refundTransaction(txn.id, reason);
       if (updated) {
-        setTransactions(prev => prev.map(t => (t.id === txn.id ? { ...t, status: 'refunded' } : t)));
-        message.success(`Đã xử lý hoàn tiền thành công cho giao dịch #${txn.ref}!`);
+        message.success(`Đã ghi nhận yêu cầu hoàn tiền (REQUESTED) cho giao dịch #${txn.ref}. Chờ duyệt và xác nhận chuyển khoản.`);
       }
       setRefundOpen(false);
       void fetchData();
@@ -431,8 +430,7 @@ export default function PaymentsPage() {
           >
             <Select.Option value="all">Tất cả cổng</Select.Option>
             <Select.Option value="VNPAY">VNPAY</Select.Option>
-            <Select.Option value="MoMo">MoMo</Select.Option>
-            <Select.Option value="Bank Transfer">Chuyển khoản</Select.Option>
+            <Select.Option value="PAYOS">PayOS</Select.Option>
           </Select>
         </div>
 

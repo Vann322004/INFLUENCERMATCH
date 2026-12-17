@@ -35,6 +35,7 @@ import { useNavigate } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
 import CampaignImage from '../../components/common/CampaignImage';
 import { campaignService } from '../../services/api/campaignService';
+import { useRealtimePageSync } from '../../hooks/useRealtimePageSync';
 import { peekBrandCache } from '../../services/brandCache';
 import { brandRequestCache } from '../../services/requestCache';
 import { getErrorMessage } from '../../services/apiClient';
@@ -47,6 +48,8 @@ import type {
   CampaignStatus,
 } from '../../types/api/campaign.types';
 import './CampaignPage.css';
+import { campaignEditPayload, campaignStatusOptions, hasCampaignContentChanges } from './campaignEdit';
+import type { CampaignEditForm } from './campaignEdit';
 
 export interface CampaignItemUI {
   id: string;
@@ -121,18 +124,24 @@ const calcScheduleProgress = (
 ): number | null => {
   if (statusType === 'completed') return 100;
   if (statusType === 'draft') return 0;
+  if (statusType === 'pending') return 20;
+  if (statusType === 'ready') return 30;
+  // statusType === 'running'
   const s = parseDateDayMs(start);
   const e = parseDateDayMs(end);
-  if (s === null || e === null || e <= s) return null;
-  const nowDate = new Date();
-  const todayMs = Date.UTC(nowDate.getUTCFullYear(), nowDate.getUTCMonth(), nowDate.getUTCDate());
-  if (todayMs >= e) return 100;
-  if (todayMs <= s) return 0;
-  return Math.min(99, Math.max(5, Math.round(((todayMs - s) / (e - s)) * 100)));
+  if (s !== null && e !== null && e > s) {
+    const nowDate = new Date();
+    const todayMs = Date.UTC(nowDate.getUTCFullYear(), nowDate.getUTCMonth(), nowDate.getUTCDate());
+    if (todayMs >= e) return 95;
+    if (todayMs > s) {
+      return Math.min(95, Math.max(50, Math.round(50 + ((todayMs - s) / (e - s)) * 45)));
+    }
+  }
+  return 50;
 };
 
 const isEditableCampaign = (item: CampaignItemUI): boolean =>
-  item.status !== 'COMPLETED' && item.status !== 'CLOSED';
+  item.status === 'DRAFT';
 
 const getPlatformBadgeClass = (p: string): string => {
   const u = p.toUpperCase();
@@ -201,15 +210,10 @@ export default function CampaignPage() {
 
   // Edit Modal State
   const [editModalVisible, setEditModalVisible] = useState(false);
-  const [editingItem, setEditingItem] = useState<CampaignItemUI | null>(null);
+  const [editingItem, setEditingItem] = useState<CampaignResponse | null>(null);
+  const [editEtag, setEditEtag] = useState<string | null>(null);
   const [savingEdit, setSavingEdit] = useState(false);
-  const [editForm, setEditForm] = useState<{
-    name: string;
-    budget: number;
-    status: CampaignStatus;
-    objective: CampaignObjective;
-    platforms: CampaignPlatform[];
-  } | null>(null);
+  const [editForm, setEditForm] = useState<CampaignEditForm | null>(null);
 
   useEffect(() => {
     const onResize = () => setIsCompactViewport(window.innerWidth <= 1060);
@@ -236,12 +240,12 @@ export default function CampaignPage() {
     [inspectorWidth],
   );
 
-  const fetchCampaigns = useCallback(async (force = false) => {
+  const fetchCampaigns = useCallback(async (force = false, silent = false) => {
     if (force) {
       brandRequestCache.invalidateTags(['brand-campaigns', 'brand-dashboard']);
     }
     try {
-      if (!peekBrandCache<CampaignResponse[]>('campaigns:all')?.value) {
+      if (!silent && !peekBrandCache<CampaignResponse[]>('campaigns:all')?.value) {
         setLoading(true);
       }
       setLoadError(false);
@@ -249,15 +253,17 @@ export default function CampaignPage() {
       setRawCampaigns(Array.isArray(apiData) ? apiData : []);
     } catch (err) {
       console.warn('Lỗi khi tải danh sách chiến dịch:', err);
-      setLoadError(true);
+      if (!silent) setLoadError(true);
     } finally {
-      setLoading(false);
+      if (!silent) setLoading(false);
     }
   }, []);
 
   useEffect(() => {
-    void fetchCampaigns(false);
+    void fetchCampaigns(false, false);
   }, [fetchCampaigns]);
+
+  useRealtimePageSync(() => { void fetchCampaigns(true, true); }, true, { syncOnFocus: true, pollIntervalMs: 30_000 });
 
   const campaigns = useMemo<CampaignItemUI[]>(() => {
     let deletedIds: string[] = [];
@@ -499,20 +505,28 @@ export default function CampaignPage() {
     navigate('/discovery');
   };
 
-  const handleOpenEdit = (item: CampaignItemUI) => {
-    setEditingItem(item);
-    setEditForm({
-      name: item.name,
-      budget: item.budgetRaw,
-      status: item.status,
-      objective: item.objective,
-      platforms: item.platforms.filter((p) => String(p).toUpperCase() !== 'YOUTUBE'),
-    });
-    setEditModalVisible(true);
+  const handleOpenEdit = async (item: CampaignItemUI) => {
+    message.loading({ content: isEn ? 'Loading campaign...' : 'Đang tải chiến dịch...', key: 'camp_edit' });
+    try {
+      const { data, etag } = await campaignService.getCampaignWithETag(item.id);
+      setEditingItem(data);
+      setEditEtag(etag);
+      setEditForm({
+        name: data.name,
+        budget: data.totalBudget ?? data.budgetMax ?? data.budgetMin ?? 0,
+        status: data.status,
+        objective: data.objective,
+        platforms: data.platforms ?? [],
+      });
+      setEditModalVisible(true);
+      message.destroy('camp_edit');
+    } catch (err) {
+      message.error({ content: getErrorMessage(err), key: 'camp_edit' });
+    }
   };
 
   const handleSaveEdit = async () => {
-    if (!editingItem || !editForm) return;
+    if (!editingItem || !editForm || !editEtag || savingEdit) return;
     if (!editForm.name.trim()) {
       message.warning(isEn ? 'Please enter a campaign name.' : 'Vui lòng nhập tên chiến dịch.');
       return;
@@ -525,18 +539,26 @@ export default function CampaignPage() {
         key: 'camp_save',
       });
 
-      await campaignService.updateCampaign(editingItem.id, {
-        name: editForm.name.trim(),
-        productService: editForm.name.trim(),
-        objective: editForm.objective,
-        budgetMin: Math.round(editForm.budget * 0.75),
-        budgetMax: editForm.budget,
-        platforms: editForm.platforms,
-        niches: editingItem.niches.length > 0 ? editingItem.niches : undefined,
-      });
+      let current = editingItem;
+      let etag = editEtag;
+      if (hasCampaignContentChanges(current, editForm)) {
+        if (current.status !== 'DRAFT') {
+          throw new Error(isEn ? 'Campaign content can only be edited in Draft status.' : 'Chỉ có thể sửa nội dung chiến dịch ở trạng thái Bản nháp.');
+        }
+        current = await campaignService.updateCampaign(current.id, campaignEditPayload(current, editForm), etag);
+        // Keep the successful write if a subsequent status change fails.
+        setEditingItem(current);
+        etag = current.campaignRevision != null
+          ? campaignService.formatCampaignRevisionTag(current.id, current.campaignRevision)
+          : (await campaignService.getCampaignWithETag(current.id)).etag;
+        setEditEtag(etag);
+      }
 
-      if (editForm.status && editForm.status !== editingItem.status) {
-        await campaignService.updateStatus(editingItem.id, editForm.status);
+      if (editForm.status !== current.status) {
+        if (!campaignStatusOptions(current.status).includes(editForm.status)) {
+          throw new Error(isEn ? 'This status transition is unavailable.' : 'Không thể chuyển sang trạng thái này.');
+        }
+        await campaignService.updateStatus(current.id, editForm.status, etag);
       }
 
       message.success({
@@ -606,15 +628,15 @@ export default function CampaignPage() {
         label: t('brand:campaignsPage.ctaOpenDetail'),
         onClick: () => handleOpenDetail(item),
       },
-      {
+      ...(editable ? [{
         key: 'edit',
         icon: <Edit3 size={14} />,
         label: t('brand:campaignsPage.ctaEdit'),
-        disabled: !editable,
+
         onClick: () => {
           if (editable) handleOpenEdit(item);
         },
-      },
+      }] : []),
     ];
     if (item.status === 'DRAFT' && canArchiveCampaign) {
       menu.push({
@@ -809,7 +831,7 @@ export default function CampaignPage() {
                   <span>{t('brand:campaignsPage.ctaOpenDetail')}</span>
                 </button>
               )}
-              {isEditableCampaign(item) ? (
+              {isEditableCampaign(item) && (
                 <button
                   type="button"
                   className="im-cs-btn-secondary"
@@ -818,18 +840,6 @@ export default function CampaignPage() {
                   <Edit3 size={13} />
                   <span>{t('brand:campaignsPage.ctaEdit')}</span>
                 </button>
-              ) : (
-                <Tooltip title={t('brand:campaignsPage.completedReadOnly')}>
-                  <button
-                    type="button"
-                    className="im-cs-btn-secondary"
-                    disabled
-                    style={{ opacity: 0.52, cursor: 'not-allowed' }}
-                  >
-                    <Edit3 size={13} />
-                    <span>{t('brand:campaignsPage.ctaEdit')}</span>
-                  </button>
-                </Tooltip>
               )}
             </div>
           </div>
@@ -1557,17 +1567,27 @@ export default function CampaignPage() {
           }}
           onOk={() => void handleSaveEdit()}
           confirmLoading={savingEdit}
+          okButtonProps={{ disabled: !editingItem || !editForm || (
+            !hasCampaignContentChanges(editingItem, editForm) && editForm.status === editingItem.status
+          ) }}
           okText={isEn ? 'Save changes' : 'Lưu thay đổi'}
           cancelText={isEn ? 'Cancel' : 'Hủy'}
         >
           {editForm && (
             <div style={{ display: 'flex', flexDirection: 'column', gap: 14, marginTop: 12 }}>
+              {editingItem?.status !== 'DRAFT' && (
+                <Alert type="info" showIcon title={isEn
+                  ? 'Campaign content can only be edited in Draft status. You can change the status below.'
+                  : 'Chỉ có thể sửa nội dung khi chiến dịch còn là Bản nháp. Bạn có thể cập nhật trạng thái bên dưới.'} />
+              )}
               <div>
                 <div style={{ fontSize: 12, fontWeight: 600, marginBottom: 4 }}>
                   {isEn ? 'Campaign name' : 'Tên chiến dịch'}
                 </div>
                 <Input
+                  disabled={savingEdit || editingItem?.status !== 'DRAFT'}
                   value={editForm.name}
+                  maxLength={200}
                   onChange={(e) => setEditForm((prev) => (prev ? { ...prev, name: e.target.value } : prev))}
                 />
               </div>
@@ -1578,14 +1598,15 @@ export default function CampaignPage() {
                 <Select
                   style={{ width: '100%' }}
                   value={editForm.status}
+                  disabled={savingEdit || !canArchiveCampaign}
                   onChange={(val) => setEditForm((prev) => (prev ? { ...prev, status: val } : prev))}
-                  options={[
-                    { value: 'DRAFT', label: t('brand:campaignsPage.statusDraft') },
-                    { value: 'PENDING', label: t('brand:campaignsPage.statusPending') },
-                    { value: 'READY_FOR_DISCOVERY', label: t('brand:campaignsPage.statusReady') },
-                    { value: 'ACTIVE', label: t('brand:campaignsPage.statusRunning') },
-                    { value: 'COMPLETED', label: t('brand:campaignsPage.statusCompleted') },
-                  ]}
+                  options={campaignStatusOptions(editingItem?.status ?? editForm.status).map(value => ({
+                    value,
+                    label: t(`brand:campaignsPage.${{
+                      DRAFT: 'statusDraft', READY_FOR_DISCOVERY: 'statusReady', ACTIVE: 'statusRunning',
+                      COMPLETED: 'statusCompleted', ARCHIVED: 'statusArchived', CLOSED: 'statusCompleted',
+                    }[value]}`),
+                  }))}
                 />
               </div>
               <div>
@@ -1595,6 +1616,7 @@ export default function CampaignPage() {
                 <Select
                   style={{ width: '100%' }}
                   value={editForm.objective}
+                  disabled={savingEdit || editingItem?.status !== 'DRAFT'}
                   onChange={(val) => setEditForm((prev) => (prev ? { ...prev, objective: val } : prev))}
                   options={[
                     { value: 'AWARENESS', label: OBJECTIVE_LABELS.AWARENESS[isEn ? 'en' : 'vi'] },
@@ -1611,6 +1633,7 @@ export default function CampaignPage() {
                 <InputNumber
                   style={{ width: '100%' }}
                   value={editForm.budget}
+                  disabled={savingEdit || editingItem?.status !== 'DRAFT'}
                   min={1_000_000}
                   step={5_000_000}
                   formatter={(v) => `${v}`.replace(/\B(?=(\d{3})+(?!\d))/g, '.')}
@@ -1625,11 +1648,12 @@ export default function CampaignPage() {
                   mode="multiple"
                   style={{ width: '100%' }}
                   value={editForm.platforms}
+                  disabled={savingEdit || editingItem?.status !== 'DRAFT'}
                   onChange={(val) => setEditForm((prev) => (prev ? { ...prev, platforms: val } : prev))}
                   options={[
                     { value: 'TIKTOK', label: 'TikTok' },
                     { value: 'INSTAGRAM', label: 'Instagram' },
-                    { value: 'FACEBOOK', label: 'Facebook' },
+                    { value: 'YOUTUBE', label: 'YouTube' },
                   ]}
                 />
               </div>

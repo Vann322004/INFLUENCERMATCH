@@ -19,7 +19,7 @@ export function CampaignBriefContexts({ detail, duplicate }: { detail: HistoryDe
   const { result, retry } = useHistoryRead(load);
   return <div className="history-stack">
     {result.status !== 'ready' ? <HistoryReadState result={result} retry={retry} />
-      : <Table rowKey="id" dataSource={result.data.items} scroll={{ x: 'max-content' }}
+      : <Table rowKey="id" dataSource={result.data.items} size="middle"
         locale={{ emptyText: <Empty image={Empty.PRESENTED_IMAGE_SIMPLE} description="Chưa có bản lưu lịch sử." /> }}
         pagination={{ current: page + 1, total: result.data.totalElements, pageSize: result.data.size,
           showSizeChanger: false, onChange: value => setPage(value - 1) }}
@@ -32,7 +32,12 @@ export function CampaignBriefContexts({ detail, duplicate }: { detail: HistoryDe
           { title: 'Phiên bản', render: (_, context) => `Phiên bản ${context.version ?? '—'}` },
           { title: 'Thời điểm lưu', render: (_, context) => historyDate(context.createdAt, true) },
           { title: 'Nguồn', render: (_, context) => provenanceLabel(context.snapshotKind) },
-          { title: 'Brand Context', render: (_, context) => context.brandContextId ?? '—' },
+          {
+            title: 'Trạng thái',
+            render: (_, context) => context.missingFields.length
+              ? `Thiếu ${context.missingFields.length} mục`
+              : 'Đầy đủ thông tin',
+          },
           ...(duplicate ? [{ title: 'Thao tác', render: (_: unknown, context: HistoryContext) =>
             <Button onClick={() => duplicate(context)}>Dùng lại brief</Button> }] : []),
         ]} />}

@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useRef, useState, useSyncExternalStore } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react';
 import { Alert, App, Button, Checkbox, Empty, Input, Modal, Select, Skeleton, Tag } from 'antd';
 import { ArrowLeftOutlined, MailOutlined, ReloadOutlined, ThunderboltOutlined } from '@ant-design/icons';
 import { useLocation, useNavigate } from 'react-router-dom';
@@ -6,7 +6,7 @@ import CampaignImage from '../../components/common/CampaignImage';
 import { useAsyncResource } from '../../hooks/useAsyncResource';
 import { useRealtimePageSync } from '../../hooks/useRealtimePageSync';
 import { getAuthSessionId, getStoredUser, subscribeAuthSession } from '../../services/authSession';
-import { invalidateBrandKey } from '../../services/brandCache';
+import { createBrandQuery, invalidateBrandKey } from '../../services/brandCache';
 import { activeCampaignId, rememberCampaign } from '../../services/campaignContext';
 import { assessmentItems } from '../../services/contactContext';
 import { completedRuns, coveringRun, evaluatedCreatorIds, getIneligibleCreatorIds } from '../../services/recommendationHistory';
@@ -23,6 +23,7 @@ import CreatorAvatar from '../creator/components/discovery/CreatorAvatar';
 import ShortlistQuickPicker from '../../components/campaign/ShortlistQuickPicker';
 import EContractPanel from '../collaboration/EContractPanel';
 import DealProposalDrawer from './DealProposalDrawer';
+import { buildCampaignSelectOptions, filterCampaignOption } from '../../utils/campaignSelect';
 import InvitationListItem from './InvitationListItem';
 import { outreachExclusionMessage } from './cooperationDisplay';
 import './CampaignOutreachPage.css';
@@ -38,12 +39,19 @@ export default function CampaignOutreachPage() {
   const legacyId = new URLSearchParams(location.search).get('campaignId');
   const campaignId = context?.campaignId || legacyId || location.state?.campaignId || activeCampaignId();
   const permissions = getStoredUser()?.permissions ?? [];
-  const campaignQuery = useCallback(async () => {
-    if (!sessionId) return [];
-    const campaigns = (await campaignService.getAllCampaigns()).filter(item => ['READY_FOR_DISCOVERY', 'ACTIVE'].includes(item.status));
-    const checked = await Promise.all(campaigns.map(async campaign => ({ campaign, runs: await aiRecommendationService.getRecommendationRuns(campaign.id) })));
-    return checked.filter(item => completedRuns(item.runs, item.campaign.id).length > 0).map(item => item.campaign);
-  }, [sessionId]);
+  const campaignQuery = useMemo(
+    () => createBrandQuery(
+      'outreach:campaigns',
+      async () => {
+        if (!sessionId) return [];
+        const list = (await campaignService.getAllCampaigns()).filter(item => ['READY_FOR_DISCOVERY', 'ACTIVE'].includes(item.status));
+        const checked = await Promise.all(list.map(async campaign => ({ campaign, runs: await aiRecommendationService.getRecommendationRuns(campaign.id) })));
+        return checked.filter(item => completedRuns(item.runs, item.campaign.id).length > 0).map(item => item.campaign);
+      },
+      { ttl: 120_000, tags: ['brand-campaigns'] },
+    ),
+    [sessionId],
+  );
   const campaigns = useAsyncResource(campaignQuery, permissions.includes('MANAGE_OWN_RELATIONSHIP') && permissions.includes('VIEW_OWN_RECOMMENDATION'), 'Chưa tải được danh sách chiến dịch. Hãy thử lại.');
   useEffect(() => {
     if (!legacyId) return;
@@ -52,9 +60,29 @@ export default function CampaignOutreachPage() {
     navigate({ pathname: location.pathname, search: params.toString() }, { replace: true, state: { ...location.state, campaignId: legacyId } });
   }, [legacyId, location.pathname, location.search, location.state, navigate]);
   const selector = (current?: { id: string; name: string }) => {
-    const options = (campaigns.data ?? []).filter(item => item.id !== current?.id).map(item => ({ value: item.id, label: item.name }));
-    if (current) options.unshift({ value: current.id, label: current.name });
-    return <div className="contact-campaign-selector"><label htmlFor="outreach-campaign">Chiến dịch</label><Select id="outreach-campaign" showSearch optionFilterProp="label" placeholder="Chọn chiến dịch đã có kết quả AI" loading={campaigns.status === 'loading'} value={options.some(item => item.value === campaignId) ? campaignId : undefined} options={options} onChange={id => { rememberCampaign(id); navigate(location.pathname, { replace: true, state: { campaignId: id } }); }} />{campaigns.status === 'error' && <Alert type="error" title="Không tải được danh sách chiến dịch" description={campaigns.error} action={<Button onClick={() => void campaigns.reload()}>Thử lại</Button>} />}{campaigns.status === 'success' && !options.length && <p>Chưa có chiến dịch đang hoạt động đã hoàn tất đánh giá AI.</p>}</div>;
+    const baseList = campaigns.data ?? [];
+    const mergedList = current && !baseList.some(item => item.id === current.id)
+      ? [current, ...baseList]
+      : baseList;
+    const options = buildCampaignSelectOptions(mergedList);
+    return (
+      <div className="contact-campaign-selector">
+        <label htmlFor="outreach-campaign">Chiến dịch</label>
+        <Select
+          id="outreach-campaign"
+          showSearch
+          optionFilterProp="label"
+          filterOption={filterCampaignOption}
+          placeholder="Chọn chiến dịch đã có kết quả AI"
+          loading={campaigns.status === 'loading'}
+          value={options.some(item => item.value === campaignId) ? campaignId : undefined}
+          options={options}
+          onChange={id => { rememberCampaign(id); navigate(location.pathname, { replace: true, state: { campaignId: id } }); }}
+        />
+        {campaigns.status === 'error' && <Alert type="error" title="Không tải được danh sách chiến dịch" description={campaigns.error} action={<Button onClick={() => void campaigns.reload()}>Thử lại</Button>} />}
+        {campaigns.status === 'success' && !options.length && <p>Chưa có chiến dịch đang hoạt động đã hoàn tất đánh giá AI.</p>}
+      </div>
+    );
   };
   if (!uuid.test(campaignId)) return <div className="contact-workspace contact-brand-workspace"><header className="contact-heading"><h1>Lời mời & thỏa thuận</h1></header>{selector()}<Empty description="Chọn chiến dịch để xem các kênh và lời mời đã lưu" /></div>;
   return <OutreachWorkspace key={sessionId + ':' + campaignId} campaignId={campaignId} campaignSelector={selector}
@@ -86,22 +114,38 @@ function OutreachWorkspace({ campaignId, initialIds, assessment, campaignSelecto
   const [prepared, setPrepared] = useState<OutreachResult | null>(null);
   const [edit, setEdit] = useState<Deal | null>(null);
   const [contract, setContract] = useState<{ id: string; readOnly: boolean }>();
-  const load = useCallback(async () => {
-    const [campaign, records, deals, runs] = await Promise.all([
-      campaignService.getCampaignById(campaignId), canSelect ? shortlistService.all(campaignId) : Promise.resolve([]), dealService.list(campaignId),
-      canViewAI ? aiRecommendationService.getRecommendationRuns(campaignId) : Promise.resolve([]),
-    ]);
-    return { campaign, records: records.filter(item => item.status !== 'REMOVED'), deals, runs };
-  }, [campaignId, canSelect, canViewAI]);
+  const load = useMemo(
+    () => createBrandQuery(
+      `outreach:workspace:${campaignId}:${canSelect}:${canViewAI}`,
+      async () => {
+        const [campaign, records, deals, runs] = await Promise.all([
+          campaignService.getCampaignById(campaignId),
+          canSelect ? shortlistService.all(campaignId) : Promise.resolve([]),
+          dealService.list(campaignId),
+          canViewAI ? aiRecommendationService.getRecommendationRuns(campaignId) : Promise.resolve([]),
+        ]);
+        return { campaign, records: records.filter(item => item.status !== 'REMOVED'), deals, runs };
+      },
+      { ttl: 120_000, tags: ['brand-deals', 'brand-campaigns', 'brand-shortlist'] },
+    ),
+    [campaignId, canSelect, canViewAI],
+  );
   const resource = useAsyncResource(load, uuid.test(campaignId) && canManage, 'Chưa tải được danh sách kênh và lời mời của chiến dịch. Hãy thử lại.');
-  const loadBudget = useCallback(() => dealService.budget(campaignId), [campaignId]);
+  const loadBudget = useMemo(
+    () => createBrandQuery(
+      `outreach:budget:${campaignId}`,
+      () => dealService.budget(campaignId),
+      { ttl: 120_000, tags: ['brand-deals', 'brand-campaigns'] },
+    ),
+    [campaignId],
+  );
   const budget = useAsyncResource(loadBudget, canManage, 'Chưa kiểm tra được ngân sách khả dụng. Hãy thử tải lại ngân sách.');
   const refresh = useCallback(() => {
     invalidateBrandKey(`deals:list:${campaignId}`);
-    void resource.reload();
-    void budget.reload();
-  }, [campaignId, resource.reload, budget.reload]);
-  useRealtimePageSync(refresh, canManage);
+    void resource.silentReload();
+    void budget.silentReload();
+  }, [campaignId, resource.silentReload, budget.silentReload]);
+  useRealtimePageSync(refresh, canManage, { syncOnFocus: true, pollIntervalMs: 30_000 });
   useEffect(() => {
     if (!canManage) return;
     const onVisible = () => { if (!document.hidden) refresh(); };
@@ -130,7 +174,7 @@ function OutreachWorkspace({ campaignId, initialIds, assessment, campaignSelecto
   const deals = resource.data?.deals ?? [];
   const grouped = (deal: Deal) => ['CONFIRMED', 'ACTIVE', 'COMPLETED'].includes(deal.status) ? 'confirmed'
     : deal.invitationExpirationReason || ['DECLINED', 'CANCELLED'].includes(deal.status) ? 'closed'
-    : deal.proposal ? 'discussion' : 'draft';
+      : deal.proposal ? 'discussion' : 'draft';
   const visibleDeals = deals.filter(deal => group === 'all' || grouped(deal) === group);
   const savedIds = new Set(deals.flatMap(deal => deal.channels.map(channel => channel.creatorId)));
   const evaluatedIds = evaluatedCreatorIds(resource.data?.runs ?? [], campaignId);
@@ -170,12 +214,44 @@ function OutreachWorkspace({ campaignId, initialIds, assessment, campaignSelecto
   const unevaluatedInSelection = records.filter(
     item => addedChannelIds.includes(item.creatorId) && !savedIds.has(item.creatorId) && !excludedMap.has(item.creatorId) && !evaluatedIds.includes(item.creatorId)
   );
+  const readinessCacheRef = useRef<{ campaignId: string; map: Map<string, ContactReadiness['items'][number]> }>({
+    campaignId,
+    map: new Map(),
+  });
+  if (readinessCacheRef.current.campaignId !== campaignId) {
+    readinessCacheRef.current = { campaignId, map: new Map() };
+  }
   const selected = records.filter(item => ids.includes(item.creatorId) && channelIds.includes(item.creatorId));
   const stale = ids.some(id => channelIds.includes(id) && !records.some(item => item.creatorId === id));
   const selectionKey = JSON.stringify(selected.map(item => item.id).sort());
-  const readinessQuery = useCallback(() => shortlistService.readiness(campaignId, JSON.parse(selectionKey)), [campaignId, selectionKey]);
-  const contactRoutes = useAsyncResource(readinessQuery, canSelect && selected.length > 0 && resource.status === 'success');
-  const eligible = readiness?.ids === selectionKey ? readiness.data : contactRoutes.status === 'success' ? contactRoutes.data : null;
+  const uncachedKey = JSON.stringify(
+    selected.filter(item => !readinessCacheRef.current.map.has(item.creatorId)).map(item => item.id).sort()
+  );
+  const readinessQuery = useCallback(() => shortlistService.readiness(campaignId, JSON.parse(uncachedKey)), [campaignId, uncachedKey]);
+  const contactRoutes = useAsyncResource(readinessQuery, canSelect && uncachedKey !== '[]' && resource.status === 'success');
+  if (contactRoutes.status === 'success' && contactRoutes.data?.items) {
+    for (const entry of contactRoutes.data.items) {
+      readinessCacheRef.current.map.set(entry.creatorId, entry);
+    }
+  }
+  const cachedItems = selected
+    .map(item => readinessCacheRef.current.map.get(item.creatorId))
+    .filter((entry): entry is ContactReadiness['items'][number] => Boolean(entry));
+  const eligible: ContactReadiness | null =
+    readiness?.ids === selectionKey
+      ? readiness.data
+      : cachedItems.length > 0
+        ? {
+          totalSelected: cachedItems.length,
+          readyCount: cachedItems.filter(r => r.canProceed && r.contactChannel !== 'MANUAL_SOCIAL_LINK').length,
+          manualCount: cachedItems.filter(r => r.contactChannel === 'MANUAL_SOCIAL_LINK').length,
+          unavailableCount: cachedItems.filter(r => !r.canProceed && r.contactChannel !== 'EXISTING_INVITATION').length,
+          alreadyContactedCount: cachedItems.filter(r => r.contactChannel === 'EXISTING_INVITATION').length,
+          items: cachedItems,
+        }
+        : contactRoutes.status === 'success'
+          ? contactRoutes.data
+          : null;
   const terminal = ['COMPLETED', 'ARCHIVED', 'CLOSED'].includes(resource.data?.campaign.status ?? '');
   const uncovered = selected.filter(item => !ai.data?.items.some(result => result.creatorId === item.creatorId) && !ai.data?.evaluatedCreatorIds?.includes(item.creatorId));
   const evaluated = canViewAI && ai.status === 'success' && !!ai.data?.runId && selected.length > 0 && uncovered.length === 0;
@@ -235,8 +311,9 @@ function OutreachWorkspace({ campaignId, initialIds, assessment, campaignSelecto
                 {budget.status === 'error' && <Button size="small" onClick={() => void budget.reload()}>Thử lại</Button>}</>
               : <dl>
                 <div><dt>Tổng ngân sách</dt><dd>{formatBudget(budget.data?.totalBudget)}</dd></div>
-                <div><dt>Đã ký hoặc đã chốt</dt><dd>{formatBudget(budget.data?.signedOrRecordedBudget)}</dd></div>
-                <div><dt>Còn để mời</dt><dd className="contact-budget-available">{formatBudget(Math.max(0, availableToInvite))}</dd></div>
+                <div><dt>Đã cam kết (gồm chờ ký)</dt><dd>{formatBudget(budget.data?.committedBudget)}</dd></div>
+                <div><dt>Còn khả dụng để chốt</dt><dd>{formatBudget(Math.max(0, budget.data?.remainingBudget ?? 0))}</dd></div>
+                <div><dt>Có thể gửi lời mời</dt><dd className="contact-budget-available">{formatBudget(Math.max(0, availableToInvite))}</dd></div>
               </dl>}
         </div>
       </section>
@@ -348,16 +425,42 @@ function OutreachWorkspace({ campaignId, initialIds, assessment, campaignSelecto
                   const result = canViewAI ? ai.data?.items.find(row => row.creatorId === item.creatorId) : null;
                   const isEvaluatedItem = !!result || !!ai.data?.evaluatedCreatorIds?.includes(item.creatorId) || (canViewAI && evaluatedIds.includes(item.creatorId));
                   const ready = eligible?.items.find(row => row.creatorId === item.creatorId);
-                  return <article className="contact-channel" key={item.id}><Checkbox aria-label={`Chọn ${item.creatorName || item.userName || 'kênh'}`} checked={ids.includes(item.creatorId)} disabled={busy || terminal || !isEvaluatedItem} onChange={event => changeSelection(event.target.checked ? [...new Set([...ids, item.creatorId])] : ids.filter(id => id !== item.creatorId))} /><CreatorAvatar size={40} src={item.avatarUrl || undefined} name={item.creatorName || undefined} />
-                    <div className="contact-channel-copy"><strong>{item.creatorName || item.userName || 'Kênh chưa có tên'}</strong><small>{[item.platform, item.userName ? '@' + item.userName.replace(/^@+/, '') : null].filter(Boolean).join(' · ')}</small>
-                      <span>{result ? `${result.group === 'main' ? 'Đề xuất chính' : 'Tham khảo'} · #${result.position}${result.score != null ? ' · ' + result.score.toLocaleString('vi-VN', { maximumFractionDigits: 2 }) + '/100' : ' · Chưa công bố điểm chính thức'}` : canViewAI && ai.status === 'loading' ? 'Đang đọc kết quả AI…' : isEvaluatedItem ? 'Đã đánh giá AI' : 'Chưa chạy gợi ý AI'}</span>
-                      {!isEvaluatedItem && canViewAI && ai.status === 'success' && !terminal && permissions.includes('RUN_RECOMMENDATION') && (
-                        <div><Button size="small" icon={<ThunderboltOutlined />} onClick={() => evaluateSelection([item.creatorId])}>Chạy gợi ý AI</Button></div>
-                      )}
-                      {ready && <div className="contact-route"><Tag>{ready.contactChannel === 'IN_APP_PORTAL' ? 'Hệ thống & email' : ready.contactChannel === 'SYSTEM_EMAIL_OUTBOX' ? 'Email liên hệ' : ready.contactChannel === 'MANUAL_SOCIAL_LINK' ? 'Chia sẻ thủ công' : ready.contactChannel === 'EXISTING_INVITATION' ? 'Đã có hồ sơ lời mời' : 'Chưa thể liên hệ'}</Tag><small>{ready.contactChannel === 'IN_APP_PORTAL' ? 'Nhà sáng tạo nhận thông báo trong tài khoản và email khi bạn gửi.' : ready.contactChannel === 'SYSTEM_EMAIL_OUTBOX' ? 'Hệ thống gửi email chứa liên kết xem lời mời.' : ready.contactChannel === 'MANUAL_SOCIAL_LINK' ? 'Bạn lấy liên kết lời mời và tự chia sẻ qua trang cá nhân.' : readinessReason(ready.readinessStatus)}</small></div>}
-                      {!ready && ids.includes(item.creatorId) && <small>{contactRoutes.status === 'loading' ? 'Đang kiểm tra cách liên hệ…' : contactRoutes.status === 'error' ? 'Chưa kiểm tra được cách liên hệ' : 'Cách gửi sẽ được kiểm tra khi soạn lời mời.'}</small>}
-                      {ready?.contactChannel === 'MANUAL_SOCIAL_LINK' && /^https?:\/\//i.test(ready.contactTarget ?? '') && <a href={ready.contactTarget!} target="_blank" rel="noopener noreferrer">Mở trang cá nhân để liên hệ</a>}
-                    </div></article>;
+                  const isChecked = ids.includes(item.creatorId);
+                  const rankPillText = result
+                    ? `${result.group === 'main' ? 'Đề xuất' : 'Tham khảo'} #${result.position}${result.score != null ? ` · ${result.score.toLocaleString('vi-VN', { maximumFractionDigits: 1 })}` : ''}`
+                    : canViewAI && ai.status === 'loading'
+                      ? 'Đang tải...'
+                      : isEvaluatedItem
+                        ? 'Đã đánh giá'
+                        : 'Chưa đánh giá';
+                  return (
+                    <article className={`contact-channel${isChecked ? ' is-selected' : ''}`} key={item.id}>
+                      <Checkbox aria-label={`Chọn ${item.creatorName || item.userName || 'kênh'}`} checked={isChecked} disabled={busy || terminal || !isEvaluatedItem} onChange={event => changeSelection(event.target.checked ? [...new Set([...ids, item.creatorId])] : ids.filter(id => id !== item.creatorId))} />
+                      <CreatorAvatar size={40} src={item.avatarUrl || undefined} name={item.creatorName || undefined} />
+                      <div className="contact-channel-copy">
+                        <div className="contact-channel-top">
+                          <div className="contact-channel-ident">
+                            <strong>{item.creatorName || item.userName || 'Kênh chưa có tên'}</strong>
+                            <small>{[item.userName ? '@' + item.userName.replace(/^@+/, '') : null, item.platform].filter(Boolean).join(' · ')}</small>
+                          </div>
+                          <span className={`contact-channel-rank-pill${result?.group === 'main' ? ' is-main' : ''}`}>
+                            {rankPillText}
+                          </span>
+                        </div>
+                        {!isEvaluatedItem && canViewAI && ai.status === 'success' && !terminal && permissions.includes('RUN_RECOMMENDATION') && (
+                          <div><Button size="small" icon={<ThunderboltOutlined />} onClick={() => evaluateSelection([item.creatorId])}>Chạy gợi ý AI</Button></div>
+                        )}
+                        {ready && (
+                          <div className="contact-route">
+                            <Tag>{ready.contactChannel === 'IN_APP_PORTAL' ? 'Hệ thống & email' : ready.contactChannel === 'SYSTEM_EMAIL_OUTBOX' ? 'Email liên hệ' : ready.contactChannel === 'MANUAL_SOCIAL_LINK' ? 'Chia sẻ thủ công' : ready.contactChannel === 'EXISTING_INVITATION' ? 'Đã từng liên hệ' : 'Chưa thể liên hệ'}</Tag>
+                            <small>{ready.contactChannel === 'IN_APP_PORTAL' ? 'Nhà sáng tạo nhận thông báo trong tài khoản và email khi bạn gửi.' : ready.contactChannel === 'SYSTEM_EMAIL_OUTBOX' ? 'Hệ thống gửi email chứa liên kết xem lời mời.' : ready.contactChannel === 'MANUAL_SOCIAL_LINK' ? 'Bạn lấy liên kết lời mời và tự chia sẻ qua trang cá nhân.' : readinessReason(ready.readinessStatus)}</small>
+                          </div>
+                        )}
+                        {!ready && isChecked && <small>{contactRoutes.status === 'loading' ? 'Đang kiểm tra cách liên hệ…' : contactRoutes.status === 'error' ? 'Chưa kiểm tra được cách liên hệ' : 'Cách gửi sẽ được kiểm tra khi soạn lời mời.'}</small>}
+                        {ready?.contactChannel === 'MANUAL_SOCIAL_LINK' && /^https?:\/\//i.test(ready.contactTarget ?? '') && <a href={ready.contactTarget!} target="_blank" rel="noopener noreferrer">Mở trang cá nhân để liên hệ</a>}
+                      </div>
+                    </article>
+                  );
                 })}</div>
                 {!visible.length && <Empty image={Empty.PRESENTED_IMAGE_SIMPLE} description="Không có kênh khớp tìm kiếm" />}
               </>}
@@ -383,40 +486,35 @@ function OutreachWorkspace({ campaignId, initialIds, assessment, campaignSelecto
       onChange={refresh}
       onProfile={() => navigate('/profile')}
       onDelivery={() => navigate('/collaboration/detail', { state: { collaborationId: contract.id } })} />
-      : <Modal
-        title={<span className="contact-compose-title"><span aria-hidden="true"><MailOutlined /></span>Soạn lời mời hợp tác</span>}
-        className="contact-compose-modal"
-        classNames={{ container: 'contact-compose-shell', header: 'contact-compose-header', body: 'contact-compose-body' }}
-        centered width={944} open={!!edit} onCancel={() => setEdit(null)} footer={null} destroyOnHidden maskClosable={false}
-      >
-      {edit && <DealProposalDrawer key={edit.id} campaignId={campaignId} dealId={edit.id} readOnly={terminal}
-        availableToInvite={availableToInvite} budgetLoading={budget.status === 'loading'} budgetExpiredRevision={budgetExpiredRevision}
-        onBudgetRefresh={() => void budget.reload()}
-        contactChannel={eligible?.items.find(item => edit.channels.some(channel => channel.creatorId === item.creatorId))?.contactChannel ?? undefined}
-        onSent={async manualId => {
-          if (!live.current) return;
-          setEdit(null);
-          setGroup('discussion');
-          setWorkspaceTab('invitations');
-          refresh();
-          if (!manualId) { message.success('Đã gửi lời mời hợp tác thành công!'); return; }
-          try {
-            const { link } = await dealService.manualLink(manualId);
-            if (live.current) modal.info({
-              title: 'Chia sẻ lời mời hợp tác', okText: 'Đóng',
-              content: <>
-                <Input.TextArea readOnly autoSize aria-label="Liên kết lời mời" value={link} onFocus={event => event.target.select()} />
-                <Button style={{ marginTop: 16 }} onClick={async () => {
-                  try { await navigator.clipboard.writeText(link); message.success('Đã sao chép liên kết.'); }
-                  catch { message.warning('Hãy chọn và sao chép liên kết trong ô phía trên.'); }
-                }}>Sao chép liên kết</Button>
-              </>,
-            });
-          } catch {
-            if (live.current) message.warning('Đã tạo lời mời. Hãy mở lại thỏa thuận để lấy liên kết chia sẻ.');
-          }
-        }}
-        onSaved={() => { refresh(); setWorkspaceTab('invitations'); }} />}
-    </Modal>}
+      : <Modal title="Soạn lời mời hợp tác" className="contact-compose-modal" centered width={920} open={!!edit} onCancel={() => setEdit(null)} footer={null} destroyOnHidden maskClosable={false}>
+        {edit && <DealProposalDrawer key={edit.id} campaignId={campaignId} dealId={edit.id} readOnly={terminal}
+          availableToInvite={availableToInvite} budgetLoading={budget.status === 'loading'} budgetExpiredRevision={budgetExpiredRevision}
+          onBudgetRefresh={() => void budget.reload()}
+          contactChannel={eligible?.items.find(item => edit.channels.some(channel => channel.creatorId === item.creatorId))?.contactChannel ?? undefined}
+          onSent={async manualId => {
+            if (!live.current) return;
+            setEdit(null);
+            setGroup('discussion');
+            setWorkspaceTab('invitations');
+            refresh();
+            if (!manualId) { message.success('Đã gửi lời mời hợp tác thành công!'); return; }
+            try {
+              const { link } = await dealService.manualLink(manualId);
+              if (live.current) modal.info({
+                title: 'Chia sẻ lời mời hợp tác', okText: 'Đóng',
+                content: <>
+                  <Input.TextArea readOnly autoSize aria-label="Liên kết lời mời" value={link} onFocus={event => event.target.select()} />
+                  <Button style={{ marginTop: 16 }} onClick={async () => {
+                    try { await navigator.clipboard.writeText(link); message.success('Đã sao chép liên kết.'); }
+                    catch { message.warning('Hãy chọn và sao chép liên kết trong ô phía trên.'); }
+                  }}>Sao chép liên kết</Button>
+                </>,
+              });
+            } catch {
+              if (live.current) message.warning('Đã tạo lời mời. Hãy mở lại thỏa thuận để lấy liên kết chia sẻ.');
+            }
+          }}
+          onSaved={() => { refresh(); setWorkspaceTab('invitations'); }} />}
+      </Modal>}
   </div >;
 }

@@ -52,7 +52,11 @@ export default function EvidenceImages({ id, canUpload }: { id: string; canUploa
       <div className="ux-evidence-head">
         <div className="ux-evidence-title">
           <strong>Ảnh minh chứng & bàn giao ({images.length})</strong>
-          <span>Ảnh chụp chỉ số thực tế hoặc tài liệu bàn giao đính kèm hợp tác</span>
+          <span>
+            {images.length === 0 && !loading && !error
+              ? 'Chưa có ảnh chụp chỉ số thực tế hoặc tài liệu bàn giao đính kèm.'
+              : 'Ảnh chụp chỉ số thực tế hoặc tài liệu bàn giao đính kèm hợp tác'}
+          </span>
         </div>
         {canUpload && (
           <ImageUploadButton
@@ -68,38 +72,36 @@ export default function EvidenceImages({ id, canUpload }: { id: string; canUploa
           />
         )}
       </div>
-      <Spin spinning={loading}>
-        {error ? (
-          <Alert
-            type="error"
-            showIcon
-            title="Không tải được ảnh minh chứng."
-            action={<Button size="small" onClick={() => setAttempt(value => value + 1)}>Thử lại</Button>}
-          />
-        ) : images.length > 0 ? (
-          <Image.PreviewGroup>
-            <div className="ux-evidence-grid">
-              {images.map(image => (
-                <div key={image.id} className="ux-evidence-thumb">
-                  <Image
-                    src={image.storageUrl}
-                    alt="Ảnh minh chứng hợp tác"
-                    width={128}
-                    height={92}
-                    style={{ objectFit: 'cover', display: 'block' }}
-                    referrerPolicy="no-referrer"
-                    fallback="/images/campaign-placeholder.svg"
-                  />
-                </div>
-              ))}
-            </div>
-          </Image.PreviewGroup>
-        ) : !loading ? (
-          <div className="ux-empty-draft">
-            <span>Chưa có ảnh minh chứng nào được tải lên.</span>
-          </div>
-        ) : null}
-      </Spin>
+      {(loading || error || images.length > 0) && (
+        <Spin spinning={loading}>
+          {error ? (
+            <Alert
+              type="error"
+              showIcon
+              title="Không tải được ảnh minh chứng."
+              action={<Button size="small" onClick={() => setAttempt(value => value + 1)}>Thử lại</Button>}
+            />
+          ) : images.length > 0 ? (
+            <Image.PreviewGroup>
+              <div className="ux-evidence-grid">
+                {images.map(image => (
+                  <div key={image.id} className="ux-evidence-thumb">
+                    <Image
+                      src={image.storageUrl}
+                      alt="Ảnh minh chứng hợp tác"
+                      width={128}
+                      height={92}
+                      style={{ objectFit: 'cover', display: 'block' }}
+                      referrerPolicy="no-referrer"
+                      fallback="/images/campaign-placeholder.svg"
+                    />
+                  </div>
+                ))}
+              </div>
+            </Image.PreviewGroup>
+          ) : null}
+        </Spin>
+      )}
     </section>
   );
 }

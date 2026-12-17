@@ -2,14 +2,17 @@
 .brand-content { container: brand / inline-size; }
 
 /* Brand Command Center Shell (aligned with unified .app-sider across all roles) */
-.brand-workspace .sidebar-official-logo .brand-logo-mark {
+.brand-workspace .sidebar-official-logo .brand-logo-mark,
+.app-sider.app-sider-in-drawer .sidebar-official-logo .brand-logo-mark {
   width: 28px;
   height: 28px;
 }
-.brand-workspace .sidebar-official-logo .brand-logo-text {
+.brand-workspace .sidebar-official-logo .brand-logo-text,
+.app-sider.app-sider-in-drawer .sidebar-official-logo .brand-logo-text {
   font-size: 16.5px;
 }
-.brand-workspace .sidebar-collapse-btn {
+.brand-workspace .sidebar-collapse-btn,
+.app-sider.app-sider-in-drawer .sidebar-collapse-btn {
   width: 30px;
   height: 30px;
   border-radius: 8px;
@@ -23,21 +26,34 @@
   flex-shrink: 0;
   transition: background-color 150ms ease, color 150ms ease;
 }
-.brand-workspace .sidebar-collapse-btn:hover {
+.brand-workspace .sidebar-collapse-btn:hover,
+.app-sider.app-sider-in-drawer .sidebar-collapse-btn:hover {
   background: rgba(255, 255, 255, 0.12);
   color: #ffffff;
 }
-.brand-workspace .sidebar-nav-item {
+.brand-workspace .sidebar-nav-item,
+.app-sider.app-sider-in-drawer .sidebar-nav-item {
   width: 100%;
   border: 0;
+  background: transparent;
   text-align: left;
   font-family: var(--im-font-sans);
 }
-.brand-workspace .sidebar-user-info-row {
+.app-sider.app-sider-in-drawer .sidebar-nav-item:hover {
+  background: rgba(255, 255, 255, 0.1);
+}
+.app-sider.app-sider-in-drawer .sidebar-nav-item.active {
+  background: linear-gradient(135deg, #A370FF 0%, #7C4DFF 100%);
+  color: #FFFFFF;
+}
+.brand-workspace .sidebar-user-info-row,
+.app-sider.app-sider-in-drawer .sidebar-user-info-row {
   background: transparent;
+  border: 0;
 }
 
-.brand-workspace .sidebar-user-info-row:hover {
+.brand-workspace .sidebar-user-info-row:hover,
+.app-sider.app-sider-in-drawer .sidebar-user-info-row:hover {
   background: rgba(255, 255, 255, 0.08);
 }
 

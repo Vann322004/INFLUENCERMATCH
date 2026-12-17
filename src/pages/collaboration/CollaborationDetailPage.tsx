@@ -119,8 +119,16 @@ function Detail({ id, brand }: { id: string; brand: boolean }) {
         : error ? (error.retryable
           ? <RetryAlert error={error.message} retry={() => setRefresh(value => value + 1)} />
           : <Alert showIcon type="error" title={error.message} />)
-          : detail ? <><ContractSectionCard id={id} brand={brand} completed={detail.status === 'COMPLETED'} onAvailability={trackContract} /><CollaborationExecutionPanel contractReady={signedContractId === id} summary={detail} brand={brand} permissions={permissions} showResults={showResults}
-            onReviewCompleted={returnAfterReview} /></>
-            : <Spin />}
+          : detail ? (
+            <CollaborationExecutionPanel
+              contractReady={signedContractId === id}
+              summary={detail}
+              brand={brand}
+              permissions={permissions}
+              showResults={showResults}
+              onReviewCompleted={returnAfterReview}
+              contractSection={<ContractSectionCard id={id} brand={brand} completed={detail.status === 'COMPLETED'} onAvailability={trackContract} variant="sidebar" />}
+            />
+          ) : <Spin />}
   </main>;
 }

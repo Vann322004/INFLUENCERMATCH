@@ -15,6 +15,7 @@ export interface ScoreBreakdownDto {
   finalScore?: number | null;        // Điểm tổng hợp theo thang 0–100
   m1Availability?: string | null;
   rScore?: number | null;
+  m1EvidenceWarnings?: string[] | null;
   tScore?: number | null;
   kScore?: number | null;
   rAvailability?: 'AVAILABLE' | 'UNAVAILABLE' | null;

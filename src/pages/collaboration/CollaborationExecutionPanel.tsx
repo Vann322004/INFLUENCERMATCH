@@ -1,5 +1,5 @@
 import EvidenceImages from './EvidenceImages';
-import { Alert, App, Button, Card, Checkbox, Collapse, Descriptions, Form, Input, Modal, Space, Spin, Tag, Typography } from 'antd';
+import { Alert, App, Avatar, Button, Card, Checkbox, Collapse, Descriptions, Empty, Form, Input, Modal, Space, Spin, Tag, Typography } from 'antd';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import type { ReactNode } from 'react';
 import { useNavigate } from 'react-router-dom';
@@ -11,7 +11,7 @@ import { collaborationService, uploadDraftVideo, type VideoUploadGrant } from '.
 import { getErrorMessage } from '../../services/apiClient';
 import type {
   CollaborationDetail, CollaborationStatus, Deliverable, ExecutionSnapshot,
-  Acceptance, OutcomeRevision, RatioName, ReviewValues, SubmissionComment,
+  Acceptance, OutcomeRevision, PaymentStatus, RatioName, ReviewValues, SubmissionComment,
 } from '../../types/api/collaboration.types';
 import {
   channelLabel, currentPublication, formatDate, formatMoney, formatNumber, httpsRule, initialOutcome, initialFinance, financePayload, FinanceFields,
@@ -25,7 +25,7 @@ import { DraftVideoField, DraftVideoPlayer } from './DraftVideo';
 import { formatTimestampFeedbackReason, sortSubmissionComments } from './videoFeedbackUtils';
 import { OutcomeCollectionPicker, PostMetricsPanel } from './PostMetricsPanel';
 import { FlexibleLifecycleControls } from './FlexibleLifecycleControls';
-import { exportCollaborationXlsx } from './exportCollaborationXlsx';
+import { buildCollaborationReportData, exportCollaborationXlsx } from './exportCollaborationXlsx';
 import { emitRealtimeSync, useRealtimePageSync } from '../../hooks/useRealtimePageSync';
 import { DatePicker } from 'antd';
 import dayjs, { type Dayjs } from 'dayjs';
@@ -137,17 +137,26 @@ function OutcomeFinance({ outcome }: { outcome: OutcomeRevision }) {
         const value = outcome.calculation[ratio];
         const reason = outcome.calculation[`${ratio}UnavailableReason`];
         const meta = ratioMeta[ratio];
+        const exactTitle = value == null
+          ? undefined
+          : ratio === 'roi'
+            ? `${formatNumber(value * 100)}%`
+            : ratio === 'roas'
+              ? `${formatNumber(value)}x`
+              : `${formatNumber(value)} đ`;
         const formatted = value == null
           ? '—'
           : ratio === 'roi'
             ? `${formatNumber(value * 100)}%`
             : ratio === 'roas'
               ? `${formatNumber(value)}x`
-              : `${formatNumber(value)} ₫`;
+              : Math.round(value) >= 1_000_000
+                ? `${(value / 1_000_000).toLocaleString('vi-VN', { maximumFractionDigits: 1 })} tr đ`
+                : `${Math.round(value).toLocaleString('vi-VN')} đ`;
         return (
           <div key={ratio} className="finance-kpi-tile finance-kpi-tile--ratio">
             <span className="finance-kpi-label">{meta.label}</span>
-            <strong className="finance-kpi-val">{formatted}</strong>
+            <strong className="finance-kpi-val" title={exactTitle}>{formatted}</strong>
             <small className="finance-kpi-hint">
               {value == null && reason ? (unavailable[reason] ?? meta.hint) : meta.hint}
             </small>
@@ -171,7 +180,7 @@ function OutcomeFinance({ outcome }: { outcome: OutcomeRevision }) {
 }
 
 function AcceptanceHistory({ entries }: { entries: Acceptance[] }) {
-  return <>{entries.map(entry => <p key={entry.id}>
+  return <>{entries.map(entry => <p key={entry.id} style={{ margin: 0, fontSize: 12.5, color: '#64748B' }}>
     Nghiệm thu lúc {formatDate(entry.acceptedAt)}
     {entry.reopenedAt && <> · Mở lại lúc {formatDate(entry.reopenedAt)} · {entry.reopenReason}</>}
   </p>)}</>;
@@ -184,34 +193,58 @@ function OutcomeHistory({ snapshot, brand, label }: {
 }) {
   const earlier = snapshot.outcomeRevisions.slice(0, -1).reverse();
   if (!earlier.length) return null;
-  return <Collapse items={[{
-    key: 'history',
-    label: 'Lịch sử kết quả (' + earlier.length + ')',
-    children: <Collapse items={earlier.map(outcome => ({
-      key: outcome.id,
-      label: <Space wrap>
-        <strong>Phiên bản {outcome.revision}</strong>
-        <Tag>{outcomeSourceLabel(outcome.calculation.metricSource || outcome.source)}</Tag>
-        <span>{formatDate(outcome.createdAt)}</span>
-      </Space>,
-      children: <Space orientation="vertical" className="execution-stack">
-        <p>{outcome.reason}</p>
-        {outcome.payload.resultNote && <p>{outcome.payload.resultNote}</p>}
-        {outcome.payload.posts.map(post => {
-          const unit = snapshot.deliverables.find(d => d.id === post.deliverableId);
-          return <Descriptions key={post.deliverableId} size="small" bordered column={{ xs: 1, sm: 2, lg: 3 }}
-            title={<Space wrap><span>{unit ? label(unit) : 'Ấn phẩm'} · Bản {post.submissionRevision}</span>
-              {post.evidenceUrl && <HttpsLink url={post.evidenceUrl}>Bằng chứng</HttpsLink>}</Space>}
-            items={[
-              { key: 'period', label: 'Kỳ đo', children: `${formatDate(post.periodStart)} – ${formatDate(post.periodEnd)}` },
-              ...metrics.map(metric => ({ key: metric, label: metricLabels[metric], children: measurementMetric(post, metric) })),
-            ]} />;
-        })}
-        {brand && <OutcomeFinance outcome={outcome} />}
-        <AcceptanceHistory entries={snapshot.acceptances.filter(a => a.outcomeRevision === outcome.revision)} />
-      </Space>,
-    }))} />,
-  }]} />;
+  return (
+    <Card
+      className="collab-deliverables-card"
+      styles={{ header: { background: '#F8FAFC', borderBottom: '1px solid #E2E8F0' } }}
+      title={`Lịch sử kết quả (${earlier.length})`}
+    >
+      <Collapse
+        ghost
+        size="small"
+        className="collab-post-metrics-collapse"
+        items={earlier.map(outcome => ({
+          key: outcome.id,
+          label: (
+            <Space wrap size={8}>
+              <strong>Phiên bản {outcome.revision}</strong>
+              <Tag style={{ margin: 0 }}>{outcomeSourceLabel(outcome.calculation.metricSource || outcome.source)}</Tag>
+              <span className="collab-muted">{formatDate(outcome.createdAt)}</span>
+            </Space>
+          ),
+          children: (
+            <Space orientation="vertical" className="execution-stack">
+              {outcome.reason && <p style={{ margin: 0 }}>{outcome.reason}</p>}
+              {outcome.payload.resultNote && <p style={{ margin: 0 }}>{outcome.payload.resultNote}</p>}
+              {outcome.payload.posts.map(post => {
+                const unit = snapshot.deliverables.find(d => d.id === post.deliverableId);
+                return (
+                  <Descriptions
+                    key={post.deliverableId}
+                    size="small"
+                    bordered
+                    column={{ xs: 1, sm: 2, lg: 3 }}
+                    title={
+                      <Space wrap>
+                        <span>{unit ? label(unit) : 'Ấn phẩm'} · Bản {post.submissionRevision}</span>
+                        {post.evidenceUrl && <HttpsLink url={post.evidenceUrl}>Bằng chứng</HttpsLink>}
+                      </Space>
+                    }
+                    items={[
+                      { key: 'period', label: 'Kỳ đo', children: `${formatDate(post.periodStart)} – ${formatDate(post.periodEnd)}` },
+                      ...metrics.map(metric => ({ key: metric, label: metricLabels[metric], children: measurementMetric(post, metric) })),
+                    ]}
+                  />
+                );
+              })}
+              {brand && <OutcomeFinance outcome={outcome} />}
+              <AcceptanceHistory entries={snapshot.acceptances.filter(a => a.outcomeRevision === outcome.revision)} />
+            </Space>
+          ),
+        }))}
+      />
+    </Card>
+  );
 }
 
 function InsertTimestampFeedbackHelper({ comments }: { comments: SubmissionComment[] }) {
@@ -237,18 +270,24 @@ function DeliverableHistory({
   collaborationId,
   unit,
   canComment,
+  criteriaNode,
   onSubmissionCommentsChange,
 }: {
   collaborationId: string;
   unit: Deliverable;
   canComment: boolean;
+  criteriaNode?: ReactNode;
   onSubmissionCommentsChange?: (submissionId: string, comments: SubmissionComment[]) => void;
 }) {
   const [selectedSubId, setSelectedSubId] = useState<string>();
   if (!unit.submissions.length) {
     return (
-      <div className="ux-empty-draft">
-        <span>Chưa có bản nháp nào được nộp cho hạng mục này.</span>
+      <div className="execution-stack">
+        {criteriaNode}
+        <div className="ux-empty-draft">
+          <strong>Chưa có bản nháp nào được nộp cho hạng mục này.</strong>
+          <span>Khi Nhà sáng tạo gửi bản nháp, video xem trước và khung duyệt sẽ hiển thị tại đây.</span>
+        </div>
       </div>
     );
   }
@@ -289,61 +328,65 @@ function DeliverableHistory({
 
         <div className="ux-submission-provenance">
           <span>
-            {activeSubmission.source === 'CREATOR_PORTAL' ? 'Creator nộp' : 'Brand ghi nhận bên ngoài'}
+            {activeSubmission.source === 'CREATOR_PORTAL' ? 'Nhà sáng tạo nộp' : 'Thương hiệu ghi nhận bên ngoài'}
             {' · '}
             {formatDate(activeSubmission.createdAt)}
           </span>
-          {publication && <HttpsLink url={publication.url}>Mở bài đăng chính thức</HttpsLink>}
         </div>
       </div>
 
-      {activeSubmission.videoFileName ? (
-        <DraftVideoPlayer
-          key={activeSubmission.id}
-          name={activeSubmission.videoFileName}
-          size={activeSubmission.videoSizeBytes}
-          request={signal => collaborationService.video(collaborationId, unit.id, activeSubmission.id, signal)}
-          initialComments={activeSubmission.comments}
-          loadComments={signal => collaborationService.submissionComments(collaborationId, unit.id, activeSubmission.id, signal)}
-          addComment={(body, key) => collaborationService.addSubmissionComment(collaborationId, unit.id, activeSubmission.id, body, key)}
-          canComment={allowPinning}
-          onCommentsChange={updated => onSubmissionCommentsChange?.(activeSubmission.id, updated)}
-        />
-      ) : activeSubmission.url ? (
-        <div><HttpsLink url={activeSubmission.url}>Mở link bản nháp</HttpsLink></div>
-      ) : null}
+      <div className="ux-deliverable-split">
+        <div className="ux-deliverable-split-media">
+          {activeSubmission.videoFileName ? (
+            <DraftVideoPlayer
+              key={activeSubmission.id}
+              name={activeSubmission.videoFileName}
+              size={activeSubmission.videoSizeBytes}
+              request={signal => collaborationService.video(collaborationId, unit.id, activeSubmission.id, signal)}
+              initialComments={activeSubmission.comments}
+              loadComments={signal => collaborationService.submissionComments(collaborationId, unit.id, activeSubmission.id, signal)}
+              addComment={(body, key) => collaborationService.addSubmissionComment(collaborationId, unit.id, activeSubmission.id, body, key)}
+              canComment={allowPinning}
+              onCommentsChange={updated => onSubmissionCommentsChange?.(activeSubmission.id, updated)}
+            />
+          ) : activeSubmission.url ? (
+            <div><HttpsLink url={activeSubmission.url}>Mở link bản nháp</HttpsLink></div>
+          ) : null}
 
-      {(activeSubmission.sourceDescription || activeSubmission.source === 'BRAND_EXTERNAL') && (
-        <div className="ux-submission-provenance">
-          {activeSubmission.sourceDescription && <span>Nguồn: {activeSubmission.sourceDescription}</span>}
-          {activeSubmission.source === 'BRAND_EXTERNAL' && (
-            <span>Nhận nội dung · {activeSubmission.receivedAt ? formatDate(activeSubmission.receivedAt) : 'Chưa ghi nhận'}</span>
+          {(activeSubmission.sourceDescription || activeSubmission.source === 'BRAND_EXTERNAL') && (
+            <div className="ux-submission-provenance">
+              {activeSubmission.sourceDescription && <span>Nguồn: {activeSubmission.sourceDescription}</span>}
+              {activeSubmission.source === 'BRAND_EXTERNAL' && (
+                <span>Nhận nội dung · {activeSubmission.receivedAt ? formatDate(activeSubmission.receivedAt) : 'Chưa ghi nhận'}</span>
+              )}
+            </div>
           )}
         </div>
-      )}
 
-      {decision && (
-        <div className={'ux-decision-banner ' + (decision.decision === 'APPROVE' ? 'is-approved' : 'is-changes')}>
-          {decision.decision === 'APPROVE'
-            ? <CheckCircle2 size={18} style={{ marginTop: 2, flexShrink: 0 }} aria-hidden="true" />
-            : <AlertCircle size={18} style={{ marginTop: 2, flexShrink: 0 }} aria-hidden="true" />}
-          <div className="ux-decision-banner-body">
-            <div>
-              <strong>{decision.decision === 'APPROVE' ? 'Đã phê duyệt bản nháp' : 'Yêu cầu chỉnh sửa'}</strong>
-              {' · '}
-              <span>{formatDate(decision.createdAt)}</span>
+        <div className="ux-deliverable-split-info">
+          {criteriaNode}
+          {decision && (
+            <div className={'ux-decision-banner ' + (decision.decision === 'APPROVE' ? 'is-approved' : 'is-changes')}>
+              {decision.decision === 'APPROVE'
+                ? <CheckCircle2 size={18} style={{ marginTop: 2, flexShrink: 0 }} aria-hidden="true" />
+                : <AlertCircle size={18} style={{ marginTop: 2, flexShrink: 0 }} aria-hidden="true" />}
+              <div className="ux-decision-banner-body">
+                <div>
+                  <strong>{decision.decision === 'APPROVE' ? 'Đã phê duyệt bản nháp' : 'Yêu cầu chỉnh sửa'}</strong>
+                  {' · '}
+                  <span>{formatDate(decision.createdAt)}</span>
+                </div>
+                {decision.reason && <p className="ux-decision-reason">{decision.reason}</p>}
+                {decision.decision === 'APPROVE' && decision.checklist.length > 0 && (
+                  <p className="ux-decision-reason">
+                    Đạt đủ {decision.checklist.length} tiêu chí kiểm duyệt &amp; nghiệm thu.
+                  </p>
+                )}
+              </div>
             </div>
-            {decision.reason && <p className="ux-decision-reason">{decision.reason}</p>}
-            {decision.decision === 'APPROVE' && decision.checklist.length > 0 && (
-              <Space wrap size={4}>
-                {decision.checklist.map(check => (
-                  <Tag key={check} color="success" style={{ margin: 0 }}>{check}</Tag>
-                ))}
-              </Space>
-            )}
-          </div>
+          )}
         </div>
-      )}
+      </div>
 
       {publication && (publication.earlyPublication || publication.source === 'BRAND_EXTERNAL' || publication.exceptionReason) && (
         <Space wrap>
@@ -399,13 +442,176 @@ function snapshotFingerprint(s: ExecutionSnapshot): string {
   ]);
 }
 
-export default function CollaborationExecutionPanel({ summary, brand, permissions, onReviewCompleted, showResults, contractReady }: {
+const PAYMENT_STATUS_META: Record<PaymentStatus, { label: string; color: string }> = {
+  PENDING: { label: 'Chờ thanh toán', color: 'default' },
+  BRAND_REPORTED: { label: 'Thương hiệu đã báo chuyển khoản', color: 'processing' },
+  PARTIALLY_PAID: { label: 'Đã thanh toán một phần', color: 'warning' },
+  PAID: { label: 'Creator xác nhận đã nhận', color: 'success' },
+  DISPUTED: { label: 'Creator báo chưa nhận được tiền', color: 'error' },
+  FAILED: { label: 'Thanh toán thất bại', color: 'error' },
+  REFUNDED: { label: 'Đã hoàn tiền', color: 'default' },
+};
+
+function OffPlatformPaymentCard({
+  snapshot,
+  brand,
+  disabled,
+  onUpdated,
+}: {
+  snapshot: ExecutionSnapshot;
+  brand: boolean;
+  disabled: boolean;
+  onUpdated: (next: ExecutionSnapshot) => void;
+}) {
+  const { message } = App.useApp();
+  const [submitting, setSubmitting] = useState(false);
+  const [reportOpen, setReportOpen] = useState(false);
+  const [disputeOpen, setDisputeOpen] = useState(false);
+  const [reportForm] = Form.useForm<{ reference?: string; note?: string }>();
+  const [disputeForm] = Form.useForm<{ note: string }>();
+
+  if (['CANCELLED', 'TERMINATED'].includes(snapshot.status)) return null;
+  const readyForPayment = ['AWAITING_REVIEW', 'COMPLETED'].includes(snapshot.status);
+  const paymentStatus: PaymentStatus = snapshot.paymentStatus ?? 'PENDING';
+  const meta = readyForPayment
+    ? (PAYMENT_STATUS_META[paymentStatus] ?? PAYMENT_STATUS_META.PENDING)
+    : { label: 'Chờ nghiệm thu', color: 'default' };
+  const canBrandReport = readyForPayment && brand && ['PENDING', 'DISPUTED', 'PARTIALLY_PAID', 'FAILED'].includes(paymentStatus);
+  const canCreatorRespond = readyForPayment && !brand && paymentStatus === 'BRAND_REPORTED';
+
+  const submitReport = async (values: { reference?: string; note?: string }) => {
+    setSubmitting(true);
+    try {
+      const next = await collaborationService.reportPayment(snapshot.id, values, `pay-rep-${snapshot.id}-${Date.now()}`);
+      onUpdated(next);
+      setReportOpen(false);
+      reportForm.resetFields();
+      message.success('Đã thông báo chuyển khoản cho Nhà sáng tạo.');
+    } catch (error) {
+      message.error(getErrorMessage(error, 'Không thể ghi nhận thông báo thanh toán.'));
+    } finally {
+      setSubmitting(false);
+    }
+  };
+
+  const submitConfirm = async (received: boolean, note?: string) => {
+    setSubmitting(true);
+    try {
+      const next = await collaborationService.confirmPayment(
+        snapshot.id,
+        { received, note },
+        `pay-cfm-${snapshot.id}-${Date.now()}`,
+      );
+      onUpdated(next);
+      setDisputeOpen(false);
+      disputeForm.resetFields();
+      message.success(received ? 'Đã xác nhận nhận đủ thanh toán.' : 'Đã gửi phản hồi chưa nhận được tiền.');
+    } catch (error) {
+      message.error(getErrorMessage(error, 'Không thể cập nhật xác nhận thanh toán.'));
+    } finally {
+      setSubmitting(false);
+    }
+  };
+
+  return (
+    <Card
+      size="small"
+      className="collab-sidebar-payment-card"
+      title={
+        <div className="collab-sidebar-payment-head">
+          <span>Thanh toán trực tiếp</span>
+          <Tag color={meta.color} style={{ margin: 0 }}>{meta.label}</Tag>
+        </div>
+      }
+    >
+      <div className="collab-sidebar-payment-body">
+        <div className="collab-sidebar-payment-box">
+          <div className="collab-sidebar-payment-row">
+            <span>Thù lao hợp đồng</span>
+            <strong>{formatMoney(snapshot.agreedFee, snapshot.currency).replace(/\s*VND$/, ' đ')}</strong>
+          </div>
+          <div className="collab-sidebar-payment-row">
+            <span>Hình thức</span>
+            <strong>Chuyển khoản trực tiếp</strong>
+          </div>
+        </div>
+        <Typography.Text type="secondary" style={{ fontSize: 12, lineHeight: 1.5 }}>
+          {readyForPayment
+            ? 'Chuyển khoản trực tiếp theo hợp đồng. Trạng thái này tách biệt với nghiệm thu và dữ liệu M1.'
+            : 'Chuyển khoản trực tiếp theo hợp đồng. Xác nhận thanh toán sẽ mở sau khi hoàn tất nghiệm thu.'}
+        </Typography.Text>
+        <div className="collab-sidebar-payment-actions">
+          {canBrandReport && (
+            <Button type="primary" block disabled={disabled || submitting} onClick={() => setReportOpen(true)}>
+              Báo đã thanh toán
+            </Button>
+          )}
+          {canCreatorRespond && (
+            <>
+              <Button type="primary" block loading={submitting} disabled={disabled} onClick={() => void submitConfirm(true)}>
+                Xác nhận đã nhận tiền
+              </Button>
+              <Button danger block disabled={disabled || submitting} onClick={() => setDisputeOpen(true)}>
+                Chưa nhận được tiền
+              </Button>
+            </>
+          )}
+        </div>
+      </div>
+
+      <Modal
+        title="Thông báo đã thanh toán ngoài hệ thống"
+        open={reportOpen}
+        onCancel={() => { if (!submitting) setReportOpen(false); }}
+        onOk={() => reportForm.submit()}
+        okText="Xác nhận đã chuyển"
+        cancelText="Hủy"
+        confirmLoading={submitting}
+        destroyOnHidden
+      >
+        <Form form={reportForm} layout="vertical" onFinish={values => void submitReport(values)}>
+          <Form.Item name="reference" label="Mã giao dịch / Số bút toán (tuỳ chọn)" rules={[{ max: 200 }]}>
+            <Input placeholder="VD: FT2635100123" />
+          </Form.Item>
+          <Form.Item name="note" label="Ghi chú chuyển khoản (tuỳ chọn)" rules={[{ max: 500 }]}>
+            <Input.TextArea rows={3} placeholder="VD: Đã chuyển khoản 100% thù lao qua Vietcombank" />
+          </Form.Item>
+        </Form>
+      </Modal>
+
+      <Modal
+        title="Báo chưa nhận được thanh toán"
+        open={disputeOpen}
+        onCancel={() => { if (!submitting) setDisputeOpen(false); }}
+        onOk={() => disputeForm.submit()}
+        okText="Gửi phản hồi"
+        okButtonProps={{ danger: true }}
+        cancelText="Đóng"
+        confirmLoading={submitting}
+        destroyOnHidden
+      >
+        <Form form={disputeForm} layout="vertical" onFinish={values => void submitConfirm(false, values.note)}>
+          <Form.Item
+            name="note"
+            label="Lý do / Chi tiết đối soát"
+            rules={[{ required: true, whitespace: true, message: 'Vui lòng nhập lý do chưa nhận được tiền.' }, { max: 500 }]}
+          >
+            <Input.TextArea rows={3} placeholder="VD: Kiểm tra sao kê đến 17:00 chưa thấy khoản chuyển." />
+          </Form.Item>
+        </Form>
+      </Modal>
+    </Card>
+  );
+}
+
+export default function CollaborationExecutionPanel({ summary, brand, permissions, onReviewCompleted, showResults, contractReady, contractSection }: {
   summary: CollaborationDetail;
   brand: boolean;
   permissions: ReadonlySet<string>;
   onReviewCompleted: (campaignId: string) => void;
   showResults?: boolean;
   contractReady?: boolean;
+  contractSection?: ReactNode;
 }) {
   const id = summary.id;
   const { message } = App.useApp();
@@ -590,7 +796,7 @@ export default function CollaborationExecutionPanel({ summary, brand, permission
     uploadRequest.current = controller;
     let saved = videoUpload.current;
     if (!saved || saved.revision !== unit.revision || saved.file !== file
-        || (!saved.uploaded && Date.parse(saved.grant.expiresAt) <= Date.now())) {
+      || (!saved.uploaded && Date.parse(saved.grant.expiresAt) <= Date.now())) {
       const grant = await collaborationService.prepareVideo(id, unit.id, {
         expectedRevision: unit.revision, fileName: file.name, sizeBytes: file.size,
       }, controller.signal);
@@ -608,7 +814,7 @@ export default function CollaborationExecutionPanel({ summary, brand, permission
 
   async function submit(values: ActionValues) {
     if (!snapshot || !action || !allowed || conflict || pending.current || loading
-        || (videoSubmission && !videoFile)) return;
+      || (videoSubmission && !videoFile)) return;
     pending.current = true;
     setBusy(true);
     setFailure('');
@@ -641,8 +847,10 @@ export default function CollaborationExecutionPanel({ summary, brand, permission
         }
         case 'submit': {
           if (brand) {
-            const body = { expectedRevision: unit!.revision, url: values.url.trim(),
-              sourceDescription: values.sourceDescription?.trim(), receivedAt: values.receivedAt?.toISOString() };
+            const body = {
+              expectedRevision: unit!.revision, url: values.url.trim(),
+              sourceDescription: values.sourceDescription?.trim(), receivedAt: values.receivedAt?.toISOString()
+            };
             result = await collaborationService.submitExternal(id, unit!.id, body, keyFor(body));
             break;
           }
@@ -766,20 +974,34 @@ export default function CollaborationExecutionPanel({ summary, brand, permission
   const selectedUnit = ordered.find(unit => unit.id === selectedUnitId) ?? ordered[0];
   const financeButtonLabel = readiness?.hasPositiveCost ? 'Xác nhận chi phí' : 'Ghi tài chính';
   const openFinance = () => startAction({ kind: 'finance', outcomeRevision: latest?.revision, editing: hasFinance(latest?.payload) });
+  const [excelPreviewOpen, setExcelPreviewOpen] = useState(false);
+  const [excelPreviewTab, setExcelPreviewTab] = useState<'summary' | 'posts'>('summary');
+
+  const excelParams = snapshot ? {
+    summary,
+    snapshot,
+    brand,
+    statusLabel: statuses[snapshot.status]?.[0] ?? snapshot.status,
+    channelsText: channels.map(channelLabel).join(', ') || summary.platform || '—',
+    deliverableLabel: label,
+    unitStatusLabel: (status: Deliverable['status']) => unitStatuses[status]?.[0] ?? status,
+    latest,
+    accepted,
+  } : null;
+
+  const excelPreviewData = excelPreviewOpen && excelParams ? buildCollaborationReportData(excelParams) : null;
+
   const handleExportXlsx = () => {
-    if (!snapshot) return;
-    exportCollaborationXlsx({
-      summary,
-      snapshot,
-      brand,
-      statusLabel: statuses[snapshot.status]?.[0] ?? snapshot.status,
-      channelsText: channels.map(channelLabel).join(', ') || summary.platform || '—',
-      deliverableLabel: label,
-      unitStatusLabel: status => unitStatuses[status]?.[0] ?? status,
-      latest,
-      accepted,
-    });
-    message.success('Đã xuất file Excel (.xlsx)');
+    if (!excelParams) return;
+    setExcelPreviewTab('summary');
+    setExcelPreviewOpen(true);
+  };
+
+  const confirmDownloadXlsx = () => {
+    if (!excelParams) return;
+    exportCollaborationXlsx(excelParams);
+    setExcelPreviewOpen(false);
+    message.success('Đã tải file Excel (.xlsx)');
   };
   const canSetup = manage && snapshot?.executionSource === 'LEGACY' && channels.length > 0
     && ['PLANNED', 'IN_PROGRESS'].includes(snapshot.status);
@@ -885,25 +1107,36 @@ export default function CollaborationExecutionPanel({ summary, brand, permission
             </span>
           </div>
         </div>
-        {splitView && buttons}
-      </div>
-
-      {unit.acceptanceChecklist.length > 0 && (
-        <div className="ux-criteria-strip" aria-label="Tiêu chí duyệt nội dung">
-          <span className="ux-criteria-label">Tiêu chí duyệt:</span>
-          {unit.acceptanceChecklist.map(item => (
-            <span key={item} className="ux-criteria-chip">
-              <CheckCircle2 size={13} aria-hidden="true" />
-              <span>{item}</span>
-            </span>
-          ))}
+        <div className="ux-deliverable-head-right">
+          {post && <HttpsLink url={post.url}>Mở bài đăng chính thức</HttpsLink>}
+          {splitView && buttons}
         </div>
-      )}
+      </div>
 
       <DeliverableHistory
         collaborationId={id}
         unit={unit}
         canComment={!!canPost}
+        criteriaNode={unit.acceptanceChecklist.length > 0 ? (
+          <div className="ux-criteria-box" aria-label="Tiêu chí nghiệm thu ấn phẩm">
+            <div className="ux-criteria-box-head">
+              <span className="ux-criteria-label">Tiêu chí nghiệm thu</span>
+              <span className={`ux-criteria-pill ${unit.status === 'APPROVED' ? 'is-done' : ''}`}>
+                {unit.status === 'APPROVED'
+                  ? `Đạt ${unit.acceptanceChecklist.length}/${unit.acceptanceChecklist.length} tiêu chí`
+                  : `${unit.acceptanceChecklist.length} tiêu chí`}
+              </span>
+            </div>
+            <div className="ux-criteria-list">
+              {unit.acceptanceChecklist.map(item => (
+                <div key={item} className="ux-criteria-row">
+                  <CheckCircle2 size={14} className={unit.status === 'APPROVED' ? 'is-done' : ''} aria-hidden="true" />
+                  <span>{item}</span>
+                </div>
+              ))}
+            </div>
+          </div>
+        ) : undefined}
         onSubmissionCommentsChange={(submissionId, updated) => handleSubmissionCommentsChange(unit.id, submissionId, updated)}
       />
       {!splitView && <div className="execution-unit-footer">{buttons}</div>}
@@ -919,16 +1152,16 @@ export default function CollaborationExecutionPanel({ summary, brand, permission
       <header className="collab-detail-heading">
         <div className="collab-hero-top">
           <div className="collab-hero-title-group">
-            <h1 className="collab-main-title">Chi tiết hợp tác</h1>
+            <h1 className="collab-main-title">Chi tiết hợp tác &amp; Nghiệm thu</h1>
             <StatusTag status={snapshot.status} />
             <span className="collab-mode-pill">
               {snapshot.managementMode === 'BRAND_MANAGED'
-                ? 'Brand quản lý bên ngoài' : 'Cùng Creator thực hiện'}
+                ? 'Thương hiệu quản lý bên ngoài' : 'Cùng Nhà sáng tạo thực hiện'}
             </span>
           </div>
           <Space wrap className="collab-heading-actions">
+            <Button size="small" icon={<ReloadOutlined />} aria-label="Tải lại" loading={loading} disabled={busy} onClick={() => void read()} />
             <Button size="small" icon={<DownloadOutlined />} disabled={loading} onClick={handleExportXlsx}>Xuất Excel (.xlsx)</Button>
-            <Button size="small" icon={<ReloadOutlined />} aria-label="Tải lại" loading={loading} disabled={busy} onClick={() => void read()}>Tải lại</Button>
             {canCancel && <Button size="small" danger disabled={loading || busy} onClick={() => startAction({ kind: 'cancel' })}>
               Hủy hợp tác
             </Button>}
@@ -938,334 +1171,450 @@ export default function CollaborationExecutionPanel({ summary, brand, permission
             </Button>}
           </Space>
         </div>
-
-        {!['CANCELLED', 'TERMINATED'].includes(snapshot.status) && (() => {
-          const stepIndex = snapshot.status === 'PLANNED' ? 0
-            : snapshot.status === 'IN_PROGRESS' ? 1
-            : snapshot.status === 'AWAITING_REVIEW' ? 2 : 3;
-          const steps = ['Lên kế hoạch', 'Đang thực hiện', 'Chờ hoàn tất', 'Hoàn tất'];
-          return (
-            <div className="collab-stepper" aria-label="Tiến trình hợp tác">
-              {steps.map((stepLabel, idx) => {
-                const state = idx < stepIndex ? 'done' : idx === stepIndex ? (stepIndex === 3 ? 'done' : 'active') : 'todo';
-                return (
-                  <div key={stepLabel} className={`collab-step collab-step-${state}`}>
-                    <span className="collab-step-dot">{idx < stepIndex || (idx === 3 && stepIndex === 3) ? '✓' : idx + 1}</span>
-                    <span className="collab-step-label">{stepLabel}</span>
-                    {idx < steps.length - 1 && <span className="collab-step-line" />}
-                  </div>
-                );
-              })}
-            </div>
-          );
-        })()}
-
-        <div className="collab-meta-grid">
-          <div className="collab-meta-tile">
-            <span className="collab-meta-label">Chiến dịch</span>
-            <strong className="collab-meta-val">{summary.campaignName || '—'}</strong>
-          </div>
-          <div className="collab-meta-tile">
-            <span className="collab-meta-label">{brand ? 'Creator đối tác' : 'Nhãn hàng'}</span>
-            <strong className="collab-meta-val">{(brand ? summary.creatorName : summary.brandName) || '—'}</strong>
-          </div>
-          <div className="collab-meta-tile">
-            <span className="collab-meta-label">Kênh thực hiện</span>
-            <strong className="collab-meta-val">{channels.map(channelLabel).join(', ') || summary.platform || '—'}</strong>
-          </div>
-          <div className="collab-meta-tile">
-            <span className="collab-meta-label">Phí đã chốt</span>
-            <strong className="collab-meta-val collab-meta-fee">{formatMoney(snapshot.agreedFee, snapshot.currency)}</strong>
-          </div>
-        </div>
+        {summary.campaignName && <p className="collab-detail-subtitle">{summary.campaignName}</p>}
       </header>
-      <FlexibleLifecycleControls key={id} snapshot={snapshot} brand={brand} permissions={permissions}
-        reviewAction={canSendReview && <Button type="primary" disabled={busy || loading}
-          onClick={() => startAction({ kind: 'review', outcomeRevision: acceptedOutcome!.revision })}>Đánh giá & hoàn tất (Khuyến nghị)</Button>}
-        onChanged={next => { setSnapshot(next); emitRealtimeSync(); }} />
-      {renderNextAction()}
       {['LEGACY', 'BRAND_LEGACY_PLAN'].includes(snapshot.executionSource) && <Alert showIcon type="info"
         title="Hợp tác lịch sử" description={snapshot.executionSource === 'BRAND_LEGACY_PLAN'
           ? 'Kế hoạch do Brand ghi lại từ điều khoản cũ.'
           : 'Các lần nộp, duyệt và nghiệm thu chỉ hiển thị khi có dữ liệu đã lưu.'} />}
-      {<div className="collab-tabs-card">
-        <nav className="collab-tabs-bar" aria-label="Mục chi tiết hợp tác">
-          {tabs.map(item => <button key={item.value} type="button" aria-pressed={tab === item.value}
-            aria-label={item.label} className={'collab-tab-btn' + (tab === item.value ? ' active' : '')} onClick={() => setTab(item.value)}>
-            {item.icon}
-            <span>{item.label}</span>
-            {item.value === 'progress' && ordered.length > 0 && (
-              <span className="collab-tab-count">
-                {ordered.filter(unit => unit.status === 'APPROVED').length}/{ordered.length}
-              </span>
-            )}
-          </button>)}
-        </nav>
-        <div className="collab-tab-content-wrap">
-      {tab === 'progress' && (() => {
-        const approvedCount = ordered.filter(unit => unit.status === 'APPROVED').length;
-        const approvedPct = ordered.length ? Math.round((approvedCount / ordered.length) * 100) : 0;
-        const publishedPct = ordered.length ? Math.round((publishedUnits.length / ordered.length) * 100) : 0;
-        return (
-          <>
-            <section className="ux-ops-strip" aria-label="Tiến độ thực hiện">
-              <div className="ux-ops-cell">
-                <div className="ux-ops-cell-main">
-                  <span className="ux-ops-label">Ấn phẩm đã duyệt</span>
-                  <strong className="ux-ops-val">{ordered.length ? `${approvedCount}/${ordered.length}` : '—'}</strong>
-                </div>
-                {ordered.length > 0 && (
-                  <div className="ux-ops-meter" aria-hidden="true">
-                    <div
-                      className={'ux-ops-meter-fill' + (approvedPct === 100 ? ' is-complete' : '')}
-                      style={{ width: `${approvedPct}%` }}
-                    />
-                  </div>
+      <div className="collab-detail-workspace-grid">
+        <div className="collab-detail-left-col">
+          {<div className="collab-tabs-card">
+            <nav className="collab-tabs-bar" aria-label="Mục chi tiết hợp tác">
+              {tabs.map(item => <button key={item.value} type="button" aria-pressed={tab === item.value}
+                aria-label={item.label} className={'collab-tab-btn' + (tab === item.value ? ' active' : '')} onClick={() => setTab(item.value)}>
+                {item.icon}
+                <span>{item.label}</span>
+                {item.value === 'progress' && ordered.length > 0 && (
+                  <span className="collab-tab-count">
+                    {ordered.filter(unit => unit.status === 'APPROVED').length}/{ordered.length}
+                  </span>
                 )}
-              </div>
-              <div className="ux-ops-cell">
-                <div className="ux-ops-cell-main">
-                  <span className="ux-ops-label">Ấn phẩm đã có bài đăng</span>
-                  <strong className="ux-ops-val">{ordered.length ? `${publishedUnits.length}/${ordered.length}` : '—'}</strong>
-                </div>
-                {ordered.length > 0 && (
-                  <div className="ux-ops-meter" aria-hidden="true">
-                    <div
-                      className={'ux-ops-meter-fill' + (publishedPct === 100 ? ' is-complete' : '')}
-                      style={{ width: `${publishedPct}%` }}
-                    />
-                  </div>
-                )}
-              </div>
-              <div className="ux-ops-cell">
-                <div className="ux-ops-cell-main">
-                  <span className="ux-ops-label">Hạn nộp sớm nhất</span>
-                  <strong className="ux-ops-val">{formatDate(ordered[0]?.dueAt)}</strong>
-                </div>
-              </div>
-            </section>
+              </button>)}
+            </nav>
+            <div className="collab-tab-content-wrap">
+              {tab === 'progress' && (() => {
+                const approvedCount = ordered.filter(unit => unit.status === 'APPROVED').length;
+                let totalViews = 0;
+                let totalLikes = 0;
+                let totalComments = 0;
+                let totalEngagements = 0;
+                for (const unit of ordered) {
+                  const m = measurementFor(latest?.payload, unit);
+                  if (!m) continue;
+                  totalViews += m.views ?? 0;
+                  totalLikes += m.likes ?? 0;
+                  totalComments += m.comments ?? 0;
+                  totalEngagements += (m.likes ?? 0) + (m.comments ?? 0) + (m.shares ?? 0) + (m.clicks ?? 0);
+                }
+                const compactCount = (val: number) => {
+                  if (val >= 1_000_000) return `${new Intl.NumberFormat('vi-VN', { maximumFractionDigits: 1 }).format(val / 1_000_000)} tr`;
+                  if (val >= 1_000) return `${new Intl.NumberFormat('vi-VN', { maximumFractionDigits: 1 }).format(val / 1_000)}k`;
+                  return new Intl.NumberFormat('vi-VN').format(val);
+                };
+                const erVal = totalViews > 0 ? (totalEngagements / totalViews) * 100 : null;
+                const erText = erVal == null
+                  ? '—'
+                  : erVal >= 100
+                    ? `${Math.round(erVal).toLocaleString('vi-VN')}%`
+                    : `${new Intl.NumberFormat('vi-VN', { maximumFractionDigits: 2 }).format(erVal)}%`;
+                const cpmVal = totalViews > 0 && snapshot.agreedFee != null ? (snapshot.agreedFee / totalViews) * 1000 : null;
+                const cpmText = cpmVal != null ? `${compactCount(Math.round(cpmVal))} đ` : '—';
+                const viewSourceText = channels[0]?.username
+                  ? `@${channels[0].username.replace(/^@/, '')}`
+                  : (channels[0] ? channelLabel(channels[0]) : (summary.platform || 'Công khai'));
 
-            {planned && canReadDeal && !loading && (
-              <>
-                {!snapshot.dealId && <Alert type="info" showIcon title="Chưa có Deal liên kết để bắt đầu hợp tác." />}
-                {!brandManaged && snapshot.assignmentStatus === 'WAITING_FOR_VERIFICATION' && <Alert type="info" showIcon title="Chờ Creator xác minh kênh." />}
-                {!brandManaged && snapshot.assignmentStatus === 'WAITING_FOR_ACCEPTANCE' && <Alert type="info" showIcon title="Chờ Creator xác nhận điều khoản." />}
-                {snapshot.assignmentStatus === 'NO_CONFIRMED_PROPOSAL' && <Alert type="warning" showIcon title="Hợp tác chưa có proposal đã chốt." />}
-                {(brandManaged || snapshot.assignmentStatus === 'READY') && snapshot.campaignStatus !== 'ACTIVE' && <Alert type="info" showIcon title="Chờ chiến dịch hoạt động." />}
-              </>
-            )}
-            {canSetup && (
-              <div>
-                <Button disabled={loading || busy} onClick={() => startAction({ kind: 'setup' })}>
-                  Ghi kế hoạch thực thi
-                </Button>
-              </div>
-            )}
-          </>
-        );
-      })()}
-      {tab === 'progress' && (
-        !ordered.length ? (
-          <div className="ux-empty-draft">
-            <span>Chưa có ấn phẩm nào trong kế hoạch thực hiện.</span>
-          </div>
-        ) : brand && ordered.length > 1 && selectedUnit ? (
-          <div ref={deliverablesRef} className="collab-review-grid">
-            <aside className="review-sidebar-card" aria-label="Danh sách ấn phẩm">
-              <strong className="sidebar-header-title">Danh sách ấn phẩm ({ordered.length})</strong>
-              <div className="deliverable-items-list">
-                {ordered.map(unit => (
-                  <button
-                    key={unit.id}
-                    type="button"
-                    className={'deliverable-card-item' + (unit.id === selectedUnit.id ? ' active' : '')}
-                    aria-pressed={unit.id === selectedUnit.id}
-                    onClick={() => setSelectedUnitId(unit.id)}
-                  >
-                    <span className="item-title-preview">{label(unit)}</span>
-                    <span className="item-bottom-meta">
-                      <span>{unit.submissionRevision > 0 ? 'Bản ' + unit.submissionRevision : 'Chưa có bản nháp'}</span>
-                      <ColoredStatus style={unitStatuses[unit.status] ?? [unit.status, 'gray']} />
-                    </span>
-                  </button>
-                ))}
-              </div>
-            </aside>
-            {renderDeliverable(selectedUnit, true)}
-          </div>
-        ) : (
-          <div ref={deliverablesRef} className="execution-stack">
-            {ordered.map(unit => renderDeliverable(unit, true))}
-          </div>
-        )
-      )}
-      {['kpi', 'finance', 'history'].includes(tab) && <>
-        {reviewUnavailable && <Alert showIcon type="warning" title={reviewUnavailable} />}
-        {legacyOutcome ? <Card title="Kết quả lịch sử">
-          <Descriptions size="small" bordered column={{ xs: 1, sm: 2, lg: 3 }}
-            title={<Tag>{outcomeSourceLabel(legacyOutcome.source || 'LEGACY')}</Tag>}
-            items={[
-              ...metrics.map(metric => ({ key: metric, label: metricLabels[metric], children: formatNumber(legacyOutcome[metric]) })),
-              { key: 'time', label: 'Ghi nhận', children: formatDate(legacyOutcome.recordedAt) },
-              { key: 'note', label: 'Ghi chú', children: legacyOutcome.resultNote || '—' },
-              { key: 'link', label: 'Bài đăng', children: legacyOutcome.publishedContentUrl
-                ? <HttpsLink url={legacyOutcome.publishedContentUrl}>Mở bài đăng</HttpsLink> : '—' },
-            ]} />
-        </Card> : <>
-          {tab === 'kpi' && <>
-            <OutcomeTable snapshot={snapshot} latest={latest} label={label} />
-            {publishedUnits.map(unit => {
-              const hasMeasurement = !!measurementFor(latest?.payload, unit);
-              return (
+                return (
+                  <>
+                    <section className="ux-ops-strip ux-ops-strip-4" aria-label="Tiến độ thực hiện">
+                      <div className="ux-ops-cell">
+                        <span className="ux-ops-label">Ấn phẩm đạt chuẩn</span>
+                        <strong className="ux-ops-val is-green">{ordered.length ? `${approvedCount}/${ordered.length}` : '—'}</strong>
+                        <span className="ux-ops-sub is-green">{publishedUnits.length}/{ordered.length} đã đăng</span>
+                      </div>
+                      <div className="ux-ops-cell">
+                        <span className="ux-ops-label">Lượt xem thực tế</span>
+                        <strong className="ux-ops-val">{totalViews > 0 ? compactCount(totalViews) : '—'}</strong>
+                        <span className="ux-ops-sub" title={channels[0] ? channelLabel(channels[0]) : undefined}>{viewSourceText}</span>
+                      </div>
+                      <div className="ux-ops-cell">
+                        <span className="ux-ops-label">Tỷ lệ tương tác</span>
+                        <strong className="ux-ops-val is-purple">{erText}</strong>
+                        <span className="ux-ops-sub" title={totalLikes > 0 || totalComments > 0 ? `${compactCount(totalLikes)} thích · ${compactCount(totalComments)} bình luận` : undefined}>
+                          {totalLikes > 0 || totalComments > 0 ? `${compactCount(totalEngagements)} tương tác` : 'Chưa có số liệu'}
+                        </span>
+                      </div>
+                      <div className="ux-ops-cell">
+                        <span className="ux-ops-label">Hiệu quả CPM</span>
+                        <strong className="ux-ops-val">{cpmText}</strong>
+                        <span className="ux-ops-sub">Trên 1.000 lượt xem</span>
+                      </div>
+                    </section>
+
+                    {planned && canReadDeal && !loading && (
+                      <>
+                        {!snapshot.dealId && <Alert type="info" showIcon title="Chưa có Deal liên kết để bắt đầu hợp tác." />}
+                        {!brandManaged && snapshot.assignmentStatus === 'WAITING_FOR_VERIFICATION' && <Alert type="info" showIcon title="Chờ Creator xác minh kênh." />}
+                        {!brandManaged && snapshot.assignmentStatus === 'WAITING_FOR_ACCEPTANCE' && <Alert type="info" showIcon title="Chờ Creator xác nhận điều khoản." />}
+                        {snapshot.assignmentStatus === 'NO_CONFIRMED_PROPOSAL' && <Alert type="warning" showIcon title="Hợp tác chưa có proposal đã chốt." />}
+                        {(brandManaged || snapshot.assignmentStatus === 'READY') && snapshot.campaignStatus !== 'ACTIVE' && <Alert type="info" showIcon title="Chờ chiến dịch hoạt động." />}
+                      </>
+                    )}
+                    {canSetup && (
+                      <div>
+                        <Button disabled={loading || busy} onClick={() => startAction({ kind: 'setup' })}>
+                          Ghi kế hoạch thực thi
+                        </Button>
+                      </div>
+                    )}
+                  </>
+                );
+              })()}
+              {tab === 'progress' && (
+                !ordered.length ? (
+                  <div className="ux-empty-draft">
+                    <span>Chưa có ấn phẩm nào trong kế hoạch thực hiện.</span>
+                  </div>
+                ) : brand && ordered.length > 1 && selectedUnit ? (
+                  <div ref={deliverablesRef} className="collab-review-grid">
+                    <aside className="review-sidebar-card" aria-label="Danh sách ấn phẩm">
+                      <strong className="sidebar-header-title">Danh sách ấn phẩm ({ordered.length})</strong>
+                      <div className="deliverable-items-list">
+                        {ordered.map(unit => (
+                          <button
+                            key={unit.id}
+                            type="button"
+                            className={'deliverable-card-item' + (unit.id === selectedUnit.id ? ' active' : '')}
+                            aria-pressed={unit.id === selectedUnit.id}
+                            onClick={() => setSelectedUnitId(unit.id)}
+                          >
+                            <span className="item-title-preview">{label(unit)}</span>
+                            <span className="item-bottom-meta">
+                              <span>{unit.submissionRevision > 0 ? 'Bản ' + unit.submissionRevision : 'Chưa có bản nháp'}</span>
+                              <ColoredStatus style={unitStatuses[unit.status] ?? [unit.status, 'gray']} />
+                            </span>
+                          </button>
+                        ))}
+                      </div>
+                    </aside>
+                    {renderDeliverable(selectedUnit, true)}
+                  </div>
+                ) : (
+                  <div ref={deliverablesRef} className="execution-stack">
+                    {ordered.map(unit => renderDeliverable(unit, true))}
+                  </div>
+                )
+              )}
+              {['kpi', 'finance', 'history'].includes(tab) && <>
+                {reviewUnavailable && <Alert showIcon type="warning" title={reviewUnavailable} />}
+                {legacyOutcome ? <Card title="Kết quả lịch sử">
+                  <Descriptions size="small" bordered column={{ xs: 1, sm: 2, lg: 3 }}
+                    title={<Tag>{outcomeSourceLabel(legacyOutcome.source || 'LEGACY')}</Tag>}
+                    items={[
+                      ...metrics.map(metric => ({ key: metric, label: metricLabels[metric], children: formatNumber(legacyOutcome[metric]) })),
+                      { key: 'time', label: 'Ghi nhận', children: formatDate(legacyOutcome.recordedAt) },
+                      { key: 'note', label: 'Ghi chú', children: legacyOutcome.resultNote || '—' },
+                      {
+                        key: 'link', label: 'Bài đăng', children: legacyOutcome.publishedContentUrl
+                          ? <HttpsLink url={legacyOutcome.publishedContentUrl}>Mở bài đăng</HttpsLink> : '—'
+                      },
+                    ]} />
+                </Card> : <>
+                  {tab === 'kpi' && <>
+                    <OutcomeTable snapshot={snapshot} latest={latest} label={label} />
+                    {publishedUnits.map(unit => {
+                      const hasMeasurement = !!measurementFor(latest?.payload, unit);
+                      return (
+                        <Card
+                          key={unit.id}
+                          className="collab-deliverables-card"
+                          styles={{ header: { background: '#F8FAFC', borderBottom: '1px solid #E2E8F0' } }}
+                          title={label(unit)}
+                          extra={canPost && unit.status === 'APPROVED' && (!brand || canRecord) ? (
+                            <Button
+                              size="small"
+                              type={hasMeasurement ? 'default' : 'primary'}
+                              onClick={() => startAction({ kind: 'outcome', unit, editing: hasMeasurement })}
+                            >
+                              {hasMeasurement ? 'Cập nhật kết quả' : 'Ghi nhận kết quả'}
+                            </Button>
+                          ) : undefined}
+                        >
+                          <PostMetricsPanel
+                            id={id}
+                            unitId={unit.id}
+                            publicationId={currentPublication(unit)!.id}
+                            revision={snapshot.executionRevision}
+                            canCollect={unit.status === 'APPROVED' && ['IN_PROGRESS', 'AWAITING_REVIEW', 'COMPLETED'].includes(snapshot.status)
+                              && ['ACTIVE', 'COMPLETED'].includes(snapshot.campaignStatus) && !busy && !loading}
+                          />
+                        </Card>
+                      );
+                    })}
+                  </>}
+                  {brand && tab === 'finance' && <FeesOverview snapshot={snapshot} latest={latest} />}
+                  {tab === 'finance' && latest && (
+                    <Card
+                      className="collab-deliverables-card"
+                      styles={{ header: { background: '#F8FAFC', borderBottom: '1px solid #E2E8F0' } }}
+                      title={
+                        <Space size={10} wrap>
+                          <span>{brand ? 'Tài chính & nghiệm thu' : 'Trạng thái nghiệm thu'}</span>
+                          <Tag color={accepted?.outcomeRevision === latest.revision ? 'success' : 'default'} style={{ margin: 0 }}>
+                            {accepted?.outcomeRevision === latest.revision ? 'Đã nghiệm thu' : 'Chưa nghiệm thu'}
+                          </Tag>
+                        </Space>
+                      }
+                      extra={
+                        <Space wrap size={8}>
+                          <Button size="small" icon={<DownloadOutlined />} disabled={loading} onClick={handleExportXlsx}>
+                            Xuất Excel (.xlsx)
+                          </Button>
+                          {snapshot.status === 'AWAITING_REVIEW' && accepted && canRecord && (
+                            <Button size="small" disabled={loading} onClick={() => startAction({ kind: 'reopen', outcomeRevision: accepted.outcomeRevision })}>
+                              Mở lại nghiệm thu
+                            </Button>
+                          )}
+                          {inProgress && canRecord && canSaveFinance && (
+                            <>
+                              <Button
+                                size="small"
+                                type={readiness?.costConfirmed ? 'default' : 'primary'}
+                                disabled={loading || busy}
+                                onClick={openFinance}
+                              >
+                                {readiness?.costConfirmed ? 'Sửa tài chính' : financeButtonLabel}
+                              </Button>
+                              {canAccept && (
+                                <Button
+                                  size="small"
+                                  type="primary"
+                                  disabled={loading || busy}
+                                  onClick={() => startAction({ kind: 'accept', outcomeRevision: latest.revision })}
+                                >
+                                  Nghiệm thu
+                                </Button>
+                              )}
+                            </>
+                          )}
+                        </Space>
+                      }
+                    >
+                      <div style={{ display: 'flex', flexDirection: 'column', gap: 14 }}>
+                        {brand && (
+                          latest.calculation.actualCost != null ? (
+                            <>
+                              <OutcomeFinance outcome={latest} />
+                              {latest.payload.gmv == null && latest.payload.revenue == null && inProgress && canRecord && canSaveFinance && (
+                                <Alert
+                                  type="info"
+                                  showIcon
+                                  title="Chưa có dữ liệu doanh thu / GMV"
+                                  description="Nếu đây là chiến dịch bán hàng, bạn có thể bổ sung GMV/Doanh thu (chỉ Brand xem được) để tự động tính ROAS, ROI và xuất báo cáo Excel."
+                                  action={<Button size="small" onClick={openFinance}>Bổ sung ngay</Button>}
+                                />
+                              )}
+                              {ratios.some(ratio => latest.calculation[`${ratio}UnavailableReason`] === 'INCONSISTENT_MEASUREMENT_PERIOD') && (
+                                <Typography.Paragraph type="secondary" style={{ marginBottom: 0 }}>
+                                  Các tỷ số cần cùng kỳ đo cho bài đăng và tài chính. Điều kiện nghiệm thu được hiển thị riêng.
+                                </Typography.Paragraph>
+                              )}
+                            </>
+                          ) : (
+                            <Alert
+                              type="info"
+                              showIcon
+                              title="Chưa ghi nhận chi phí & doanh thu thực tế"
+                              description="Bấm 'Ghi / xác nhận chi phí' ở góc phải để nhập chi phí thực tế, GMV/doanh thu (nếu có) và tính các chỉ số ROI, ROAS, CPM, CPE."
+                            />
+                          )
+                        )}
+                        <AcceptanceHistory entries={snapshot.acceptances.filter(a => a.outcomeRevision === latest.revision)} />
+                        {latest.payload.resultNote && <p style={{ margin: 0, color: '#475569' }}>{latest.payload.resultNote}</p>}
+                      </div>
+                    </Card>
+                  )}
+                  {tab === 'finance' && inProgress && brand && readiness && !canAccept && <Alert showIcon type="info" title="Cần bổ sung trước khi nghiệm thu"
+                    description={<ul className="collab-readiness-list">
+                      {readiness.issues.map(issue => <li key={issue.unit?.id ?? issue.message}>
+                        <span>{issue.unit && <><strong>{label(issue.unit)}</strong><span> · </span></>}{issue.message}</span>
+                        <Button size="small" type="link" disabled={issue.target === 'finance' && (!canRecord || !canSaveFinance)} title={issue.target === 'finance' && !canSaveFinance ? 'Cần ghi kết quả bài đăng hiện hành trước khi ghi tài chính.' : undefined} onClick={() => {
+                          if (issue.unit) { setSelectedUnitId(issue.unit.id); setTab('progress'); }
+                          else if (issue.target === 'finance' && canRecord && canSaveFinance) openFinance();
+                          else setTab(issue.target === 'plan' ? 'progress' : 'kpi');
+                        }}>{issue.unit ? 'Xem ấn phẩm' : issue.target === 'finance' ? canRecord && canSaveFinance ? 'Ghi / xác nhận chi phí' : canRecord ? 'Chờ kết quả bài đăng' : 'Cần quyền ghi chi phí' : 'Xem kế hoạch'}</Button>
+                      </li>)}
+                    </ul>} />}
+                  {tab === 'history' && <OutcomeHistory snapshot={snapshot} brand={brand} label={label} />}
+                  {tab === 'history' && snapshot.outcomeRevisions.length <= 1 && !(brand && snapshot.review) && (
+                    <Empty image={Empty.PRESENTED_IMAGE_SIMPLE} description="Chưa có lịch sử chỉnh sửa kết quả hoặc đánh giá." />
+                  )}
+                </>}
+              </>}
+              {brand && snapshot.review && tab === 'history' && (
                 <Card
-                  key={unit.id}
                   className="collab-deliverables-card"
                   styles={{ header: { background: '#F8FAFC', borderBottom: '1px solid #E2E8F0' } }}
-                  title={label(unit)}
-                  extra={canPost && unit.status === 'APPROVED' && (!brand || canRecord) ? (
-                    <Button
-                      size="small"
-                      type={hasMeasurement ? 'default' : 'primary'}
-                      onClick={() => startAction({ kind: 'outcome', unit, editing: hasMeasurement })}
-                    >
-                      {hasMeasurement ? 'Cập nhật kết quả' : 'Ghi nhận kết quả'}
-                    </Button>
-                  ) : undefined}
+                  title="Đánh giá sau hợp tác"
+                  extra={
+                    <Tag color={snapshot.review.wouldCollaborateAgain ? 'success' : 'default'} style={{ margin: 0 }}>
+                      {snapshot.review.wouldCollaborateAgain ? 'Sẵn sàng hợp tác lại' : 'Không ưu tiên hợp tác lại'}
+                    </Tag>
+                  }
                 >
-                  <PostMetricsPanel
-                    id={id}
-                    unitId={unit.id}
-                    publicationId={currentPublication(unit)!.id}
-                    revision={snapshot.executionRevision}
-                    canCollect={unit.status === 'APPROVED' && ['IN_PROGRESS', 'AWAITING_REVIEW', 'COMPLETED'].includes(snapshot.status)
-                      && ['ACTIVE', 'COMPLETED'].includes(snapshot.campaignStatus) && !busy && !loading}
-                  />
+                  <div className="collab-review-summary">
+                    <div className="collab-review-scores-row">
+                      <div className="collab-review-score-box">
+                        <span>Điểm tổng thể</span>
+                        <strong>{snapshot.review.overallRating}/5</strong>
+                      </div>
+                      <div className="collab-review-score-box">
+                        <span>Độ phù hợp thương hiệu</span>
+                        <strong>{snapshot.review.brandFitRating}/5</strong>
+                      </div>
+                      <div className="collab-review-score-box">
+                        <span>Ngày đánh giá</span>
+                        <strong>{formatDate(snapshot.review.reviewedAt)}</strong>
+                      </div>
+                    </div>
+                    <div className="collab-review-meta-row">
+                      <span className="collab-review-meta-label">Nguồn đối soát</span>
+                      <strong>
+                        {snapshot.review.acceptedOutcomeRevision
+                          ? `Kết quả đã nghiệm thu · Phiên bản ${snapshot.review.acceptedOutcomeRevision}`
+                          : 'Dữ liệu lịch sử'}
+                      </strong>
+                    </div>
+                    {snapshot.review.note && (
+                      <div className="collab-review-meta-row">
+                        <span className="collab-review-meta-label">Nhận xét</span>
+                        <span>{snapshot.review.note}</span>
+                      </div>
+                    )}
+                    {!!snapshot.review.reviewTags?.length && (
+                      <div className="collab-review-meta-row">
+                        <span className="collab-review-meta-label">Nhãn đánh giá</span>
+                        <Space wrap size={6}>
+                          {snapshot.review.reviewTags.map(tag => (
+                            <Tag key={tag} color="purple" style={{ margin: 0 }}>{tag}</Tag>
+                          ))}
+                        </Space>
+                      </div>
+                    )}
+                  </div>
                 </Card>
-              );
-            })}
-          </>}
-          {brand && tab === 'finance' && <FeesOverview snapshot={snapshot} latest={latest} />}
-          {tab === 'finance' && latest && (
-            <Card
-              className="collab-deliverables-card"
-              styles={{ header: { background: '#F8FAFC', borderBottom: '1px solid #E2E8F0' } }}
-              title={
-                <Space size={10} wrap>
-                  <span>{brand ? 'Tài chính & nghiệm thu' : 'Trạng thái nghiệm thu'}</span>
-                  <Tag color={accepted?.outcomeRevision === latest.revision ? 'success' : 'default'} style={{ margin: 0 }}>
-                    {accepted?.outcomeRevision === latest.revision ? 'Đã nghiệm thu' : 'Chưa nghiệm thu'}
-                  </Tag>
-                </Space>
-              }
-              extra={
-                <Space wrap size={8}>
-                  <Button size="small" icon={<DownloadOutlined />} disabled={loading} onClick={handleExportXlsx}>
-                    Xuất Excel (.xlsx)
-                  </Button>
-                  {snapshot.status === 'AWAITING_REVIEW' && accepted && canRecord && (
-                    <Button size="small" disabled={loading} onClick={() => startAction({ kind: 'reopen', outcomeRevision: accepted.outcomeRevision })}>
-                      Mở lại nghiệm thu
-                    </Button>
-                  )}
-                  {inProgress && canRecord && canSaveFinance && (
-                    <>
-                      <Button
-                        size="small"
-                        type={readiness?.costConfirmed ? 'default' : 'primary'}
-                        disabled={loading || busy}
-                        onClick={openFinance}
-                      >
-                        {readiness?.costConfirmed ? 'Sửa tài chính' : financeButtonLabel}
-                      </Button>
-                      {canAccept && (
-                        <Button
-                          size="small"
-                          type="primary"
-                          disabled={loading || busy}
-                          onClick={() => startAction({ kind: 'accept', outcomeRevision: latest.revision })}
-                        >
-                          Nghiệm thu
-                        </Button>
-                      )}
-                    </>
-                  )}
-                </Space>
-              }
-            >
-              <div style={{ display: 'flex', flexDirection: 'column', gap: 14 }}>
-                {brand && (
-                  latest.calculation.actualCost != null ? (
-                    <>
-                      <OutcomeFinance outcome={latest} />
-                      {latest.payload.gmv == null && latest.payload.revenue == null && (
-                        <Alert
-                          type="info"
-                          showIcon
-                          title="Chưa có dữ liệu doanh thu / GMV"
-                          description="Nếu đây là chiến dịch bán hàng, bạn có thể bổ sung GMV/Doanh thu (chỉ Brand xem được) để tự động tính ROAS, ROI và xuất báo cáo Excel."
-                          action={inProgress && canRecord && canSaveFinance ? (
-                            <Button size="small" onClick={openFinance}>Bổ sung ngay</Button>
-                          ) : undefined}
-                        />
-                      )}
-                      {ratios.some(ratio => latest.calculation[`${ratio}UnavailableReason`] === 'INCONSISTENT_MEASUREMENT_PERIOD') && (
-                        <Typography.Paragraph type="secondary" style={{ marginBottom: 0 }}>
-                          Các tỷ số cần cùng kỳ đo cho bài đăng và tài chính. Điều kiện nghiệm thu được hiển thị riêng.
-                        </Typography.Paragraph>
-                      )}
-                    </>
-                  ) : (
-                    <Alert
-                      type="info"
-                      showIcon
-                      title="Chưa ghi nhận chi phí & doanh thu thực tế"
-                      description="Bấm 'Ghi / xác nhận chi phí' ở góc phải để nhập chi phí thực tế, GMV/doanh thu (nếu có) và tính các chỉ số ROI, ROAS, CPM, CPE."
-                    />
-                  )
-                )}
-                <AcceptanceHistory entries={snapshot.acceptances.filter(a => a.outcomeRevision === latest.revision)} />
-                {latest.payload.resultNote && <p style={{ margin: 0, color: '#475569' }}>{latest.payload.resultNote}</p>}
-              </div>
-            </Card>
-          )}
-          {tab === 'finance' && inProgress && brand && readiness && !canAccept && <Alert showIcon type="info" title="Cần bổ sung trước khi nghiệm thu"
-            description={<ul className="collab-readiness-list">
-              {readiness.issues.map(issue => <li key={issue.unit?.id ?? issue.message}>
-                <span>{issue.unit && <><strong>{label(issue.unit)}</strong><span> · </span></>}{issue.message}</span>
-                <Button size="small" type="link" disabled={issue.target === 'finance' && (!canRecord || !canSaveFinance)} title={issue.target === 'finance' && !canSaveFinance ? 'Cần ghi kết quả bài đăng hiện hành trước khi ghi tài chính.' : undefined} onClick={() => {
-                  if (issue.unit) { setSelectedUnitId(issue.unit.id); setTab('progress'); }
-                  else if (issue.target === 'finance' && canRecord && canSaveFinance) openFinance();
-                  else setTab(issue.target === 'plan' ? 'progress' : 'kpi');
-                }}>{issue.unit ? 'Xem ấn phẩm' : issue.target === 'finance' ? canRecord && canSaveFinance ? 'Ghi / xác nhận chi phí' : canRecord ? 'Chờ kết quả bài đăng' : 'Cần quyền ghi chi phí' : 'Xem kế hoạch'}</Button>
-              </li>)}
-            </ul>} />}
-          {tab === 'history' && <OutcomeHistory snapshot={snapshot} brand={brand} label={label} />}
-        </>}
-      </>}
-      {tab === 'progress' && <EvidenceImages key={id} id={id} canUpload={!!canPost} />}
-      {brand && snapshot.review && tab === 'history' && <Card title="Đánh giá cuối">
-        <Descriptions size="small" column={{ xs: 1, sm: 2 }} items={[
-          { key: 'overall', label: 'Điểm tổng thể', children: `${snapshot.review.overallRating}/5` },
-          { key: 'fit', label: 'Độ phù hợp', children: `${snapshot.review.brandFitRating}/5` },
-          { key: 'again', label: 'Hợp tác lại', children: snapshot.review.wouldCollaborateAgain ? 'Có' : 'Không' },
-          { key: 'date', label: 'Ngày đánh giá', children: formatDate(snapshot.review.reviewedAt) },
-          { key: 'source', label: 'Nguồn', children: snapshot.review.acceptedOutcomeRevision
-            ? `Kết quả đã nghiệm thu · Phiên bản ${snapshot.review.acceptedOutcomeRevision}` : 'Dữ liệu lịch sử' },
-          { key: 'note', label: 'Ghi chú', children: snapshot.review.note || '—' },
-          { key: 'tags', label: 'Nhãn', children: snapshot.review.reviewTags?.map(tag => <Tag key={tag}>{tag}</Tag>) },
-        ]} />
-      </Card>}
+              )}
+            </div>
+          </div>}
         </div>
-      </div>}
+        <aside className="collab-detail-right-col" aria-label="Thông tin đối tác, hợp đồng và thanh toán">
+          <div className="collab-sidebar-card">
+            <div className="collab-sidebar-partner">
+              <Avatar size={42} src={summary.avatarUrl} className="collab-creator-avatar">
+                {((brand ? summary.creatorName : summary.brandName) || 'Đ')[0]}
+              </Avatar>
+              <div className="collab-sidebar-partner-meta">
+                <strong>{(brand ? summary.creatorName : summary.brandName) || 'Đối tác'}</strong>
+                <span>{channels.map(channelLabel).join(', ') || summary.platform || '—'}</span>
+              </div>
+            </div>
+            <div className="collab-sidebar-fee-row">
+              <div>
+                <span className="collab-sidebar-fee-label">Phí đã chốt</span>
+                <span className="collab-sidebar-fee-sub">Phí cố định theo hợp đồng</span>
+              </div>
+              <strong className="collab-sidebar-fee-value">{formatMoney(snapshot.agreedFee, snapshot.currency).replace(/\s*VND$/, ' đ')}</strong>
+            </div>
+            {contractSection}
+          </div>
+          {renderNextAction()}
+          <FlexibleLifecycleControls
+            key={id}
+            snapshot={snapshot}
+            brand={brand}
+            permissions={permissions}
+            reviewAction={canSendReview && (
+              <Button
+                type="primary"
+                disabled={busy || loading}
+                onClick={() => startAction({ kind: 'review', outcomeRevision: acceptedOutcome!.revision })}
+              >
+                Đánh giá &amp; hoàn tất (Khuyến nghị)
+              </Button>
+            )}
+            onChanged={next => { setSnapshot(next); emitRealtimeSync(); }}
+          />
+          <div className="collab-sidebar-payment-wrap">
+            <OffPlatformPaymentCard
+              snapshot={snapshot}
+              brand={brand}
+              disabled={busy || loading}
+              onUpdated={next => { setSnapshot(next); emitRealtimeSync(); }}
+            />
+          </div>
+          <div className="collab-sidebar-card collab-cinema-companion-card">
+            <div className="collab-cinema-companion-head">
+              <strong>Tóm tắt hợp tác &amp; nghiệm thu</strong>
+              <Tag
+                color={
+                  statuses[snapshot.status][1] === 'green' ? 'success'
+                    : statuses[snapshot.status][1] === 'blue' ? 'processing'
+                      : statuses[snapshot.status][1] === 'orange' ? 'warning'
+                        : statuses[snapshot.status][1] === 'red' ? 'error'
+                          : 'default'
+                }
+                style={{ margin: 0 }}
+              >
+                {statuses[snapshot.status][0]}
+              </Tag>
+            </div>
+            <div className="collab-cinema-companion-list">
+              <div className="collab-cinema-companion-row">
+                <span>Phương thức</span>
+                <strong>{snapshot.managementMode === 'BRAND_MANAGED' ? 'Thương hiệu tự quản lý' : 'Cùng Nhà sáng tạo'}</strong>
+              </div>
+              <div className="collab-cinema-companion-row">
+                <span>Ấn phẩm</span>
+                <strong>{snapshot.deliverables.filter(u => u.status === 'APPROVED').length}/{snapshot.deliverables.length} đã duyệt</strong>
+              </div>
+              {snapshot.deliverables[0]?.dueAt && (
+                <div className="collab-cinema-companion-row">
+                  <span>Hạn bàn giao</span>
+                  <strong>{formatDate(snapshot.deliverables[0].dueAt)}</strong>
+                </div>
+              )}
+              {accepted && (
+                <div className="collab-cinema-companion-row">
+                  <span>Nghiệm thu</span>
+                  <strong>{formatDate(accepted.acceptedAt)} · Bản {accepted.outcomeRevision}</strong>
+                </div>
+              )}
+              {brand && snapshot.review && (
+                <div className="collab-cinema-companion-row">
+                  <span>Đánh giá</span>
+                  <strong>{snapshot.review.overallRating}/5 ★ · {snapshot.review.wouldCollaborateAgain ? 'Sẵn sàng hợp tác lại' : 'Đã đánh giá'}</strong>
+                </div>
+              )}
+            </div>
+          </div>
+        </aside>
+      </div>
+      {tab === 'progress' && (
+        <div className="collab-evidence-outer-card">
+          <EvidenceImages key={id} id={id} canUpload={!!canPost} />
+        </div>
+      )}
     </>}
     {action && <Modal open title={action.kind === 'submit' && brand ? 'Ghi nhận nội dung nhận bên ngoài'
       : action.kind === 'publish' && action.unit?.status === 'APPROVED' ? 'Ghi nhận bài đăng'
-      : action.kind === 'finance' ? 'Ghi nhận chi phí thực tế'
-      : action.kind === 'outcome' ? (action.editing ? 'Chỉnh sửa kết quả bài đăng' : 'Nhập kết quả bài đăng') : actionLabels[action.kind]}
+        : action.kind === 'finance' ? 'Ghi nhận chi phí thực tế'
+          : action.kind === 'outcome' ? (action.editing ? 'Chỉnh sửa kết quả bài đăng' : 'Nhập kết quả bài đăng') : actionLabels[action.kind]}
       okText={action.kind === 'submit' && brand ? 'Lưu nội dung' : action.kind === 'publish' && action.unit?.status === 'APPROVED' ? 'Lưu bài đăng' : actionLabels[action.kind]} cancelText="Đóng"
       onCancel={closeAction} confirmLoading={busy}
-      okButtonProps={{ htmlType: 'submit', form: 'collaboration-execution-form',
-        disabled: !allowed || conflict || loading || (videoSubmission && !videoFile) }} cancelButtonProps={{ disabled: busy }}
+      okButtonProps={{
+        htmlType: 'submit', form: 'collaboration-execution-form',
+        disabled: !allowed || conflict || loading || (videoSubmission && !videoFile)
+      }} cancelButtonProps={{ disabled: busy }}
       closable={!busy} mask={{ closable: !busy }} keyboard={!busy}
       centered
       className="collab-execution-modal"
@@ -1274,7 +1623,7 @@ export default function CollaborationExecutionPanel({ summary, brand, permission
       <Form<ActionValues> id="collaboration-execution-form" layout="vertical" onFinish={submit} disabled={busy}
         onKeyDown={event => {
           if (event.key === 'Enter' && event.target instanceof HTMLInputElement
-              && event.target.type !== 'file') event.preventDefault();
+            && event.target.type !== 'file') event.preventDefault();
         }}
         initialValues={action.kind === 'outcome' && action.unit ? initialOutcome(measurementFor(latest?.payload, action.unit))
           : action.kind === 'finance' ? initialFinance(latest?.payload, snapshot?.agreedFee) : undefined}>
@@ -1399,5 +1748,102 @@ export default function CollaborationExecutionPanel({ summary, brand, permission
         {['review', 'legacyReview'].includes(action.kind) && <ReviewFields />}
       </Form>
     </Modal>}
+    {excelPreviewOpen && excelPreviewData && (
+      <Modal
+        open
+        centered
+        width={920}
+        title="Xem trước báo cáo Excel (.xlsx)"
+        onCancel={() => setExcelPreviewOpen(false)}
+        styles={{ body: { maxHeight: 'calc(100dvh - 160px)', overflowY: 'auto' } }}
+        footer={
+          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 12, flexWrap: 'wrap' }}>
+            <span className="collab-muted" style={{ fontSize: 12 }}>{excelPreviewData.filename}</span>
+            <Space>
+              <Button onClick={() => setExcelPreviewOpen(false)}>Đóng</Button>
+              <Button type="primary" icon={<DownloadOutlined />} onClick={confirmDownloadXlsx}>
+                Tải xuống (.xlsx)
+              </Button>
+            </Space>
+          </div>
+        }
+      >
+        <div style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
+          <Space size={8}>
+            <Button
+              size="small"
+              type={excelPreviewTab === 'summary' ? 'primary' : 'default'}
+              onClick={() => setExcelPreviewTab('summary')}
+            >
+              Tổng quan & Tài chính
+            </Button>
+            <Button
+              size="small"
+              type={excelPreviewTab === 'posts' ? 'primary' : 'default'}
+              onClick={() => setExcelPreviewTab('posts')}
+            >
+              Kết quả bài đăng
+            </Button>
+          </Space>
+
+          {excelPreviewTab === 'summary' ? (
+            <div style={{ border: '1px solid #E2E8F0', borderRadius: 10, overflow: 'hidden' }}>
+              <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: 13 }}>
+                <tbody>
+                  {excelPreviewData.summaryRows.map((row, rIdx) => {
+                    if (!row.length) {
+                      return <tr key={rIdx} style={{ height: 10, background: '#F8FAFC' }}><td colSpan={2} /></tr>;
+                    }
+                    const isSection = rIdx === 0 || (typeof row[0] === 'string' && /^\d+\.\s/.test(row[0]));
+                    const val = row[1];
+                    const formattedVal = typeof val === 'number'
+                      ? (excelPreviewData.decimalRowIndices.has(rIdx)
+                        ? val.toLocaleString('vi-VN', { minimumFractionDigits: 2, maximumFractionDigits: 2 })
+                        : val.toLocaleString('vi-VN'))
+                      : (val ?? '');
+                    return (
+                      <tr key={rIdx} style={{ background: isSection ? '#F1F5F9' : '#FFFFFF', borderBottom: '1px solid #F1F5F9' }}>
+                        <td style={{ padding: '8px 12px', fontWeight: isSection ? 700 : 500, color: '#0F172A' }}>{row[0]}</td>
+                        <td style={{ padding: '8px 12px', textAlign: typeof val === 'number' ? 'right' : 'left', fontWeight: isSection ? 700 : 600, color: '#334155', fontVariantNumeric: 'tabular-nums' }}>
+                          {formattedVal}
+                        </td>
+                      </tr>
+                    );
+                  })}
+                </tbody>
+              </table>
+            </div>
+          ) : (
+            <div style={{ border: '1px solid #E2E8F0', borderRadius: 10, overflowX: 'auto' }}>
+              <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: 12.5 }}>
+                <thead>
+                  <tr style={{ background: '#F8FAFC', borderBottom: '1px solid #E2E8F0' }}>
+                    {excelPreviewData.postRows[0]?.map((header, cIdx) => (
+                      <th key={cIdx} style={{ padding: '8px 10px', textAlign: cIdx >= 8 ? 'right' : 'left', whiteSpace: 'nowrap', color: '#475569' }}>
+                        {header}
+                      </th>
+                    ))}
+                  </tr>
+                </thead>
+                <tbody>
+                  {excelPreviewData.postRows.slice(1).map((row, rIdx) => {
+                    const isTotal = row[1] === 'Tổng cộng';
+                    return (
+                      <tr key={rIdx} style={{ background: isTotal ? '#F8FAFC' : '#FFFFFF', borderBottom: '1px solid #F1F5F9', fontWeight: isTotal ? 700 : 400 }}>
+                        {row.map((cell, cIdx) => (
+                          <td key={cIdx} style={{ padding: '8px 10px', textAlign: typeof cell === 'number' ? 'right' : 'left', whiteSpace: cIdx === 5 ? 'normal' : 'nowrap', maxWidth: cIdx === 5 ? 200 : undefined, wordBreak: cIdx === 5 ? 'break-all' : undefined, fontVariantNumeric: 'tabular-nums' }}>
+                            {typeof cell === 'number' ? cell.toLocaleString('vi-VN') : (cell ?? '')}
+                          </td>
+                        ))}
+                      </tr>
+                    );
+                  })}
+                </tbody>
+              </table>
+            </div>
+          )}
+        </div>
+      </Modal>
+    )}
   </div>;
 }

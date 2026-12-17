@@ -1,5 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
+import { createPortal } from 'react-dom';
 import { Alert, Button, Space, Spin } from 'antd';
+import { DownloadOutlined, FullscreenExitOutlined, FullscreenOutlined } from '@ant-design/icons';
 import type { PDFDocumentProxy, RenderTask } from 'pdfjs-dist';
 import workerUrl from 'pdfjs-dist/build/pdf.worker.min.mjs?url';
 import './DocumentPages.css';
@@ -64,12 +66,32 @@ function DocumentPage({ document, number, onPaint }: {
   </div>;
 }
 
-export default function DocumentPages({ src, onReady, download }: { download?: boolean; src: string; onReady?: () => void }) {
-  const [document, setDocument] = useState<PDFDocumentProxy>();
+export default function DocumentPages({
+  src,
+  onReady,
+  downloadName = 'hop-dong.pdf',
+}: {
+  src: string;
+  onReady?: () => void;
+  downloadName?: string;
+  download?: boolean;
+}) {
+  const [pdfDoc, setPdfDoc] = useState<PDFDocumentProxy>();
   const [failed, setFailed] = useState(false);
   const [retry, setRetry] = useState(0);
   const [page, setPage] = useState(1);
   const [zoom, setZoom] = useState(100);
+  const [fullscreen, setFullscreen] = useState(false);
+
+  useEffect(() => {
+    if (!fullscreen) return;
+    const onKeyDown = (event: KeyboardEvent) => {
+      if (event.key === 'Escape') setFullscreen(false);
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, [fullscreen]);
+
   useEffect(() => {
     let active = true;
     let loading: ReturnType<typeof import('pdfjs-dist')['getDocument']> | undefined;
@@ -80,7 +102,7 @@ export default function DocumentPages({ src, onReady, download }: { download?: b
         pdf.GlobalWorkerOptions.workerSrc = workerUrl;
         loading = pdf.getDocument({ url: src, isEvalSupported: false });
         const result = await loading.promise;
-        if (active) setDocument(result);
+        if (active) setPdfDoc(result);
       } catch {
         if (active) setFailed(true);
       }
@@ -91,28 +113,41 @@ export default function DocumentPages({ src, onReady, download }: { download?: b
 
   if (failed) return <Alert type="error" title="Không hiển thị được tài liệu"
     action={<Button size="small" onClick={() => { setFailed(false); setRetry(value => value + 1); }}>Thử lại</Button>} />;
-  if (!document) return <div role="status" className="document-pages-loading"><Spin size="small" /> Đang tải tài liệu</div>;
+  if (!pdfDoc) return <div role="status" className="document-pages-loading"><Spin size="small" /> Đang tải tài liệu</div>;
 
-  return <div className="document-pages">
-    <div className="document-pages-tools">
-      <span>Trang {page} / {document.numPages}</span>
-      <Space size={6}>
-        <Button size="small" aria-label="Thu nhỏ tài liệu" disabled={zoom === 75} onClick={() => setZoom(value => value - 25)}>−</Button>
-        <Button size="small" onClick={() => setZoom(100)} aria-label="Vừa chiều rộng">{zoom}%</Button>
-        <Button size="small" aria-label="Phóng to tài liệu" disabled={zoom === 175} onClick={() => setZoom(value => value + 25)}>+</Button>
-      </Space>
-      {download && <a href={src} download="hop-dong-da-ky.pdf">Tải bản gốc</a>}
-    </div>
-    <div className="document-pages-scroll" onScroll={event => {
-      const area = event.currentTarget;
-      const middle = area.getBoundingClientRect().top + area.clientHeight / 2;
-      const index = Array.from(area.querySelectorAll('.document-pages-paper')).findIndex(node => node.getBoundingClientRect().bottom >= middle);
-      setPage(index < 0 ? document.numPages : index + 1);
-    }} role="region" aria-label="Các trang tài liệu" tabIndex={0}>
-      <div className="document-pages-stack" style={{ width: `${zoom}%` }}>
-        {Array.from({ length: document.numPages }, (_, index) =>
-          <DocumentPage key={index} document={document} number={index + 1} onPaint={index === 0 ? onReady : undefined} />)}
+  const viewer = (
+    <div
+      className={'document-pages' + (fullscreen ? ' is-fullscreen' : '')}
+      role={fullscreen ? 'dialog' : undefined}
+      aria-modal={fullscreen ? true : undefined}
+      aria-label={fullscreen ? 'Xem tài liệu toàn màn hình' : undefined}
+    >
+      <div className="document-pages-tools">
+        <span>{pdfDoc.numPages} trang</span>
+        <Space size={6} wrap>
+          <Button size="small" aria-label="Thu nhỏ tài liệu" disabled={zoom === 75} onClick={() => setZoom(value => value - 25)}>−</Button>
+          <Button size="small" onClick={() => setZoom(100)} aria-label="Vừa chiều rộng">{zoom}%</Button>
+          <Button size="small" aria-label="Phóng to tài liệu" disabled={zoom === 175} onClick={() => setZoom(value => value + 25)}>+</Button>
+          <a href={src} download={downloadName}>
+            <Button size="small" icon={<DownloadOutlined />}>Tải PDF</Button>
+          </a>
+          <Button
+            size="small"
+            icon={fullscreen ? <FullscreenExitOutlined /> : <FullscreenOutlined />}
+            onClick={() => setFullscreen(value => !value)}
+          >
+            {fullscreen ? 'Thu gọn' : 'Toàn màn hình'}
+          </Button>
+        </Space>
+      </div>
+      <div className="document-pages-scroll" role="region" aria-label="Các trang tài liệu" tabIndex={0}>
+        <div className="document-pages-stack" style={{ width: `${zoom}%` }}>
+          {Array.from({ length: pdfDoc.numPages }, (_, index) =>
+            <DocumentPage key={index} document={pdfDoc} number={index + 1} onPaint={index === 0 ? onReady : undefined} />)}
+        </div>
       </div>
     </div>
-  </div>;
+  );
+
+  return fullscreen ? createPortal(viewer, globalThis.document.body) : viewer;
 }

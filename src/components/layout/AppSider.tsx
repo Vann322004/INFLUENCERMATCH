@@ -13,6 +13,7 @@ import {
   SettingOutlined,
 } from '@ant-design/icons';
 import { authService } from '../../services/api/authService';
+import { activeCampaignId } from '../../services/campaignContext';
 import BrandLogo from './BrandLogo';
 
 const { Sider } = Layout;
@@ -243,9 +244,30 @@ export default function AppSider({ collapsed: initialCollapsed = false, inDrawer
     },
   ];
 
+  const handleNavClick = (item: { key: string; path: string }) => {
+    const selectedCampaignId = activeCampaignId();
+    if (selectedCampaignId) {
+      if (item.key === 'crm') {
+        navigate(`/crm?campaignId=${encodeURIComponent(selectedCampaignId)}`, {
+          state: { campaignId: selectedCampaignId },
+        });
+        return;
+      }
+      if (item.key === 'collaboration') {
+        navigate(`/collaboration?campaign=${encodeURIComponent(selectedCampaignId)}`);
+        return;
+      }
+      if (item.key === 'performance') {
+        navigate('/performance', { state: { campaignId: selectedCampaignId } });
+        return;
+      }
+    }
+    navigate(item.path);
+  };
+
   return (
     <Sider
-      width={inDrawer ? '100%' : 240}
+      width={inDrawer ? '100%' : 248}
       collapsedWidth={62}
       collapsed={collapsed}
       className={'app-sider' + (inDrawer ? ' app-sider-in-drawer' : '')}
@@ -300,7 +322,7 @@ export default function AppSider({ collapsed: initialCollapsed = false, inDrawer
                   <button
                     type="button"
                     className={`sidebar-rail-btn ${activeKey === item.key ? 'active' : ''}`}
-                    onClick={() => navigate(item.path)}
+                    onClick={() => handleNavClick(item)}
                     aria-label={item.label}
                   >
                     {item.icon}
@@ -371,7 +393,7 @@ export default function AppSider({ collapsed: initialCollapsed = false, inDrawer
                   <button
                     key={item.key}
                     type="button"
-                    onClick={() => navigate(item.path)}
+                    onClick={() => handleNavClick(item)}
                     aria-current={isActive ? 'page' : undefined}
                     className={`sidebar-nav-item ${isActive ? 'active' : ''}`}
                   >

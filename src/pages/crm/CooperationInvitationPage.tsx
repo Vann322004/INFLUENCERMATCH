@@ -99,9 +99,12 @@ export default function CooperationInvitationPage() {
     <div className="invite-layout">
       <article>
         <div className="invite-banner">
-          <span><MailOutlined /> Lời mời hợp tác</span>
+          <span><MailOutlined /> {preview?.kind === 'CONNECT_REQUEST' ? 'Lời mời kết nối từ Thương hiệu' : 'Lời mời hợp tác'}</span>
           <h1>{preview?.campaignName || 'Lời mời hợp tác'}</h1>
           {preview && <p>Được gửi bởi <strong>{preview.brandName}</strong></p>}
+          {preview?.kind === 'CONNECT_REQUEST' && preview.message && (
+            <p style={{ marginTop: 8 }}>{preview.message}</p>
+          )}
         </div>
         {preview && <section className="invite-guide">
           <h2>Các bước hợp tác</h2>

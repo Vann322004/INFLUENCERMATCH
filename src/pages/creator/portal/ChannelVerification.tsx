@@ -100,6 +100,72 @@ function optionLabel(option: ConnectionOption) {
   return option.platform === 'FACEBOOK' ? 'Facebook' : 'Instagram';
 }
 
+function platformDisplayName(platform: string) {
+  const upper = platform.toUpperCase();
+  if (upper === 'TIKTOK') return 'TikTok';
+  if (upper === 'FACEBOOK') return 'Facebook';
+  if (upper === 'INSTAGRAM') return 'Instagram';
+  return platform;
+}
+
+function PlatformGlyph({ platform }: { platform: OAuthPlatform }) {
+  if (platform === 'FACEBOOK') {
+    return (
+      <span className="cv-plat-icon is-facebook" aria-hidden="true">
+        <svg viewBox="0 0 24 24" width="22" height="22">
+          <circle cx="12" cy="12" r="12" fill="#1877F2" />
+          <path
+            d="M16.671 15.469l.531-3.469h-3.328V9.75c0-.949.465-1.875 1.956-1.875h1.514V4.922s-1.374-.234-2.688-.234c-2.742 0-4.535 1.662-4.535 4.672V12H7.078v3.469h3.043V23.86a12.1 12.1 0 0 0 3.753 0v-8.391h2.797z"
+            fill="#FFFFFF"
+          />
+        </svg>
+      </span>
+    );
+  }
+  if (platform === 'INSTAGRAM') {
+    return (
+      <span className="cv-plat-icon is-instagram" aria-hidden="true">
+        <svg viewBox="0 0 24 24" width="22" height="22">
+          <defs>
+            <radialGradient id="igGrad" cx="30%" cy="107%" r="150%">
+              <stop offset="0%" stopColor="#fdf497" />
+              <stop offset="5%" stopColor="#fdf497" />
+              <stop offset="45%" stopColor="#fd5949" />
+              <stop offset="60%" stopColor="#d6249f" />
+              <stop offset="90%" stopColor="#285AEB" />
+            </radialGradient>
+          </defs>
+          <rect x="0" y="0" width="24" height="24" rx="6.5" fill="url(#igGrad)" />
+          <rect x="4.8" y="4.8" width="14.4" height="14.4" rx="4.2" fill="none" stroke="#FFFFFF" strokeWidth="1.7" />
+          <circle cx="12" cy="12" r="3.4" fill="none" stroke="#FFFFFF" strokeWidth="1.7" />
+          <circle cx="16.3" cy="7.7" r="1.05" fill="#FFFFFF" />
+        </svg>
+      </span>
+    );
+  }
+  return (
+    <span className="cv-plat-icon is-tiktok" aria-hidden="true">
+      <svg viewBox="0 0 24 24" width="22" height="22">
+        <rect x="0" y="0" width="24" height="24" rx="6.5" fill="#010101" />
+        <path
+          d="M16.95 8.15a3.7 3.7 0 0 1-2.22-.74v4.92a3.93 3.93 0 1 1-3.39-3.9v2.07a1.9 1.9 0 1 0 1.36 1.82V4.5h2.03c.17 1.36 1.24 2.46 2.62 2.65v1z"
+          transform="translate(-0.55 -0.45)"
+          fill="#25F4EE"
+        />
+        <path
+          d="M16.95 8.15a3.7 3.7 0 0 1-2.22-.74v4.92a3.93 3.93 0 1 1-3.39-3.9v2.07a1.9 1.9 0 1 0 1.36 1.82V4.5h2.03c.17 1.36 1.24 2.46 2.62 2.65v1z"
+          transform="translate(0.55 0.45)"
+          fill="#FE2C55"
+        />
+        <path
+          d="M16.95 8.15a3.7 3.7 0 0 1-2.22-.74v4.92a3.93 3.93 0 1 1-3.39-3.9v2.07a1.9 1.9 0 1 0 1.36 1.82V4.5h2.03c.17 1.36 1.24 2.46 2.62 2.65v1z"
+          fill="#FFFFFF"
+        />
+      </svg>
+    </span>
+  );
+}
+
 function ClaimHistory() {
   const [page, setPage] = useState(0);
   const [result, setResult] = useState<{ items: ClaimResponse[]; totalElements: number } | null>(null);
@@ -118,25 +184,57 @@ function ClaimHistory() {
   }, [page, retry]);
 
   return (
-    <Card title="Yêu cầu nhận kênh" className="creator-section-card"
-      extra={<Button onClick={() => setRetry(value => value + 1)}>Tải lại</Button>}>
-      {error ? <Alert type="error" showIcon title={error} /> : !result ? <Spin /> :
-        result.items.length === 0 ? <Empty image={Empty.PRESENTED_IMAGE_SIMPLE} description="Chưa gửi yêu cầu." /> :
-          <Space orientation="vertical" style={{ width: '100%' }}>
-            {result.items.map(claim => <div key={claim.id} className="creator-mini-row">
-              <Space orientation="vertical" size={4} style={{ overflowWrap: 'anywhere' }}>
-                <span>{claim.creatorName || claim.creatorHandle || 'Mã kênh: ' + claim.creatorId}</span>
-                {claim.submittedAt && <Typography.Text type="secondary">
-                  {formatVietnamDateTime(claim.submittedAt)}
-                </Typography.Text>}
-                {(claim.revokeReason || claim.reason) && <span>Lý do: {claim.revokeReason ?? claim.reason}</span>}
-              </Space>
-              <Tag color={claimLabels[claim.status].color}>{claimLabels[claim.status].label}</Tag>
-            </div>)}
-            <Pagination current={page + 1} total={result.totalElements} pageSize={10} showSizeChanger={false}
-              hideOnSinglePage onChange={value => setPage(value - 1)} />
-          </Space>}
-    </Card>
+    <section className="cv-claims-section">
+      <div className="cv-section-head">
+        <div className="cv-section-title-wrap">
+          <h2>Yêu cầu nhận kênh</h2>
+          {result && <span className="cv-count-pill">{result.totalElements}</span>}
+        </div>
+        <button type="button" className="cv-text-refresh" onClick={() => setRetry(value => value + 1)}>
+          Tải lại danh sách
+        </button>
+      </div>
+      <div className="cv-claims-card">
+        {error ? (
+          <div style={{ padding: 16 }}><Alert type="error" showIcon title={error} /></div>
+        ) : !result ? (
+          <div style={{ padding: 24, textAlign: 'center' }}><Spin /></div>
+        ) : result.items.length === 0 ? (
+          <div style={{ padding: 24 }}><Empty image={Empty.PRESENTED_IMAGE_SIMPLE} description="Chưa gửi yêu cầu." /></div>
+        ) : (
+          <>
+            <div className="cv-claims-rows">
+              {result.items.map(claim => (
+                <div key={claim.id} className="cv-claim-row">
+                  <div className="cv-claim-left">
+                    <strong className="cv-claim-name">
+                      {claim.creatorName || claim.creatorHandle || 'Mã kênh: ' + claim.creatorId}
+                    </strong>
+                    {claim.submittedAt && (
+                      <span className="cv-claim-time">{formatVietnamDateTime(claim.submittedAt)}</span>
+                    )}
+                  </div>
+                  <div className="cv-claim-reason">
+                    {(claim.revokeReason || claim.reason) ? `Lý do: ${claim.revokeReason ?? claim.reason}` : '—'}
+                  </div>
+                  <div className="cv-claim-status">
+                    <Tag color={claimLabels[claim.status].color} style={{ margin: 0, borderRadius: 999, fontWeight: 600 }}>
+                      {claimLabels[claim.status].label}
+                    </Tag>
+                  </div>
+                </div>
+              ))}
+            </div>
+            {result.totalElements > 10 && (
+              <div className="cv-claims-pagination">
+                <Pagination current={page + 1} total={result.totalElements} pageSize={10} showSizeChanger={false}
+                  hideOnSinglePage onChange={value => setPage(value - 1)} />
+              </div>
+            )}
+          </>
+        )}
+      </div>
+    </section>
   );
 }
 
@@ -477,44 +575,61 @@ export default function ChannelVerification({ canVerify, canViewClaims, linked, 
   };
 
   return (
-    <div className="creator-admin-rate-page" style={{ display: 'flex', flexDirection: 'column', gap: 18 }}>
+    <div className="cv-page">
       {invitationToken && <Alert type="info" title="Bạn đang xác minh kênh cho lời mời hợp tác"
         description={invitationTarget ? `Kênh mục tiêu: ${invitationTarget.platform} · @${invitationTarget.username}` : undefined}
         action={<Link to={cooperationPath()}><Button>Tiếp tục lời mời</Button></Link>} />}
-      <header className="creator-admin-rate-header" style={{ marginBottom: 0 }}>
-        <div>
-          <h1>Kênh liên kết & Xác minh sở hữu</h1>
+
+      <section className="cv-hero-card">
+        <div className="cv-hero-left">
+          <div className="cv-hero-title-row">
+            <h1>Kênh liên kết &amp; Xác minh sở hữu</h1>
+            <span className={`cv-ready-pill${verifiedChannels.length > 0 ? ' is-ready' : ''}`}>
+              <i /> {verifiedChannels.length > 0 ? 'Hồ sơ sẵn sàng' : 'Chờ xác minh'}
+            </span>
+          </div>
           <p>Kết nối và xác minh quyền quản lý kênh mạng xã hội để đồng bộ chỉ số thật và nhận lời mời hợp tác từ Thương hiệu.</p>
         </div>
+
         {canVerify && (
-          <Button icon={<ReloadOutlined />} onClick={() => void reloadLinked()}>
-            Làm mới kênh
-          </Button>
+          <div className="cv-hero-right">
+            <div className="cv-hero-stat">
+              <span>Kênh đã xác minh</span>
+              <strong>{verifiedChannels.length} kênh</strong>
+            </div>
+            <div className="cv-hero-stat">
+              <span>Nền tảng kích hoạt</span>
+              <strong className="is-purple">
+                {verifiedPlatforms.length ? verifiedPlatforms.map(platformDisplayName).join(', ') : 'Chưa có'}
+              </strong>
+            </div>
+            <div className="cv-hero-stat">
+              <span>Trạng thái hồ sơ</span>
+              <strong className={verifiedChannels.length > 0 ? 'is-green' : ''}>
+                {verifiedChannels.length > 0 ? 'Đủ điều kiện' : 'Chờ xác minh'}
+              </strong>
+            </div>
+          </div>
         )}
-      </header>
+      </section>
 
       {canVerify && (
-        <div className="creator-admin-rate-stats" style={{ marginBottom: 0 }}>
-          <section>
-            <span>Kênh đã xác minh</span>
-            <strong>{verifiedChannels.length} kênh</strong>
-            <small>{linked ? `Tổng ${linked.length} kênh đã gắn với tài khoản` : 'Đang tải danh sách kênh'}</small>
-          </section>
-          <section>
-            <span>Nền tảng đã kích hoạt</span>
-            <strong>{verifiedPlatforms.length ? verifiedPlatforms.join(', ') : 'Chưa có'}</strong>
-            <small>Đủ điều kiện nhận lời mời hợp tác từ Brand</small>
-          </section>
-          <section>
-            <span>Trạng thái hồ sơ</span>
-            <strong>{verifiedChannels.length > 0 ? 'Sẵn sàng' : 'Chờ xác minh'}</strong>
-            <small>Hỗ trợ OAuth trực tiếp hoặc gửi bằng chứng thủ công</small>
-          </section>
-        </div>
-      )}
+        <section className="cv-connect-card">
+          <div className="cv-connect-head">
+            <div>
+              <h2>Kết nối &amp; Xác minh thêm kênh</h2>
+              <p>Nền tảng sẽ kiểm tra quyền quản trị của tài khoản và kênh trong bước cấp quyền trực tiếp, hoặc gửi bằng chứng thủ công.</p>
+            </div>
+            <div className="cv-connect-head-actions">
+              <Button disabled={!!working || !canOpenManual} onClick={() => setManual({})}>
+                Xác minh thủ công
+              </Button>
+              <Button icon={<ReloadOutlined />} onClick={() => void reloadLinked()}>
+                Làm mới kênh
+              </Button>
+            </div>
+          </div>
 
-      {canVerify && <Card className="creator-admin-rate-table" styles={{ header: { background: '#f8fafc', borderBottom: '1px solid #e2e8f0' } }} title="Kết nối & Xác minh thêm kênh">
-        <Space orientation="vertical" size="middle" style={{ width: '100%' }}>
           {notice && (
             <Alert
               showIcon
@@ -548,36 +663,66 @@ export default function ChannelVerification({ canVerify, canViewClaims, linked, 
             title="Chọn kênh cụ thể từ trang lời mời trước khi xác minh." />}
           {invitationToken && invitationTarget && invitationContext && !targetChannel && <Alert type="error" showIcon
             title="Kênh đã chọn không còn thuộc lời mời này. Quay lại lời mời để kiểm tra lại." />}
-          <Space wrap>
-            <Button disabled={!!working || !canOpenManual} onClick={() => setManual({})}>Xác minh thủ công</Button>
-            {!pending && options?.filter(option => !invitationToken || option.platform === targetChannel?.platform).map(option => {
-              const alreadyVerified = verifiedPlatforms.includes(option.platform);
-              const existingChannel = reauthorizationTarget(option);
-              const productionTikTok = option.platform === 'TIKTOK' && option.environment === 'PRODUCTION';
-              const label = optionLabel(option);
-              return (
-                <Button key={option.platform} type={alreadyVerified ? 'default' : 'primary'}
-                  icon={alreadyVerified ? <CheckCircleFilled style={{ color: '#10B981' }} /> : undefined}
-                  loading={working === label}
-                  disabled={!option.available || !!working || !canUsePlatform(option.platform)}
-                  title={option.available ? undefined
-                    : option.unavailableReason === 'NOT_CONFIGURED' ? 'Phương thức này chưa được cấu hình đầy đủ'
-                    : 'Phương thức này chưa được bật trong môi trường hiện tại'}
-                  onClick={() => void start(option, existingChannel)}>
-                  {productionTikTok ? (existingChannel ? 'Xác minh lại qua TikTok' : 'Xác minh qua TikTok')
-                    : existingChannel ? `Xác minh lại ${label}`
-                    : option.platform === 'INSTAGRAM' ? 'Xác minh Instagram'
-                      : alreadyVerified ? `Đã xác minh ${label} · Liên kết thêm`
-                        : `Xác minh ${label}`}
-                </Button>
-              );
-            })}
-            {!options && !optionsError && <Spin size="small" />}
-          </Space>
-          {!pending && options?.some(option => option.available) &&
-            <Typography.Text type="secondary">Nền tảng sẽ kiểm tra quyền của tài khoản và kênh trong bước cấp quyền.</Typography.Text>}
-          {!pending && options && !options.some(option => option.available) &&
-            <Typography.Text type="secondary">Xác minh qua nền tảng hiện chưa khả dụng.</Typography.Text>}
+          {!pending && (
+            options ? (
+              <div className="cv-platform-grid">
+                {options.filter(option => !invitationToken || option.platform === targetChannel?.platform).map(option => {
+                  const alreadyVerified = verifiedPlatforms.includes(option.platform);
+                  const existingChannel = reauthorizationTarget(option);
+                  const linkedChannel = (linked ?? []).find(c => c.platform.toUpperCase() === option.platform);
+                  const label = optionLabel(option);
+                  const tileTitle = platformDisplayName(option.platform);
+                  const subText = linkedChannel
+                    ? `@${(linkedChannel.userName || linkedChannel.externalId).replace(/^@+/, '')}`
+                    : alreadyVerified
+                      ? 'Đã xác minh · Liên kết thêm'
+                      : 'Chưa liên kết';
+                  const btnLabel = existingChannel
+                    ? 'Xác minh lại'
+                    : alreadyVerified
+                      ? 'Liên kết thêm'
+                      : 'Xác minh kênh';
+
+                  return (
+                    <div key={option.platform} className={`cv-platform-tile${alreadyVerified ? ' is-verified' : ''}`}>
+                      <PlatformGlyph platform={option.platform} />
+                      <div className="cv-platform-meta">
+                        <div className="cv-platform-name">
+                          <strong>{tileTitle}</strong>
+                          {alreadyVerified && <CheckCircleFilled style={{ color: '#10b981', fontSize: 13 }} />}
+                        </div>
+                        <span>{subText}</span>
+                      </div>
+                      <Button
+                        type={alreadyVerified ? 'default' : 'primary'}
+                        shape="round"
+                        loading={working === label}
+                        disabled={!option.available || !!working || !canUsePlatform(option.platform)}
+                        title={option.available ? undefined
+                          : option.unavailableReason === 'NOT_CONFIGURED' ? 'Phương thức này chưa được cấu hình đầy đủ'
+                          : 'Phương thức này chưa được bật trong môi trường hiện tại'}
+                        onClick={() => void start(option, existingChannel)}
+                      >
+                        {btnLabel}
+                      </Button>
+                    </div>
+                  );
+                })}
+              </div>
+            ) : !optionsError ? (
+              <div style={{ padding: '12px 0' }}><Spin size="small" /></div>
+            ) : null
+          )}
+
+          {!pending && (
+            <div>
+              <Button disabled={!!working || !canOpenManual} onClick={() => setManual({})}>Xác minh thủ công</Button>
+            </div>
+          )}
+
+          {!pending && options && !options.some(option => option.available) && (
+            <Typography.Text type="secondary">Xác minh qua nền tảng hiện chưa khả dụng.</Typography.Text>
+          )}
           {pending && <>
             {checking && <Spin size="small" />}
             {(session?.status === 'NEW' || session?.status === 'EXCHANGING') && <Alert type="info" showIcon title="Đang chờ kết quả cấp quyền từ nền tảng." />}
@@ -713,17 +858,38 @@ export default function ChannelVerification({ canVerify, canViewClaims, linked, 
               </Button>
             </Space>
           </>}
-        </Space>
-      </Card>}
+        </section>
+      )}
       {!canVerify && <Alert type="info" showIcon title="Tài khoản chưa có quyền xác minh kênh." />}
-      {canVerify && <Card className="creator-admin-rate-table" styles={{ header: { background: '#f8fafc', borderBottom: '1px solid #e2e8f0' } }} title="Kênh đã liên kết"
-        extra={<Button size="small" icon={<ReloadOutlined />} onClick={() => {
-          channelMetrics.reload();
-          void reloadLinked();
-        }}>Tải lại</Button>}>
-        {linkedError ? <Alert type="error" showIcon title={linkedError} /> : !linked ? <Spin /> :
-          linked.length === 0 ? <Empty image={Empty.PRESENTED_IMAGE_SIMPLE} description="Chưa có kênh đã liên kết." /> :
-            <Space orientation="vertical" size={12} style={{ width: '100%' }}>
+      {canVerify && (
+        <section className="cv-linked-section">
+          <div className="cv-section-head">
+            <div className="cv-section-title-wrap">
+              <h2>Kênh đã liên kết</h2>
+              {linked && <span className="cv-count-pill">{linked.length}</span>}
+            </div>
+            <button
+              type="button"
+              className="cv-text-refresh"
+              onClick={() => {
+                channelMetrics.reload();
+                void reloadLinked();
+              }}
+            >
+              <ReloadOutlined /> Tải lại chỉ số
+            </button>
+          </div>
+
+          {linkedError ? (
+            <Alert type="error" showIcon title={linkedError} />
+          ) : !linked ? (
+            <div className="cv-linked-card" style={{ justifyContent: 'center' }}><Spin /></div>
+          ) : linked.length === 0 ? (
+            <div className="cv-linked-card" style={{ justifyContent: 'center' }}>
+              <Empty image={Empty.PRESENTED_IMAGE_SIMPLE} description="Chưa có kênh đã liên kết." />
+            </div>
+          ) : (
+            <div className="cv-linked-list">
               {new Set(linked.map(channel => channel.platform.toUpperCase())).size < linked.length
                 && <Alert showIcon type="warning" title="Hãy gỡ các kênh trùng để mỗi nền tảng chỉ còn một kênh." />}
               {linked.map(channel => {
@@ -743,77 +909,79 @@ export default function ChannelVerification({ canVerify, canViewClaims, linked, 
                 const displayedVideoCount = !showDemoMetrics && hasViews ? synced?.videoCount : null;
                 const syncState = synced?.syncAvailable ? synced.syncStatus : null;
                 const verifiedAt = channel.verification?.verifiedAt;
+                const isChannelVerified = channel.verifiedByInfluencerMatch || channel.verification?.status === 'VERIFIED';
+                const rawEr = metrics?.engagementRate;
+                const erVal = typeof rawEr === 'number' && Number.isFinite(rawEr) ? rawEr : null;
                 return (
-                  <div
-                    key={channel.id}
-                    style={{
-                      display: 'flex',
-                      alignItems: 'center',
-                      justifyContent: 'space-between',
-                      flexWrap: 'wrap',
-                      gap: 14,
-                      padding: '14px 16px',
-                      borderRadius: 10,
-                      border: '1px solid #e2e8f0',
-                      background: '#f8fafc',
-                    }}
-                  >
-                    <div style={{ display: 'flex', alignItems: 'center', gap: 12, minWidth: 220, flex: 1 }}>
-                      <CreatorAvatar size={44} src={(channel.avatarUrl || metrics?.avatarUrl) ?? undefined} name={(channel.displayName || channel.userName) ?? undefined} />
-                      <div style={{ minWidth: 0 }}>
-                        <div style={{ display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
-                          <strong style={{ color: '#182230', fontSize: 14.5 }}>
-                            {channel.displayName || channel.userName || channel.externalId}
-                          </strong>
-                          <Tag color="geekblue" style={{ margin: 0, fontWeight: 600 }}>{channel.platform}</Tag>
+                  <div key={channel.id} className="cv-linked-card">
+                    <div className="cv-linked-identity">
+                      <CreatorAvatar
+                        size={44}
+                        src={(channel.avatarUrl || metrics?.avatarUrl) ?? undefined}
+                        name={(channel.displayName || channel.userName) ?? undefined}
+                      />
+                      <div className="cv-linked-info">
+                        <div className="cv-linked-name-row">
+                          <strong>{channel.displayName || channel.userName || channel.externalId}</strong>
+                          <span className="cv-plat-badge">{platformDisplayName(channel.platform)}</span>
                         </div>
-                        <div style={{ fontSize: 12.5, color: '#667085', marginTop: 2 }}>
+                        <div className="cv-linked-sub">
                           {channel.userName ? `@${channel.userName.replace(/^@+/, '')}` : channel.externalId}
-                          {verifiedAt && ` · Xác minh lúc ${formatVietnamDate(verifiedAt) ?? verifiedAt}`}
+                          {verifiedAt && ` · Xác minh ${formatVietnamDate(verifiedAt) ?? verifiedAt}`}
                         </div>
                       </div>
                     </div>
 
-                    <div style={{ display: 'flex', alignItems: 'center', gap: 20, flexWrap: 'wrap' }}>
-                      <div style={{ display: 'flex', flexWrap: 'wrap', gap: 16, fontSize: 12.5, color: '#475467' }}>
-                        <div><span style={{ color: '#667085' }}>Followers:</span>{' '}
-                          {showDemoMetrics ? <strong>{fmtMetric(tiktokDemoMetrics.followers)}</strong>
-                            : renderMetric(synced?.followers,
-                              synced?.syncAvailable && channel.platform === 'TIKTOK' ? undefined : metrics?.followers)}
-                        </div>
-                        <div>
-                          <span style={{ color: '#667085' }}>Views TB{displayedVideoCount ? ` · ${displayedVideoCount} video` : ''}:</span>{' '}
-                          {showDemoMetrics ? <strong>{fmtMetric(tiktokDemoMetrics.averageViews)}</strong>
-                            : hasViews ? renderMetric(views) : <strong>{metricStatus.NO_DATA}</strong>}
-                        </div>
-                        {showDemoMetrics && <Tag color="purple">Dữ liệu demo</Tag>}
-                        {syncState === 'PENDING' && <Tag color="processing">Đang cập nhật</Tag>}
-                        {(syncState === 'NOT_AUTHORIZED' || syncState === 'REAUTH_REQUIRED')
-                          && <Tag color="warning">Cần cấp lại quyền · Xác minh lại kênh</Tag>}
+                    <div className="cv-linked-metrics">
+                      <div className="cv-metric-col">
+                        <span>Followers</span>
+                        {showDemoMetrics ? <strong>{fmtMetric(tiktokDemoMetrics.followers)}</strong>
+                          : renderMetric(synced?.followers,
+                            synced?.syncAvailable && channel.platform === 'TIKTOK' ? undefined : metrics?.followers)}
                       </div>
-                      <Space size={6} wrap>
-                        <Tag
-                          color={channel.verification?.environment === 'SANDBOX' ? 'warning'
-                            : channel.verifiedByInfluencerMatch || channel.verification?.status === 'VERIFIED' ? 'success' : 'default'}
-                          style={{ margin: 0, fontWeight: 600 }}
-                        >
-                          {verificationLabel(channel)}
-                        </Tag>
-                        {profile && (
-                          <Button size="small" icon={<ExportOutlined />} href={profile} target="_blank" rel="noreferrer">
-                            Mở kênh
-                          </Button>
-                        )}
-                        <Button size="small" danger disabled={!!working} onClick={() => { setUnlinkError(''); setUnlinkTarget(channel); }}>
-                          Gỡ liên kết
+                      <div className="cv-metric-col">
+                        <span>Views TB{displayedVideoCount ? ` · ${displayedVideoCount} video` : ''}</span>
+                        {showDemoMetrics ? <strong>{fmtMetric(tiktokDemoMetrics.averageViews)}</strong>
+                          : hasViews ? renderMetric(views) : <strong>{metricStatus.NO_DATA}</strong>}
+                      </div>
+                      <div className="cv-metric-col">
+                        <span>Tỉ lệ ER</span>
+                        <strong className={erVal != null ? 'is-green' : ''}>
+                          {erVal != null ? `${erVal.toFixed(2)}%` : '—'}
+                        </strong>
+                      </div>
+                      {showDemoMetrics && <Tag color="purple" style={{ margin: 0 }}>Dữ liệu demo</Tag>}
+                      {syncState === 'PENDING' && <Tag color="processing" style={{ margin: 0 }}>Đang cập nhật</Tag>}
+                      {(syncState === 'NOT_AUTHORIZED' || syncState === 'REAUTH_REQUIRED')
+                        && <Tag color="warning" style={{ margin: 0 }}>Cần cấp lại quyền</Tag>}
+                    </div>
+
+                    <div className="cv-linked-actions">
+                      <Tag
+                        color={channel.verification?.environment === 'SANDBOX' ? 'warning'
+                          : isChannelVerified ? 'success' : 'default'}
+                        style={{ margin: 0, borderRadius: 999, fontWeight: 600 }}
+                      >
+                        {isChannelVerified && channel.verification?.environment !== 'SANDBOX'
+                          ? `✓ ${verificationLabel(channel)}`
+                          : verificationLabel(channel)}
+                      </Tag>
+                      {profile && (
+                        <Button size="small" icon={<ExportOutlined />} href={profile} target="_blank" rel="noreferrer">
+                          Mở kênh
                         </Button>
-                      </Space>
+                      )}
+                      <Button type="text" size="small" danger disabled={!!working} onClick={() => { setUnlinkError(''); setUnlinkTarget(channel); }}>
+                        Gỡ liên kết
+                      </Button>
                     </div>
                   </div>
                 );
               })}
-            </Space>}
-      </Card>}
+            </div>
+          )}
+        </section>
+      )}
       {canViewClaims && <ClaimHistory key={historyVersion} />}
       <Modal title="Gỡ liên kết kênh" open={!!unlinkTarget && canVerify}
         okText="Gỡ liên kết" cancelText="Giữ liên kết" okButtonProps={{ danger: true }}

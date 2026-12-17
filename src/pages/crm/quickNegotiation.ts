@@ -1,0 +1,169 @@
+import type { DealProposal, ProposalUnit } from '../../services/api/dealService';
+
+export type AdjustKey = 'fee' | 'kpi' | 'schedule' | 'terms';
+
+export function formatShortDateVn(iso?: string | null): string {
+  if (!iso) return '—';
+  const d = new Date(iso);
+  if (Number.isNaN(d.getTime())) return iso;
+  return d.toLocaleDateString('vi-VN', {
+    timeZone: 'Asia/Ho_Chi_Minh',
+    day: '2-digit',
+    month: '2-digit',
+    year: 'numeric',
+  });
+}
+
+function sameChecklist(a: string[] = [], b: string[] = []): boolean {
+  return a.length === b.length && a.every((item, idx) => item === b[idx]);
+}
+
+export function sameDeliverable(a: ProposalUnit, b: ProposalUnit): boolean {
+  return (
+    a.creatorId === b.creatorId &&
+    a.contentType === b.contentType &&
+    a.quantity === b.quantity &&
+    formatShortDateVn(a.dueAt) === formatShortDateVn(b.dueAt) &&
+    a.maxRevisionRounds === b.maxRevisionRounds &&
+    sameChecklist(a.acceptanceChecklist ?? [], b.acceptanceChecklist ?? [])
+  );
+}
+
+export interface DeliverableDiff {
+  kind: 'ADDED' | 'REMOVED' | 'UPDATED' | 'UNCHANGED';
+  label: string;
+  detail?: string;
+}
+
+export interface ProposalComparisonResult {
+  feeDiff: number;
+  feePct: number;
+  feeChanged: boolean;
+  kpiChanged: boolean;
+  termsChanged: boolean;
+  unitDiffs: DeliverableDiff[];
+}
+
+export function compareProposals(current: DealProposal, previous: DealProposal): ProposalComparisonResult {
+  const feeDiff = current.fee - previous.fee;
+  const feePct = previous.fee > 0 ? Math.round((feeDiff / previous.fee) * 100) : 0;
+  const feeChanged = feeDiff !== 0;
+
+  const kpiChanged =
+    (previous.kpiType ?? null) !== (current.kpiType ?? null) ||
+    (previous.kpiTarget ?? null) !== (current.kpiTarget ?? null);
+
+  const termsChanged = previous.terms.trim() !== current.terms.trim();
+
+  const unitDiffs: DeliverableDiff[] = [];
+  const usedPrev = new Set<number>();
+
+  // Pass 1: exact creatorId + contentType match
+  const matchedPrevIndex = new Array<number>(current.deliverables.length).fill(-1);
+  current.deliverables.forEach((currUnit, cIdx) => {
+    const idx = previous.deliverables.findIndex(
+      (p, pIdx) =>
+        !usedPrev.has(pIdx) &&
+        p.creatorId === currUnit.creatorId &&
+        p.contentType.trim() === currUnit.contentType.trim(),
+    );
+    if (idx !== -1) {
+      usedPrev.add(idx);
+      matchedPrevIndex[cIdx] = idx;
+    }
+  });
+
+  // Pass 2: fallback match by creatorId if an existing deliverable's contentType was renamed
+  current.deliverables.forEach((currUnit, cIdx) => {
+    if (matchedPrevIndex[cIdx] !== -1) return;
+    const idx = previous.deliverables.findIndex(
+      (p, pIdx) => !usedPrev.has(pIdx) && p.creatorId === currUnit.creatorId,
+    );
+    if (idx !== -1) {
+      usedPrev.add(idx);
+      matchedPrevIndex[cIdx] = idx;
+    }
+  });
+
+  current.deliverables.forEach((currUnit, cIdx) => {
+    const prevIdx = matchedPrevIndex[cIdx];
+    if (prevIdx === -1) {
+      unitDiffs.push({
+        kind: 'ADDED',
+        label: `+ ${currUnit.quantity}x ${currUnit.contentType}`,
+        detail: `Hạn ${formatShortDateVn(currUnit.dueAt)} · Tối đa ${currUnit.maxRevisionRounds} vòng sửa`,
+      });
+      return;
+    }
+    const prevUnit = previous.deliverables[prevIdx];
+    if (sameDeliverable(prevUnit, currUnit)) {
+      unitDiffs.push({
+        kind: 'UNCHANGED',
+        label: `${currUnit.quantity}x ${currUnit.contentType} (Hạn ${formatShortDateVn(currUnit.dueAt)})`,
+      });
+      return;
+    }
+    const changes: string[] = [];
+    if (prevUnit.contentType.trim() !== currUnit.contentType.trim()) {
+      changes.push(`Loại: ${prevUnit.contentType} → ${currUnit.contentType}`);
+    }
+    if (prevUnit.quantity !== currUnit.quantity) changes.push(`SL: ${prevUnit.quantity} → ${currUnit.quantity}`);
+    if (formatShortDateVn(prevUnit.dueAt) !== formatShortDateVn(currUnit.dueAt)) {
+      changes.push(`Hạn: ${formatShortDateVn(prevUnit.dueAt)} → ${formatShortDateVn(currUnit.dueAt)}`);
+    }
+    if (prevUnit.maxRevisionRounds !== currUnit.maxRevisionRounds) {
+      changes.push(`Vòng sửa: ${prevUnit.maxRevisionRounds} → ${currUnit.maxRevisionRounds}`);
+    }
+    if (!sameChecklist(prevUnit.acceptanceChecklist ?? [], currUnit.acceptanceChecklist ?? [])) {
+      changes.push('Cập nhật tiêu chí nghiệm thu');
+    }
+    unitDiffs.push({ kind: 'UPDATED', label: currUnit.contentType, detail: changes.join(' · ') });
+  });
+
+  previous.deliverables.forEach((prevUnit, pIdx) => {
+    if (!usedPrev.has(pIdx)) {
+      unitDiffs.push({ kind: 'REMOVED', label: `- ${prevUnit.quantity}x ${prevUnit.contentType}` });
+    }
+  });
+
+  return { feeDiff, feePct, feeChanged, kpiChanged, termsChanged, unitDiffs };
+}
+
+export function buildQuickAdjustmentFormValues(
+  proposal: DealProposal,
+  selected: readonly AdjustKey[],
+  overrides: {
+    fee?: number;
+    kpiType?: DealProposal['kpiType'];
+    kpiTarget?: number | null;
+    dueDates?: string[];
+    revisions?: number[];
+    terms?: string;
+    reason?: string;
+  },
+  toLocalDate: (iso: string) => string,
+) {
+  const nextFee = selected.includes('fee') ? Number(overrides.fee ?? proposal.fee) : proposal.fee;
+  const nextKpiType = selected.includes('kpi') ? (overrides.kpiType ?? undefined) : (proposal.kpiType ?? undefined);
+  const nextKpiTarget = selected.includes('kpi') ? (overrides.kpiTarget ?? null) : (proposal.kpiTarget ?? null);
+  const baseTerms = selected.includes('terms') ? (overrides.terms ?? '').trim() : proposal.terms.trim();
+  const note = (overrides.reason ?? '').trim();
+  const nextTerms = note ? `${baseTerms}\n[Lý do điều chỉnh]: ${note}`.slice(0, 4000) : baseTerms;
+  const units = proposal.deliverables.map((u, idx) => ({
+    creatorId: u.creatorId,
+    contentType: u.contentType,
+    quantity: u.quantity,
+    dueAt: selected.includes('schedule') ? (overrides.dueDates?.[idx] || toLocalDate(u.dueAt)) : toLocalDate(u.dueAt),
+    maxRevisionRounds: selected.includes('schedule')
+      ? (overrides.revisions?.[idx] ?? u.maxRevisionRounds)
+      : u.maxRevisionRounds,
+    checklist: u.acceptanceChecklist.join('\n'),
+  }));
+  return {
+    fee: nextFee,
+    terms: nextTerms,
+    kpiType: nextKpiType ?? undefined,
+    kpiTarget: nextKpiTarget ?? null,
+    units,
+  };
+}

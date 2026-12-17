@@ -134,11 +134,11 @@ function CampaignFinancialSummaryCard({ campaignId, campaignStartDate, summaries
   const reasonLabels: Record<string, string> = {
     MISSING_ACTUAL_COST: 'Thiếu chi phí thực tế đã xác nhận',
     INCONSISTENT_FINANCIAL_PERIOD: 'Kỳ đo khác với kỳ tài chính của hợp tác',
-    MISSING_CAMPAIGN_GMV: 'Chưa có GMV tổng từ nguồn Campaign',
-    MISSING_CAMPAIGN_REVENUE: 'Chưa có doanh thu tổng từ nguồn Campaign',
+    MISSING_CAMPAIGN_GMV: 'Chưa có GMV tổng từ nguồn chiến dịch',
+    MISSING_CAMPAIGN_REVENUE: 'Chưa có doanh thu tổng từ nguồn chiến dịch',
     INVALID_DENOMINATOR: 'Chi phí thực tế phải lớn hơn 0',
     INVALID_OR_MISSING_ACTUAL_COST: 'Chi phí thực tế chưa đủ điều kiện',
-    MISSING_ACCEPTED_REVIEWED_SOURCE: 'Thiếu Outcome đủ điều kiện',
+    MISSING_ACCEPTED_REVIEWED_SOURCE: 'Thiếu kết quả đủ điều kiện',
   };
   const ratioReason = (metric: 'roas' | 'roi') =>
     latest?.unavailableReasons?.[metric]?.map(reason => reasonLabels[reason] ?? reason).join(' · ');
@@ -147,18 +147,18 @@ function CampaignFinancialSummaryCard({ campaignId, campaignStartDate, summaries
   return <>
     <Card
       className="campaign-fin-card"
-      title="Doanh thu tổng toàn chiến dịch (khi không tách theo từng Creator)"
+      title="Doanh thu tổng toàn chiến dịch (khi không tách theo từng Nhà sáng tạo)"
       extra={canRecord && latest ? (
         <Button size="small" onClick={edit}>
           Cập nhật số tổng mới
         </Button>
       ) : undefined}
     >
-      <div className="campaign-fin-note">
-        <strong>Khi nào dùng mục này?</strong> Khi cả chiến dịch dùng chung 1 mã giảm giá hoặc 1 link tổng (TikTok Shop, Shopee, UTM) nên bạn không tách được đơn theo từng Creator. Hệ thống tách riêng số tổng này với doanh thu từng Creator để tránh cộng trùng 2 lần.
-      </div>
       {latest ? (
         <div className="campaign-fin-content">
+          <div className="campaign-fin-note">
+            <strong>Nguồn tổng hợp:</strong> Số liệu dùng chung toàn chiến dịch (mã giảm giá hoặc liên kết chung) được tách riêng khỏi doanh thu từng Nhà sáng tạo để tránh cộng trùng.
+          </div>
           <div className="campaign-fin-meta">
             <span><strong>Phiên bản {latest.revision}</strong> · {historyDate(latest.recordedAt, true)}</span>
             <span>Nguồn: <strong>{latest.sourceDescription}</strong> · Kỳ: {historyDate(latest.periodStart)} – {historyDate(latest.periodEnd)}</span>
@@ -166,11 +166,11 @@ function CampaignFinancialSummaryCard({ campaignId, campaignStartDate, summaries
           </div>
           <div className="campaign-fin-kpi-grid">
             <div className="campaign-fin-kpi-tile">
-              <span className="campaign-fin-kpi-label">GMV tổng Campaign</span>
+              <span className="campaign-fin-kpi-label">GMV tổng chiến dịch</span>
               <strong className="campaign-fin-kpi-val">{historyMoney(latest.gmv, latest.currency)}</strong>
             </div>
             <div className="campaign-fin-kpi-tile campaign-fin-kpi-tile--highlight">
-              <span className="campaign-fin-kpi-label">Doanh thu tổng Campaign</span>
+              <span className="campaign-fin-kpi-label">Doanh thu tổng chiến dịch</span>
               <strong className="campaign-fin-kpi-val" style={{ color: '#6D28D9' }}>{historyMoney(latest.revenue, latest.currency)}</strong>
             </div>
             <div className="campaign-fin-kpi-tile">
@@ -201,11 +201,11 @@ function CampaignFinancialSummaryCard({ campaignId, campaignStartDate, summaries
         <div className="campaign-fin-empty">
           <div className="campaign-fin-empty-text">
             <strong>Chưa có số liệu tổng toàn chiến dịch</strong>
-            <span>Nếu chiến dịch này không tách được đơn theo từng Creator, hãy nhập 1 số tổng GMV/Doanh thu tại đây để tính ROAS &amp; ROI chung.</span>
+            <span>Chỉ dùng khi cả chiến dịch dùng chung 1 mã giảm giá hoặc 1 liên kết chung (TikTok Shop, Shopee, UTM) và không tách được đơn theo từng Nhà sáng tạo.</span>
           </div>
           {canRecord && (
             <Button type="primary" size="small" onClick={edit}>
-              Nhập doanh thu tổng Campaign
+              Nhập doanh thu tổng chiến dịch
             </Button>
           )}
         </div>
@@ -217,7 +217,7 @@ function CampaignFinancialSummaryCard({ campaignId, campaignStartDate, summaries
       {error && <Alert showIcon type="error" title={error} style={{ marginBottom: 12 }} />}
       <Form form={form} layout="vertical" onFinish={save}>
         <div className="campaign-fin-note" style={{ marginBottom: 14 }}>
-          Nhập số tổng từ hệ thống bán hàng của bạn (chỉ hiển thị nội bộ cho Brand). Không cần cộng tay từ các Creator đã nhập riêng lẻ.
+          Nhập số tổng từ hệ thống bán hàng của bạn (chỉ hiển thị nội bộ cho Thương hiệu). Không cần cộng tay từ các Nhà sáng tạo đã nhập riêng lẻ.
         </div>
         <Form.Item label="Kỳ đối soát" name="period" rules={[{ required: true, message: 'Chọn kỳ đối soát.' }]}>
           <DatePicker.RangePicker
@@ -245,10 +245,12 @@ function CampaignFinancialSummaryCard({ campaignId, campaignStartDate, summaries
         </div>
         <Form.Item label="Nguồn số liệu" name="sourceDescription" style={{ marginBottom: 8 }}
           rules={[{ required: true, whitespace: true, message: 'Nhập nguồn số liệu.' },
-            ({ getFieldValue }) => ({ validator: async () => {
+          ({ getFieldValue }) => ({
+            validator: async () => {
               if (!String(getFieldValue('gmv') ?? '').trim() && !String(getFieldValue('revenue') ?? '').trim())
-                throw new Error('Nhập GMV hoặc doanh thu tổng Campaign.');
-            } })]}>
+                throw new Error('Nhập GMV hoặc doanh thu tổng chiến dịch.');
+            }
+          })]}>
           <Input maxLength={2000} placeholder="Ví dụ: Báo cáo TikTok Shop theo mã voucher chung..." />
         </Form.Item>
         <Space wrap size={6} style={{ marginBottom: 14 }}>
@@ -312,7 +314,7 @@ export default function CampaignOutcomeReport({ detail, canRecordCampaignSummary
     {mode === 'full' && (
       <>
         <div className="perf-status-strip">
-          <span className="perf-status-heading">Tiến độ hợp tác Creator:</span>
+          <span className="perf-status-heading">Tiến độ hợp tác Nhà sáng tạo:</span>
           <span className="perf-status-pill">
             <i className="perf-status-dot" style={{ backgroundColor: '#10B981' }} />
             Hoàn tất: <strong>{report.completedCount}</strong>
@@ -355,13 +357,12 @@ export default function CampaignOutcomeReport({ detail, canRecordCampaignSummary
         }
       >
         <div className="campaign-fin-note">
-          Kết quả lấy từ hợp tác đã hoàn tất có Outcome được nghiệm thu và đánh giá cuối tham chiếu. Phí cam kết gồm các hợp tác chưa hủy. <strong>Nguồn số liệu:</strong> {provenanceLabel(report.metricSource)}.
+          Kết quả lấy từ hợp tác đã hoàn tất có kết quả được nghiệm thu và đánh giá cuối tham chiếu. Phí cam kết gồm các hợp tác chưa hủy. <strong>Nguồn số liệu:</strong> {provenanceLabel(report.metricSource)}.
         </div>
         <Table
           className="campaign-metrics-table"
           rowKey="key"
           size="middle"
-          scroll={{ x: 'max-content' }}
           pagination={false}
           dataSource={Object.entries(report.metrics).map(([key, metric]) => ({ key, metric }))}
           columns={[
@@ -404,7 +405,6 @@ export default function CampaignOutcomeReport({ detail, canRecordCampaignSummary
             },
             {
               title: 'Dữ liệu còn thiếu',
-              width: 320,
               render: (_, { metric }) => metric.unavailableReasons.length ? (
                 <div className="campaign-missing-pills">
                   {metric.unavailableReasons.map(reason => (
