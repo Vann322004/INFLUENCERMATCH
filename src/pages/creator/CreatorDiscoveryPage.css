@@ -1256,9 +1256,15 @@
   padding-inline: 10px;
 }
 
-.cdiscovery-container :is(button, input):focus-visible {
+.cdiscovery-container :is(button, input:not(.ant-input)):focus-visible {
   outline: 2px solid #7C3AED;
   outline-offset: 3px;
+}
+
+.cdiscovery-container .ant-input-affix-wrapper .ant-input:focus,
+.cdiscovery-container .ant-input-affix-wrapper .ant-input:focus-visible {
+  outline: none !important;
+  box-shadow: none !important;
 }
 
 .cdiscovery-drawer {

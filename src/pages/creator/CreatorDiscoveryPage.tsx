@@ -518,6 +518,7 @@ export default function CreatorDiscoveryPage() {
           matchedCampaign={matchedCampaign}
           filteredCount={isSystemWideActive ? systemWideTotal : filteredCreators.length}
           savedCount={shortlistTotal ?? creators.filter((c) => c.saved).length}
+          isPaginatedScope={isSystemWideActive}
           availableCreators={filteredCreators}
           selectedCreatorIds={selectedCreatorIds}
           onQuickSelect={(ids, selected) => setSelectedCreatorIds(previous => {

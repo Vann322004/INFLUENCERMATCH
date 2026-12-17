@@ -1,16 +1,19 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { Alert, Button, Input, InputNumber, Segmented, Slider, Tag, Tooltip } from 'antd';
+import { Alert, Button, Input, InputNumber, Modal, Slider, Tooltip } from 'antd';
 import {
   CheckOutlined,
   CloseOutlined,
   DollarOutlined,
   EditOutlined,
   FilePdfOutlined,
+  MinusOutlined,
+  PlusOutlined,
   PushpinFilled,
   PushpinOutlined,
   ReloadOutlined,
   SearchOutlined,
   SlidersOutlined,
+  SwapOutlined,
   ThunderboltOutlined,
 } from '@ant-design/icons';
 import CreatorAvatar from '../../pages/creator/components/discovery/CreatorAvatar';
@@ -19,7 +22,6 @@ import { creatorPortalService, type CreatorRateCardPackage } from '../../service
 import type { CampaignResponse } from '../../types/api/campaign.types';
 import type { CreatorRecommendationItemDto } from '../../types/api/aiRecommendation.types';
 import {
-  estimateBenchmarkFeeByFollowers,
   optimizeCreatorsByBudget,
   resolveCandidatePrice,
   type OptimizationStrategy,
@@ -34,6 +36,18 @@ const formatCompactFollowers = (value?: number | null) => {
   if (value >= 1_000) return `${Math.round(value / 1_000).toLocaleString('vi-VN')}K`;
   return `${Math.round(value)}`;
 };
+
+const formatErPct = (value?: number | null) => {
+  if (typeof value !== 'number' || !Number.isFinite(value) || value <= 0) return '';
+  const pct = value <= 1 ? value * 100 : value;
+  return `${pct.toLocaleString('vi-VN', { maximumFractionDigits: 1 })}%`;
+};
+
+const STRATEGY_CARDS: Array<{ value: OptimizationStrategy; title: string; subtitle: string }> = [
+  { value: 'MATCH', title: 'Phù hợp nhất', subtitle: 'Khớp chiến dịch' },
+  { value: 'CONFIDENCE', title: 'Tin cậy cao', subtitle: 'Ít rủi ro' },
+  { value: 'VALUE', title: 'Tiết kiệm', subtitle: 'Tối ưu phí' },
+];
 
 interface BudgetOptimizerPanelProps {
   campaign: CampaignResponse;
@@ -59,8 +73,9 @@ export default function BudgetOptimizerPanel({
 
   const [open, setOpen] = useState(false);
   const [reportOpen, setReportOpen] = useState(false);
-  const [editFeesOpen, setEditFeesOpen] = useState(false);
-  const [feeSearch, setFeeSearch] = useState('');
+  const [pickerOpen, setPickerOpen] = useState(false);
+  const [altSearch, setAltSearch] = useState('');
+  const [editingCreatorId, setEditingCreatorId] = useState<string | null>(null);
   const [budgetVnd, setBudgetVnd] = useState<number>(defaultBudget);
   const [maxCreators, setMaxCreators] = useState<number | null>(
     campaign.creatorMode === 'SINGLE'
@@ -72,11 +87,11 @@ export default function BudgetOptimizerPanel({
   const [excludedIds, setExcludedIds] = useState<string[]>([]);
   const [pinnedIds, setPinnedIds] = useState<string[]>([]);
   const [strategy, setStrategy] = useState<OptimizationStrategy>('MATCH');
+  const [acceptedGeneralIds, setAcceptedGeneralIds] = useState<Record<string, boolean>>({});
   const [customPrices, setCustomPrices] = useState<Record<string, number | null>>({});
   const [rateCardsByCreator, setRateCardsByCreator] = useState<Record<string, CreatorRateCardPackage[]>>({});
   const [loadingRates, setLoadingRates] = useState(false);
   const fetchedIdsRef = useRef(new Set<string>());
-  const autoSeededRef = useRef(false);
 
   useEffect(() => {
     setBudgetVnd(defaultBudget);
@@ -89,10 +104,9 @@ export default function BudgetOptimizerPanel({
     );
     setExcludedIds([]);
     setPinnedIds([]);
+    setAcceptedGeneralIds({});
     setCustomPrices({});
-    setEditFeesOpen(false);
-    setFeeSearch('');
-    autoSeededRef.current = false;
+    setEditingCreatorId(null);
   }, [campaign.id, defaultBudget, campaign.creatorMode, campaign.targetCreatorCount]);
 
   const candidateIdsKey = useMemo(
@@ -142,17 +156,27 @@ export default function BudgetOptimizerPanel({
     return candidates
       .filter(item => typeof item.finalScore === 'number' && Number.isFinite(item.finalScore))
       .map(item => {
-        const resolved = resolveCandidatePrice(item, rateCardsByCreator[item.creatorId], customPrices);
+        const resolved = resolveCandidatePrice(item, rateCardsByCreator[item.creatorId], customPrices, {
+          acceptGeneralReference: Boolean(acceptedGeneralIds[item.creatorId]),
+        });
         return {
           item,
           score: item.finalScore!,
           costVnd: resolved.costVnd,
           priceSource: resolved.priceSource,
           packageName: resolved.packageName,
+          feeBasis: resolved.feeBasis,
+          minFeeVnd: resolved.minFeeVnd,
+          maxFeeVnd: resolved.maxFeeVnd,
+          deliverableSummary: resolved.deliverableSummary,
+          assumedSingleDeliverable: resolved.assumedSingleDeliverable,
+          benchmarkLevel: resolved.benchmarkLevel,
+          pricingConfidence: resolved.pricingConfidence,
+          informationalReferenceVnd: resolved.informationalReferenceVnd,
           selectableForOutreach: activeSet.has(item.creatorId),
         };
       });
-  }, [candidates, rateCardsByCreator, customPrices, activeSet]);
+  }, [candidates, rateCardsByCreator, customPrices, acceptedGeneralIds, activeSet]);
 
   const optimization = useMemo(
     () =>
@@ -166,32 +190,51 @@ export default function BudgetOptimizerPanel({
     [optimizerCandidates, budgetVnd, campaign.creatorMode, maxCreators, excludedSet, pinnedSet, strategy, activeCreatorIds.length]
   );
 
-  // Khi mở Bộ tối ưu lần đầu mà chưa có kênh nào công bố bảng giá, tự động áp dụng mức tạm tính theo quy mô
-  // để Brand thấy ngay đội hình gợi ý và cơ cấu ngân sách thay vì nhìn màn hình 0 ₫.
-  useEffect(() => {
-    if (!open || loadingRates || autoSeededRef.current) return;
-    if (optimization.selected.length === 0 && optimization.unpriced.length > 0) {
-      autoSeededRef.current = true;
-      setCustomPrices(prev => {
-        const next = { ...prev };
-        for (const cand of optimization.unpriced) {
-          if (!next[cand.item.creatorId]) {
-            next[cand.item.creatorId] = estimateBenchmarkFeeByFollowers(cand.item.followers);
-          }
-        }
-        return next;
-      });
-    }
-  }, [open, loadingRates, optimization.selected.length, optimization.unpriced]);
-
   const selectedIds = useMemo(
     () => optimization.selected.map(c => c.item.creatorId),
     [optimization.selected]
   );
 
-  const avgMatchScore = optimization.selected.length > 0
-    ? optimization.totalScore / optimization.selected.length
-    : 0;
+  const selectedIdSet = useMemo(() => new Set(selectedIds), [selectedIds]);
+
+  const alternativeCandidates = useMemo(
+    () =>
+      optimizerCandidates.filter(
+        c =>
+          !selectedIdSet.has(c.item.creatorId) &&
+          (activeCreatorIds.length === 0 || c.selectableForOutreach)
+      ),
+    [optimizerCandidates, selectedIdSet, activeCreatorIds.length]
+  );
+
+  const filteredAlternatives = useMemo(() => {
+    const q = altSearch.trim().toLowerCase();
+    if (!q) return alternativeCandidates;
+    return alternativeCandidates.filter(c => {
+      const text = `${c.item.displayName ?? ''} ${c.item.userName ?? ''}`.toLowerCase();
+      return text.includes(q);
+    });
+  }, [alternativeCandidates, altSearch]);
+
+  const handleSelectAlternative = (cand: OptimizerCandidate) => {
+    const id = cand.item.creatorId;
+    if (cand.costVnd == null || cand.costVnd <= 0) {
+      setEditingCreatorId(id);
+    }
+    setExcludedIds(prev => prev.filter(x => x !== id));
+    if (campaign.creatorMode === 'SINGLE') {
+      setPinnedIds([id]);
+    } else {
+      setPinnedIds(prev => {
+        const next = prev.includes(id) ? prev : [...prev, id];
+        if (effectiveMaxCreators != null && next.length > effectiveMaxCreators) {
+          setMaxCreators(Math.min(20, next.length));
+        }
+        return next;
+      });
+    }
+    setPickerOpen(false);
+  };
 
   const budgetPresets = useMemo(() => {
     const roundMillion = (n: number) => Math.max(1_000_000, Math.round(n / 1_000_000) * 1_000_000);
@@ -202,56 +245,45 @@ export default function BudgetOptimizerPanel({
     ])].sort((a, b) => a - b);
   }, [defaultBudget]);
 
-  const allocationColors = ['#6D28D9', '#0EA5E9', '#10B981', '#F59E0B', '#EC4899', '#6366F1'];
-
   const alreadyApplied =
     selectedIds.length > 0 &&
     selectedIds.length === contactSelection.length &&
     selectedIds.every(id => contactSelection.includes(id));
 
-  const sliderMax = Math.max(50_000_000, Math.ceil((defaultBudget * 1.5) / 5_000_000) * 5_000_000);
+  const sliderMax = Math.max(30_000_000, Math.ceil((defaultBudget * 1.5) / 5_000_000) * 5_000_000);
   const usedPct = budgetVnd > 0 ? Math.min(100, Math.round((optimization.allocatedVnd / budgetVnd) * 100)) : 0;
   const hasEstimatedFees = Object.values(customPrices).some(v => typeof v === 'number' && v > 0);
-  const editableCandidates = useMemo(() => {
-    const q = feeSearch.trim().toLowerCase();
-    return optimizerCandidates.filter(c => {
-      if (c.priceSource === 'RATE_CARD') return false;
-      if (!q) return true;
-      const name = `${c.item.displayName ?? ''} ${c.item.userName ?? ''}`.toLowerCase();
-      return name.includes(q);
-    });
-  }, [optimizerCandidates, feeSearch]);
+  const effectiveMaxCreators = campaign.creatorMode === 'SINGLE' ? 1 : maxCreators;
 
   return (
     <section
       className={`rec-budget-optimizer rec-workspace-card${open ? ' is-open' : ''}`}
       aria-label="Tối ưu tổ hợp Creator theo ngân sách"
     >
-      <div className="rec-budget-header">
-        <div className="rec-budget-heading">
-          {open && <span className="rec-budget-icon" aria-hidden="true"><DollarOutlined /></span>}
-          <div>
-            <span style={{ color: '#6D28D9' }}>TỐI ƯU ĐỘI NGŨ</span>
-            <strong>Theo ngân sách chiến dịch</strong>
+      {open ? (
+        <div className="rec-budget-header">
+          <div className="rec-budget-heading">
+            <span className="rec-budget-icon" aria-hidden="true"><DollarOutlined /></span>
+            <div>
+              <span style={{ color: '#6D28D9' }}>DỰ TOÁN NGÂN SÁCH</span>
+              <strong>Gợi ý kênh theo ngân sách</strong>
+            </div>
           </div>
-        </div>
-        <div className="rec-budget-header-actions">
-          <span className="rec-opt-count-pill">
-            {optimization.selected.length} kênh
-          </span>
-          {open && (
+          <div className="rec-budget-header-actions">
+            <span className="rec-opt-count-pill">
+              {optimization.selected.length} kênh
+            </span>
             <Button size="small" onClick={() => setOpen(false)}>
               Thu gọn
             </Button>
-          )}
+          </div>
         </div>
-      </div>
-
-      {!open && (
+      ) : (
         <div className="rec-opt-collapsed-bar">
           <div className="rec-opt-collapsed-stats">
+            <span className="rec-opt-inline-title">DỰ TOÁN NGÂN SÁCH</span>
             <span className="rec-opt-collapsed-budget">
-              Ngân sách mục tiêu: <strong>{formatVnd(budgetVnd)}</strong>
+              Ngân sách: <strong>{formatVnd(budgetVnd)}</strong>
             </span>
             <div className="rec-opt-collapsed-progress">
               <div className="rec-opt-collapsed-track">
@@ -260,383 +292,405 @@ export default function BudgetOptimizerPanel({
               <span>{usedPct}%</span>
             </div>
             <span className="rec-opt-collapsed-meta">Còn lại: {formatVnd(optimization.remainingVnd)}</span>
-            <span className="rec-opt-collapsed-cost">Chi phí dự kiến: {formatVnd(optimization.allocatedVnd)}</span>
+            <span className="rec-opt-collapsed-cost">Dự kiến: {formatVnd(optimization.allocatedVnd)}</span>
             {loadingRates && <span className="rec-budget-loading">Đang tải báo giá...</span>}
           </div>
 
           <div className="rec-opt-collapsed-actions">
+            <span className="rec-opt-count-pill">
+              {optimization.selected.length} kênh
+            </span>
             {selectedIds.length > 0 && (
               <Button
                 icon={alreadyApplied ? <CheckOutlined /> : <ThunderboltOutlined />}
                 disabled={disabled}
                 onClick={() => onApplySelection(selectedIds)}
-                style={{ height: 34, borderRadius: 8, fontWeight: 600 }}
+                style={{ height: 32, borderRadius: 8, fontWeight: 600 }}
               >
-                {alreadyApplied ? `Đã chọn ${selectedIds.length} kênh` : `Áp dụng (${selectedIds.length} kênh)`}
+                {alreadyApplied ? `Đã chọn ${selectedIds.length} kênh` : `Chọn ${selectedIds.length} kênh`}
               </Button>
             )}
             <Button
               type="primary"
               icon={<SlidersOutlined />}
               onClick={() => setOpen(true)}
-              style={{ height: 34, borderRadius: 8, fontWeight: 600 }}
+              style={{ height: 32, borderRadius: 8, fontWeight: 600 }}
             >
-              Mở bộ tối ưu
+              Mở bảng dự toán
             </Button>
           </div>
         </div>
       )}
 
       {open && (
-        <div className="rec-opt-body">
-          {/* Khu điều khiển 2 tầng gọn gàng */}
-          <div className="rec-opt-controls-card">
-            <div className="rec-opt-controls-grid">
-              <div className="rec-opt-control-budget">
-                <div className="rec-opt-control-head">
-                  <label>Ngân sách mục tiêu (VNĐ)</label>
-                  <div className="rec-opt-presets">
-                    {budgetPresets.map(preset => (
-                      <button
-                        key={preset}
-                        type="button"
-                        className={`rec-opt-preset-chip${budgetVnd === preset ? ' is-active' : ''}`}
-                        onClick={() => setBudgetVnd(preset)}
-                      >
-                        {Math.round(preset / 1_000_000)}tr
-                      </button>
-                    ))}
-                  </div>
-                </div>
-                <div className="rec-opt-budget-inputs">
-                  <InputNumber<number>
-                    min={500_000}
-                    max={1_000_000_000}
-                    step={500_000}
-                    value={budgetVnd}
-                    onChange={val => setBudgetVnd(typeof val === 'number' && val > 0 ? val : 0)}
-                    formatter={v => `${v ?? 0}`.replace(/\B(?=(\d{3})+(?!\d))/g, '.')}
-                    parser={v => Number((v ?? '').replace(/\./g, '')) || 0}
-                    addonAfter="₫"
-                    style={{ width: 168, flexShrink: 0 }}
-                  />
-                  <Slider
-                    min={1_000_000}
-                    max={sliderMax}
-                    step={500_000}
-                    value={Math.min(budgetVnd, sliderMax)}
-                    onChange={val => setBudgetVnd(val)}
-                    style={{ flex: 1, minWidth: 120 }}
-                  />
-                </div>
-              </div>
-
-              <div className="rec-opt-control-max">
-                <label>Số kênh tối đa</label>
-                <InputNumber<number>
-                  min={1}
-                  max={20}
-                  disabled={campaign.creatorMode === 'SINGLE'}
-                  placeholder="Tùy ý"
-                  value={campaign.creatorMode === 'SINGLE' ? 1 : maxCreators}
-                  onChange={val => setMaxCreators(typeof val === 'number' && val > 0 ? val : null)}
-                  style={{ width: '100%' }}
-                />
-              </div>
-
-              <div className="rec-opt-control-strategy">
-                <label>Ưu tiên lựa chọn</label>
-                <Segmented
-                  value={strategy}
-                  onChange={val => setStrategy(val as OptimizationStrategy)}
-                  options={[
-                    { label: 'Phù hợp nhất', value: 'MATCH' },
-                    { label: 'Tin cậy cao', value: 'CONFIDENCE' },
-                    { label: 'Tiết kiệm', value: 'VALUE' },
-                  ]}
-                />
-              </div>
-            </div>
-
-            <div className="rec-opt-actions-bar">
-              <div className="rec-opt-strategy-note">
-                <span>{optimization.strategyReason}</span>
-                {hasEstimatedFees && (
-                  <Tag color="purple" style={{ margin: 0, fontSize: 11 }}>
-                    Đang dùng phí tạm tính theo quy mô
-                  </Tag>
-                )}
-              </div>
-              <div className="rec-opt-actions-btns">
-                {(excludedIds.length > 0 || pinnedIds.length > 0) && (
-                  <Button size="small" icon={<ReloadOutlined />} onClick={() => { setExcludedIds([]); setPinnedIds([]); }}>
-                    Khôi phục ({excludedIds.length + pinnedIds.length})
-                  </Button>
-                )}
-                <Button
-                  icon={<FilePdfOutlined />}
-                  disabled={optimization.selected.length === 0}
-                  onClick={() => setReportOpen(true)}
-                >
-                  Xuất đề xuất (PDF)
-                </Button>
-                <Button
-                  type="primary"
-                  className="rec-opt-apply-btn"
-                  icon={alreadyApplied ? <CheckOutlined /> : <ThunderboltOutlined />}
-                  disabled={disabled || selectedIds.length === 0}
-                  onClick={() => onApplySelection(selectedIds)}
-                >
-                  {alreadyApplied ? `Đã chọn ${selectedIds.length} kênh` : `Áp dụng tổ hợp (${selectedIds.length} kênh)`}
-                </Button>
-              </div>
-            </div>
-          </div>
-
-          {optimization.infeasibleReason && (
-            <Alert type="warning" showIcon title="Không thể lập tổ hợp khả thi" description={optimization.infeasibleReason} />
-          )}
-
-          {/* 3 ô KPI + Thanh phân bổ ngân sách */}
-          <div className="rec-budget-kpi-grid">
-            <div className="rec-budget-kpi">
-              <span className="rec-opt-kpi-label">CHI PHÍ DỰ KIẾN</span>
-              <div className="rec-opt-kpi-val is-purple">{formatVnd(optimization.allocatedVnd)}</div>
-            </div>
-            <div className="rec-budget-kpi is-saving">
-              <span className="rec-opt-kpi-label">NGÂN SÁCH CÒN DƯ</span>
-              <div className="rec-opt-kpi-val is-green">{formatVnd(optimization.remainingVnd)}</div>
-            </div>
-            <div className="rec-budget-kpi">
-              <span className="rec-opt-kpi-label">ĐỘI HÌNH · ĐỘ PHÙ HỢP TB</span>
-              <div className="rec-opt-kpi-val">
-                {optimization.selected.length} kênh · {avgMatchScore.toLocaleString('vi-VN', { maximumFractionDigits: 1 })}/100
-              </div>
-            </div>
-          </div>
-
-          {optimization.selected.length > 0 && budgetVnd > 0 && (
-            <div className="rec-opt-allocation-card">
-              <div className="rec-opt-allocation-head">
-                <strong>Cơ cấu phân bổ ngân sách ({optimization.platformCount} nền tảng)</strong>
-                <span>{usedPct}% ngân sách</span>
-              </div>
-              <div className="rec-opt-allocation-bar">
-                {optimization.selected.map((cand, idx) => {
-                  const pct = Math.max(2, ((cand.costVnd ?? 0) / budgetVnd) * 100);
-                  return (
-                    <Tooltip
-                      key={cand.item.creatorId}
-                      title={`${cand.item.displayName || cand.item.userName}: ${formatVnd(cand.costVnd ?? 0)}`}
+        <div className="rec-opt-split-body">
+          {/* Cột trái: Thiết lập ngân sách, mục tiêu ưu tiên & số kênh tối đa */}
+          <div className="rec-opt-left-pane">
+            <div className="rec-opt-section">
+              <div className="rec-opt-control-head">
+                <label>1. Ngân sách</label>
+                <div className="rec-opt-presets">
+                  {budgetPresets.map(preset => (
+                    <button
+                      key={preset}
+                      type="button"
+                      className={`rec-opt-preset-chip${budgetVnd === preset ? ' is-active' : ''}`}
+                      onClick={() => setBudgetVnd(preset)}
                     >
-                      <div
-                        style={{
-                          width: `${pct}%`,
-                          background: allocationColors[idx % allocationColors.length],
-                          height: '100%',
-                        }}
-                      />
-                    </Tooltip>
-                  );
-                })}
+                      {Math.round(preset / 1_000_000)}tr
+                    </button>
+                  ))}
+                </div>
               </div>
-              <div className="rec-opt-allocation-legend">
-                {optimization.selected.map((cand, idx) => (
-                  <span key={cand.item.creatorId}>
-                    <i style={{ background: allocationColors[idx % allocationColors.length] }} />
-                    <b>{cand.item.displayName || cand.item.userName}</b> · {formatVnd(cand.costVnd ?? 0)}
-                  </span>
+
+              <InputNumber<number>
+                className="rec-opt-budget-input"
+                min={500_000}
+                max={1_000_000_000}
+                step={500_000}
+                value={budgetVnd}
+                onChange={val => setBudgetVnd(typeof val === 'number' && val > 0 ? val : 0)}
+                formatter={v => `${v ?? 0}`.replace(/\B(?=(\d{3})+(?!\d))/g, '.')}
+                parser={v => Number((v ?? '').replace(/\./g, '')) || 0}
+                suffix="VNĐ"
+                style={{ width: '100%' }}
+              />
+
+              <div className="rec-opt-slider-wrap">
+                <Slider
+                  min={500_000}
+                  max={sliderMax}
+                  step={500_000}
+                  value={Math.min(budgetVnd, sliderMax)}
+                  onChange={val => setBudgetVnd(val)}
+                />
+                <div className="rec-opt-slider-marks">
+                  <span>500K</span>
+                  <span>{Math.round(sliderMax / 1_000_000)}tr</span>
+                </div>
+              </div>
+            </div>
+
+            <div className="rec-opt-section">
+              <label className="rec-opt-section-label">2. Ưu tiên</label>
+              <div className="rec-opt-strategy-cards">
+                {STRATEGY_CARDS.map(card => (
+                  <button
+                    key={card.value}
+                    type="button"
+                    className={`rec-opt-strategy-card${strategy === card.value ? ' is-active' : ''}`}
+                    onClick={() => setStrategy(card.value)}
+                  >
+                    <strong>{card.title}</strong>
+                    <span>{card.subtitle}</span>
+                  </button>
                 ))}
               </div>
             </div>
-          )}
 
-          {/* Danh sách đội hình đề xuất */}
-          {optimization.selected.length > 0 ? (
-            <div className="rec-opt-team-list">
-              {optimization.selected.map((cand, idx) => (
-                <div key={cand.item.creatorId} className="rec-opt-team-item">
-                  <div className="rec-opt-team-left">
-                    <span
-                      className="rec-opt-team-dot"
-                      style={{ background: allocationColors[idx % allocationColors.length] }}
-                    />
-                    <CreatorAvatar size={36} src={cand.item.avatarUrl} name={cand.item.displayName || cand.item.userName} />
-                    <div className="rec-opt-team-identity">
+            <div className="rec-opt-max-row">
+              <div>
+                <label className="rec-opt-section-label">3. Số kênh tối đa</label>
+                <span className="rec-opt-subhint">Giới hạn danh sách</span>
+              </div>
+              <div className="rec-opt-stepper">
+                <button
+                  type="button"
+                  disabled={campaign.creatorMode === 'SINGLE' || effectiveMaxCreators === null}
+                  onClick={() => {
+                    if (effectiveMaxCreators == null) return;
+                    setMaxCreators(effectiveMaxCreators <= 1 ? null : effectiveMaxCreators - 1);
+                  }}
+                  aria-label="Giảm số kênh tối đa"
+                >
+                  <MinusOutlined />
+                </button>
+                <span>{effectiveMaxCreators ?? '∞'}</span>
+                <button
+                  type="button"
+                  disabled={campaign.creatorMode === 'SINGLE' || (effectiveMaxCreators ?? 0) >= 20}
+                  onClick={() => setMaxCreators(effectiveMaxCreators == null ? 3 : Math.min(20, effectiveMaxCreators + 1))}
+                  aria-label="Tăng số kênh tối đa"
+                >
+                  <PlusOutlined />
+                </button>
+              </div>
+            </div>
+
+            <p className="rec-opt-left-note">
+              Ưu tiên bảng giá niêm yết &amp; lịch sử hợp tác; bấm vào mức phí dự toán để điều chỉnh.
+            </p>
+          </div>
+
+          {/* Cột phải: Thanh tiến độ chi phí, danh sách đội hình & hành động */}
+          <div className="rec-opt-right-pane">
+            <div className="rec-opt-progress-block">
+              <div className="rec-opt-progress-head">
+                <div className="rec-opt-progress-figures">
+                  <span className="rec-opt-progress-label">
+                    {optimization.unpriced.length > 0 ? 'TẠM TÍNH ĐÃ CÓ GIÁ' : 'DỰ KIẾN CHI'}
+                  </span>
+                  <strong className="rec-opt-progress-spent">{formatVnd(optimization.allocatedVnd)}</strong>
+                  <span className="rec-opt-progress-total">/ {formatVnd(budgetVnd)}</span>
+                </div>
+                <span className={`rec-opt-remaining-pill${optimization.remainingVnd < 0 ? ' is-over' : ''}`}>
+                  {optimization.remainingVnd < 0
+                    ? `Vượt ${formatVnd(Math.abs(optimization.remainingVnd))}`
+                    : optimization.unpriced.length > 0
+                      ? `Còn ${formatVnd(optimization.remainingVnd)} · Thiếu ${optimization.unpriced.length} báo giá`
+                      : `Còn ${formatVnd(optimization.remainingVnd)}`}
+                </span>
+              </div>
+              <div className="rec-opt-progress-track">
+                <div className="rec-opt-progress-fill" style={{ width: `${usedPct}%` }} />
+              </div>
+            </div>
+
+            {optimization.infeasibleReason && (
+              <Alert type="warning" showIcon title="Không thể lập tổ hợp khả thi" description={optimization.infeasibleReason} />
+            )}
+
+            {optimization.selected.length > 0 ? (
+              <div className="rec-opt-team-card">
+                {optimization.selected.map(cand => {
+                  const isEditing = editingCreatorId === cand.item.creatorId;
+                  const erText = formatErPct(cand.item.engagementRate);
+                  const followersText = formatCompactFollowers(cand.item.followers);
+                  return (
+                    <div key={cand.item.creatorId} className="rec-opt-team-row">
+                      <div className="rec-opt-team-left">
+                        <CreatorAvatar size={34} src={cand.item.avatarUrl} name={cand.item.displayName || cand.item.userName} />
+                        <div className="rec-opt-team-identity">
+                          <div className="rec-opt-team-name-line">
+                            <strong>{cand.item.displayName || cand.item.userName}</strong>
+                            <Tooltip title="Độ phù hợp chiến dịch">
+                              <span className="rec-opt-score-pill">
+                                {cand.score.toLocaleString('vi-VN', { maximumFractionDigits: 1 })}/100
+                              </span>
+                            </Tooltip>
+                          </div>
+                          <span>
+                            @{cand.item.userName.replace(/^@+/, '')}
+                            {followersText ? ` · ${followersText} theo dõi` : ''}
+                            {erText ? ` · ${erText} tương tác` : ''}
+                          </span>
+                        </div>
+                      </div>
+
+                      <div className="rec-opt-team-right">
+                        {isEditing ? (
+                          <InputNumber<number>
+                            size="small"
+                            autoFocus
+                            min={0}
+                            step={500_000}
+                            value={customPrices[cand.item.creatorId] ?? cand.costVnd ?? 0}
+                            formatter={v => (v ? `${v}`.replace(/\B(?=(\d{3})+(?!\d))/g, '.') : '')}
+                            parser={v => Number((v ?? '').replace(/\./g, '')) || 0}
+                            onChange={val =>
+                              setCustomPrices(prev => ({
+                                ...prev,
+                                [cand.item.creatorId]: typeof val === 'number' && val > 0 ? val : null,
+                              }))
+                            }
+                            onBlur={() => setEditingCreatorId(null)}
+                            onPressEnter={() => setEditingCreatorId(null)}
+                            style={{ width: 124 }}
+                          />
+                        ) : cand.priceSource === 'RATE_CARD' ? (
+                          <Tooltip title={cand.feeBasis || (cand.packageName ? `Bảng giá niêm yết: ${cand.packageName}` : 'Bảng giá niêm yết Creator')}>
+                            <span className="rec-opt-fee-pill is-ratecard">
+                              {formatVnd(cand.costVnd ?? 0)}
+                            </span>
+                          </Tooltip>
+                        ) : (
+                          <Tooltip
+                            title={
+                              cand.priceSource === 'HISTORICAL_MEDIAN'
+                                ? `Phí dự toán (trung vị lịch sử)${cand.feeBasis ? `: ${cand.feeBasis}` : ''}. Bấm để điều chỉnh.`
+                                : cand.priceSource === 'MARKET_BENCHMARK'
+                                  ? `${cand.benchmarkLevel === 'GENERAL' ? 'Tham chiếu thị trường chung (Độ tin cậy giá: Thấp)' : 'Phí dự toán thị trường (Độ tin cậy giá: Trung bình)'}${cand.feeBasis ? `: ${cand.feeBasis}` : ''}. Bấm để điều chỉnh.`
+                                  : 'Phí tạm tính do Brand nhập. Bấm để điều chỉnh.'
+                            }
+                          >
+                            <button
+                              type="button"
+                              className="rec-opt-fee-pill"
+                              onClick={() => setEditingCreatorId(cand.item.creatorId)}
+                            >
+                              <span>{formatVnd(cand.costVnd ?? 0)}</span>
+                              <EditOutlined />
+                            </button>
+                          </Tooltip>
+                        )}
+
+                        <Tooltip title={pinnedSet.has(cand.item.creatorId) ? 'Bỏ giữ lại' : 'Giữ kênh này trong danh sách'}>
+                          <Button
+                            size="small"
+                            type={pinnedSet.has(cand.item.creatorId) ? 'primary' : 'text'}
+                            icon={pinnedSet.has(cand.item.creatorId) ? <PushpinFilled /> : <PushpinOutlined />}
+                            onClick={() =>
+                              setPinnedIds(prev =>
+                                prev.includes(cand.item.creatorId)
+                                  ? prev.filter(id => id !== cand.item.creatorId)
+                                  : [...prev, cand.item.creatorId]
+                              )
+                            }
+                          />
+                        </Tooltip>
+                        <Tooltip title="Bỏ qua kênh này">
+                          <Button
+                            size="small"
+                            type="text"
+                            icon={<CloseOutlined />}
+                            onClick={() => {
+                              setPinnedIds(prev => prev.filter(id => id !== cand.item.creatorId));
+                              setExcludedIds(prev => [...prev, cand.item.creatorId]);
+                            }}
+                            aria-label={`Bỏ ${cand.item.displayName} khỏi tổ hợp`}
+                          />
+                        </Tooltip>
+                      </div>
+                    </div>
+                  );
+                })}
+              </div>
+            ) : (
+              <div className="rec-opt-empty-banner">
+                <span>
+                  {optimization.unpriced.length > 0
+                    ? `${optimization.unpriced.length} kênh chưa có báo giá sẵn. Bấm nút bên cạnh để ước tính chi phí theo quy mô kênh.`
+                    : 'Chưa có danh sách phù hợp với ngân sách hiện tại. Bạn hãy thử tăng ngân sách hoặc hiện lại các kênh đã bỏ qua.'}
+                </span>
+                {optimization.unpriced.length > 0 && (
+                  <span style={{ fontSize: 12, color: '#92400E', fontWeight: 500 }}>
+                    {optimization.unpriced.length} kênh cần yêu cầu báo giá (QUOTE_REQUIRED)
+                  </span>
+                )}
+              </div>
+            )}
+
+            {(alternativeCandidates.length > 0 || excludedIds.length > 0 || pinnedIds.length > 0 || hasEstimatedFees) && (
+              <div className="rec-opt-inline-utils">
+                {alternativeCandidates.length > 0 && (
+                  <button
+                    type="button"
+                    className="rec-opt-text-link is-primary"
+                    onClick={() => { setAltSearch(''); setPickerOpen(true); }}
+                  >
+                    <SwapOutlined /> Đổi / thêm kênh ({alternativeCandidates.length})
+                  </button>
+                )}
+                {hasEstimatedFees && (
+                  <button type="button" className="rec-opt-text-link" onClick={() => setCustomPrices({})}>
+                    Đặt lại phí
+                  </button>
+                )}
+                {(excludedIds.length > 0 || pinnedIds.length > 0) && (
+                  <button
+                    type="button"
+                    className="rec-opt-text-link"
+                    onClick={() => { setExcludedIds([]); setPinnedIds([]); }}
+                  >
+                    <ReloadOutlined /> Khôi phục ({excludedIds.length + pinnedIds.length})
+                  </button>
+                )}
+              </div>
+            )}
+
+            <div className="rec-opt-right-actions">
+              <Button
+                icon={<FilePdfOutlined />}
+                disabled={optimization.selected.length === 0}
+                onClick={() => setReportOpen(true)}
+              >
+                Tải báo cáo
+              </Button>
+              <Button
+                type="primary"
+                className="rec-opt-apply-btn"
+                icon={alreadyApplied ? <CheckOutlined /> : <ThunderboltOutlined />}
+                disabled={disabled || selectedIds.length === 0}
+                onClick={() => onApplySelection(selectedIds)}
+              >
+                {alreadyApplied ? `Đã áp dụng (${selectedIds.length})` : `Áp dụng (${selectedIds.length} kênh)`}
+              </Button>
+            </div>
+          </div>
+        </div>
+      )}
+
+      <Modal
+        open={pickerOpen}
+        onCancel={() => setPickerOpen(false)}
+        footer={null}
+        centered
+        width={460}
+        title={
+          <div style={{ display: 'flex', alignItems: 'baseline', justifyContent: 'space-between', paddingRight: 24 }}>
+            <span style={{ fontSize: 15, fontWeight: 700, color: '#0F172A' }}>Chọn thêm hoặc đổi kênh</span>
+            <span style={{ fontSize: 12, fontWeight: 500, color: '#64748B' }}>{alternativeCandidates.length} kênh khả dụng</span>
+          </div>
+        }
+      >
+        <Input
+          allowClear
+          prefix={<SearchOutlined style={{ color: '#94A3B8' }} />}
+          placeholder="Tìm theo tên hoặc @username..."
+          value={altSearch}
+          onChange={e => setAltSearch(e.target.value)}
+          style={{ marginBottom: 10, borderRadius: 8 }}
+        />
+        <div className="rec-opt-alt-list" style={{ maxHeight: 320 }}>
+          {filteredAlternatives.length > 0 ? (
+            filteredAlternatives.map(cand => {
+              const feeText = cand.costVnd && cand.costVnd > 0
+                ? formatVnd(cand.costVnd)
+                : cand.informationalReferenceVnd
+                  ? `Tham chiếu chung (không ràng buộc): ${formatVnd(cand.informationalReferenceVnd)} · Cần báo giá`
+                  : 'Yêu cầu báo giá (QUOTE_REQUIRED)';
+              const isExcluded = excludedSet.has(cand.item.creatorId);
+              return (
+                <div key={cand.item.creatorId} className="rec-opt-alt-item">
+                  <div className="rec-opt-alt-info">
+                    <CreatorAvatar size={32} src={cand.item.avatarUrl} name={cand.item.displayName || cand.item.userName} />
+                    <div style={{ minWidth: 0 }}>
                       <strong>{cand.item.displayName || cand.item.userName}</strong>
                       <span>
-                        @{cand.item.userName.replace(/^@+/, '')} · {cand.item.platform}
-                        {cand.item.followers ? ` · ${formatCompactFollowers(cand.item.followers)} theo dõi` : ''}
+                        @{cand.item.userName.replace(/^@+/, '')} · {cand.score.toLocaleString('vi-VN', { maximumFractionDigits: 1 })}/100 · {feeText}
+                        {isExcluded ? ' · Đã ẩn' : ''}
                       </span>
                     </div>
                   </div>
-
-                  <div className="rec-opt-team-right">
-                    <Tag color="geekblue" style={{ margin: 0 }}>
-                      Phù hợp: {cand.score.toLocaleString('vi-VN', { maximumFractionDigits: 1 })}/100
-                    </Tag>
-                    <Tooltip title={cand.packageName ? `Gói: ${cand.packageName}` : 'Phí tạm tính theo quy mô kênh (có thể sửa bên dưới)'}>
-                      <Tag color={cand.priceSource === 'RATE_CARD' ? 'green' : 'gold'} style={{ margin: 0 }}>
-                        {cand.priceSource === 'RATE_CARD' ? 'Bảng giá' : 'Tạm tính'}: {formatVnd(cand.costVnd ?? 0)}
-                      </Tag>
-                    </Tooltip>
-                    <Tooltip title={pinnedSet.has(cand.item.creatorId) ? 'Bỏ ghim ứng viên này' : 'Ghim bắt buộc vào tổ hợp'}>
+                  <div style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
+                    {cand.informationalReferenceVnd && !(cand.costVnd && cand.costVnd > 0) && (
                       <Button
                         size="small"
-                        type={pinnedSet.has(cand.item.creatorId) ? 'primary' : 'text'}
-                        icon={pinnedSet.has(cand.item.creatorId) ? <PushpinFilled /> : <PushpinOutlined />}
-                        onClick={() => setPinnedIds(prev => prev.includes(cand.item.creatorId) ? prev.filter(id => id !== cand.item.creatorId) : [...prev, cand.item.creatorId])}
-                      >
-                        {pinnedSet.has(cand.item.creatorId) ? 'Đã ghim' : 'Ghim'}
-                      </Button>
-                    </Tooltip>
-                    <Button
-                      size="small"
-                      type="text"
-                      icon={<CloseOutlined />}
-                      onClick={() => {
-                        setPinnedIds(prev => prev.filter(id => id !== cand.item.creatorId));
-                        setExcludedIds(prev => [...prev, cand.item.creatorId]);
-                      }}
-                      aria-label={`Bỏ ${cand.item.displayName} khỏi tổ hợp`}
-                    >
-                      Bỏ qua
-                    </Button>
-                  </div>
-                </div>
-              ))}
-            </div>
-          ) : (
-            <div className="rec-opt-empty-banner">
-              <span>
-                {optimization.unpriced.length > 0
-                  ? `${optimization.unpriced.length} kênh chưa công bố bảng giá. Bấm nút bên cạnh để tạm tính nhanh theo quy mô kênh.`
-                  : 'Chưa tìm thấy tổ hợp phù hợp với ngân sách hiện tại. Hãy tăng ngân sách hoặc khôi phục kênh đã bỏ qua.'}
-              </span>
-              {optimization.unpriced.length > 0 && (
-                <Button
-                  size="small"
-                  type="primary"
-                  icon={<ThunderboltOutlined />}
-                  onClick={() => {
-                    setCustomPrices(prev => {
-                      const next = { ...prev };
-                      for (const cand of optimization.unpriced) {
-                        if (!next[cand.item.creatorId]) {
-                          next[cand.item.creatorId] = estimateBenchmarkFeeByFollowers(cand.item.followers);
+                        onClick={() =>
+                          setAcceptedGeneralIds(prev => ({ ...prev, [cand.item.creatorId]: true }))
                         }
-                      }
-                      return next;
-                    });
-                  }}
-                >
-                  Tạm tính theo quy mô ({optimization.unpriced.length})
-                </Button>
-              )}
-            </div>
-          )}
-
-          {/* Thanh điều chỉnh phí thu gọn — không chiếm màn hình mặc định */}
-          {optimizerCandidates.some(c => c.priceSource !== 'RATE_CARD') && (
-            <div className="rec-opt-fee-editor-wrap">
-              <div className="rec-opt-fee-editor-bar">
-                <Button
-                  size="small"
-                  type="text"
-                  icon={<EditOutlined />}
-                  onClick={() => setEditFeesOpen(prev => !prev)}
-                  style={{ fontWeight: 600, color: '#334155', padding: '0 4px' }}
-                >
-                  {editFeesOpen ? 'Ẩn bảng chỉnh phí từng kênh' : `Chỉnh phí dự toán từng kênh (${optimizerCandidates.filter(c => c.priceSource !== 'RATE_CARD').length} kênh)`}
-                </Button>
-                <div style={{ display: 'flex', gap: 10, alignItems: 'center' }}>
-                  {hasEstimatedFees ? (
+                      >
+                        Dùng tham chiếu chung
+                      </Button>
+                    )}
                     <Button
                       size="small"
-                      type="link"
-                      onClick={() => setCustomPrices({})}
-                      style={{ padding: 0, height: 'auto', fontSize: 12, color: '#64748B' }}
+                      type="primary"
+                      onClick={() => handleSelectAlternative(cand)}
                     >
-                      Xóa tạm tính
+                      Chọn
                     </Button>
-                  ) : (
-                    <Button
-                      size="small"
-                      type="link"
-                      onClick={() => {
-                        setCustomPrices(prev => {
-                          const next = { ...prev };
-                          for (const cand of optimizerCandidates) {
-                            if (cand.priceSource !== 'RATE_CARD' && !next[cand.item.creatorId]) {
-                              next[cand.item.creatorId] = estimateBenchmarkFeeByFollowers(cand.item.followers);
-                            }
-                          }
-                          return next;
-                        });
-                      }}
-                      style={{ padding: 0, height: 'auto', fontSize: 12, color: '#6D28D9', fontWeight: 600 }}
-                    >
-                      Điền tạm tính theo quy mô
-                    </Button>
-                  )}
-                </div>
-              </div>
-
-              {editFeesOpen && (
-                <div className="rec-opt-fee-editor-body">
-                  <Input
-                    size="small"
-                    allowClear
-                    prefix={<SearchOutlined style={{ color: '#94A3B8' }} />}
-                    placeholder="Tìm nhanh tên kênh để sửa phí..."
-                    value={feeSearch}
-                    onChange={e => setFeeSearch(e.target.value)}
-                    style={{ maxWidth: 280, marginBottom: 10 }}
-                  />
-                  <div className="rec-opt-fee-grid">
-                    {editableCandidates.map(cand => (
-                      <div key={cand.item.creatorId} className="rec-opt-fee-item">
-                        <div className="rec-opt-fee-item-info">
-                          <CreatorAvatar size={26} src={cand.item.avatarUrl} name={cand.item.displayName || cand.item.userName} />
-                          <div style={{ minWidth: 0 }}>
-                            <strong title={cand.item.displayName || cand.item.userName}>
-                              {cand.item.displayName || cand.item.userName}
-                            </strong>
-                            <span>
-                              {cand.item.platform}
-                              {cand.item.followers ? ` · ${formatCompactFollowers(cand.item.followers)}` : ''}
-                            </span>
-                          </div>
-                        </div>
-                        <InputNumber<number>
-                          size="small"
-                          min={0}
-                          step={500_000}
-                          placeholder="Dự toán ₫"
-                          formatter={v => (v ? `${v}`.replace(/\B(?=(\d{3})+(?!\d))/g, '.') : '')}
-                          parser={v => Number((v ?? '').replace(/\./g, '')) || 0}
-                          value={customPrices[cand.item.creatorId] ?? null}
-                          onChange={val =>
-                            setCustomPrices(prev => ({
-                              ...prev,
-                              [cand.item.creatorId]: typeof val === 'number' && val > 0 ? val : null,
-                            }))
-                          }
-                          style={{ width: 126, flexShrink: 0 }}
-                        />
-                      </div>
-                    ))}
                   </div>
                 </div>
-              )}
+              );
+            })
+          ) : (
+            <div style={{ padding: '20px 0', textAlign: 'center', fontSize: 12.5, color: '#64748B' }}>
+              Không tìm thấy kênh phù hợp.
             </div>
           )}
-
-          <p className="rec-opt-disclaimer">
-            Điểm trung bình phản ánh mức độ phù hợp từ mô hình chấm điểm; phí tạm tính được ước lượng theo quy mô người theo dõi và có thể chỉnh lại trước khi gửi lời mời.
-          </p>
         </div>
-      )}
+      </Modal>
 
       <ProposalReportModal
         open={reportOpen}

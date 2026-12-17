@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { optimizeCreatorsByBudget } from '../src/utils/budgetOptimizer.ts';
+import { optimizeCreatorsByBudget, resolveCandidatePrice } from '../src/utils/budgetOptimizer.ts';
 
 const makeCand = (id, score, costVnd, confidenceScore = 0.8, platform = 'TIKTOK') => ({
   item: {
@@ -56,4 +56,80 @@ test('optimizeCreatorsByBudget enforces pinnedIds and reports infeasibleReason w
   });
   assert.equal(pinnedFail.selected.length, 0);
   assert.ok(pinnedFail.infeasibleReason);
+});
+
+test('resolveCandidatePrice consumes Backend feeEstimate and rejects mixed rate cards without follower fallback', () => {
+  const baseItem = {
+    creatorId: 'c1',
+    platform: 'TIKTOK',
+    displayName: 'Creator 1',
+    userName: 'c1',
+    followers: 500_000,
+    niche: 'Beauty',
+    finalScore: 90,
+  };
+
+  const fromMedian = resolveCandidatePrice(
+    {
+      ...baseItem,
+      feeEstimate: {
+        source: 'HISTORICAL_MEDIAN',
+        estimatedFeeVnd: 6_500_000,
+        basis: 'Median of 3 comparable completed collaborations',
+      },
+    },
+    undefined,
+    {}
+  );
+  assert.equal(fromMedian.priceSource, 'HISTORICAL_MEDIAN');
+  assert.equal(fromMedian.costVnd, 6_500_000);
+
+  const quoteRequired = resolveCandidatePrice(
+    {
+      ...baseItem,
+      feeEstimate: {
+        source: 'QUOTE_REQUIRED',
+        estimatedFeeVnd: null,
+        basis: 'Insufficient evidence',
+      },
+    },
+    [{ id: 'rc1', platform: 'TIKTOK', format: 'SHORT_VIDEO', name: 'Ignored', description: '', priceVnd: 2_000_000, turnaroundDays: 3, usageRightsDays: 30, deliverables: [] }],
+    {}
+  );
+  assert.equal(quoteRequired.priceSource, 'QUOTE_REQUIRED');
+  assert.equal(quoteRequired.costVnd, null);
+
+  const legacyComboOnly = resolveCandidatePrice(
+    baseItem,
+    [{ id: 'rc-combo', platform: 'TIKTOK', format: 'COMBO', name: 'Combo', description: '', priceVnd: 9_000_000, turnaroundDays: 3, usageRightsDays: 30, deliverables: [] }],
+    {}
+  );
+  assert.equal(legacyComboOnly.priceSource, 'QUOTE_REQUIRED');
+  assert.equal(legacyComboOnly.costVnd, null);
+
+  // GENERAL benchmark is informational by default and requires explicit opt-in
+  const generalItem = {
+    ...baseItem,
+    creatorId: 'c-gen',
+    followers: 50_001,
+    feeEstimate: {
+      source: 'MARKET_BENCHMARK',
+      estimatedFeeVnd: 15_000_000,
+      minFeeVnd: 10_000_000,
+      maxFeeVnd: 20_000_000,
+      benchmarkLevel: 'GENERAL',
+      pricingConfidence: 'LOW',
+      basis: 'Non-binding GENERAL cross-platform reference',
+    },
+  };
+  const generalDefault = resolveCandidatePrice(generalItem, undefined, {});
+  assert.equal(generalDefault.priceSource, 'QUOTE_REQUIRED');
+  assert.equal(generalDefault.costVnd, null);
+  assert.equal(generalDefault.informationalReferenceVnd, 15_000_000);
+
+  const generalAccepted = resolveCandidatePrice(generalItem, undefined, {}, { acceptGeneralReference: true });
+  assert.equal(generalAccepted.priceSource, 'MARKET_BENCHMARK');
+  assert.equal(generalAccepted.costVnd, 15_000_000);
+  assert.equal(generalAccepted.benchmarkLevel, 'GENERAL');
+  assert.equal(generalAccepted.pricingConfidence, 'LOW');
 });
