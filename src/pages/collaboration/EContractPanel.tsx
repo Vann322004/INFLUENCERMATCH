@@ -1,3 +1,4 @@
+import { FileProtectOutlined, CheckCircleFilled } from '@ant-design/icons';
 import { useEffect, useRef, useState } from 'react';
 import { Alert, Button, Modal, Space, Spin } from 'antd';
 import { AxiosError, isAxiosError } from 'axios';
@@ -166,12 +167,37 @@ export default function EContractPanel({ id, brand, readOnly, onClose, onChange,
     else setRetry(n => n + 1);
   };
 
-  return <Modal open width={920} title="Hợp đồng"
-    footer={showDelivery ? <Space wrap>
-      <Button onClick={onClose}>Quay lại</Button>
-      <Button type="primary" disabled={!brandWaiting && !finalReady} onClick={onDelivery}>Quản lý bàn giao</Button>
-    </Space> : null}
+  const progress = [state?.brandSigned || finalReady, state?.creatorSigned || finalReady, finalReady];
+  return <Modal open centered rootClassName="contract-reader" width={1080}
+    title={<span className="reader-title"><FileProtectOutlined /> Hợp đồng hợp tác
+      {finalReady && <small>Đã ký</small>}</span>}
+    footer={<Space wrap>
+      {showDelivery && <>
+        <Button onClick={onClose}>Quay lại</Button>
+        <Button type="primary" disabled={!brandWaiting && !finalReady} onClick={onDelivery}>
+          {!brand && finalReady ? 'Bắt đầu bàn giao' : 'Quản lý bàn giao'}
+        </Button>
+      </>}
+    {!readOnly && !brand && signing && state.released && !state.creatorSigned && (confirmDecline ? <>
+      <Alert type="warning" title="Từ chối hợp đồng?" description="Hồ sơ hợp tác sẽ đóng và phần ngân sách đã giữ sẽ được giải phóng." />
+      <Space wrap>
+        <Button disabled={busy} onClick={() => setConfirmDecline(false)}>Giữ hợp đồng</Button>
+        <Button danger disabled={busy} onClick={() => void run(async () => {
+          const { data } = await apiClient.post(root + '/decline');
+          apply(data.data);
+          setConfirmDecline(false);
+        }, 'Chưa xác nhận được việc từ chối. Hãy tải lại hợp đồng để kiểm tra trước khi thử lại.')}>Từ chối hợp đồng</Button>
+      </Space>
+    </> : <Button danger disabled={busy} onClick={() => setConfirmDecline(true)}>Hủy hợp đồng</Button>)}
+    {canSign && <Button type="primary" loading={busy} disabled={busy} onClick={sign}>Ký hợp đồng</Button>}
+    </Space>}
     onCancel={onClose}>
+    {state && !['DECLINED', 'VOIDED', 'FAILED'].includes(state.state) && <div className="reader-steps">
+      {['Nhãn hàng', 'Nhà sáng tạo', 'Hoàn tất'].map((label, i) =>
+        <span key={label} className={progress[i] ? 'done' : ''}>
+          {progress[i] ? <CheckCircleFilled /> : <b>{i + 1}</b>} {label}{i < 2 && progress[i] ? ' đã ký' : ''}
+        </span>)}
+    </div>}
     {(error || syncError) && <Alert showIcon type="error" title={error || syncError}
       action={<Button size="small" onClick={retryPreview}>Thử lại</Button>} />}
     {state?.state === 'FAILED' && !error && <Alert type="error" title="Chưa tạo được hợp đồng điện tử"
@@ -191,24 +217,12 @@ export default function EContractPanel({ id, brand, readOnly, onClose, onChange,
     {finalReady && <Alert showIcon type="success" title="Hợp đồng đã ký" />}
     {brandWaiting && !finalizing && <Alert showIcon type="success" title="Nhãn hàng đã ký · Chờ nhà sáng tạo ký"
       description="Đây là bản hợp đồng đã gửi ký. Bản đủ chữ ký sẽ xuất hiện tại đây sau khi nhà sáng tạo ký." />}
-    {finalizing && <Alert type="info" title="Đang cập nhật bản đã ký" />}
+    {finalizing && <Alert type="info" title="Đang cập nhật bản đã ký" description="Đang hoàn tất hợp đồng. Bạn có thể mở bàn giao khi bản ký cuối đã được lưu." />}
     {!brand && signing && state.released && !finalizing && <p>Nhãn hàng đã ký</p>}
     {previewKey && preview?.key !== previewKey && !error && <div role="status"><Spin size="small" /> Đang tải PDF</div>}
     {previewKey && preview?.key === previewKey && <>
-      <DocumentPages key={previewKey} src={preview.url} onReady={() => setDisplayed(previewKey)} />
-      {finalReady && <a href={preview.url} download="hop-dong-da-ky.pdf">Tải bản gốc</a>}
+      <DocumentPages download={finalReady} key={previewKey} src={preview.url} onReady={() => setDisplayed(previewKey)} />
+
     </>}
-    {!readOnly && !brand && signing && state.released && !state.creatorSigned && (confirmDecline ? <>
-      <Alert type="warning" title="Từ chối hợp đồng?" description="Hồ sơ hợp tác sẽ đóng và phần ngân sách đã giữ sẽ được giải phóng." />
-      <Space wrap>
-        <Button disabled={busy} onClick={() => setConfirmDecline(false)}>Giữ hợp đồng</Button>
-        <Button danger disabled={busy} onClick={() => void run(async () => {
-          const { data } = await apiClient.post(root + '/decline');
-          apply(data.data);
-          setConfirmDecline(false);
-        }, 'Chưa xác nhận được việc từ chối. Hãy tải lại hợp đồng để kiểm tra trước khi thử lại.')}>Từ chối hợp đồng</Button>
-      </Space>
-    </> : <Button danger disabled={busy} onClick={() => setConfirmDecline(true)}>Hủy hợp đồng</Button>)}
-    {canSign && <Button type="primary" loading={busy} disabled={busy} onClick={sign}>Ký hợp đồng</Button>}
   </Modal>;
 }

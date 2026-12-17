@@ -23,6 +23,7 @@ const server = await createServer({
           <script type="module">
             import React from 'react';
             import { createRoot } from 'react-dom/client';
+            import '/src/styles/tokens.css';
             import EContractPanel from '/src/pages/collaboration/EContractPanel.tsx';
             createRoot(document.getElementById('root')).render(React.createElement(EContractPanel, {
               id: 'test-collaboration', brand: location.search.includes('brand'), onClose: () => {},
@@ -104,7 +105,7 @@ try {
   await signingPage.close();
   await page.getByText('Nhãn hàng đã ký · Chờ nhà sáng tạo ký', { exact: true }).waitFor();
   await pdf.waitFor();
-  const delivery = page.getByRole('button', { name: 'Quản lý bàn giao' });
+  const delivery = page.getByRole('button', { name: /Quản lý bàn giao|Bắt đầu bàn giao/ });
   await delivery.click();
   assert.equal(await page.locator('body').getAttribute('data-delivery'), 'opened');
 
@@ -134,7 +135,21 @@ try {
   await page.getByText('Hợp đồng đã ký', { exact: true }).waitFor();
   await pdf.waitFor();
   assert.equal(finalPdfLoads, 2);
-  await page.setViewportSize({ width: 390, height: 844 });
+  for (const [width, height] of [[1366, 768], [1920, 1080], [390, 844]]) {
+    await page.setViewportSize({ width, height });
+    for (const theme of ['light', 'dark']) {
+      await page.evaluate(value => { document.documentElement.dataset.theme = value; }, theme);
+      await page.waitForTimeout(250);
+      const sizes = await page.evaluate(() => {
+        const modal = document.querySelector('.contract-reader .ant-modal-container');
+        const region = modal.querySelector('.document-pages-scroll');
+        const rect = modal.getBoundingClientRect();
+        return [rect.top >= 0, rect.bottom <= innerHeight + 1, modal.scrollHeight <= modal.clientHeight + 1,
+          region.clientHeight > 100, region.scrollHeight > region.clientHeight, getComputedStyle(document.body).overflowY === 'hidden'];
+      });
+      assert.ok(sizes.every(Boolean), JSON.stringify({ width, height, theme, sizes }));
+    }
+  }
   failNextPdf = true;
   await page.reload();
   await page.getByText('Bản hợp đồng đã ký chưa được đồng bộ. Hãy tải lại sau ít phút.', { exact: true }).waitFor();

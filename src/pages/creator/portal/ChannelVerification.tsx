@@ -566,7 +566,7 @@ export default function ChannelVerification({ canVerify, canViewClaims, linked, 
                   onClick={() => void start(option, existingChannel)}>
                   {productionTikTok ? (existingChannel ? 'Xác minh lại qua TikTok' : 'Xác minh qua TikTok')
                     : existingChannel ? `Xác minh lại ${label}`
-                    : option.platform === 'INSTAGRAM' ? 'Đăng nhập trực tiếp bằng Instagram'
+                    : option.platform === 'INSTAGRAM' ? 'Đăng nhập bằng Instagram'
                       : alreadyVerified ? `Đã xác minh ${label} · Liên kết thêm`
                         : `Xác minh ${label}`}
                 </Button>

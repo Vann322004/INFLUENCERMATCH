@@ -96,3 +96,32 @@
   .invite-site > header { gap: 4px; }
   .invite-site > header a { font-size: 17px; }
 }
+
+.invite-actions .ant-alert {
+  border-radius: 16px;
+  padding: 16px;
+  align-items: flex-start;
+  flex-wrap: wrap;
+  row-gap: 8px;
+}
+.invite-actions .ant-alert-content { flex: 1 1 170px; }
+.invite-actions .ant-alert-info {
+  background: var(--im-accent-soft);
+  border-color: var(--im-accent-soft-border);
+  color: var(--im-text);
+}
+.invite-actions .ant-alert-info .anticon { color: #9258ef; }
+.invite-channel {
+  padding: 16px;
+  border-radius: 16px;
+  border: 1px solid var(--im-accent-soft-border);
+  gap: 10px;
+}
+.invite-channel strong { display: flex; gap: 8px; align-items: center; margin-bottom: 4px; }
+.invite-channel strong .anticon { font-size: 21px; }
+.invite-actions .ant-btn { border-radius: 12px; min-height: 44px; font-weight: 600; }
+.invite-actions .invite-channel .ant-btn-default { border-color: #9962ee; color: #7941cd; }
+.invite-actions .invite-recheck { background: #ddf9ef; border-color: #acebd6; color: #09664f; }
+.invite-actions .invite-later { color: var(--im-text-2); }
+:root[data-theme='dark'] .invite-channel .ant-btn-default { color: #d7baff; }
+:root[data-theme='dark'] .invite-recheck { background: #123f35; color: #98f5d7; border-color: #266955; }

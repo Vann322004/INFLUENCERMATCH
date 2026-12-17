@@ -1,3 +1,4 @@
+import { useBookingFilters } from '../../collaboration/BookingFilters';
 import HandSignedContract from '../../crm/HandSignedContract';
 import EContractPanel from '../../collaboration/EContractPanel';
 import { useCallback, useRef, useState, useSyncExternalStore } from 'react';
@@ -85,6 +86,15 @@ function CreatorOffers() {
   }
   // The detail API verifies ownership, including invitations beyond the first list page.
   const id = selected ?? (dismissedLocation !== location.key && requested && /^[a-f0-9-]{36}$/i.test(requested) ? requested : null);
+  const list = useBookingFilters('offers', resource.data ?? [], deal => ({
+    text: [deal.brandName, deal.campaignName, ...deal.channels.map(c => c.username)].join(' '),
+    platforms: deal.channels.map(c => c.platform),
+    fee: deal.agreedFee ?? deal.proposal?.fee, date: deal.proposal?.createdAt,
+    status: deal.invitationExpirationReason ? 'EXPIRED' : ['CONTACTED', 'NEGOTIATING'].includes(deal.status) ? 'discussion' : deal.status,
+    quick: !deal.invitationExpirationReason && (deal.status === 'ACCEPTED' || (deal.proposal && deal.acceptedRevision === deal.proposal.revision)) ? 'accepted' : undefined,
+    contract: deal.contractStatus === 'WAITING_CREATOR' ? 'waiting' : deal.contractStatus === 'WAITING_BRAND' ? 'none' :
+      deal.contractStatus ?? (deal.hasFinalContract ? 'SIGNED' : 'none'),
+  }));
   if (!canRespond) return <Alert type="warning" showIcon title="Bạn chưa có quyền phản hồi lời mời hợp tác." />;
 
   const deals = resource.data ?? [];
@@ -95,17 +105,17 @@ function CreatorOffers() {
   return (
     <div className="creator-studio-stack">
       <div className="creator-admin-rate-stats" style={{ marginBottom: 0 }}>
-        <section>
+        <section {...list.quick('')}>
           <span>Tổng lời mời</span>
           <strong>{deals.length} đề xuất</strong>
           <small>Gửi tới các kênh bạn đang quản lý</small>
         </section>
-        <section>
+        <section {...list.quick('discussion')}>
           <span>Đang trao đổi</span>
           <strong>{negotiatingCount} lời mời</strong>
           <small>Cần xem xét hoặc phản hồi đề xuất</small>
         </section>
-        <section>
+        <section {...list.quick('accepted')}>
           <span>Đã đồng ý</span>
           <strong>{acceptedCount} hợp tác</strong>
           <small>Sẵn sàng hoặc đang chờ Brand xác nhận</small>
@@ -114,7 +124,7 @@ function CreatorOffers() {
 
       <Card
         className="creator-admin-rate-table"
-        styles={{ header: { background: '#f8fafc', borderBottom: '1px solid #e2e8f0' } }}
+        styles={{ header: { background: 'var(--im-surface)', borderBottom: '1px solid var(--im-border)' } }}
         title="Danh sách lời mời hợp tác"
         extra={
           <Button size="small" icon={<ReloadOutlined />} onClick={() => void resource.reload()}>
@@ -122,15 +132,21 @@ function CreatorOffers() {
           </Button>
         }
       >
+        {list.toolbar}
         {resource.status === 'loading' ? (
           <Skeleton active />
         ) : resource.status === 'error' ? (
           <Alert type="error" showIcon title={resource.error} action={<Button onClick={() => void resource.reload()}>Thử lại</Button>} />
-        ) : !deals.length ? (
-          <Empty image={Empty.PRESENTED_IMAGE_SIMPLE} description="Chưa có lời mời thuộc các kênh bạn quản lý." />
+        ) : !list.rows.length ? (
+          <Empty image={Empty.PRESENTED_IMAGE_SIMPLE} description={deals.length ? "Không có lời mời phù hợp với bộ lọc." : "Chưa có lời mời thuộc các kênh bạn quản lý."} />
         ) : (
           <Space orientation="vertical" size={12} style={{ width: '100%' }}>
-            {deals.map(deal => {
+            {list.rows.map(deal => {
+              const signed = deal.contractStatus === 'SIGNED';
+              const ready = !!deal.collaborationId && !!deal.hasFinalContract && (signed || !deal.contractStatus)
+                && !['CANCELLED', 'TERMINATED'].includes(deal.collaborationStatus ?? '') && deal.status !== 'CANCELLED';
+              const completed = deal.collaborationStatus === 'COMPLETED';
+              const stage = ready ? 4 : deal.contractStatus === 'WAITING_CREATOR' || signed ? 3 : deal.collaborationId ? 2 : 1;
               const budgetExpired = deal.invitationExpirationReason === 'BUDGET_EXCEEDED';
               const acceptedThisRevision = !budgetExpired && deal.acceptedRevision === deal.proposal?.revision && !!deal.proposal;
               const headline = deal.brandName
@@ -147,13 +163,13 @@ function CreatorOffers() {
                     gap: 14,
                     padding: '14px 16px',
                     borderRadius: 10,
-                    border: '1px solid #e2e8f0',
-                    background: '#f8fafc',
+                    border: '1px solid var(--im-border)',
+                    background: 'var(--im-surface)',
                   }}
                 >
-                  <div style={{ minWidth: 220, flex: 1 }}>
+                  <div style={{ minWidth: 'min(220px, 100%)', flex: 1 }}>
                     <div style={{ display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
-                      <strong style={{ color: '#0f172a', fontSize: 14.5 }}>{headline}</strong>
+                      <strong style={{ color: 'var(--im-text)', fontSize: 14.5 }}>{headline}</strong>
                       <Tag color={budgetExpired ? 'orange' : STATUS_TAG_COLORS[deal.status] ?? 'default'} style={{ margin: 0, fontWeight: 600 }}>
                         {budgetExpired ? 'Hết hạn do ngân sách' : deal.contractStatus === 'WAITING_BRAND' && deal.status === 'CONFIRMED' ? 'Chưa có hợp đồng' :
                           deal.contractStatus === 'WAITING_CREATOR' ? 'Chưa ký hợp đồng' :
@@ -171,7 +187,7 @@ function CreatorOffers() {
                         </Tag>
                       ))}
                       {deal.proposal ? (
-                        <span style={{ fontSize: 13, color: '#475569' }}>
+                        <span style={{ fontSize: 13, color: 'var(--im-text-2)' }}>
                           Ngân sách: <strong style={{ color: '#7C3AED' }}>{deal.proposal.fee.toLocaleString('vi-VN')} ₫</strong>
                           {' · '}Bản đề xuất {deal.proposal.revision}
                         </span>
@@ -179,27 +195,37 @@ function CreatorOffers() {
                         <span style={{ fontSize: 13, color: '#64748b' }}>Chưa có đề xuất</span>
                       )}
                     </div>
+                    <div className="booking-progress">
+                      {['Lời mời', 'Thỏa thuận', 'Hợp đồng', 'Bàn giao'].map((step, index) =>
+                        <span key={step} className={index < stage ? 'reached' : ''}>{step}</span>)}
+                    </div>
                   </div>
-
-                  <Button type="primary" onClick={() => {
-                    if (deal.collaborationId && ['WAITING_CREATOR','SIGNED'].includes(deal.contractStatus ?? ''))
-                      openContract(deal.collaborationId, deal.contractStatus === 'SIGNED');
-                    else setSelected(deal.id);
-                  }}>
-                    {deal.contractStatus === 'SIGNED' ? 'Xem hợp đồng' : deal.contractStatus === 'WAITING_CREATOR'
-                      ? 'Ký hợp đồng' : 'Xem lời mời'}
-                  </Button>
+                  <Space wrap>
+                    {ready && <Button type="primary" onClick={() => list.open(deal.collaborationId!, completed)}>
+                      {completed ? 'Xem kết quả' : 'Quản lý bàn giao →'}
+                    </Button>}
+                    {signed && !ready && deal.hasFinalContract === false && <Tag>Đang hoàn tất hợp đồng</Tag>}
+                    <Button type={ready ? 'default' : 'primary'} onClick={() => {
+                      if (deal.collaborationId && (signed || deal.contractStatus === 'WAITING_CREATOR'))
+                        openContract(deal.collaborationId, signed);
+                      else setSelected(deal.id);
+                    }}>
+                      {signed ? 'Xem hợp đồng' : deal.contractStatus === 'WAITING_CREATOR'
+                        ? 'Ký hợp đồng' : deal.status === 'CONFIRMED' ? 'Xem thỏa thuận' : 'Xem lời mời'}
+                    </Button>
+                  </Space>
                 </div>
               );
             })}
           </Space>
         )}
+        {list.pagination}
       </Card>
 
       {contract ? <EContractPanel key={contract.id} id={contract.id} brand={false} readOnly={contract.readOnly}
         onClose={() => { setContract(undefined); void resource.reload(); }} onChange={() => void resource.reload()}
         onProfile={() => navigate('/creator/profile')}
-        onDelivery={() => navigate('/creator/bookings/detail', { state: { collaborationId: contract.id } })} />
+        onDelivery={() => list.open(contract.id)} />
         : <Drawer title="Chi tiết lời mời" open={!!id} onClose={closeInvitation} destroyOnHidden size="min(700px, 100vw)" rootClassName="contact-proposal-drawer">
           {id && <CreatorOffer key={session + id} id={id} onSaved={() => void resource.reload()} onOpenContract={openContract} />}
         </Drawer>}

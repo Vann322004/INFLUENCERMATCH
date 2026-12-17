@@ -1,4 +1,4 @@
-import { MailOutlined, SafetyCertificateOutlined, SendOutlined } from '@ant-design/icons';
+import { FileTextOutlined, ReloadOutlined, InstagramOutlined, FacebookFilled, TikTokOutlined, MailOutlined, SafetyCertificateOutlined, SendOutlined } from '@ant-design/icons';
 import './CooperationInvitationPage.css';
 import { useCallback, useEffect, useLayoutEffect, useRef, useState, useSyncExternalStore } from 'react';
 import { Alert, Button, Form, Input, Skeleton, Space } from 'antd';
@@ -133,7 +133,7 @@ export default function CooperationInvitationPage() {
           <Alert type="success" showIcon title="Kênh đã được xác minh" description="Kênh đã liên kết với tài khoản của bạn. Xem đề xuất trước khi quyết định đồng ý, từ chối hoặc đề xuất thay đổi." />
           <Button type="primary" size="large" loading={busy} onClick={() => void proceed()}>Xem đề xuất hợp tác</Button>
         </> : context.data?.status === 'NEEDS_CHANNEL_VERIFICATION' ? <>
-          <Alert type="info" showIcon title="Xác minh quyền quản lý kênh" description="Bạn cần liên kết đúng kênh được mời trước khi xem và phản hồi đề xuất." />
+          <Alert type="info" showIcon icon={<SafetyCertificateOutlined />} title="Xác minh quyền quản lý kênh" description="Bạn cần liên kết đúng kênh được mời trước khi xem và phản hồi đề xuất." />
           {manualSubmitted && (
             <Alert
               type="success"
@@ -157,25 +157,21 @@ export default function CooperationInvitationPage() {
                 key={channel.creatorId}
                 className="invite-channel"
               >
-                <strong>{channel.platform} · {cleanUsername}</strong>
-                <Space wrap size={8}>
-                  <Button onClick={() => setManualChannel(channel)}>
-                    Gửi bằng chứng thủ công
-                  </Button>
-                  <Button type="primary" onClick={() => {
+                <strong>{channel.platform === 'TIKTOK' ? <TikTokOutlined /> : channel.platform === 'INSTAGRAM' ? <InstagramOutlined /> : channel.platform === 'FACEBOOK' ? <FacebookFilled /> : null} {channel.platform} · {cleanUsername}</strong>
+                  <Button type="primary" icon={<SafetyCertificateOutlined />} onClick={() => {
                     rememberCooperation(token);
                     rememberCooperationTarget(channel);
                     navigate('/creator/social-accounts');
                   }}>Xác minh qua nền tảng</Button>
-                </Space>
+                  <Button icon={<FileTextOutlined />} onClick={() => setManualChannel(channel)}>Gửi bằng chứng thủ công</Button>
               </div>
             );
           })}
-          <Button onClick={() => void context.reload()}>Tôi đã xác minh kênh</Button>
+          <Button className="invite-recheck" icon={<ReloadOutlined />} onClick={() => void context.reload()}>Tôi đã xác minh kênh</Button>
         </> : <Alert type="warning" title={context.data?.status === 'ACCOUNT_MISMATCH' ? 'Tài khoản chưa khớp người nhận lời mời' : 'Kênh đang thuộc hồ sơ khác'} description="Dùng đúng tài khoản Creator quản lý kênh hoặc liên hệ thương hiệu để kiểm tra." action={<Button onClick={() => void login()}>Đổi tài khoản</Button>} />}
         <small><SafetyCertificateOutlined /> Mở lời mời và tạo tài khoản không tự liên kết kênh hoặc xác nhận hợp tác.</small>
       </>}
-      <Button type="text" onClick={() => { forgetCooperation(); navigate(creator ? '/creator/dashboard' : '/'); }}>Để sau</Button>
+      <Button type="link" className="invite-later" onClick={() => { forgetCooperation(); navigate(creator ? '/creator/dashboard' : '/'); }}>Để sau</Button>
       </section>
     </div>
     <footer>

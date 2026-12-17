@@ -64,10 +64,11 @@ function DocumentPage({ document, number, onPaint }: {
   </div>;
 }
 
-export default function DocumentPages({ src, onReady }: { src: string; onReady?: () => void }) {
+export default function DocumentPages({ src, onReady, download }: { download?: boolean; src: string; onReady?: () => void }) {
   const [document, setDocument] = useState<PDFDocumentProxy>();
   const [failed, setFailed] = useState(false);
   const [retry, setRetry] = useState(0);
+  const [page, setPage] = useState(1);
   const [zoom, setZoom] = useState(100);
   useEffect(() => {
     let active = true;
@@ -94,14 +95,20 @@ export default function DocumentPages({ src, onReady }: { src: string; onReady?:
 
   return <div className="document-pages">
     <div className="document-pages-tools">
-      <span>{document.numPages} trang</span>
+      <span>Trang {page} / {document.numPages}</span>
       <Space size={6}>
         <Button size="small" aria-label="Thu nhỏ tài liệu" disabled={zoom === 75} onClick={() => setZoom(value => value - 25)}>−</Button>
         <Button size="small" onClick={() => setZoom(100)} aria-label="Vừa chiều rộng">{zoom}%</Button>
         <Button size="small" aria-label="Phóng to tài liệu" disabled={zoom === 175} onClick={() => setZoom(value => value + 25)}>+</Button>
       </Space>
+      {download && <a href={src} download="hop-dong-da-ky.pdf">Tải bản gốc</a>}
     </div>
-    <div className="document-pages-scroll" role="region" aria-label="Các trang tài liệu" tabIndex={0}>
+    <div className="document-pages-scroll" onScroll={event => {
+      const area = event.currentTarget;
+      const middle = area.getBoundingClientRect().top + area.clientHeight / 2;
+      const index = Array.from(area.querySelectorAll('.document-pages-paper')).findIndex(node => node.getBoundingClientRect().bottom >= middle);
+      setPage(index < 0 ? document.numPages : index + 1);
+    }} role="region" aria-label="Các trang tài liệu" tabIndex={0}>
       <div className="document-pages-stack" style={{ width: `${zoom}%` }}>
         {Array.from({ length: document.numPages }, (_, index) =>
           <DocumentPage key={index} document={document} number={index + 1} onPaint={index === 0 ? onReady : undefined} />)}
