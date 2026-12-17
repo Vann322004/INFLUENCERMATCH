@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useRef, useState, useSyncExternalStore } from 'react';
 import { Alert, App, Button, Checkbox, Empty, Input, Modal, Select, Skeleton, Tag } from 'antd';
-import { ArrowLeftOutlined, ReloadOutlined, ThunderboltOutlined } from '@ant-design/icons';
+import { ArrowLeftOutlined, MailOutlined, ReloadOutlined, ThunderboltOutlined } from '@ant-design/icons';
 import { useLocation, useNavigate } from 'react-router-dom';
 import CampaignImage from '../../components/common/CampaignImage';
 import { useAsyncResource } from '../../hooks/useAsyncResource';
@@ -379,7 +379,12 @@ function OutreachWorkspace({ campaignId, initialIds, assessment, campaignSelecto
       onChange={refresh}
       onProfile={() => navigate('/profile')}
       onDelivery={() => navigate('/collaboration/detail', { state: { collaborationId: contract.id } })} />
-      : <Modal title="Soạn lời mời hợp tác" className="contact-compose-modal" centered width={920} open={!!edit} onCancel={() => setEdit(null)} footer={null} destroyOnHidden maskClosable={false}>
+      : <Modal
+        title={<span className="contact-compose-title"><span aria-hidden="true"><MailOutlined /></span>Soạn lời mời hợp tác</span>}
+        className="contact-compose-modal"
+        classNames={{ container: 'contact-compose-shell', header: 'contact-compose-header', body: 'contact-compose-body' }}
+        centered width={944} open={!!edit} onCancel={() => setEdit(null)} footer={null} destroyOnHidden maskClosable={false}
+      >
       {edit && <DealProposalDrawer key={edit.id} campaignId={campaignId} dealId={edit.id} readOnly={terminal}
         availableToInvite={availableToInvite} budgetLoading={budget.status === 'loading'} budgetExpiredRevision={budgetExpiredRevision}
         onBudgetRefresh={() => void budget.reload()}

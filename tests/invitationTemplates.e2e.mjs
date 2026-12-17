@@ -33,13 +33,26 @@ const server = await createServer({
           <main id="root"></main><script type="module">
             import React from 'react';
             import { createRoot } from 'react-dom/client';
-            import { App } from 'antd';
+            import { App, ConfigProvider, Modal } from 'antd';
+            import viVN from 'antd/locale/vi_VN';
             import { BrowserRouter } from 'react-router-dom';
+            import { MailOutlined } from '@ant-design/icons';
             import DealProposalDrawer from '/src/pages/crm/DealProposalDrawer.tsx';
+            import { createEditorialTheme } from '/src/theme/themeConfig.ts';
+            import '/src/styles/tokens.css';
+            import '/src/pages/crm/CampaignOutreachPage.css';
+            const compose = React.createElement(Modal, {
+              title: React.createElement('span', { className: 'contact-compose-title' },
+                React.createElement('span', { 'aria-hidden': true }, React.createElement(MailOutlined)),
+                'Soạn lời mời hợp tác'),
+              className: 'contact-compose-modal',
+              classNames: { container: 'contact-compose-shell', header: 'contact-compose-header', body: 'contact-compose-body' },
+              centered: true, open: true, width: 944, footer: null,
+            }, React.createElement(DealProposalDrawer, { campaignId: 'campaign', dealId: 'deal', readOnly: false,
+              availableToInvite: 2_000_000, budgetLoading: false, onBudgetRefresh() {}, onSaved() {} }));
             createRoot(document.getElementById('root')).render(
-              React.createElement(BrowserRouter, null, React.createElement(App, null,
-                React.createElement(DealProposalDrawer, { campaignId: 'campaign', dealId: 'deal', readOnly: false,
-                  availableToInvite: 2_000_000, budgetLoading: false, onBudgetRefresh() {}, onSaved() {} }))));
+              React.createElement(ConfigProvider, { locale: viVN, theme: createEditorialTheme('light') },
+                React.createElement(BrowserRouter, null, React.createElement(App, null, compose))));
           </script>`));
       });
     },
@@ -80,6 +93,24 @@ try {
   await page.goto(`http://127.0.0.1:${server.httpServer.address().port}/__invitation_templates`);
   const selector = page.getByRole('combobox', { name: 'Mẫu lời mời', exact: true });
   const terms = page.getByLabel('Điều khoản hợp tác');
+  const deliveryMethod = page.getByRole('combobox', { name: 'Cách gửi lời mời', exact: true });
+  const send = page.getByRole('button', { name: 'Gửi lời mời', exact: true });
+  const modalBody = page.locator('.contact-compose-body');
+  await selector.waitFor();
+  assert.ok((await selector.boundingBox()).x > (await deliveryMethod.boundingBox()).x);
+  await page.setViewportSize({ width: 390, height: 844 });
+  assert.equal(await modalBody.evaluate(body => body.scrollWidth === body.clientWidth), true);
+  assert.ok((await selector.boundingBox()).y > (await deliveryMethod.boundingBox()).y);
+  const footerIsVisible = () => page.locator('.contact-proposal-footer').evaluate(footer => {
+    const body = footer.closest('.contact-compose-body').getBoundingClientRect();
+    const bounds = footer.getBoundingClientRect();
+    return bounds.bottom <= Math.min(body.bottom, window.innerHeight) + 1 && bounds.top >= body.top;
+  });
+  assert.equal(await footerIsVisible(), true);
+  await modalBody.evaluate(body => { body.scrollTop = body.scrollHeight; });
+  assert.equal(await footerIsVisible(), true);
+  await page.setViewportSize({ width: 1280, height: 800 });
+  await modalBody.evaluate(body => { body.scrollTop = 0; });
   const names = Object.values(invitationTemplates).map(template => template.label);
   const openTemplates = async () => {
     await selector.click();
@@ -88,6 +119,12 @@ try {
   await openTemplates();
   await page.getByRole('option', { name: 'Video đánh giá', exact: true }).click();
   assert.equal(await terms.inputValue(), invitationTemplates.review.terms);
+  const units = page.locator('.contact-proposal-unit');
+  await page.getByRole('button', { name: 'Thêm hạng mục', exact: true }).click();
+  await page.getByRole('heading', { name: 'Hạng mục 3', exact: true }).waitFor();
+  await units.last().getByRole('button', { name: 'Bỏ hạng mục', exact: true }).click();
+  await page.getByRole('heading', { name: 'Hạng mục 3', exact: true }).waitFor({ state: 'detached' });
+  assert.equal(await units.count(), 2);
   await terms.fill('Điều khoản Brand đã chỉnh');
   await openTemplates();
   await page.getByRole('option', { name: 'Video mở hộp', exact: true }).click();
@@ -98,7 +135,6 @@ try {
   await page.getByRole('button', { name: 'Áp dụng', exact: true }).click();
   assert.equal(await terms.inputValue(), invitationTemplates.tutorial.terms);
   assert.equal(proposals.length, 0);
-  const send = page.getByRole('button', { name: 'Gửi lời mời', exact: true });
   await page.getByText('Phí đề xuất vượt ngân sách còn lại.', { exact: false }).waitFor();
   assert.equal(await send.isDisabled(), true);
 
