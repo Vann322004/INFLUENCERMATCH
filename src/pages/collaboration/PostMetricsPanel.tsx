@@ -123,7 +123,7 @@ export function PostMetricsPanel({ id, unitId, publicationId, revision, canColle
   }
   const current = rows.filter(row => row.publicationId === publicationId);
   const latest = current[0];
-  return <Collapse size="small" items={[{ key: 'metrics', label: 'Chỉ số bài đăng công khai', children: <Space orientation="vertical" style={{ width: '100%' }}>
+  return <Collapse ghost size="small" className="collab-post-metrics-collapse" items={[{ key: 'metrics', label: 'Chỉ số bài đăng công khai', children: <Space orientation="vertical" style={{ width: '100%' }}>
     <Typography.Text type="secondary">Số liệu tại thời điểm thu thập, chưa phải kết quả đã nghiệm thu.</Typography.Text>
     {canCollect && <Button loading={busy} onClick={() => void collect()}>Lấy chỉ số bài đăng</Button>}
     {error && <Alert type="error" showIcon title={error} />}
@@ -132,16 +132,16 @@ export function PostMetricsPanel({ id, unitId, publicationId, revision, canColle
         .then(setRows).catch(reason => setError(getErrorMessage(reason, 'Không tải được kết quả.')))}>Xem kết quả</Button>} />}
     {latest?.status === 'FAILED' && <Alert type="warning" showIcon
       title={latest.errorCode === 'UNSUPPORTED_CRAWLER_RESPONSE'
-        ? 'Dịch vụ chưa trả dữ liệu đúng cấu trúc được hỗ trợ.'
+        ? 'Dữ liệu bài đăng chưa đúng định dạng hệ thống hỗ trợ.'
         : latest.errorCode === 'NO_METRICS_AVAILABLE'
-          ? 'Nguồn không cung cấp chỉ số công khai nào.'
-          : 'Dịch vụ thu thập hiện không khả dụng.'}
+          ? 'Bài đăng chưa có chỉ số công khai để thu thập.'
+          : 'Không thể lấy chỉ số bài đăng tự động lúc này.'}
       description={[
-        latest.upstreamErrorCode || latest.errorCode,
-        latest.retryable === false ? 'Không nên thử lại ngay.'
-          : latest.retryAfterSeconds != null ? `Thử lại sau ${latest.retryAfterSeconds} giây.`
-          : latest.retryable ? 'Có thể thử lại.' : '',
-      ].filter(Boolean).join(' · ') || undefined} />}
+        'Hệ thống thu thập số liệu công khai đang tạm gián đoạn. Bạn vẫn có thể nhập kết quả thủ công.',
+        latest.retryable === false ? 'Vui lòng chưa thử lại ngay.'
+          : latest.retryAfterSeconds != null ? `Có thể thử lại sau ${latest.retryAfterSeconds} giây.`
+          : latest.retryable ? 'Bạn có thể thử lại sau ít phút.' : '',
+      ].filter(Boolean).join(' ')} />}
     {!current.length && !error && <Typography.Text type="secondary">Chưa có lần thu thập.</Typography.Text>}
     {current.filter(row => row.status === 'SUCCEEDED').map(row => <div key={row.id} className="post-metric-observation">
       <Typography.Text type="secondary">Nhận dữ liệu {formatDate(row.collectedAt)} · Dữ liệu công khai</Typography.Text>

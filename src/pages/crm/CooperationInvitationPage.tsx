@@ -103,13 +103,18 @@ export default function CooperationInvitationPage() {
         boxShadow: '0 10px 30px rgba(15, 23, 42, 0.06)',
       }}
     >
-      <h1 style={{ margin: 0, fontSize: 24, fontWeight: 700, color: '#0F172A' }}>Lời mời hợp tác</h1>
+      <h1 style={{ margin: 0, fontSize: 24, fontWeight: 700, color: '#0F172A' }}>
+        {resource.data?.kind === 'CONNECT_REQUEST' ? 'Lời mời kết nối từ Thương hiệu' : 'Lời mời hợp tác'}
+      </h1>
       {valid && resource.status === 'success' && !resource.data && <Alert type="warning" showIcon title={budgetExpirationMessage}
         description="Liên hệ thương hiệu nếu bạn cần một lời mời mới." />}
       {!valid ? <Alert type="warning" title="Đường dẫn lời mời không hợp lệ." /> : resource.status === 'loading' ? <Skeleton active /> : resource.status === 'error' ? <Alert type="warning" title="Không mở được lời mời" description="Lời mời có thể đã hết hạn, được thay thế hoặc kết thúc. Liên hệ thương hiệu để được hỗ trợ." action={<Button onClick={() => void resource.reload()}>Thử lại</Button>} /> : resource.data && <>
         <div style={{ padding: '12px 14px', borderRadius: 10, background: '#F8FAFC', border: '1px solid #E2E8F0' }}>
           <strong style={{ color: '#0F172A', fontSize: 15 }}>{resource.data.brandName}</strong>
           <p style={{ margin: '4px 0 0', color: '#475569' }}>{resource.data.campaignName}</p>
+          {resource.data.kind === 'CONNECT_REQUEST' && resource.data.message && (
+            <p style={{ margin: '6px 0 0', color: '#334155', fontSize: 13 }}>{resource.data.message}</p>
+          )}
         </div>
         {error && <Alert showIcon type="error" title={error} />}
         {!creator ? <>

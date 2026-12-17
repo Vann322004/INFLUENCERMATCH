@@ -104,7 +104,7 @@
   padding-inline: 16px !important;
 }
 .contact-brand-workspace .contact-heading { background: transparent; border: 0; border-radius: 0; padding: 0 0 4px; }
-.contact-brand-workspace .contact-channel-list { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
+.contact-brand-workspace .contact-channel-list { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; align-items: start; }
 .contact-brand-workspace .contact-channel { padding: 16px; border: 1px solid #e2e8f0; border-radius: 12px; align-items: flex-start; }
 .contact-brand-workspace .contact-channel:last-child { border-bottom: 1px solid #e2e8f0; }
 .contact-brand-workspace .contact-channel > .ant-btn { flex-shrink: 0; padding-inline: 8px; }
@@ -294,7 +294,8 @@
 
 .contact-campaign-banner-main h2 {
   margin: 0;
-  font-size: 17px;
+  font-size: 16px;
+  line-height: 1.35;
   font-weight: 700;
   color: #0F172A;
 }
@@ -303,6 +304,14 @@
   border: 0;
   padding: 0;
   background: transparent;
+  flex: 0 1 340px;
+  justify-content: flex-end;
+  gap: 10px;
+}
+
+.contact-campaign-banner .contact-campaign-selector > .ant-select {
+  flex: 0 1 250px;
+  min-width: 200px;
 }
 
 .contact-campaign-budget {
@@ -317,10 +326,17 @@
 }
 
 .contact-campaign-budget dl {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 12px 36px;
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 12px 24px;
+  width: 100%;
   margin: 0;
+}
+
+@media (max-width: 767px) {
+  .contact-campaign-budget dl {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
 }
 
 .contact-campaign-budget dd {
@@ -592,10 +608,10 @@
 }
 
 .contact-form-grid-3 .ant-form-item-label {
-  min-height: 54px !important;
+  min-height: 0 !important;
   display: flex !important;
   align-items: flex-end !important;
-  padding-bottom: 8px !important;
+  padding-bottom: 4px !important;
 }
 
 .contact-resend-note {
@@ -612,4 +628,670 @@
   .contact-form-grid-3 .ant-form-item-label {
     min-height: 0;
   }
+}
+
+.contact-brand-workspace .contact-channel.is-selected {
+  border-color: #7c3aed;
+  background: #faf5ff;
+  box-shadow: 0 2px 10px rgba(124, 58, 237, 0.08);
+}
+.contact-channel-top {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 10px;
+}
+.contact-channel-ident {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+.contact-channel-rank-pill {
+  flex-shrink: 0;
+  padding: 2px 9px;
+  border-radius: 999px;
+  font-size: 11px;
+  font-weight: 600;
+  background: #f1f5f9;
+  color: #475569;
+  white-space: nowrap;
+}
+.contact-channel-rank-pill.is-main {
+  background: #ede9fe;
+  color: #6d28d9;
+}
+
+.contact-brand-workspace .contact-deal-list {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 14px;
+}
+@media (max-width: 960px) {
+  .contact-brand-workspace .contact-deal-list {
+    grid-template-columns: 1fr;
+  }
+}
+.contact-brand-workspace .contact-invitation-row {
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  gap: 12px;
+  padding: 16px;
+  border: 1px solid #e2e8f0;
+  border-radius: 14px;
+  background: #ffffff;
+}
+.contact-inv-head {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 10px;
+}
+.contact-inv-ident {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-width: 0;
+}
+.contact-inv-ident strong {
+  display: block;
+  font-size: 14.5px;
+  font-weight: 700;
+  color: #0f172a;
+}
+.contact-inv-ident small {
+  display: block;
+  font-size: 12px;
+  color: #64748b;
+}
+.contact-inv-status-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 3px 10px;
+  border-radius: 999px;
+  font-size: 11.5px;
+  font-weight: 600;
+  flex-shrink: 0;
+  background: #f1f5f9;
+  color: #475569;
+}
+.contact-inv-status-pill i {
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: currentColor;
+  display: inline-block;
+}
+.contact-inv-status-pill.is-success { background: #ecfdf5; color: #047857; }
+.contact-inv-status-pill.is-warning { background: #fffbeb; color: #b45309; }
+.contact-inv-status-pill.is-danger { background: #fef2f2; color: #dc2626; }
+.contact-inv-proposal-box {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 10px 14px;
+  border-radius: 10px;
+  background: #f5f3ff;
+  border: 1px solid #ede9fe;
+}
+.contact-inv-proposal-left {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-width: 0;
+}
+.contact-inv-proposal-left span {
+  display: block;
+  font-size: 11px;
+  color: #64748b;
+}
+.contact-inv-proposal-left strong {
+  display: block;
+  font-size: 13px;
+  font-weight: 700;
+  color: #0f172a;
+}
+.contact-inv-proposal-fee {
+  font-size: 15px;
+  font-weight: 800;
+  color: #6d28d9;
+  white-space: nowrap;
+}
+.contact-inv-steps {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 11.5px;
+  color: #64748b;
+}
+.contact-inv-steps > span {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  white-space: nowrap;
+}
+.contact-inv-steps > span.is-done { color: #059669; font-weight: 600; }
+.contact-inv-steps > span.is-active { color: #6d28d9; font-weight: 600; }
+.contact-inv-step-line {
+  flex: 1;
+  height: 1px;
+  background: #e2e8f0;
+}
+.contact-inv-dot {
+  width: 10px;
+  height: 10px;
+  border-radius: 50%;
+  border: 1.5px solid #94a3b8;
+  display: inline-block;
+}
+.contact-inv-footer {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding-top: 8px;
+  border-top: 1px solid #f1f5f9;
+  flex-wrap: wrap;
+}
+.contact-inv-route-note {
+  font-size: 11.5px;
+  color: #64748b;
+}
+.contact-inv-footer .contact-invitation-buttons {
+  flex: 0 0 auto;
+  flex-direction: row;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: flex-end;
+}
+.contact-inv-footer .contact-invitation-buttons > .ant-btn {
+  width: auto;
+  min-height: 32px;
+  white-space: nowrap;
+  padding-inline: 12px;
+}
+
+/* 2-column DealProposalDrawer layout */
+.contact-section-heading-tags {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.contact-proposal-grid {
+  display: grid;
+  grid-template-columns: minmax(0, 1.38fr) minmax(260px, 1fr);
+  gap: 18px;
+  align-items: start;
+}
+
+.contact-proposal-left,
+.contact-proposal-right {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  min-width: 0;
+}
+
+.contact-proposal-presets {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 10px 12px;
+  background: #f8fafc;
+  border: 1px solid #e2e8f0;
+  border-radius: 10px;
+}
+
+.contact-summary-card {
+  padding: 14px 16px;
+  background: linear-gradient(135deg, #f5f3ff 0%, #faf5ff 100%);
+  border: 1px solid #ddd6fe;
+  border-radius: 12px;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.contact-summary-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  color: #6d28d9;
+}
+
+.contact-summary-main {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 10px;
+}
+
+.contact-summary-main strong {
+  font-size: 14px;
+  color: #0f172a;
+}
+
+.contact-summary-fee {
+  font-size: 18px;
+  font-weight: 800;
+  color: #6d28d9;
+  white-space: nowrap;
+}
+
+@media (max-width: 768px) {
+  .contact-proposal-grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+.contact-proposal-right details[open] > :not(summary) {
+  max-height: 210px;
+  overflow-y: auto;
+}
+
+/* Compact 2-column balance for DealProposalDrawer */
+.contact-proposal-left .ant-form-item {
+  margin-bottom: 10px;
+}
+
+.contact-proposal-left .ant-form-item-label {
+  padding-bottom: 3px;
+}
+
+.contact-proposal-left .contact-deliverable {
+  padding: 12px 14px;
+  gap: 8px;
+}
+
+.contact-proposal-left .contact-deliverable-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 8px 12px;
+}
+
+.contact-compose-modal .ant-modal-body {
+  padding: 16px 20px;
+  max-height: calc(100dvh - 96px);
+  overflow-y: auto;
+}
+
+.contact-proposal-grid {
+  align-items: start;
+}
+
+.contact-compose-modal .ant-modal-header {
+  padding: 14px 20px 10px;
+  margin-bottom: 0;
+  border-bottom: 1px solid #f1f5f9;
+}
+
+.contact-compose-modal .contact-proposal {
+  gap: 10px;
+}
+
+.contact-compose-modal .contact-proposal-right {
+  gap: 10px;
+  position: sticky;
+  top: 0;
+  align-self: start;
+}
+
+.contact-compose-modal .contact-delivery p,
+.contact-compose-modal .contact-route-summary p {
+  font-size: 12px;
+  line-height: 1.45;
+  margin: 4px 0 0;
+}
+
+.contact-compose-modal .contact-delivery,
+.contact-compose-modal .contact-route-summary {
+  padding: 10px 14px;
+}
+
+.contact-summary-platform {
+  font-size: 12px;
+  font-weight: 600;
+  color: #6d28d9;
+  text-transform: none;
+  letter-spacing: 0;
+}
+
+.contact-summary-divider {
+  height: 1px;
+  background: rgba(109, 40, 217, 0.12);
+  margin: 2px 0;
+}
+
+.contact-summary-meta {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  font-size: 12px;
+  color: #475569;
+}
+
+.contact-summary-meta strong {
+  color: #0f172a;
+  font-weight: 600;
+}
+
+.contact-summary-note {
+  margin: 2px 0 0;
+  font-size: 12px;
+  line-height: 1.45;
+  color: #6d28d9;
+}
+
+/* Lịch sử trao đổi & Đi đến quản lý bàn giao cards */
+.contact-history-card {
+  padding: 12px 14px;
+  border: 1px solid #e2e8f0;
+  border-radius: 12px;
+  background: #ffffff;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.contact-history-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.contact-history-title {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 13px;
+  font-weight: 600;
+  color: #0f172a;
+}
+
+.contact-history-title .anticon {
+  color: #6d28d9;
+}
+
+.contact-history-toggle {
+  border: 0;
+  background: transparent;
+  padding: 0;
+  font-size: 12px;
+  font-weight: 600;
+  color: #6d28d9;
+  cursor: pointer;
+}
+
+.contact-history-toggle:hover {
+  text-decoration: underline;
+}
+
+.contact-history-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 7px;
+}
+
+.contact-history-list.is-expanded {
+  max-height: 200px;
+  overflow-y: auto;
+  padding-right: 4px;
+}
+
+.contact-history-row-main {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 12px;
+}
+
+.contact-history-actor {
+  flex-shrink: 0;
+  padding: 2px 7px;
+  border-radius: 999px;
+  font-size: 11px;
+  font-weight: 600;
+  line-height: 1.3;
+}
+
+.contact-history-actor.is-koc {
+  background: #ecfdf5;
+  color: #047857;
+}
+
+.contact-history-actor.is-brand {
+  background: #f5f3ff;
+  color: #6d28d9;
+}
+
+.contact-history-desc {
+  flex: 1;
+  min-width: 0;
+  color: #334155;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.contact-history-time {
+  flex-shrink: 0;
+  font-size: 11px;
+  color: #64748b;
+  font-variant-numeric: tabular-nums;
+}
+
+.contact-history-sub {
+  margin: 3px 0 0 46px;
+  font-size: 11px;
+  color: #64748b;
+  display: block;
+}
+
+.contact-history-empty {
+  margin: 0;
+  font-size: 12px;
+  color: #64748b;
+}
+
+.contact-history-proposals {
+  border-top: 1px solid #f1f5f9;
+  padding-top: 6px;
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+}
+
+.contact-history-proposals p {
+  margin: 0;
+  font-size: 11px;
+  color: #64748b;
+}
+
+.contact-handover-link-btn {
+  width: 100%;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 11px 14px;
+  border: 1px solid #e2e8f0;
+  border-radius: 12px;
+  background: #ffffff;
+  color: #0f172a;
+  font-size: 13px;
+  font-weight: 600;
+  cursor: pointer;
+  transition: border-color 0.15s ease, background-color 0.15s ease;
+}
+
+.contact-handover-link-btn:hover {
+  border-color: #c4b5fd;
+  background: #faf5ff;
+}
+
+.contact-handover-link-left {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.contact-handover-icon {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 18px;
+  height: 18px;
+  border-radius: 5px;
+  border: 1.5px solid #6d28d9;
+  color: #6d28d9;
+  font-size: 11px;
+  font-weight: 700;
+}
+
+/* 3-step left column styling */
+.contact-proposal-presets {
+  padding: 0;
+  background: transparent;
+  border: 0;
+  gap: 8px;
+}
+
+.contact-step-block {
+  padding-bottom: 10px;
+  border-bottom: 1px solid #f1f5f9;
+}
+
+.contact-step-block:last-child {
+  padding-bottom: 0;
+  border-bottom: 0;
+}
+
+.contact-step-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  margin-bottom: 8px;
+}
+
+.contact-step-head h4 {
+  margin: 0;
+  font-size: 14px;
+  font-weight: 700;
+  color: #0f172a;
+}
+
+.contact-kpi-hint {
+  margin: 2px 0 0;
+  font-size: 11px;
+  color: #64748b;
+  line-height: 1.4;
+}
+
+.contact-unit-remove {
+  display: flex;
+  justify-content: flex-end;
+  margin-top: -4px;
+}
+
+.contact-proposal-left .contact-step-head {
+  margin-bottom: 4px;
+}
+
+.contact-proposal-left .contact-step-block {
+  padding-bottom: 8px;
+}
+
+.contact-proposal-left .ant-form-item {
+  margin-bottom: 6px;
+}
+
+.contact-proposal-left .ant-form-item-label {
+  padding-bottom: 2px;
+}
+
+/* Fix sticky footer overlap, full-width cancel button, and Hạn bàn giao width */
+.contact-compose-modal .contact-proposal-footer {
+  position: static;
+  margin-top: 6px;
+  padding: 12px 0 2px;
+  align-items: center;
+}
+
+.contact-proposal-footer-left {
+  margin-right: auto;
+}
+
+.contact-form-grid-unit-meta {
+  display: grid;
+  grid-template-columns: 88px minmax(185px, 1.4fr) 115px;
+  gap: 10px;
+}
+
+@media (max-width: 640px) {
+  .contact-form-grid-unit-meta {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+/* Uniform spacing for steps 1, 2, 3 and flush bottom alignment with right column */
+.contact-proposal-left .contact-step-block {
+  padding: 10px 0;
+  border-bottom: 1px solid #f1f5f9;
+}
+
+.contact-proposal-left .contact-step-block:first-child {
+  padding-top: 2px;
+}
+
+.contact-proposal-left .contact-step-block:last-child {
+  padding-bottom: 0;
+  border-bottom: 0;
+}
+
+.contact-proposal-left .contact-step-head {
+  margin-bottom: 8px;
+}
+
+.contact-proposal-left {
+  justify-content: space-between;
+}
+
+/* Stretch step 3 textarea to match right column bottom */
+.contact-proposal-left .ant-form {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+}
+
+.contact-proposal-left .contact-step-block:last-child {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+}
+
+.contact-proposal-left .contact-step-block:last-child .ant-form-item {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  margin-bottom: 0;
+}
+
+.contact-proposal-left .contact-step-block:last-child .ant-form-item-row,
+.contact-proposal-left .contact-step-block:last-child .ant-form-item-control,
+.contact-proposal-left .contact-step-block:last-child .ant-form-item-control-input,
+.contact-proposal-left .contact-step-block:last-child .ant-form-item-control-input-content,
+.contact-proposal-left .contact-step-block:last-child textarea.ant-input {
+  flex: 1;
+  height: 100%;
 }

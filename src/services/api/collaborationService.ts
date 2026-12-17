@@ -154,4 +154,6 @@ export const collaborationService = {
   reopen: writer<Revision & { reason: string }>(id => `/collaborations/${id}/outcome/reopen`),
   review: writer<OutcomeRevision & ReviewValues>(id => `/collaborations/${id}/review`),
   reviewLegacy: writer<Revision & ReviewValues>(id => `/collaborations/${id}/review/legacy`),
+  reportPayment: writer<{ reference?: string; note?: string }>(id => `/collaborations/${id}/payment-report`),
+  confirmPayment: writer<{ received: boolean; note?: string }>(id => `/collaborations/${id}/payment-confirm`),
 };

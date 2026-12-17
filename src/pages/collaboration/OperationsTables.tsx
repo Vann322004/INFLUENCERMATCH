@@ -6,8 +6,9 @@ import type { Deliverable, ExecutionSnapshot, OutcomeRevision, PaymentStatus } f
 import { currentPublication, formatDate, formatMoney, measurementFor, measurementMetric, metricLabels, metrics } from './ExecutionForms';
 
 const payments: Record<PaymentStatus, string> = {
-  PENDING: 'Chờ thanh toán', PARTIALLY_PAID: 'Đã thanh toán một phần',
-  PAID: 'Đã thanh toán', FAILED: 'Thanh toán thất bại', REFUNDED: 'Đã hoàn tiền',
+  PENDING: 'Chờ thanh toán', BRAND_REPORTED: 'Thương hiệu báo đã chuyển',
+  PARTIALLY_PAID: 'Đã thanh toán một phần', PAID: 'Creator xác nhận đã nhận',
+  DISPUTED: 'Creator báo chưa nhận', FAILED: 'Thanh toán thất bại', REFUNDED: 'Đã hoàn tiền',
 };
 
 export function HttpsLink({ url, children }: { url: string; children: string }) {
@@ -78,27 +79,50 @@ export function OutcomeTable({ snapshot, latest, label }: {
         {latest && <span>Phiên bản {latest.revision} · {outcomeSourceLabel(latest.calculation.metricSource || latest.source)}{snapshot.acceptances.some(item => !item.reopenedAt && item.outcomeRevision === latest.revision) ? ' · Brand đã nghiệm thu' : ''}</span>}
       </div>
     </div>
-    {posts.length ? <OperationsTable label="Bảng KPI bài đăng" headers={['Ấn phẩm và link bài đăng', 'Kỳ đo', ...metrics.map(metric => metricLabels[metric])]}>
-      {posts.map(({ unit, publication, measurement }) => <tr key={unit.id}>
-        <td><strong>{label(unit)}</strong><div><HttpsLink url={publication.url}>Mở bài đăng</HttpsLink></div>
-          {measurement && (measurement.recorderSource === 'BRAND_EXTERNAL_REPORTED' || measurement.sourceDescription)
-            && <div className="collab-muted">Brand ghi nhận bên ngoài · {measurement.sourceDescription}
-              {' · '}{measurement.receivedAt ? formatDate(measurement.receivedAt) : 'Chưa ghi nhận'}</div>}
-          {measurement?.evidenceUrl && <div><HttpsLink url={measurement.evidenceUrl}>Bằng chứng</HttpsLink></div>}</td>
-        <td>{measurement ? `${formatDate(measurement.periodStart)} – ${formatDate(measurement.periodEnd)}` : '—'}</td>
-        {metrics.map(metric => <td key={metric}>
-          <strong style={{ fontSize: 14.5, color: measurement?.[metric] != null ? '#0F172A' : '#64748B' }}>
-            {measurementMetric(measurement, metric)}
-          </strong>
-          {measurement?.[metric] != null && (
-            <div className="collab-muted" style={{ fontSize: 11.5, marginTop: 2 }}>
-              {measurement.metricSources?.[metric] === 'PUBLIC_POST_CRAWL'
-                ? 'Crawl tự động'
-                : outcomeSourceLabel(measurement.metricSources?.[metric])}
+    {posts.length ? (
+      <div className="collab-outcome-list">
+        {posts.map(({ unit, publication, measurement }) => (
+          <div key={unit.id} className="collab-outcome-card">
+            <div className="collab-outcome-head">
+              <div className="collab-outcome-title-col">
+                <strong>{label(unit)}</strong>
+                <div className="collab-outcome-meta">
+                  <span>
+                    Kỳ đo: {measurement ? `${formatDate(measurement.periodStart)} – ${formatDate(measurement.periodEnd)}` : '—'}
+                  </span>
+                  {measurement && (measurement.recorderSource === 'BRAND_EXTERNAL_REPORTED' || measurement.sourceDescription) && (
+                    <span className="collab-muted">
+                      Brand ghi nhận bên ngoài · {measurement.sourceDescription}
+                      {' · '}{measurement.receivedAt ? formatDate(measurement.receivedAt) : 'Chưa ghi nhận'}
+                    </span>
+                  )}
+                </div>
+              </div>
+              <div className="collab-outcome-links">
+                <HttpsLink url={publication.url}>Mở bài đăng</HttpsLink>
+                {measurement?.evidenceUrl && <HttpsLink url={measurement.evidenceUrl}>Bằng chứng</HttpsLink>}
+              </div>
             </div>
-          )}
-        </td>)}
-      </tr>)}
-    </OperationsTable> : <Empty image={Empty.PRESENTED_IMAGE_SIMPLE} description="Chưa có bài đăng hiện hành" />}
+            <div className="collab-outcome-metrics">
+              {metrics.map(metric => (
+                <div key={metric} className="collab-outcome-metric-cell">
+                  <span className="collab-outcome-metric-label">{metricLabels[metric]}</span>
+                  <strong style={{ color: measurement?.[metric] != null ? '#0F172A' : '#64748B' }}>
+                    {measurementMetric(measurement, metric)}
+                  </strong>
+                  {measurement?.[metric] != null && (
+                    <span className="collab-outcome-metric-source">
+                      {measurement.metricSources?.[metric] === 'PUBLIC_POST_CRAWL'
+                        ? 'Crawl tự động'
+                        : outcomeSourceLabel(measurement.metricSources?.[metric])}
+                    </span>
+                  )}
+                </div>
+              ))}
+            </div>
+          </div>
+        ))}
+      </div>
+    ) : <Empty image={Empty.PRESENTED_IMAGE_SIMPLE} description="Chưa có bài đăng hiện hành" />}
   </section>;
 }

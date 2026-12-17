@@ -167,8 +167,10 @@ export function FlexibleLifecycleControls({ snapshot, brand, permissions, onChan
   const hasActions = canChooseMode || !!reviewAction || canComplete
     || (active && participate && !pending) || canTerminateExternal;
 
+  if (!hasActions && !pending && snapshot.status !== 'TERMINATED') return null;
+
   return <section className="execution-stack collab-lifecycle-bar">
-    {(brand || hasActions) && (
+    {hasActions && (
       <div className="collab-lifecycle-row">
         {brand ? <dl className="collab-management-mode">
           <dt className="collab-lifecycle-hint">Phương thức quản lý</dt>

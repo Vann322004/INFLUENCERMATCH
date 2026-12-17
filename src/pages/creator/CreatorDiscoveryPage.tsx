@@ -748,6 +748,7 @@ export default function CreatorDiscoveryPage() {
       </AnimatePresence>
 
       {batchSelection && <ShortlistBatchAdd campaignId={batchSelection.campaignId} creators={batchSelection.creators}
+        existingCount={shortlistTotal ?? creators.filter((c) => c.saved).length}
         onClose={() => setBatchSelection(null)} onChanged={result => {
           const saved = new Set(result.results.filter(item => ['ADDED', 'ALREADY_EXISTS', 'RESTORED'].includes(item.action)).map(item => item.creatorId));
           setCreators(previous => previous.map(item => saved.has(item.id) ? { ...item, saved: true } : item));

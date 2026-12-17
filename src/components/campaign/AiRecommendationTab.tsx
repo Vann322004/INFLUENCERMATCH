@@ -3,6 +3,7 @@ import BudgetOptimizerPanel from './BudgetOptimizerPanel';
 import RecommendationCompareModal from './RecommendationCompareModal';
 import RecommendationVisualHub from './RecommendationVisualHub';
 import CampaignImage from '../common/CampaignImage';
+import { recommendationHelp } from './recommendationHelp';
 import { getErrorMessage } from '../../services/apiClient';
 import { useCallback, useEffect, useRef, useState, useSyncExternalStore } from 'react';
 import { Alert, App, Button, Checkbox, Drawer, Dropdown, Empty, Form, Input, Modal, Segmented, Select, Skeleton, Space, Tabs, Tag, Tooltip } from 'antd';
@@ -55,6 +56,16 @@ import '../../pages/creator/CreatorDiscoveryPage.css';
 import '../../pages/creator/CreatorShortlistPage.css';
 import '../layout/CampaignWorkflow.css';
 
+const EvidenceInfo = ({ label, lines }: { label: string; lines: string[] }) => (
+  <Tooltip trigger={['hover', 'focus', 'click']} placement="top" color="#ffffff" classNames={{ root: 'rec-evidence-tooltip' }} title={
+    <div className="rec-evidence-help"><strong>{label}</strong>{lines.map(line => <p key={line}>{line}</p>)}</div>
+  }>
+    <button type="button" className="rec-evidence-info" aria-label={`Giải thích ${label}`} onClick={event => event.stopPropagation()}>
+      <InfoCircleOutlined aria-hidden="true" />
+    </button>
+  </Tooltip>
+);
+
 const formatNumber = (value?: number | null) => typeof value === 'number' && Number.isFinite(value)
   ? value.toLocaleString('vi-VN', { maximumFractionDigits: 2 }) : 'Chưa có dữ liệu';
 const formatInteger = (value?: number | null) => typeof value === 'number' && Number.isFinite(value)
@@ -94,33 +105,33 @@ const formatPrice = (status?: PriceStatus | null) => {
   }
 };
 
-const pricingConfidenceText = (conf?: 'HIGH' | 'MEDIUM' | 'LOW' | null) => {
-  if (conf === 'HIGH') return 'Độ tin cậy giá: Cao';
-  if (conf === 'MEDIUM') return 'Độ tin cậy giá: Trung bình';
-  if (conf === 'LOW') return 'Độ tin cậy giá: Thấp (tham chiếu chung)';
-  return null;
+const RecommendationFee = ({ item }: { item: CreatorRecommendationItemDto }) => {
+  const fee = item.feeEstimate;
+  const hasAmount = fee?.source !== 'QUOTE_REQUIRED'
+    && typeof fee?.estimatedFeeVnd === 'number'
+    && Number.isFinite(fee.estimatedFeeVnd) && fee.estimatedFeeVnd > 0;
+  const listed = hasAmount && fee?.source === 'RATE_CARD';
+  const source = !hasAmount ? 'Liên hệ nhà sáng tạo để nhận báo giá.'
+    : listed ? 'Theo bảng giá của nhà sáng tạo.'
+    : fee?.source === 'HISTORICAL_MEDIAN' ? 'Tham khảo từ các hợp tác trước.'
+    : fee?.source === 'MARKET_BENCHMARK' ? 'Tham khảo giá trên thị trường.'
+    : 'Giá tham khảo, cần xác nhận lại.';
+  const confidence = fee?.pricingConfidence === 'HIGH' ? 'Cao'
+    : fee?.pricingConfidence === 'MEDIUM' ? 'Trung bình'
+    : fee?.pricingConfidence === 'LOW' ? 'Thấp' : null;
+  return (
+    <div className="rec-price rec-fee-summary">
+      <span className="rec-fee-label">{listed ? 'Giá niêm yết' : 'Chi phí dự kiến'}</span>
+      <strong className="rec-fee-amount">{hasAmount
+        ? `${Math.round(fee!.estimatedFeeVnd!).toLocaleString('vi-VN')} ₫`
+        : 'Chưa có báo giá'}</strong>
+      <span className="rec-fee-source">{source}</span>
+      {hasAmount && <span className="rec-fee-note">{listed ? 'Xác nhận giá theo nội dung cần hợp tác.'
+        : confidence ? `Độ tin cậy ước tính: ${confidence}. Cần xác nhận giá.`
+        : 'Giá có thể thay đổi theo nội dung hợp tác.'}</span>}
+    </div>
+  );
 };
-
-const formatFeeEstimateLabel = (item: CreatorRecommendationItemDto) => {
-  const fe = item.feeEstimate;
-  if (!fe) return formatPrice(item.priceStatus);
-  if (fe.source === 'QUOTE_REQUIRED' || fe.estimatedFeeVnd == null) {
-    return 'Yêu cầu báo giá (QUOTE_REQUIRED)';
-  }
-  const amountText = `${Math.round(fe.estimatedFeeVnd).toLocaleString('vi-VN')} ₫`;
-  const confText = pricingConfidenceText(fe.pricingConfidence);
-  switch (fe.source) {
-    case 'RATE_CARD':
-      return `Bảng giá niêm yết: ${amountText}`;
-    case 'HISTORICAL_MEDIAN':
-      return `Dự toán (trung vị lịch sử): ${amountText}${confText ? ` · ${confText}` : ''}`;
-    case 'MARKET_BENCHMARK':
-      return `${fe.benchmarkLevel === 'GENERAL' ? 'Tham chiếu thị trường chung' : 'Dự toán thị trường'}: ${amountText}${confText ? ` · ${confText}` : ''}`;
-    default:
-      return amountText;
-  }
-};
-
 const confidenceLabel = (value?: string | null) => ({ HIGH: 'Cao', MEDIUM: 'Trung bình', LOW: 'Thấp' }[value ?? ''] ?? 'Chưa có dữ liệu');
 const safePostLink = (value: unknown) => {
   try {
@@ -234,7 +245,7 @@ function buildTailoredBrandReasons(
 
   // Line 1: Điểm mạnh nổi bật riêng của kênh trong tập ứng viên
   if (m3 != null && maxM3 > 0 && Math.abs(m3 - maxM3) < 0.05 && position === 1) {
-    lines.push(`Khớp nội dung cao nhất nhóm (${m3.toLocaleString('vi-VN', { maximumFractionDigits: 1 })}/100) — chủ đề rất sát brief chiến dịch.`);
+    lines.push(`Khớp nội dung cao nhất nhóm (${m3.toLocaleString('vi-VN', { maximumFractionDigits: 1 })}/100) — chủ đề rất sát mô tả chiến dịch.`);
   } else if (er > 0 && maxEr > 0 && Math.abs(er - maxEr) < 1e-6) {
     lines.push(`Tỷ lệ tương tác dẫn đầu (${(er * 100).toLocaleString('vi-VN', { maximumFractionDigits: 2 })}%) — người xem phản hồi tích cực.`);
   } else if (followers > 0 && maxFollowers > 0 && followers === maxFollowers && pool.length > 1) {
@@ -652,7 +663,7 @@ export default function AiRecommendationTab({
       { code: 'M1', name: 'M1 · Hợp tác', color: '#CBD5E1', pct: Math.round(weights[0] * 100) },
       { code: 'M2', name: 'M2 · Hiệu suất', color: '#059669', pct: Math.round(weights[1] * 100) },
       { code: 'M3', name: 'M3 · Nội dung', color: '#6D28D9', pct: Math.round(weights[2] * 100) },
-      { code: 'M4', name: 'M4 · Gu Brand', color: '#78350F', pct: Math.round(weights[3] * 100) },
+      { code: 'M4', name: 'M4 · Gu thương hiệu', color: '#78350F', pct: Math.round(weights[3] * 100) },
     ];
     const sortedWeights = [...memoryMeta].sort((a, b) => b.pct - a.pct);
     const topCode = sortedWeights[0]?.code;
@@ -841,6 +852,11 @@ export default function AiRecommendationTab({
     const provisional = item.isProvisional === true || reference.some(candidate => candidate.creatorId === item.creatorId);
     const scoreReady = item.isScoreReady === true || (item.isScoreReady == null && !provisional);
     const breakdown = item.scoreBreakdown;
+    const m1StatusLabel = breakdown?.m1Availability === 'AVAILABLE' ? 'Đủ điều kiện M1'
+      : breakdown?.m1Availability == null ? 'Chưa có kết quả M1'
+      : (breakdown.eligibleEvaluatedCollaborations ?? 0) < 3 || (breakdown.distinctBrandCount ?? 0) < 2
+        ? 'Chưa đủ lịch sử' : 'Thiếu bằng chứng đánh giá';
+    const memoryHelp = recommendationHelp(item, metadata);
     const warnings = [...new Set(item.reasoning?.evidenceWarnings?.filter(Boolean) ?? [])];
     const scoreRows = [
       ['M1 · Lịch sử hợp tác', breakdown?.m1Availability === 'AVAILABLE' ? formatScore(breakdown.m1Score) : breakdown?.m1Availability === 'UNAVAILABLE' ? 'Chưa đủ bằng chứng lịch sử' : 'Chưa có trạng thái bằng chứng'],
@@ -856,7 +872,7 @@ export default function AiRecommendationTab({
           label: 'M1 · Lịch sử hợp tác',
           desc: 'Đánh giá hoàn tất, đúng hạn & đạt KPI từ các chiến dịch trước.',
           score: breakdown?.m1Availability === 'AVAILABLE' ? breakdown.m1Score : null,
-          fallback: breakdown?.m1Availability === 'UNAVAILABLE' ? 'Chưa đủ lịch sử' : 'Chưa có dữ liệu',
+          fallback: m1StatusLabel,
         },
         {
           code: 'M2',
@@ -868,7 +884,7 @@ export default function AiRecommendationTab({
         {
           code: 'M3',
           label: 'M3 · Phù hợp nội dung',
-          desc: 'Mức độ tương đồng ngữ nghĩa giữa nội dung kênh và Brief.',
+          desc: 'Mức độ tương đồng ngữ nghĩa giữa nội dung kênh và mô tả chiến dịch.',
           score: breakdown?.m3Score ?? null,
           fallback: 'Chưa có điểm',
         },
@@ -1028,7 +1044,7 @@ export default function AiRecommendationTab({
                     M1: 'M1 · Hợp tác',
                     M2: 'M2 · Hiệu suất',
                     M3: 'M3 · Nội dung',
-                    M4: 'M4 · Gu Brand',
+                    M4: 'M4 · Gu thương hiệu',
                   };
                   const radarData = memoryRows.map(row => ({
                     axis: shortAxisLabel[row.code] ?? row.code,
@@ -1073,9 +1089,9 @@ export default function AiRecommendationTab({
                           const hasScore = typeof row.score === 'number' && Number.isFinite(row.score);
                           const barPct = hasScore ? Math.max(4, Math.min(100, row.score!)) : 0;
                           return (
-                            <div key={row.code} title={row.desc} className="rec-modal-m-pill">
+                            <div key={row.code} className="rec-modal-m-pill">
                               <div className="rec-modal-m-pill-top">
-                                <span>{shortAxisLabel[row.code] ?? row.label}</span>
+                                <span className="rec-label-with-info">{shortAxisLabel[row.code] ?? row.label}<EvidenceInfo label={row.label} lines={memoryHelp[row.code]} /></span>
                                 <strong className={hasScore ? 'is-scored' : ''}>
                                   {hasScore ? `${row.score!.toLocaleString('vi-VN', { maximumFractionDigits: 1 })}/100` : row.fallback === 'Chưa đủ lịch sử' ? 'Chưa đủ' : row.fallback}
                                 </strong>
@@ -1090,7 +1106,6 @@ export default function AiRecommendationTab({
                     </div>
                   );
                 })()}
-                <p className="rec-modal-card-note">Điểm thành phần phản ánh bằng chứng dữ liệu từng chiều, không phải cam kết doanh số.</p>
               </section>
             </div>
 
@@ -1248,9 +1263,9 @@ export default function AiRecommendationTab({
               <div className="rec-modal-evidence-v2">
                 <section className="rec-modal-card rec-ev-card">
                   <div className="rec-ev-head">
-                    <span className="rec-ev-title">LỊCH SỬ HỢP TÁC (M1)</span>
+                    <span className="rec-ev-title rec-label-with-info">LỊCH SỬ HỢP TÁC (M1)<EvidenceInfo label="M1 · Lịch sử hợp tác" lines={memoryHelp.M1} /></span>
                     <span className="rec-modal-tier-tag">
-                      {breakdown?.m1Availability === 'AVAILABLE' ? 'Đủ điều kiện M1' : 'Chưa đủ lịch sử'}
+                      {m1StatusLabel}
                     </span>
                   </div>
                   <div className="rec-ev-m1-kpis">
@@ -1292,10 +1307,7 @@ export default function AiRecommendationTab({
                 <section className="rec-modal-card rec-ev-card is-m4">
                   <div className="rec-ev-head">
                     <div>
-                      <span className="rec-ev-title is-violet">NGUỒN ĐÁNH GIÁ THƯƠNG HIỆU (M4)</span>
-                      <p className="rec-ev-sub">
-                        {metadata?.m4HistoryReadStatus === 'READ_FAILED' ? 'Không đọc được lịch sử; tạm tính theo tiêu chí hiện tại.' : m4SourceLabel(breakdown?.m4Source)}
-                      </p>
+                      <span className="rec-ev-title is-violet rec-label-with-info">NGUỒN ĐÁNH GIÁ THƯƠNG HIỆU (M4)<EvidenceInfo label="M4 · Phù hợp thương hiệu" lines={memoryHelp.M4} /></span>
                     </div>
                     <span className="rec-ev-m4-score-pill">
                       {formatScore(breakdown?.m4EffectiveScore ?? breakdown?.m4Score)}
@@ -1372,7 +1384,7 @@ export default function AiRecommendationTab({
                   className={`rec-card-position${isTopRank ? ` is-rank-${position}` : ''}`}
                   aria-label={`Vị trí ${position} trong nhóm`}
                 >
-                  {isTopRank ? `Top #${position}` : `#${String(position).padStart(2, '0')}`}
+                  {isTopRank ? `Hạng #${position}` : `#${String(position).padStart(2, '0')}`}
                 </span>
               )}
               {item.platform && <span className="rec-compact-platform">{item.platform}</span>}
@@ -1380,7 +1392,7 @@ export default function AiRecommendationTab({
                 Tin cậy: {confidenceLabel(breakdown?.confidenceTier ?? item.reasoning?.confidenceTier)}
               </span>
             </div>
-            {breakdown?.m4LearnedScore != null && <span className="rec-compact-learned" title="Đã học gu thương hiệu (M4)">Gu Brand</span>}
+            {breakdown?.m4LearnedScore != null && <span className="rec-compact-learned" title="Đã học gu thương hiệu (M4)">Hợp gu</span>}
           </div>
         )}
         <header className="rec-identity">
@@ -1433,10 +1445,7 @@ export default function AiRecommendationTab({
               <div><dt>Lượt xem trung bình</dt><dd>{formatNumber(item.avgViews)}</dd></div>
               <div><dt>Lượt thích trung bình</dt><dd>{formatNumber(item.avgLikes)}</dd></div>
             </dl>
-            <div className="rec-price" title={item.feeEstimate?.basis ?? undefined}>
-              <span>{item.feeEstimate?.source === 'RATE_CARD' ? 'Giá niêm yết' : 'Chi phí dự kiến'}</span>
-              <strong>{formatFeeEstimateLabel(item)}</strong>
-            </div>
+            <RecommendationFee item={item} />
           </>
         ) : (
           <>
@@ -1459,7 +1468,7 @@ export default function AiRecommendationTab({
                     { code: 'M1', short: 'Hợp tác', title: 'Lịch sử hợp tác', val: breakdown.m1Availability === 'AVAILABLE' ? breakdown.m1Score : null },
                     { code: 'M2', short: 'Hiệu suất', title: 'Hiệu suất công khai', val: breakdown.m2Score ?? null },
                     { code: 'M3', short: 'Nội dung', title: 'Phù hợp nội dung', val: breakdown.m3Score ?? null },
-                    { code: 'M4', short: 'Gu Brand', title: 'Gu thương hiệu', val: breakdown.m4EffectiveScore ?? breakdown.m4Score ?? null },
+                    { code: 'M4', short: 'Hợp gu', title: 'Gu thương hiệu', val: breakdown.m4EffectiveScore ?? breakdown.m4Score ?? null },
                   ].map(mem => {
                     const hasVal = typeof mem.val === 'number' && Number.isFinite(mem.val);
                     const pct = hasVal ? Math.max(0, Math.min(100, mem.val!)) : 0;
@@ -1478,13 +1487,10 @@ export default function AiRecommendationTab({
                 </div>
               )}
               <dl className="rec-metrics">
-                <div><dt>Theo dõi</dt><dd>{formatNumber(item.followers)}</dd></div>
+                <div><dt>Người theo dõi</dt><dd>{formatNumber(item.followers)}</dd></div>
                 <div className="is-emerald"><dt>Tương tác</dt><dd>{formatEngagement(item.engagementRate)}</dd></div>
               </dl>
-              <div className="rec-price" title={item.feeEstimate?.basis ?? undefined}>
-                <span>{item.feeEstimate?.source === 'RATE_CARD' ? 'Giá niêm yết' : 'Chi phí dự kiến'}</span>
-                <strong>{formatFeeEstimateLabel(item)}</strong>
-              </div>
+              <RecommendationFee item={item} />
             </div>
             {topReasons.length > 0 ? (
               <ul className="rec-compact-reasons-list">

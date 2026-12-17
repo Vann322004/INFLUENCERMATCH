@@ -17,7 +17,29 @@
   border-bottom: 1px solid #e2e5ee;
 }
 
-.document-pages-scroll { max-height: 62vh; overflow: auto; padding: 12px; }
+.document-pages-scroll { max-height: 56dvh; overflow: auto; padding: 12px; }
+
+.document-pages.is-fullscreen {
+  position: fixed;
+  inset: 0;
+  z-index: 2100;
+  margin: 0;
+  border-radius: 0;
+  border: none;
+  display: flex;
+  flex-direction: column;
+  background: #e2e8f0;
+}
+
+.document-pages.is-fullscreen .document-pages-scroll {
+  flex: 1 1 auto;
+  max-height: none;
+  padding: 20px;
+}
+
+.document-pages.is-fullscreen .document-pages-stack {
+  max-width: 960px;
+}
 .document-pages-stack { margin-inline: auto; }
 .document-pages-paper { margin: 0 auto 16px; }
 .document-pages-paper canvas {

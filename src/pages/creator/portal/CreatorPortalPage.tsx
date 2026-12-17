@@ -2,6 +2,7 @@ import ImageUploadButton from '../../../components/common/ImageUploadButton';
 import CreatorAvatar from '../components/discovery/CreatorAvatar';
 import { creatorService } from '../../../services/api/creatorService';
 import { useRealtimePageSync } from '../../../hooks/useRealtimePageSync';
+import { invalidateCreatorKey, peekCreatorCache, runCreatorCached } from '../../../services/creatorCache';
 import React, { useCallback, useState, useEffect, useRef } from 'react';
 import {
   Alert,
@@ -105,11 +106,15 @@ export default function CreatorPortalPage() {
   const [verification, setVerification] = useState<CreatorIdentityVerification>(
     creatorPortalService.getVerification(),
   );
-  const [linked, setLinked] = useState<LinkedChannel[] | null>(null);
+  const [linked, setLinked] = useState<LinkedChannel[] | null>(
+    () => peekCreatorCache<LinkedChannel[]>('portal-linked-channels')?.value ?? null,
+  );
   const [linkedError, setLinkedError] = useState('');
   const [rateCards, setRateCards] = useState<CreatorRateCardPackage[]>(creatorPortalService.getRateCards());
   const profileEtagRef = useRef<string | undefined>(undefined);
-  const [reach, setReach] = useState<AggregatedReachResponse | null>(null);
+  const [reach, setReach] = useState<AggregatedReachResponse | null>(
+    () => peekCreatorCache<AggregatedReachResponse>('portal-reach')?.value ?? null,
+  );
   const user = authService.getCurrentUser();
   const activeCreator = user?.role === 'CREATOR' && user.status === 'ACTIVE';
   const canVerify = activeCreator && (user.permissions?.includes('CLAIM_CREATOR_PROFILE') ?? false);
@@ -133,32 +138,57 @@ export default function CreatorPortalPage() {
   const [verifyModalOpen, setVerifyModalOpen] = useState(false);
   const [verifyForm] = Form.useForm();
 
-  const reloadLinked = useCallback(async (signal?: AbortSignal) => {
+  const fetchLinkedCached = useCallback(async (force: boolean, signal?: AbortSignal) => {
     setLinkedError('');
+    if (force) invalidateCreatorKey('portal-linked-channels');
     try {
-      const items = await channelVerificationService.listLinked(signal);
+      const items = await runCreatorCached(
+        'portal-linked-channels',
+        () => channelVerificationService.listLinked(),
+        { ttl: 120_000, tags: ['creator-channels'] },
+      );
       if (signal?.aborted) return null;
       setLinked(items);
       return items;
     } catch (error) {
       if (!signal?.aborted) {
-        setLinked(null);
+        if (!peekCreatorCache('portal-linked-channels')) setLinked(null);
         setLinkedError(getErrorMessage(error, 'Không tải được kênh đã liên kết.'));
       }
       return null;
     }
   }, []);
 
+  const reloadLinked = useCallback(
+    (signal?: AbortSignal) => fetchLinkedCached(true, signal),
+    [fetchLinkedCached],
+  );
+
   useEffect(() => {
-    setLinked(null);
-    setReach(null);
-    if (!canVerify) return;
+    if (!canVerify) {
+      setLinked(null);
+      setReach(null);
+      return;
+    }
+    const cachedLinked = peekCreatorCache<LinkedChannel[]>('portal-linked-channels');
+    if (cachedLinked) setLinked(cachedLinked.value);
+    const cachedReach = peekCreatorCache<AggregatedReachResponse>('portal-reach');
+    if (cachedReach) setReach(cachedReach.value);
+
     const controller = new AbortController();
-    void reloadLinked(controller.signal);
-    void creatorPortalService.fetchAggregatedReach(controller.signal).then((data) => {
+    void fetchLinkedCached(false, controller.signal);
+    void runCreatorCached(
+      'portal-reach',
+      () => creatorPortalService.fetchAggregatedReach(),
+      { ttl: 120_000, tags: ['creator-reach'] },
+    ).then((data) => {
       if (!controller.signal.aborted) setReach(data);
     });
-    void creatorPortalService.fetchProfileApi(controller.signal).then((res) => {
+    void runCreatorCached(
+      'portal-profile',
+      () => creatorPortalService.fetchProfileApi(),
+      { ttl: 120_000, tags: ['creator-profile'] },
+    ).then((res) => {
       if (controller.signal.aborted || !res) return;
       if (res.etag) profileEtagRef.current = res.etag;
       const savedCards = res.profile?.profile?.rateCards;
@@ -167,9 +197,9 @@ export default function CreatorPortalPage() {
       }
     });
     return () => controller.abort();
-  }, [canVerify, user?.id, reloadLinked]);
+  }, [canVerify, user?.id, fetchLinkedCached]);
 
-  useRealtimePageSync(() => { void reloadLinked(); }, canVerify);
+  useRealtimePageSync(() => { void reloadLinked(); }, canVerify, { syncOnFocus: true, pollIntervalMs: 30_000 });
 
   const handleOpenClaimModal = () => navigate('/creator/social-accounts?claim=new');
 

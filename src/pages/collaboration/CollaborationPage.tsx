@@ -1,4 +1,4 @@
-import { Alert, Avatar, Button, Card, Empty, Input, Modal, Pagination, Progress, Select, Space, Spin, Table, Tag } from 'antd';
+import { Alert, Avatar, Button, Card, Empty, Input, Modal, Pagination, Select, Space, Spin, Table, Tag } from 'antd';
 import type { TableColumnsType } from 'antd';
 import { ReloadOutlined, SearchOutlined } from '@ant-design/icons';
 import { useEffect, useMemo, useRef, useState } from 'react';
@@ -11,14 +11,18 @@ import type { CampaignResponse } from '../../types/api/campaign.types';
 import type { CollaborationStatus, CollaborationSummary, ExecutionSnapshot, PendingAssignment } from '../../types/api/collaboration.types';
 import { RetryAlert, StatusTag, statusOptions } from './CollaborationExecutionPanel';
 import { emitRealtimeSync, useRealtimePageSync } from '../../hooks/useRealtimePageSync';
+import { invalidateBrandKey, peekBrandCache, runBrandCached } from '../../services/brandCache';
 import { useCollaborationPermissions } from './useCollaborationPermissions';
 import { channelLabel, formatDate, formatMoney, formatNumber } from './ExecutionForms';
 import { OperationsTable } from './OperationsTables';
+import { rememberCampaign } from '../../services/campaignContext';
+import { buildCampaignSelectOptions, filterCampaignOption } from '../../utils/campaignSelect';
 import './CollaborationPage.css';
 
-const pageSize = 20;
+const pageSize = 10;
 
 const sortOptions = [
+  { value: 'priority', label: 'Ưu tiên cần xử lý' },
   { value: 'newest', label: 'Cập nhật mới nhất' },
   { value: 'oldest', label: 'Cập nhật cũ nhất' },
   { value: 'name-asc', label: 'Tên chiến dịch A–Z' },
@@ -28,8 +32,10 @@ const sortOptions = [
 type SortOrder = typeof sortOptions[number]['value'];
 type BrandCollaborationRow = CollaborationSummary & { campaignName: string };
 
+type FilterTabKey = 'ALL' | 'REVIEW' | 'PRODUCTION' | 'COMPLETED' | 'CANCELLED';
+
 const statusOrder: Record<CollaborationStatus, number> = {
-  IN_PROGRESS: 0, AWAITING_REVIEW: 1, PLANNED: 2, COMPLETED: 3, CANCELLED: 4, TERMINATED: 5,
+  AWAITING_REVIEW: 0, IN_PROGRESS: 1, PLANNED: 2, COMPLETED: 3, CANCELLED: 4, TERMINATED: 5,
 };
 const nameOrder = new Intl.Collator('vi', { sensitivity: 'base', numeric: true });
 
@@ -37,8 +43,35 @@ function searchableName(value: string) {
   return value.toLocaleLowerCase('vi').normalize('NFD').replace(/\p{M}/gu, '').replace(/đ/g, 'd').trim();
 }
 
-function compareRows(left: BrandCollaborationRow, right: BrandCollaborationRow, sort: SortOrder) {
-  if (sort === 'status') {
+function isAwaitingReviewRow(row: BrandCollaborationRow, snapshot?: ExecutionSnapshot) {
+  if (row.status === 'AWAITING_REVIEW') return true;
+  if (row.status === 'IN_PROGRESS' && snapshot?.deliverables?.some(unit => unit.status === 'SUBMITTED')) return true;
+  return false;
+}
+
+function rowCategory(row: BrandCollaborationRow, snapshot?: ExecutionSnapshot): Exclude<FilterTabKey, 'ALL'> {
+  if (row.status === 'COMPLETED') return 'COMPLETED';
+  if (row.status === 'CANCELLED' || row.status === 'TERMINATED') return 'CANCELLED';
+  if (isAwaitingReviewRow(row, snapshot)) return 'REVIEW';
+  return 'PRODUCTION';
+}
+
+function compareRows(
+  left: BrandCollaborationRow,
+  right: BrandCollaborationRow,
+  sort: SortOrder,
+  snapshots: Record<string, ExecutionSnapshot>,
+) {
+  if (sort === 'priority') {
+    const rankMap: Record<Exclude<FilterTabKey, 'ALL'>, number> = {
+      REVIEW: 0,
+      PRODUCTION: 1,
+      COMPLETED: 2,
+      CANCELLED: 3,
+    };
+    const rank = rankMap[rowCategory(left, snapshots[left.id])] - rankMap[rowCategory(right, snapshots[right.id])];
+    if (rank) return rank;
+  } else if (sort === 'status') {
     const rank = statusOrder[left.status] - statusOrder[right.status];
     if (rank) return rank;
   }
@@ -53,23 +86,147 @@ function compareRows(left: BrandCollaborationRow, right: BrandCollaborationRow, 
   return (sort === 'oldest' ? dateOrder : -dateOrder) || name || left.id.localeCompare(right.id);
 }
 
-function CreatorName({ row }: { row: CollaborationSummary }) {
-  const name = row.creatorName ?? row.channelName ?? 'Creator';
-  return <Space>
-    <Avatar src={row.avatarUrl}>{name.slice(0, 1)}</Avatar>
-    <div><strong>{name}</strong>
-      <div className="collab-muted">{row.channels?.map(channelLabel).join(', ') || row.platform || '—'}</div>
-    </div>
-  </Space>;
+function formatShortDeadline(value?: string) {
+  if (!value) return '—';
+  const date = new Date(value);
+  if (Number.isNaN(date.getTime())) return '—';
+  const day = String(date.getDate()).padStart(2, '0');
+  const month = String(date.getMonth() + 1).padStart(2, '0');
+  const hours = String(date.getHours()).padStart(2, '0');
+  const minutes = String(date.getMinutes()).padStart(2, '0');
+  return `${day}/${month} ${hours}:${minutes}`;
 }
 
-function BrandContractStatus({ row }: { row: BrandCollaborationRow }) {
-  if (row.status === 'PLANNED') {
-    if (row.contractStatus === 'WAITING_BRAND') return <Tag>Chưa có hợp đồng</Tag>;
-    if (row.contractStatus === 'WAITING_CREATOR') return <Tag color="gold">Chờ Creator ký</Tag>;
+function formatCreatorHandle(row: CollaborationSummary) {
+  const username = row.channels?.[0]?.username?.trim();
+  if (username) return username.startsWith('@') ? username : `@${username}`;
+  if (row.channelName?.trim()) return row.channelName.trim();
+  return row.channels?.map(channelLabel).join(', ') || row.platform || '—';
+}
+
+function formatVnd(amount?: number | null, currency?: string | null) {
+  if (amount == null) return '—';
+  if (!currency || currency.toUpperCase() === 'VND') {
+    return `${new Intl.NumberFormat('vi-VN').format(Math.round(amount))} đ`;
   }
-  if (row.contractStatus === 'DECLINED') return <Tag color="red">Hợp đồng bị từ chối</Tag>;
-  return <StatusTag status={row.status} />;
+  return formatMoney(amount, currency);
+}
+
+function formatPlatformVi(platform?: string | null) {
+  if (!platform) return '';
+  const key = platform.trim().toUpperCase();
+  if (key === 'TIKTOK') return 'TikTok';
+  if (key === 'YOUTUBE') return 'YouTube';
+  if (key === 'INSTAGRAM') return 'Instagram';
+  if (key === 'FACEBOOK') return 'Facebook';
+  return platform;
+}
+
+function CreatorName({ row }: { row: CollaborationSummary }) {
+  const name = row.creatorName ?? row.channelName ?? 'Nhà sáng tạo';
+  const handle = formatCreatorHandle(row);
+  return <div className="collab-creator-cell">
+    <Avatar size={36} src={row.avatarUrl} className="collab-creator-avatar">{name.slice(0, 1)}</Avatar>
+    <div className="collab-creator-meta">
+      <strong className="collab-creator-name">{name}</strong>
+      <span className="collab-creator-handle">{handle}</span>
+    </div>
+  </div>;
+}
+
+function rowStatusMeta(row: BrandCollaborationRow, snapshot?: ExecutionSnapshot): {
+  label: string;
+  tone: 'review' | 'production' | 'planned' | 'completed' | 'cancelled';
+  dot?: boolean;
+} {
+  if (row.contractStatus === 'DECLINED') return { label: 'Từ chối hợp đồng', tone: 'cancelled' };
+  if (row.status === 'CANCELLED') return { label: 'Đã hủy', tone: 'cancelled' };
+  if (row.status === 'TERMINATED') return { label: 'Đã chấm dứt', tone: 'cancelled' };
+  if (row.status === 'COMPLETED') return { label: 'Đã hoàn tất', tone: 'completed' };
+  if (isAwaitingReviewRow(row, snapshot)) return { label: 'Chờ duyệt nháp', tone: 'review', dot: true };
+  if (row.status === 'PLANNED') {
+    if (row.contractStatus === 'WAITING_BRAND') return { label: 'Chưa có hợp đồng', tone: 'planned' };
+    if (row.contractStatus === 'WAITING_CREATOR') return { label: 'Chờ nhà sáng tạo ký', tone: 'planned' };
+    return { label: 'Chờ triển khai', tone: 'planned' };
+  }
+  return { label: 'Đang sản xuất', tone: 'production' };
+}
+
+function BrandContractStatus({ row, snapshot }: { row: BrandCollaborationRow; snapshot?: ExecutionSnapshot }) {
+  const meta = rowStatusMeta(row, snapshot);
+  return <span className={`collab-status-pill is-${meta.tone}`}>
+    {meta.dot && <span className="collab-status-dot" aria-hidden />}
+    {meta.label}
+  </span>;
+}
+
+function progressMeta(row: BrandCollaborationRow, snapshot?: ExecutionSnapshot) {
+  const units = snapshot?.deliverables ?? [];
+  const total = units.length;
+  const approved = units.filter(unit => unit.status === 'APPROVED').length;
+  const submitted = units.filter(unit => unit.status === 'SUBMITTED').length;
+  const deadline = units.map(unit => unit.dueAt).filter(Boolean).sort()[0];
+  const awaitingReview = isAwaitingReviewRow(row, snapshot);
+
+  if (row.status === 'COMPLETED') {
+    return {
+      text: total ? `${approved}/${total} ấn phẩm` : 'Đã nghiệm thu',
+      deadline: formatShortDeadline(deadline || row.updatedAt),
+      percent: 100,
+      tone: 'green' as const,
+    };
+  }
+  if (row.status === 'CANCELLED' || row.status === 'TERMINATED') {
+    return {
+      text: total ? `${approved}/${total} ấn phẩm` : 'Đã dừng',
+      deadline: formatShortDeadline(deadline || row.updatedAt),
+      percent: total ? Math.round((approved / total) * 100) : 0,
+      tone: 'muted' as const,
+    };
+  }
+  if (awaitingReview) {
+    const ratio = total ? Math.max(60, Math.round(((approved + submitted * 0.65) / total) * 100)) : 65;
+    return {
+      text: 'Đã nộp nháp',
+      deadline: formatShortDeadline(deadline),
+      percent: Math.min(95, ratio),
+      tone: 'purple' as const,
+    };
+  }
+  if (row.status === 'PLANNED') {
+    return {
+      text: row.contractStatus === 'WAITING_CREATOR' ? 'Chờ đối tác ký' : 'Chờ bắt đầu',
+      deadline: formatShortDeadline(deadline),
+      percent: 15,
+      tone: 'muted' as const,
+    };
+  }
+  const prodPercent = total ? Math.max(25, Math.round((approved / total) * 100)) : 35;
+  return {
+    text: total && approved > 0 ? `${approved}/${total} ấn phẩm` : 'Đang quay dựng',
+    deadline: formatShortDeadline(deadline),
+    percent: prodPercent,
+    tone: 'green' as const,
+  };
+}
+
+function deliverableSubtitle(row: BrandCollaborationRow, snapshot?: ExecutionSnapshot) {
+  const units = snapshot?.deliverables ?? [];
+  const rawPlatform = row.channels?.[0]?.platform || row.platform;
+  const platformLabel = formatPlatformVi(rawPlatform);
+  if (units.length) {
+    const types = [...new Set(units.map(unit => unit.contentType).filter(Boolean))].join(', ');
+    const base = `${units.length} ${types || 'ấn phẩm'}`;
+    return platformLabel ? `${base} · ${platformLabel}` : base;
+  }
+  return platformLabel ? `Ấn phẩm theo hợp đồng · ${platformLabel}` : 'Chưa có dữ liệu ấn phẩm';
+}
+
+function actionMeta(row: BrandCollaborationRow, snapshot?: ExecutionSnapshot): { label: string; primary?: boolean } {
+  if (isAwaitingReviewRow(row, snapshot)) return { label: 'Duyệt bản nháp', primary: true };
+  if (row.status === 'COMPLETED') return { label: 'Xem nghiệm thu' };
+  if (row.status === 'CANCELLED' || row.status === 'TERMINATED') return { label: 'Xem chi tiết' };
+  return { label: 'Xem tiến độ' };
 }
 
 function ProgressTable({ rows, snapshots, returnTo, returnToState, emptyLabel }: {
@@ -79,29 +236,40 @@ function ProgressTable({ rows, snapshots, returnTo, returnToState, emptyLabel }:
   returnToState: { campaignId?: string };
   emptyLabel: string;
 }) {
-  if (!rows.length) return <Card><Empty image={Empty.PRESENTED_IMAGE_SIMPLE} description={emptyLabel} /></Card>;
+  if (!rows.length) return <div className="collab-empty-wrap"><Empty image={Empty.PRESENTED_IMAGE_SIMPLE} description={emptyLabel} /></div>;
   return <>
     <div className="collab-desktop-table">
       <OperationsTable label="Bảng tiến độ hợp tác"
-        headers={['Chiến dịch', 'Creator đối tác', 'Ấn phẩm cam kết', 'Trạng thái hợp tác', 'Tiến trình', 'Hạn nộp', 'Phí đã chốt', 'Hành động']}>
+        headers={['CHIẾN DỊCH & ẤN PHẨM', 'NHÀ SÁNG TẠO ĐỐI TÁC', 'TRẠNG THÁI', 'TIẾN TRÌNH & HẠN NỘP', 'PHÍ ĐÃ CHỐT', 'HÀNH ĐỘNG']}>
         {rows.map(row => {
-          const units = snapshots[row.id]?.deliverables;
-          const approved = units?.filter(unit => unit.status === 'APPROVED').length;
-          const deadline = units?.map(unit => unit.dueAt).filter(Boolean).sort()[0];
+          const snapshot = snapshots[row.id];
+          const progress = progressMeta(row, snapshot);
+          const action = actionMeta(row, snapshot);
           return <tr key={row.id}>
-            <td><strong>{row.campaignName}</strong></td>
+            <td>
+              <div className="collab-campaign-cell">
+                <strong className="collab-campaign-title">{row.campaignName}</strong>
+                <span className="collab-campaign-sub">{deliverableSubtitle(row, snapshot)}</span>
+              </div>
+            </td>
             <td><CreatorName row={row} /></td>
-            <td>{units?.length ? [...new Set(units.map(unit => unit.contentType))].join(', ') : 'Chưa có dữ liệu'}</td>
-            <td><BrandContractStatus row={row} /></td>
-            <td>{units?.length ? <Space size={6}>
-              <Progress type="line" percent={Math.round((approved ?? 0) / units.length * 100)}
-                size={[64, 5]} showInfo={false} aria-hidden />
-              <span>{approved}/{units.length} ấn phẩm đã duyệt</span>
-            </Space> : 'Chưa có dữ liệu'}</td>
-            <td>{deadline ? formatDate(deadline) : 'Chưa có dữ liệu'}</td>
-            <td><strong>{formatMoney(row.agreedFee, row.currency)}</strong></td>
-            <td><Link className="collab-row-link" to="/collaboration/detail"
-              state={{ collaborationId: row.id, returnTo, returnToState }}>Xem hợp tác</Link></td>
+            <td><BrandContractStatus row={row} snapshot={snapshot} /></td>
+            <td>
+              <div className="collab-progress-cell">
+                <div className="collab-progress-meta">
+                  <span className="collab-progress-text">{progress.text}</span>
+                  <span className={`collab-progress-deadline ${progress.tone === 'purple' ? 'is-highlight' : ''}`}>{progress.deadline}</span>
+                </div>
+                <div className="collab-progress-track" aria-hidden>
+                  <div className={`collab-progress-fill is-${progress.tone}`} style={{ width: `${progress.percent}%` }} />
+                </div>
+              </div>
+            </td>
+            <td><strong className="collab-fee-value">{formatVnd(row.agreedFee, row.currency)}</strong></td>
+            <td className="collab-action-cell">
+              <Link className={`collab-action-btn ${action.primary ? 'is-primary' : 'is-secondary'}`} to="/collaboration/detail"
+                state={{ collaborationId: row.id, returnTo, returnToState }}>{action.label}</Link>
+            </td>
           </tr>;
         })}
       </OperationsTable>
@@ -109,46 +277,42 @@ function ProgressTable({ rows, snapshots, returnTo, returnToState, emptyLabel }:
 
     <div className="collab-mobile-cards" aria-label="Danh sách tiến độ hợp tác">
       {rows.map(row => {
-        const units = snapshots[row.id]?.deliverables;
-        const approved = units?.filter(unit => unit.status === 'APPROVED').length ?? 0;
-        const deadline = units?.map(unit => unit.dueAt).filter(Boolean).sort()[0];
-        const deliverablesText = units?.length ? [...new Set(units.map(unit => unit.contentType))].join(', ') : 'Chưa có dữ liệu';
+        const snapshot = snapshots[row.id];
+        const progress = progressMeta(row, snapshot);
+        const action = actionMeta(row, snapshot);
         return (
           <article key={row.id} className="collab-mobile-card">
             <div className="collab-mobile-card-head">
               <CreatorName row={row} />
-              <BrandContractStatus row={row} />
+              <BrandContractStatus row={row} snapshot={snapshot} />
             </div>
             <div className="collab-mobile-card-campaign">
-              <span className="collab-mobile-label">Chiến dịch</span>
+              <span className="collab-mobile-label">Chiến dịch & ấn phẩm</span>
               <strong>{row.campaignName}</strong>
+              <span className="collab-campaign-sub">{deliverableSubtitle(row, snapshot)}</span>
             </div>
             <div className="collab-mobile-card-grid">
               <div className="collab-mobile-stat">
-                <span className="collab-mobile-label">Ấn phẩm cam kết</span>
-                <span>{deliverablesText}</span>
-              </div>
-              <div className="collab-mobile-stat">
                 <span className="collab-mobile-label">Phí đã chốt</span>
-                <strong style={{ color: '#7C3AED' }}>{formatMoney(row.agreedFee, row.currency)}</strong>
-              </div>
-              <div className="collab-mobile-stat">
-                <span className="collab-mobile-label">Tiến trình</span>
-                {units?.length ? (
-                  <div className="collab-mobile-progress">
-                    <Progress type="line" percent={Math.round(approved / units.length * 100)} size={[72, 5]} showInfo={false} aria-hidden />
-                    <span>{approved}/{units.length} ấn phẩm</span>
-                  </div>
-                ) : <span>Chưa có dữ liệu</span>}
+                <strong style={{ color: '#6D28D9' }}>{formatVnd(row.agreedFee, row.currency)}</strong>
               </div>
               <div className="collab-mobile-stat">
                 <span className="collab-mobile-label">Hạn nộp</span>
-                <span>{deadline ? formatDate(deadline) : 'Chưa có dữ liệu'}</span>
+                <span>{progress.deadline}</span>
+              </div>
+              <div className="collab-mobile-stat" style={{ gridColumn: '1 / -1' }}>
+                <div className="collab-progress-meta">
+                  <span className="collab-mobile-label">Tiến trình</span>
+                  <span className="collab-progress-text">{progress.text}</span>
+                </div>
+                <div className="collab-progress-track" aria-hidden>
+                  <div className={`collab-progress-fill is-${progress.tone}`} style={{ width: `${progress.percent}%` }} />
+                </div>
               </div>
             </div>
             <div className="collab-mobile-card-foot">
-              <Link className="collab-row-link collab-mobile-link" to="/collaboration/detail"
-                state={{ collaborationId: row.id, returnTo, returnToState }}>Xem hợp tác</Link>
+              <Link className={`collab-action-btn collab-mobile-link ${action.primary ? 'is-primary' : 'is-secondary'}`} to="/collaboration/detail"
+                state={{ collaborationId: row.id, returnTo, returnToState }}>{action.label}</Link>
             </div>
           </article>
         );
@@ -167,13 +331,19 @@ function BrandCollaborations({ campaigns }: { campaigns: CampaignResponse[] }) {
   const campaignId = campaigns.find(campaign => campaign.id === selectedCampaign)?.id;
   const status = statusOptions.find(option => option.value === params.get('status'))?.value;
   const query = params.get('q') ?? params.get('campaignSearch') ?? '';
-  const sort = sortOptions.find(option => option.value === params.get('campaignSort'))?.value ?? 'newest';
+  const sort = sortOptions.find(option => option.value === params.get('campaignSort'))?.value ?? 'priority';
   const requestedPage = Number(params.get('page'));
+  const listCacheKey = `collab:list:${selectedCampaign || 'all'}`;
+  const [tab, setTab] = useState<FilterTabKey>('ALL');
   const [refresh, setRefresh] = useState(0);
-  const [data, setData] = useState<{ rows: BrandCollaborationRow[]; failed: number }>();
-  const [snapshots, setSnapshots] = useState<Record<string, ExecutionSnapshot>>({});
+  const [data, setData] = useState<{ rows: BrandCollaborationRow[]; failed: number } | undefined>(
+    () => peekBrandCache<{ rows: BrandCollaborationRow[]; failed: number }>(listCacheKey)?.value,
+  );
+  const [snapshots, setSnapshots] = useState<Record<string, ExecutionSnapshot>>(
+    () => peekBrandCache<Record<string, ExecutionSnapshot>>('collab:snapshots')?.value ?? {},
+  );
   const [summaryFailures, setSummaryFailures] = useState(false);
-  const [loading, setLoading] = useState(true);
+  const [loading, setLoading] = useState(() => !peekBrandCache(listCacheKey));
   const retry = () => setRefresh(value => value + 1);
 
   function updateParams(changes: Record<string, string | undefined>) {
@@ -192,12 +362,17 @@ function BrandCollaborations({ campaigns }: { campaigns: CampaignResponse[] }) {
     }, { replace: true, state: { ...locationState, campaignId: nextCampaign } });
   }
 
-  const hasLoadedOnce = useRef(false);
+  const hasLoadedOnce = useRef(Boolean(peekBrandCache(listCacheKey)));
   useRealtimePageSync(retry, true, { pollIntervalMs: 6000, syncOnFocus: true });
 
   useEffect(() => {
-    hasLoadedOnce.current = false;
-  }, [selectedCampaign]);
+    const cached = peekBrandCache<{ rows: BrandCollaborationRow[]; failed: number }>(listCacheKey)?.value;
+    hasLoadedOnce.current = Boolean(cached);
+    if (cached) {
+      setData(cached);
+      setLoading(false);
+    }
+  }, [listCacheKey]);
 
   useEffect(() => {
     const controller = new AbortController();
@@ -208,36 +383,76 @@ function BrandCollaborations({ campaigns }: { campaigns: CampaignResponse[] }) {
       setLoading(true);
     }
     async function load() {
-      const rows: BrandCollaborationRow[] = [];
-      let failed = 0;
-      // Bound requests while using the existing campaign-scoped API.
-      for (let index = 0; index < scope.length && !signal.aborted; index += 5) {
-        const results = await Promise.allSettled(scope.slice(index, index + 5).map(async campaign =>
-          (await collaborationService.listBrand(campaign.id, signal)).map(row => ({ ...row, campaignName: campaign.name })),
-        ));
-        for (const result of results) {
-          if (result.status === 'fulfilled') rows.push(...result.value);
-          else failed++;
+      if (refresh > 0) invalidateBrandKey(listCacheKey);
+      const resultData = await runBrandCached(listCacheKey, async () => {
+        const rows: BrandCollaborationRow[] = [];
+        let failed = 0;
+        // Do not bind AbortSignal inside shared cache loader (StrictMode remounts).
+        for (let index = 0; index < scope.length; index += 10) {
+          const results = await Promise.allSettled(scope.slice(index, index + 10).map(async campaign =>
+            (await collaborationService.listBrand(campaign.id)).map(row => ({ ...row, campaignName: campaign.name })),
+          ));
+          for (const result of results) {
+            if (result.status === 'fulfilled') rows.push(...result.value);
+            else failed++;
+          }
         }
-      }
+        return { rows, failed };
+      }, { ttl: 60_000, tags: ['collaborations'] });
       if (!signal.aborted) {
         hasLoadedOnce.current = true;
-        setData({ rows, failed });
+        setData(resultData);
         setLoading(false);
       }
     }
     void load();
     return () => controller.abort();
-  }, [campaigns, selectedCampaign, refresh]);
+  }, [campaigns, selectedCampaign, listCacheKey, refresh]);
+
+  const allRows = useMemo(() => data?.rows ?? [], [data]);
+
+  const stats = useMemo(() => {
+    let review = 0;
+    let production = 0;
+    let completed = 0;
+    let cancelled = 0;
+    let activeBudget = 0;
+    for (const row of allRows) {
+      const cat = rowCategory(row, snapshots[row.id]);
+      if (cat === 'REVIEW') {
+        review++;
+        activeBudget += row.agreedFee ?? 0;
+      } else if (cat === 'PRODUCTION') {
+        production++;
+        activeBudget += row.agreedFee ?? 0;
+      } else if (cat === 'COMPLETED') {
+        completed++;
+      } else {
+        cancelled++;
+      }
+    }
+    return { total: allRows.length, review, production, completed, cancelled, activeBudget };
+  }, [allRows, snapshots]);
+
+  const activeTab: FilterTabKey = useMemo(() => {
+    if (status === 'AWAITING_REVIEW') return 'REVIEW';
+    if (status === 'IN_PROGRESS' || status === 'PLANNED') return 'PRODUCTION';
+    if (status === 'COMPLETED') return 'COMPLETED';
+    if (status === 'CANCELLED' || status === 'TERMINATED') return 'CANCELLED';
+    return tab;
+  }, [status, tab]);
 
   const rows = useMemo(() => {
     const filter = searchableName(query);
-    return (data?.rows ?? []).filter(row =>
-      (!status || row.status === status) && (!filter ||
-        [row.campaignName, row.creatorName, row.channelName, ...(row.channels?.map(channelLabel) ?? [])]
-          .some(value => value && searchableName(value).includes(filter))),
-    ).sort((left, right) => compareRows(left, right, sort));
-  }, [data, query, status, sort]);
+    return allRows.filter(row => {
+      if (status && row.status !== status) return false;
+      if (!status && activeTab !== 'ALL' && rowCategory(row, snapshots[row.id]) !== activeTab) return false;
+      if (filter && ![row.campaignName, row.creatorName, row.channelName, ...(row.channels?.map(channelLabel) ?? [])]
+        .some(value => value && searchableName(value).includes(filter))) return false;
+      return true;
+    }).sort((left, right) => compareRows(left, right, sort, snapshots));
+  }, [allRows, snapshots, query, status, activeTab, sort]);
+
   const page = Math.min(Number.isSafeInteger(requestedPage) && requestedPage > 0 ? requestedPage : 1,
     Math.max(1, Math.ceil(rows.length / pageSize)));
   const visible = useMemo(() => rows.slice((page - 1) * pageSize, page * pageSize), [rows, page]);
@@ -263,51 +478,116 @@ function BrandCollaborations({ campaigns }: { campaigns: CampaignResponse[] }) {
           if (result.status === 'fulfilled') available[result.value.id] = result.value;
           else setSummaryFailures(true);
         }
-        setSnapshots(previous => ({ ...previous, ...available }));
+        setSnapshots(previous => {
+          const next = { ...previous, ...available };
+          invalidateBrandKey('collab:snapshots');
+          void runBrandCached('collab:snapshots', () => Promise.resolve(next), { ttl: 60_000, tags: ['collaborations'] });
+          return next;
+        });
       }
     }
     void loadProgress();
     return () => controller.abort();
   }, [visible]);
 
-  return <section className="collab-list-section" aria-label="Danh sách tiến độ hợp tác">
-    {selectedCampaign && !campaignId &&
-      <Alert showIcon type="warning" title="Chiến dịch không tồn tại hoặc bạn không có quyền truy cập." />}
-    <div className="collab-workspace-card">
-      <div className="collab-list-controls">
-        <Input allowClear prefix={<SearchOutlined />} className="collab-list-search"
-          aria-label="Tìm chiến dịch hoặc Creator" placeholder="Tìm chiến dịch hoặc Creator" value={query}
-          onChange={event => updateParams({ q: event.target.value, page: undefined })} />
-        <Select allowClear showSearch optionFilterProp="label" value={campaignId} placeholder="Tất cả chiến dịch"
-          aria-label="Lọc theo chiến dịch" className="collab-campaign-filter"
-          options={campaigns.map(campaign => ({ value: campaign.id, label: campaign.name }))}
-          onChange={value => updateParams({ campaign: value, page: undefined })} />
-        <Select allowClear value={status} options={statusOptions} placeholder="Tất cả trạng thái"
-          aria-label="Trạng thái hợp tác" className="collab-status-filter"
-          onChange={value => updateParams({ status: value, page: undefined })} />
-        <Select aria-label="Sắp xếp hợp tác" value={sort} options={[...sortOptions]} className="collab-sort-filter"
-          onChange={value => updateParams({ campaignSort: value === 'newest' ? undefined : value, page: undefined })} />
+  const filterTabs: { key: FilterTabKey; label: string; count: number }[] = [
+    { key: 'ALL', label: 'Tất cả', count: stats.total },
+    { key: 'REVIEW', label: 'Chờ duyệt nháp', count: stats.review },
+    { key: 'PRODUCTION', label: 'Đang sản xuất', count: stats.production },
+    { key: 'COMPLETED', label: 'Đã hoàn tất', count: stats.completed },
+    { key: 'CANCELLED', label: 'Đã hủy', count: stats.cancelled },
+  ];
+
+  return <div className="collab-page-stack">
+    <header className="collab-hero-card">
+      <div className="collab-hero-copy">
+        <h1 className="collab-main-title">Quản lý Vận hành &amp; Hợp tác Nhà sáng tạo</h1>
+        <p className="collab-description">Theo dõi tiến độ, duyệt bản nháp ấn phẩm và nghiệm thu kết quả theo từng hợp đồng hợp tác.</p>
       </div>
-      {loading ? <div className="collab-loading-box"><Spin /></div> : <>
-        {!!data?.failed && <div className="collab-alert-wrap"><RetryAlert
-          error={data.rows.length ? 'Chưa tải được hợp tác của một số chiến dịch.' : 'Không tải được danh sách hợp tác.'}
-          retry={retry} /></div>}
-        {summaryFailures && <div className="collab-alert-wrap"><Alert type="warning" showIcon title="Một số tiến trình chưa tải được."
-          action={<Button size="small" onClick={retry}>Thử lại</Button>} /></div>}
-        {(!data?.failed || rows.length > 0) && <ProgressTable rows={visible} snapshots={snapshots} returnTo={returnTo}
-          returnToState={returnToState}
-          emptyLabel={query.trim() || status ? 'Không tìm thấy hợp tác phù hợp' : 'Chưa có hợp tác'} />}
-        {rows.length > pageSize && <div className="collab-pagination-bar"><Pagination size="small" current={page} pageSize={pageSize}
-          total={rows.length} showSizeChanger={false}
-          onChange={next => updateParams({ page: next > 1 ? String(next) : undefined })} /></div>}
-      </>}
-    </div>
-  </section>;
+      <div className="collab-hero-kpis" aria-label="Tổng quan vận hành">
+        <div className="collab-hero-kpi">
+          <span className="collab-hero-kpi-label">Chờ duyệt nháp</span>
+          <strong className="collab-hero-kpi-value is-purple">{stats.review} hợp tác</strong>
+        </div>
+        <div className="collab-hero-kpi">
+          <span className="collab-hero-kpi-label">Đang sản xuất</span>
+          <strong className="collab-hero-kpi-value is-green">{stats.production} hợp tác</strong>
+        </div>
+        <div className="collab-hero-kpi">
+          <span className="collab-hero-kpi-label">Đã hoàn tất</span>
+          <strong className="collab-hero-kpi-value">{stats.completed} hợp tác</strong>
+        </div>
+        <div className="collab-hero-kpi">
+          <span className="collab-hero-kpi-label">Ngân sách đang chạy</span>
+          <strong className="collab-hero-kpi-value">{formatVnd(stats.activeBudget, 'VND')}</strong>
+        </div>
+      </div>
+    </header>
+
+    <section className="collab-list-section" aria-label="Danh sách tiến độ hợp tác">
+      {selectedCampaign && !campaignId &&
+        <Alert showIcon type="warning" title="Chiến dịch không tồn tại hoặc bạn không có quyền truy cập." />}
+      <div className="collab-workspace-card">
+        <div className="collab-toolbar-row">
+          <div className="collab-pill-tabs" role="tablist" aria-label="Lọc nhanh trạng thái hợp tác">
+            {filterTabs.map(item => (
+              <button
+                key={item.key}
+                type="button"
+                role="tab"
+                aria-selected={activeTab === item.key}
+                className={`collab-pill-tab ${activeTab === item.key ? 'is-active' : ''}`}
+                onClick={() => {
+                  setTab(item.key);
+                  if (status) updateParams({ status: undefined, page: undefined });
+                  else if (page > 1) updateParams({ page: undefined });
+                }}
+              >
+                {item.label} ({item.count})
+              </button>
+            ))}
+          </div>
+          <div className="collab-list-controls">
+            <Input allowClear prefix={<SearchOutlined />} className="collab-list-search"
+              aria-label="Tìm chiến dịch, nhà sáng tạo" placeholder="Tìm chiến dịch, nhà sáng tạo..." value={query}
+              onChange={event => updateParams({ q: event.target.value, page: undefined })} />
+            <Select allowClear showSearch optionFilterProp="label" filterOption={filterCampaignOption} value={campaignId} placeholder="Tất cả chiến dịch"
+              aria-label="Lọc theo chiến dịch" className="collab-campaign-filter"
+              options={buildCampaignSelectOptions(campaigns)}
+              onChange={value => {
+                if (value) rememberCampaign(value);
+                updateParams({ campaign: value, page: undefined });
+              }} />
+            <Select aria-label="Sắp xếp hợp tác" value={sort} options={[...sortOptions]} className="collab-sort-filter"
+              onChange={value => updateParams({ campaignSort: value === 'priority' ? undefined : value, page: undefined })} />
+          </div>
+        </div>
+        {loading ? <div className="collab-loading-box"><Spin /></div> : <>
+          {!!data?.failed && <div className="collab-alert-wrap"><RetryAlert
+            error={data.rows.length ? 'Chưa tải được hợp tác của một số chiến dịch.' : 'Không tải được danh sách hợp tác.'}
+            retry={retry} /></div>}
+          {summaryFailures && <div className="collab-alert-wrap"><Alert type="warning" showIcon title="Một số tiến trình chưa tải được."
+            action={<Button size="small" onClick={retry}>Thử lại</Button>} /></div>}
+          {(!data?.failed || rows.length > 0) && <ProgressTable rows={visible} snapshots={snapshots} returnTo={returnTo}
+            returnToState={returnToState}
+            emptyLabel={query.trim() || status || activeTab !== 'ALL' ? 'Không tìm thấy hợp tác phù hợp' : 'Chưa có hợp tác'} />}
+          {rows.length > pageSize && <div className="collab-pagination-bar">
+            <span className="collab-muted">Hiển thị {visible.length}/{rows.length} hợp tác</span>
+            <Pagination size="small" current={page} pageSize={pageSize}
+              total={rows.length} showSizeChanger={false}
+              onChange={next => updateParams({ page: next > 1 ? String(next) : undefined })} />
+          </div>}
+        </>}
+      </div>
+    </section>
+  </div>;
 }
 
 export default function CollaborationPage() {
   const permissions = useCollaborationPermissions();
-  const [campaigns, setCampaigns] = useState<CampaignResponse[]>();
+  const [campaigns, setCampaigns] = useState<CampaignResponse[] | undefined>(
+    () => peekBrandCache<CampaignResponse[]>('collab:campaigns')?.value,
+  );
   const [error, setError] = useState('');
   const [refresh, setRefresh] = useState(0);
   const brand = authService.getCurrentUser()?.role === 'BRAND';
@@ -318,24 +598,19 @@ export default function CollaborationPage() {
     if (!canView || !canManage) return;
     let active = true;
     setError('');
-    setCampaigns(undefined);
-    collaborationService.listCampaigns()
+    if (refresh > 0) invalidateBrandKey('collab:campaigns');
+    if (!peekBrandCache('collab:campaigns')) setCampaigns(undefined);
+    runBrandCached('collab:campaigns', () => collaborationService.listCampaigns(), { ttl: 60_000, tags: ['campaigns', 'collaborations'] })
       .then(list => { if (active) setCampaigns(list); })
-      .catch(error => { if (active) setError(getErrorMessage(error, 'Không tải được danh sách chiến dịch.')); });
+      .catch(error => { if (active && !peekBrandCache('collab:campaigns')) setError(getErrorMessage(error, 'Không tải được danh sách chiến dịch.')); });
     return () => { active = false; };
   }, [canView, canManage, refresh]);
 
   return <div className="collaboration-page-container">
-    <header className="collab-header-row">
-      <div>
-        <h1 className="collab-main-title">Quản lý Vận hành & Hợp tác Creator</h1>
-        <p className="collab-description">Theo dõi tiến độ, duyệt ấn phẩm và nghiệm thu kết quả theo từng hợp tác.</p>
-      </div>
-    </header>
     {!canView ? <Alert type="warning" showIcon title="Bạn chưa có quyền xem chiến dịch." />
       : !canManage ? <Alert type="warning" showIcon title="Bạn chưa có quyền quản lý hợp tác." />
         : error ? <RetryAlert error={error} retry={() => setRefresh(value => value + 1)} />
-          : campaigns ? <BrandCollaborations campaigns={campaigns} /> : <Spin />}
+          : campaigns ? <BrandCollaborations campaigns={campaigns} /> : <div className="collab-loading-box"><Spin /></div>}
   </div>;
 }
 

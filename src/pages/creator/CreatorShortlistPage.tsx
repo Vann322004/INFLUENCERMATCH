@@ -392,6 +392,7 @@ export default function CreatorShortlistPage() {
                 <Button onClick={backToDiscovery}>Khám phá nhà sáng tạo</Button>
               </Empty>
             ) : (() => {
+              const totalShortlist = list.data.totalElements ?? list.data.items.length;
               const q = searchTerm.trim().toLowerCase();
               const hasClientFilterOrSort = Boolean(q) || platformFilter !== 'ALL' || sortBy !== 'recent';
               const basePool = hasClientFilterOrSort && evaluation.data?.records?.length
@@ -446,7 +447,17 @@ export default function CreatorShortlistPage() {
               }
 
               return (
-              <div className="sl-channel-grid">
+              <>
+                {totalShortlist > 50 && params.status !== 'REMOVED' && (
+                  <Alert
+                    type="warning"
+                    showIcon
+                    style={{ marginBottom: 12 }}
+                    title={`Danh sách đang có ${totalShortlist} kênh (khuyến nghị giữ tối đa ~50 kênh/chiến dịch)`}
+                    description="Bạn có thể lọc bớt các kênh chưa phù hợp trước khi chạy Gợi ý AI để kết quả tập trung và xử lý nhanh hơn."
+                  />
+                )}
+                <div className="sl-channel-grid">
                 {visibleItems.map(item => (
                   <ShortlistCreatorCard
                     key={item.id}
@@ -472,6 +483,7 @@ export default function CreatorShortlistPage() {
                   />
                 ))}
               </div>
+              </>
               );
             })()}
             {list.status === 'success' && list.data && (
@@ -588,7 +600,7 @@ export default function CreatorShortlistPage() {
                   ...prev.data,
                   totalCandidates: nextItems.length,
                   eligibleCount: nextItems.filter(it => it.status === 'ELIGIBLE').length,
-                  pendingDataCount: nextItems.filter(it => it.status === 'PENDING_DATA').length,
+                  pendingDataCount: nextItems.filter(it => it.status !== 'ELIGIBLE' && it.status !== 'INELIGIBLE').length,
                   ineligibleCount: nextItems.filter(it => it.status === 'INELIGIBLE').length,
                   items: nextItems,
                 },

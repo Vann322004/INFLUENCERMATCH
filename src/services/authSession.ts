@@ -1,5 +1,5 @@
 // Every tab on this origin uses one browser-wide login.
-import { dataManagerRequestCache, adminRequestCache } from './requestCache';
+import { dataManagerRequestCache, adminRequestCache, creatorRequestCache } from './requestCache';
 export const STORAGE_KEYS = {
   ACCESS_TOKEN: 'access_token',
   REFRESH_TOKEN: 'refresh_token',
@@ -68,7 +68,7 @@ export const setAuthSession = (accessToken: string, refreshToken?: string, user?
     throw new Error('Không nhận được phiên đăng nhập hợp lệ từ máy chủ. Vui lòng đăng nhập lại.');
   }
   if (user !== undefined && cacheIdentity(user) !== cacheIdentity(session.user)) {
-    dataManagerRequestCache.clear(); adminRequestCache.clear();
+    dataManagerRequestCache.clear(); adminRequestCache.clear(); creatorRequestCache.clear();
   }
   const userId = identity(user);
   if (userId && userId !== identity(session.user)) {
@@ -88,6 +88,7 @@ export const setAuthSession = (accessToken: string, refreshToken?: string, user?
 export const clearAuthSession = () => {
   dataManagerRequestCache.clear();
   adminRequestCache.clear();
+  creatorRequestCache.clear();
   if (ownsRefreshCookie()) localStorage.removeItem(COOKIE_OWNER_KEY);
   session = emptySession();
   // Keep unrelated tab state; login/logout must not clear all sessionStorage.
@@ -122,6 +123,7 @@ export const consumeAccountLogout = (): boolean => {
     if (changed || cacheIdentity(shared.user) !== cacheIdentity(session.user)) {
       dataManagerRequestCache.clear();
       adminRequestCache.clear();
+      creatorRequestCache.clear();
     }
     session = shared;
     if (changed) {

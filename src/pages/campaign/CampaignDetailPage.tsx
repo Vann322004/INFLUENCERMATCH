@@ -1,7 +1,8 @@
-import React from 'react';
+import React, { useEffect } from 'react';
 import { Alert, Button, Input, Modal, Spin } from 'antd';
 import { motion, MotionConfig } from 'motion/react';
 import { useTranslation } from 'react-i18next';
+import { rememberCampaign } from '../../services/campaignContext';
 import './CampaignDetailPage.css';
 import { useCampaignDetail } from './hooks/useCampaignDetail';
 import { useCampaignWorkspace } from '../../hooks/useCampaignWorkspace';
@@ -54,6 +55,10 @@ export default function CampaignDetailPage() {
     moreMenuItems,
     creatorColumns,
   } = useCampaignDetail();
+
+  useEffect(() => {
+    if (resolvedId) rememberCampaign(resolvedId);
+  }, [resolvedId]);
 
   return (
     <MotionConfig reducedMotion="user">

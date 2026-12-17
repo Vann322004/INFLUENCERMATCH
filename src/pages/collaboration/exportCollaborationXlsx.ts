@@ -1,4 +1,4 @@
-import * as XLSX from 'xlsx';
+import XLSX from 'xlsx-js-style';
 import type {
   Acceptance,
   CollaborationDetail,
@@ -29,23 +29,150 @@ function sanitizeFilenamePart(value: string) {
     .slice(0, 40);
 }
 
-function fitColumnWidths(rows: (string | number | null | undefined)[][]) {
+function fitColumnWidths(rows: (string | number | null | undefined)[][], minWidth = 14) {
   const widths: number[] = [];
   for (const row of rows) {
     row.forEach((cell, colIdx) => {
-      const len = cell == null ? 0 : String(cell).length;
-      widths[colIdx] = Math.min(54, Math.max(widths[colIdx] ?? 12, len + 3));
+      const len = cell == null ? 0 : typeof cell === 'number' ? cell.toLocaleString('vi-VN').length : String(cell).length;
+      widths[colIdx] = Math.min(58, Math.max(widths[colIdx] ?? minWidth, len + 5));
     });
   }
   return widths.map(wch => ({ wch }));
+}
+
+const BORDER_THIN = {
+  top: { style: 'thin', color: { rgb: 'E2E8F0' } },
+  bottom: { style: 'thin', color: { rgb: 'E2E8F0' } },
+  left: { style: 'thin', color: { rgb: 'E2E8F0' } },
+  right: { style: 'thin', color: { rgb: 'E2E8F0' } },
+};
+
+const TITLE_STYLE = {
+  font: { name: 'Calibri', sz: 14, bold: true, color: { rgb: 'FFFFFF' } },
+  fill: { fgColor: { rgb: '6D28D9' } },
+  alignment: { horizontal: 'left', vertical: 'center' },
+};
+
+const SECTION_STYLE = {
+  font: { name: 'Calibri', sz: 11, bold: true, color: { rgb: '6D28D9' } },
+  fill: { fgColor: { rgb: 'F5F3FF' } },
+  border: {
+    top: { style: 'thin', color: { rgb: 'DDD6FE' } },
+    bottom: { style: 'thin', color: { rgb: 'DDD6FE' } },
+    left: { style: 'thin', color: { rgb: 'DDD6FE' } },
+    right: { style: 'thin', color: { rgb: 'DDD6FE' } },
+  },
+  alignment: { horizontal: 'left', vertical: 'center' },
+};
+
+const TABLE_HEADER_STYLE = {
+  font: { name: 'Calibri', sz: 10.5, bold: true, color: { rgb: 'FFFFFF' } },
+  fill: { fgColor: { rgb: '6D28D9' } },
+  border: {
+    top: { style: 'thin', color: { rgb: '6D28D9' } },
+    bottom: { style: 'thin', color: { rgb: '6D28D9' } },
+    left: { style: 'thin', color: { rgb: '7C3AED' } },
+    right: { style: 'thin', color: { rgb: '7C3AED' } },
+  },
+  alignment: { horizontal: 'center', vertical: 'center', wrapText: true },
+};
+
+function styleSummarySheet(
+  ws: XLSX.WorkSheet,
+  rows: (string | number)[][],
+  decimalRows: Set<number>,
+) {
+  ws['!rows'] = rows.map((row, idx) => {
+    if (idx === 0) return { hpt: 30 };
+    if (!row.length) return { hpt: 10 };
+    if (typeof row[0] === 'string' && /^\d+\.\s/.test(row[0])) return { hpt: 24 };
+    return { hpt: 21 };
+  });
+
+  rows.forEach((row, r) => {
+    if (!row.length) return;
+    const isTitle = r === 0;
+    const isSection = typeof row[0] === 'string' && /^\d+\.\s/.test(row[0]);
+    for (let c = 0; c < 2; c++) {
+      const addr = XLSX.utils.encode_cell({ r, c });
+      const cell = ws[addr] ?? (ws[addr] = { t: 's', v: '' });
+      if (isTitle) {
+        cell.s = TITLE_STYLE;
+      } else if (isSection) {
+        cell.s = {
+          ...SECTION_STYLE,
+          alignment: { horizontal: c === 1 && row[1] ? 'right' : 'left', vertical: 'center' },
+        };
+      } else {
+        const isNum = cell.t === 'n';
+        if (isNum) cell.z = decimalRows.has(r) ? '#,##0.00' : '#,##0';
+        cell.s = c === 0
+          ? {
+              font: { name: 'Calibri', sz: 10.5, bold: false, color: { rgb: '334155' } },
+              fill: { fgColor: { rgb: 'F8FAFC' } },
+              border: BORDER_THIN,
+              alignment: { horizontal: 'left', vertical: 'center' },
+            }
+          : {
+              font: { name: 'Calibri', sz: 10.5, bold: isNum, color: { rgb: '0F172A' } },
+              fill: { fgColor: { rgb: 'FFFFFF' } },
+              border: BORDER_THIN,
+              alignment: { horizontal: isNum ? 'right' : 'left', vertical: 'center', wrapText: true },
+            };
+      }
+    }
+  });
+}
+
+function stylePostsSheet(ws: XLSX.WorkSheet, rows: (string | number)[][]) {
+  ws['!rows'] = rows.map((row, idx) => {
+    if (idx === 0) return { hpt: 28 };
+    if (row[1] === 'Tổng cộng') return { hpt: 24 };
+    return { hpt: 22 };
+  });
+
+  rows.forEach((row, r) => {
+    const isHeader = r === 0;
+    const isTotal = row[1] === 'Tổng cộng';
+    for (let c = 0; c < (rows[0]?.length ?? 13); c++) {
+      const addr = XLSX.utils.encode_cell({ r, c });
+      const cell = ws[addr] ?? (ws[addr] = { t: 's', v: '' });
+      const isNum = cell.t === 'n';
+      if (isNum) cell.z = '#,##0';
+      if (isHeader) {
+        cell.s = TABLE_HEADER_STYLE;
+      } else if (isTotal) {
+        cell.s = {
+          font: { name: 'Calibri', sz: 10.5, bold: true, color: { rgb: '6D28D9' } },
+          fill: { fgColor: { rgb: 'F5F3FF' } },
+          border: {
+            top: { style: 'medium', color: { rgb: '6D28D9' } },
+            bottom: { style: 'thin', color: { rgb: 'DDD6FE' } },
+            left: { style: 'thin', color: { rgb: 'E2E8F0' } },
+            right: { style: 'thin', color: { rgb: 'E2E8F0' } },
+          },
+          alignment: { horizontal: isNum ? 'right' : 'left', vertical: 'center' },
+        };
+      } else {
+        cell.s = {
+          font: { name: 'Calibri', sz: 10.5, color: { rgb: '0F172A' } },
+          fill: { fgColor: { rgb: r % 2 === 0 ? 'F8FAFC' : 'FFFFFF' } },
+          border: BORDER_THIN,
+          alignment: {
+            horizontal: c === 0 ? 'center' : isNum ? 'right' : 'left',
+            vertical: 'center',
+          },
+        };
+      }
+    }
+  });
 }
 
 function numOrDash(value: number | null | undefined): number | string {
   return value == null ? '—' : value;
 }
 
-/** Export collaboration summary, finance metrics (Brand only), and post metrics to an .xlsx workbook. */
-export function exportCollaborationXlsx({
+export function buildCollaborationReportData({
   summary,
   snapshot,
   brand,
@@ -56,7 +183,6 @@ export function exportCollaborationXlsx({
   latest,
   accepted,
 }: ExportCollaborationXlsxParams) {
-  const wb = XLSX.utils.book_new();
   const isAccepted = !!(latest && accepted?.outcomeRevision === latest.revision);
   const currency = latest?.payload.currency || snapshot.currency || 'VND';
 
@@ -73,6 +199,8 @@ export function exportCollaborationXlsx({
     ['Phí đã chốt (' + currency + ')', snapshot.agreedFee ?? '—'],
   ];
 
+  const decimalRowIndices = new Set<number>();
+
   if (brand) {
     summaryRows.push(
       [],
@@ -83,8 +211,12 @@ export function exportCollaborationXlsx({
       ['Kỳ đo tài chính', latest?.payload.periodStart && latest?.payload.periodEnd
         ? `${formatDate(latest.payload.periodStart)} – ${formatDate(latest.payload.periodEnd)}`
         : '—'],
-      ['ROAS (x)', latest?.calculation.roas != null ? Number(latest.calculation.roas.toFixed(2)) : '—'],
-      ['ROI (%)', latest?.calculation.roi != null ? Number((latest.calculation.roi * 100).toFixed(2)) : '—'],
+    );
+    decimalRowIndices.add(summaryRows.length);
+    summaryRows.push(['ROAS (x)', latest?.calculation.roas != null ? Number(latest.calculation.roas.toFixed(2)) : '—']);
+    decimalRowIndices.add(summaryRows.length);
+    summaryRows.push(['ROI (%)', latest?.calculation.roi != null ? Number((latest.calculation.roi * 100).toFixed(2)) : '—']);
+    summaryRows.push(
       ['CPM (' + currency + ')', latest?.calculation.cpm != null ? Math.round(latest.calculation.cpm) : '—'],
       ['CPE (' + currency + ')', latest?.calculation.cpe != null ? Math.round(latest.calculation.cpe) : '—'],
     );
@@ -96,10 +228,6 @@ export function exportCollaborationXlsx({
       }
     }
   }
-
-  const wsSummary = XLSX.utils.aoa_to_sheet(summaryRows);
-  wsSummary['!cols'] = fitColumnWidths(summaryRows);
-  XLSX.utils.book_append_sheet(wb, wsSummary, 'Tong quan & Tai chinh');
 
   const postHeader = [
     'STT',
@@ -168,12 +296,29 @@ export function exportCollaborationXlsx({
     ]);
   }
 
-  const wsPosts = XLSX.utils.aoa_to_sheet(postRows);
-  wsPosts['!cols'] = fitColumnWidths(postRows);
-  XLSX.utils.book_append_sheet(wb, wsPosts, 'Ket qua bai dang');
-
   const campaignSlug = sanitizeFilenamePart(summary.campaignName || 'campaign') || 'campaign';
   const partnerSlug = sanitizeFilenamePart((brand ? summary.creatorName : summary.brandName) || 'partner') || 'partner';
   const dateStamp = new Date().toISOString().slice(0, 10);
-  XLSX.writeFile(wb, `bao-cao-hop-tac-${campaignSlug}-${partnerSlug}-${dateStamp}.xlsx`);
+  const filename = `bao-cao-hop-tac-${campaignSlug}-${partnerSlug}-${dateStamp}.xlsx`;
+
+  return { summaryRows, postRows, filename, decimalRowIndices };
+}
+
+/** Export collaboration summary, finance metrics (Brand only), and post metrics to an .xlsx workbook. */
+export function exportCollaborationXlsx(params: ExportCollaborationXlsxParams) {
+  const { summaryRows, postRows, filename, decimalRowIndices } = buildCollaborationReportData(params);
+  const wb = XLSX.utils.book_new();
+
+  const wsSummary = XLSX.utils.aoa_to_sheet(summaryRows);
+  wsSummary['!cols'] = fitColumnWidths(summaryRows, 22);
+  wsSummary['!merges'] = [{ s: { r: 0, c: 0 }, e: { r: 0, c: 1 } }];
+  styleSummarySheet(wsSummary, summaryRows, decimalRowIndices);
+  XLSX.utils.book_append_sheet(wb, wsSummary, 'Tong quan & Tai chinh');
+
+  const wsPosts = XLSX.utils.aoa_to_sheet(postRows);
+  wsPosts['!cols'] = fitColumnWidths(postRows, 13);
+  stylePostsSheet(wsPosts, postRows);
+  XLSX.utils.book_append_sheet(wb, wsPosts, 'Ket qua bai dang');
+
+  XLSX.writeFile(wb, filename);
 }

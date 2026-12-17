@@ -58,6 +58,7 @@ export function createRequestCache(now: () => number = Date.now) {
 export const dataManagerRequestCache = createRequestCache();
 export const adminRequestCache = createRequestCache();
 export const brandRequestCache = createRequestCache();
+export const creatorRequestCache = createRequestCache();
 
 export function invalidateAdminCacheForMutation(method: string | undefined, url: string | undefined) {
   if (!method || ['get', 'head', 'options'].includes(method.toLowerCase())) return;
@@ -116,4 +117,16 @@ export function invalidateBrandCacheForMutation(method: string | undefined, url:
     invalidated = true;
   }
   if (invalidated) clearBrandDashboardSessionSnapshots();
+}
+
+export function invalidateCreatorCacheForMutation(method: string | undefined, url: string | undefined) {
+  if (!method || ['get', 'head', 'options'].includes(method.toLowerCase())) return;
+  const path = (url ?? '').replace(/^https?:\/\/[^/]+/, '').replace(/^\/api\/v1(?=\/)/, '').split('?')[0];
+  if (/\/(?:creators\/portal\/cooperation-deals|cooperation-invitations|contracts|collaborations|deals|deliverables)(?:\/|$)/.test(path)) {
+    creatorRequestCache.invalidateTags(['creator-deals']);
+  } else if (/\/(?:creators\/portal\/channels|channel-verification|oauth|claims|avatar)(?:\/|$)/.test(path)) {
+    creatorRequestCache.invalidateTags(['creator-channels', 'creator-reach']);
+  } else if (/\/(?:creators\/portal\/profile|me\/contract-profile|auth\/me)(?:\/|$)/.test(path)) {
+    creatorRequestCache.invalidateTags(['creator-profile']);
+  }
 }

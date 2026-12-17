@@ -1,7 +1,7 @@
 import type { CampaignStatus } from './campaign.types';
 
 export type CollaborationStatus = 'PLANNED' | 'IN_PROGRESS' | 'AWAITING_REVIEW' | 'COMPLETED' | 'CANCELLED' | 'TERMINATED';
-export type PaymentStatus = 'PENDING' | 'PARTIALLY_PAID' | 'PAID' | 'FAILED' | 'REFUNDED';
+export type PaymentStatus = 'PENDING' | 'BRAND_REPORTED' | 'PARTIALLY_PAID' | 'PAID' | 'DISPUTED' | 'FAILED' | 'REFUNDED';
 
 export interface CollaborationChannel {
   creatorId: string;

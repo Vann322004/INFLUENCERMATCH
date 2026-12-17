@@ -128,6 +128,7 @@ export const CampaignMetricCards: React.FC<CampaignMetricCardsProps> = ({
 
           <div className="cdetail-budget-main">
             <div className="cdetail-macro-big im-tabular">{campaignBudgetFormatted}</div>
+            <span className="cdetail-allocation-label">{budgetPct}% {isEn ? 'allocated' : 'đã phân bổ'}</span>
             <div className="cdetail-budget-stack-track" aria-hidden="true">
               <motion.div
                 className="cdetail-budget-stack-fill"
@@ -171,6 +172,13 @@ export const CampaignMetricCards: React.FC<CampaignMetricCardsProps> = ({
           </span>
         </div>
 
+        <div className="cdetail-selection-summary">
+          <span><strong>{confirmedCreatorCount == null ? '—' : confirmed} / {target}</strong> {isEn ? 'channels confirmed' : 'kênh đã chốt'}</span>
+          <span>{isEn ? 'Size:' : 'Quy mô:'} {followerRange}</span>
+        </div>
+        <div className="cdetail-selection-track" role="progressbar" aria-label={isEn ? 'Creator selection' : 'Tiến độ chọn nhà sáng tạo'} aria-valuemin={0} aria-valuemax={100} aria-valuenow={Math.min(100, Math.round(confirmed / Math.max(1, target) * 100))}>
+          <span style={{ width: `${Math.min(100, confirmed / Math.max(1, target) * 100)}%` }} />
+        </div>
         <div className="cdetail-funnel-rows">
           <div className="cdetail-funnel-row">
             <span className="cdetail-funnel-lbl">

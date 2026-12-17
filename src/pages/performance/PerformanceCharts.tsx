@@ -1,6 +1,8 @@
 import { Card, Empty, Tag, Tooltip as AntTooltip } from 'antd';
 import { BarChart3, CircleHelp, Coins, Eye, TrendingUp } from 'lucide-react';
 import {
+  Area,
+  AreaChart,
   Bar,
   BarChart,
   CartesianGrid,
@@ -111,158 +113,47 @@ export function PerformanceOverviewSection({
     + report.cancelledCount
     + (report.terminatedCount ?? 0);
 
+  const primaryPartner = collaborations.find(c => c.status === 'COMPLETED' || c.hasOutcome) ?? collaborations[0];
+  const partnerName = primaryPartner?.creatorName || primaryPartner?.channelName;
+  const partnerHandle = primaryPartner?.channels?.[0]?.username
+    ? (primaryPartner.channels[0].username.startsWith('@') ? primaryPartner.channels[0].username : `@${primaryPartner.channels[0].username}`)
+    : primaryPartner?.platform || '';
+
+  const totalBudget = currentCampaign.totalBudget ?? null;
+  const remainingBudget = totalBudget != null && primarySpend != null ? Math.max(0, totalBudget - primarySpend) : null;
+  const remainingPct = totalBudget && totalBudget > 0 && remainingBudget != null ? historyPercent(remainingBudget / totalBudget, 1) : null;
+  const financeMax = Math.max(totalBudget ?? 0, gmv ?? 0, revenue ?? 0, primarySpend ?? 0, 1);
+  const barWidth = (val: number | null) => val != null && val > 0 ? `${Math.max(6, Math.min(100, Math.round((val / financeMax) * 100)))}%` : '0%';
+
   return (
     <div className="perf-analytics-stack">
-      {/* 4 Marketing KPI Summary Cards */}
-      <div className="perf-kpi-grid">
-        <div className="perf-kpi-card">
-          <div className="perf-kpi-head">
-            <span className="perf-kpi-label-wrap">
-              <span>{actualCost != null || committedFee == null ? 'Chi phí thực tế' : 'Phí cam kết'}</span>
-              <AntTooltip title="Tổng chi phí thực tế Brand thanh toán cho các hợp tác đủ điều kiện đối soát (hoặc phí cam kết khi chưa có chi phí thực tế).">
-                <CircleHelp size={13} className="perf-kpi-help" />
-              </AntTooltip>
+      <div className="perf-mockup-grid">
+        {/* Left Card: Real Engagement Breakdown + Partner Summary */}
+        <div className="perf-panel-card perf-single-left-card">
+          <div className="perf-panel-head">
+            <div>
+              <h2 className="perf-panel-title">Hiệu quả nội dung &amp; tương tác</h2>
+              <p className="perf-panel-sub">Tổng hợp lượt tương tác từ các bài đăng đã nghiệm thu</p>
+            </div>
+            <span className="perf-unit-pill">
+              {engagements != null ? `${historyNumber(engagements, 0)} tương tác` : 'Theo loại tương tác'}
             </span>
-            <span className="perf-kpi-icon perf-icon-amber"><Coins size={16} /></span>
           </div>
-          <div className="perf-kpi-main">
-            <strong className="perf-kpi-value">{formatDisplayMoney(primarySpend)}</strong>
-          </div>
-          <div className="perf-kpi-rows">
-            <div className="perf-kpi-row">
-              <span>Ngân sách chiến dịch</span>
-              <strong>{formatDisplayMoney(currentCampaign.totalBudget)}</strong>
-            </div>
-            <div className="perf-kpi-row">
-              <span>{budgetRatio != null ? 'Tỷ lệ đã sử dụng' : 'Phí cam kết hợp đồng'}</span>
-              <strong>{budgetRatio ?? formatDisplayMoney(committedFee)}</strong>
-            </div>
-          </div>
-        </div>
 
-        <div className="perf-kpi-card">
-          <div className="perf-kpi-head">
-            <span className="perf-kpi-label-wrap">
-              <span>Tổng lượt xem (Views)</span>
-              <AntTooltip title="Tổng lượt xem của các bài đăng đã nghiệm thu. Tỷ lệ tương tác (ER) = Tổng lượt tương tác / Tổng lượt xem.">
-                <CircleHelp size={13} className="perf-kpi-help" />
-              </AntTooltip>
-            </span>
-            <span className="perf-kpi-icon perf-icon-blue"><Eye size={16} /></span>
-          </div>
-          <div className="perf-kpi-main">
-            <strong className="perf-kpi-value">{views != null ? historyNumber(views, 0) : '—'}</strong>
-            {views != null && <span className="perf-kpi-unit">lượt xem</span>}
-          </div>
-          <div className="perf-kpi-rows">
-            <div className="perf-kpi-row">
-              <span>Tổng tương tác</span>
-              <strong>{engagements != null ? `${historyNumber(engagements, 0)} lượt` : '—'}</strong>
-            </div>
-            <div className="perf-kpi-row">
-              <span>Tỷ lệ tương tác (ER)</span>
-              <strong>{engagementRate}</strong>
-            </div>
-          </div>
-        </div>
-
-        <div className="perf-kpi-card">
-          <div className="perf-kpi-head">
-            <span className="perf-kpi-label-wrap">
-              <span>{showingGmvPrimary ? 'Giá trị đơn hàng (GMV)' : 'Doanh thu thuần'}</span>
-              <AntTooltip title="GMV là tổng giá trị đơn hàng phát sinh từ chiến dịch; Doanh thu thuần là doanh thu thực tế ghi nhận sau giảm trừ/chiết khấu.">
-                <CircleHelp size={13} className="perf-kpi-help" />
-              </AntTooltip>
-            </span>
-            <span className="perf-kpi-icon perf-icon-purple"><BarChart3 size={16} /></span>
-          </div>
-          <div className="perf-kpi-main">
-            <strong className="perf-kpi-value">{formatDisplayMoney(showingGmvPrimary ? gmv : revenue)}</strong>
-            {(gmv != null || revenue != null) && (
-              <span className="perf-kpi-unit">{showingGmvPrimary ? 'GMV' : 'Doanh thu'}</span>
-            )}
-          </div>
-          <div className="perf-kpi-rows">
-            <div className="perf-kpi-row">
-              <span>Doanh thu thuần</span>
-              <strong>{formatDisplayMoney(revenue)}</strong>
-            </div>
-            <div className="perf-kpi-row">
-              <span>Chênh lệch (Thu − Chi)</span>
-              <strong className={netGain != null ? (netGain >= 0 ? 'perf-val-positive' : 'perf-val-negative') : undefined}>
-                {netGain != null ? `${netGain > 0 ? '+' : ''}${formatDisplayMoney(netGain)}` : '—'}
-              </strong>
-            </div>
-          </div>
-        </div>
-
-        <div className="perf-kpi-card">
-          <div className="perf-kpi-head">
-            <span className="perf-kpi-label-wrap">
-              <span>Hiệu quả quảng cáo (ROAS)</span>
-              <AntTooltip title="ROAS = GMV / Chi phí thực tế (1 ₫ chi phí tạo ra bao nhiêu ₫ GMV). ROI = (Doanh thu − Chi phí) / Chi phí. CPM = Chi phí cho 1.000 lượt xem. CPE = Chi phí cho 1 lượt tương tác.">
-                <CircleHelp size={13} className="perf-kpi-help" />
-              </AntTooltip>
-            </span>
-            <span className="perf-kpi-icon perf-icon-green"><TrendingUp size={16} /></span>
-          </div>
-          <div className="perf-kpi-main">
-            <strong className="perf-kpi-value">{roas != null ? `${historyRatio(roas, 2)}×` : '—'}</strong>
-            {roas != null && <span className="perf-kpi-unit">GMV / Chi phí</span>}
-          </div>
-          <div className="perf-kpi-rows">
-            <div className="perf-kpi-row">
-              <span>ROI (Lợi nhuận / Chi)</span>
-              <strong className={roi != null ? (roi >= 0 ? 'perf-val-positive' : 'perf-val-negative') : undefined}>
-                {historyPercent(roi, 1, true)}
-              </strong>
-            </div>
-            <div className="perf-kpi-row">
-              <span>CPM (mỗi 1.000 view)</span>
-              <strong>{cpm != null ? formatDisplayMoney(cpm) : '—'}</strong>
-            </div>
-            <div className="perf-kpi-row">
-              <span>CPE (mỗi tương tác)</span>
-              <strong>{cpe != null ? formatDisplayMoney(cpe) : '—'}</strong>
-            </div>
-          </div>
-        </div>
-      </div>
-
-      {/* Winning Insight & Next Campaign Bridge (right above Recharts) */}
-      <WinningInsightCard
-        detail={detail}
-        collaborations={collaborations}
-        snapshots={snapshots}
-        loading={insightsLoading}
-        onDuplicateBrief={onDuplicateBrief}
-        onViewMetrics={onViewMetrics}
-      />
-
-      {/* Charts Grid */}
-      <div className="perf-charts-grid">
-        <Card
-          className="perf-chart-card"
-          title="Phân bổ lượt tương tác"
-          extra={
-            <Tag color="purple">
-              {engagements != null ? `Tổng: ${historyNumber(engagements, 0)} lượt` : 'Theo loại tương tác'}
-            </Tag>
-          }
-        >
           {hasEngagementChart ? (
             <div className="perf-chart-box">
               <ResponsiveContainer width="100%" height={240}>
                 <BarChart data={engagementChartData} margin={{ top: 10, right: 12, left: 0, bottom: 0 }}>
-                  <CartesianGrid strokeDasharray="3 3" stroke="#E2E8F0" vertical={false} />
-                  <XAxis dataKey="name" tick={{ fontSize: 12, fill: '#475569' }} axisLine={{ stroke: '#E1E7F0' }} tickLine={false} />
+                  <CartesianGrid strokeDasharray="3 3" stroke="#EEF2F6" vertical={false} />
+                  <XAxis dataKey="name" tick={{ fontSize: 12, fill: '#475569' }} axisLine={{ stroke: '#E2E8F0' }} tickLine={false} />
                   <YAxis
-                    tick={{ fontSize: 12, fill: '#64748B' }}
+                    tick={{ fontSize: 11.5, fill: '#64748B' }}
                     axisLine={false}
                     tickLine={false}
                     tickFormatter={val => historyNumber(Number(val), 0)}
                   />
                   <Tooltip
+                    cursor={{ fill: 'rgba(109, 40, 217, 0.06)' }}
                     formatter={(val: unknown) => {
                       const num = Number(val);
                       const pct = engagements && engagements > 0 ? ` (${historyPercent(num / engagements, 1)})` : '';
@@ -270,7 +161,7 @@ export function PerformanceOverviewSection({
                     }}
                     contentStyle={{ borderRadius: 10, borderColor: '#E1E7F0' }}
                   />
-                  <Bar dataKey="value" radius={[8, 8, 0, 0]} maxBarSize={48}>
+                  <Bar dataKey="value" radius={[8, 8, 0, 0]} maxBarSize={46}>
                     {engagementChartData.map(entry => (
                       <Cell key={entry.name} fill={entry.color} />
                     ))}
@@ -281,82 +172,79 @@ export function PerformanceOverviewSection({
           ) : (
             <Empty image={Empty.PRESENTED_IMAGE_SIMPLE} description="Chưa đủ dữ liệu tương tác được nghiệm thu." />
           )}
-        </Card>
 
-        <Card
-          className="perf-chart-card"
-          title="Đối chiếu Tài chính (₫)"
-          extra={<Tag color="green">{report.eligibleCount}/{report.completedCount} hợp tác đủ điều kiện</Tag>}
-        >
-          {hasFinanceChart ? (
-            <div className="perf-chart-box">
-              <ResponsiveContainer width="100%" height={240}>
-                <BarChart data={financeChartData} margin={{ top: 10, right: 12, left: 8, bottom: 0 }}>
-                  <CartesianGrid strokeDasharray="3 3" stroke="#E2E8F0" vertical={false} />
-                  <XAxis dataKey="name" tick={{ fontSize: 12, fill: '#475569' }} axisLine={{ stroke: '#E1E7F0' }} tickLine={false} />
-                  <YAxis
-                    tick={{ fontSize: 11, fill: '#64748B' }}
-                    axisLine={false}
-                    tickLine={false}
-                    tickFormatter={val => formatAxisVnd(Number(val))}
-                  />
-                  <Tooltip
-                    formatter={(val: unknown) => [historyMoney(Number(val), 'VND'), 'Số tiền']}
-                    contentStyle={{ borderRadius: 10, borderColor: '#E1E7F0' }}
-                  />
-                  <Bar dataKey="value" radius={[8, 8, 0, 0]} maxBarSize={48}>
-                    {financeChartData.map(entry => (
-                      <Cell key={entry.name} fill={entry.color} />
-                    ))}
-                  </Bar>
-                </BarChart>
-              </ResponsiveContainer>
+          <div className="perf-partner-summary-strip">
+            <div className="perf-partner-summary-name">
+              <strong>{partnerName || `${totalCollaborations} đối tác tham gia`}</strong>
+              {partnerHandle && <span> · {partnerHandle}</span>}
             </div>
-          ) : (
-            <Empty image={Empty.PRESENTED_IMAGE_SIMPLE} description="Chưa có dữ liệu tài chính đủ điều kiện." />
-          )}
-        </Card>
+            <div className="perf-partner-pills">
+              {engagementChartData.filter(item => item.available && item.value > 0).slice(0, 3).map(item => (
+                <span key={item.name} className="perf-partner-pill">
+                  <strong>{historyNumber(item.value, 0)}</strong> {item.name.toLowerCase()}
+                </span>
+              ))}
+            </div>
+          </div>
+        </div>
 
-        <Card
-          className="perf-chart-card"
-          title="Cơ cấu hợp tác Creator"
-          extra={totalCollaborations > 0 ? <Tag>Tổng: {totalCollaborations} hợp tác</Tag> : undefined}
-        >
-          {statusData.length ? (
-            <div className="perf-donut-wrap">
-              <div className="perf-chart-box perf-donut-chart">
-                <ResponsiveContainer width="100%" height={210}>
-                  <PieChart>
-                    <Pie
-                      data={statusData}
-                      dataKey="value"
-                      nameKey="name"
-                      innerRadius={52}
-                      outerRadius={80}
-                      paddingAngle={3}
-                    >
-                      {statusData.map(entry => (
-                        <Cell key={entry.name} fill={entry.color} />
-                      ))}
-                    </Pie>
-                    <Tooltip contentStyle={{ borderRadius: 10, borderColor: '#E1E7F0' }} />
-                  </PieChart>
-                </ResponsiveContainer>
+        {/* Right Card: Budget-to-GMV Financial Summary (SME Friendly) */}
+        <div className="perf-panel-card perf-single-finance-card">
+          <div className="perf-panel-head">
+            <div>
+              <h2 className="perf-panel-title">Tóm tắt chi phí &amp; doanh thu</h2>
+              <p className="perf-panel-sub">Đối soát ngân sách, chi phí và GMV</p>
+            </div>
+            {roas != null && (
+              <span className="perf-reconciled-pill is-green">ROAS {historyRatio(roas, 1)}×</span>
+            )}
+          </div>
+
+          <div className="perf-finance-rows">
+            <div className="perf-finance-row">
+              <div className="perf-finance-row-meta">
+                <span>Ngân sách dự kiến</span>
+                <strong>{formatDisplayMoney(totalBudget)}</strong>
               </div>
-              <div className="perf-donut-legend">
-                {statusData.map(item => (
-                  <div key={item.name} className="perf-legend-item">
-                    <span className="perf-legend-dot" style={{ backgroundColor: item.color }} />
-                    <span className="perf-legend-label">{item.name}</span>
-                    <strong className="perf-legend-value">{item.value}</strong>
-                  </div>
-                ))}
+              <div className="perf-finance-track"><div className="perf-finance-fill is-slate" style={{ width: barWidth(totalBudget) }} /></div>
+            </div>
+
+            <div className="perf-finance-row">
+              <div className="perf-finance-row-meta">
+                <span>{actualCost != null || committedFee == null ? `Chi phí thực tế${budgetRatio ? ` (${budgetRatio})` : ''}` : 'Phí cam kết'}</span>
+                <strong className="is-amber">{primarySpend != null ? `− ${formatDisplayMoney(primarySpend)}` : '—'}</strong>
+              </div>
+              <div className="perf-finance-track"><div className="perf-finance-fill is-amber" style={{ width: barWidth(primarySpend) }} /></div>
+            </div>
+
+            <div className="perf-finance-row">
+              <div className="perf-finance-row-meta">
+                <span>Doanh thu thuần sau phí</span>
+                <strong className="is-green">{revenue != null ? `+ ${formatDisplayMoney(revenue)}` : '—'}</strong>
+              </div>
+              <div className="perf-finance-track"><div className="perf-finance-fill is-green" style={{ width: barWidth(revenue) }} /></div>
+            </div>
+
+            <div className="perf-finance-row">
+              <div className="perf-finance-row-meta">
+                <span>Tổng giá trị đơn (GMV)</span>
+                <strong className="is-purple">{formatDisplayMoney(gmv)}</strong>
+              </div>
+              <div className="perf-finance-track is-tall">
+                <div className="perf-finance-fill is-gradient" style={{ width: barWidth(gmv) }}>
+                  {roi != null && <span>{historyPercent(roi, 1, true)} ROI · {report.eligibleCount}/{report.completedCount} đạt chuẩn</span>}
+                </div>
               </div>
             </div>
-          ) : (
-            <Empty image={Empty.PRESENTED_IMAGE_SIMPLE} description="Chiến dịch chưa có hợp tác." />
+          </div>
+
+          {remainingBudget != null && (
+            <div className="perf-finance-footer">
+              <span>Ngân sách còn lại chưa dùng</span>
+              <strong>{formatDisplayMoney(remainingBudget)}{remainingPct ? ` (${remainingPct})` : ''}</strong>
+            </div>
           )}
-        </Card>
+        </div>
       </div>
     </div>
   );

@@ -27,9 +27,12 @@ export default function AiPreflightModal({
   const pendingPct = total > 0 && data ? (data.pendingDataCount / total) * 100 : 0;
   const ineligiblePct = total > 0 && data ? (data.ineligibleCount / total) * 100 : 0;
   const flagged = data ? data.items.filter(it => it.status !== 'ELIGIBLE') : [];
-  const visibleFlagged = flagged.slice(0, 3);
-  const hiddenFlaggedCount = flagged.length - visibleFlagged.length;
-  const allReady = !!data && data.pendingDataCount === 0 && data.ineligibleCount === 0;
+  const ineligibleItems = flagged.filter(it => it.status === 'INELIGIBLE');
+  const canBulkExcludeIneligible =
+    !!onExcludeCreator &&
+    ineligibleItems.length > 1 &&
+    total - ineligibleItems.length >= 1;
+  const allReady = !!data && data.pendingDataCount === 0 && data.ineligibleCount === 0 && flagged.length === 0;
 
   return (
     <Modal
@@ -138,11 +141,31 @@ export default function AiPreflightModal({
           </div>
 
           {/* Cảnh báo & Danh sách ứng viên cần chú ý */}
-          {(data.pendingDataCount > 0 || data.ineligibleCount > 0) && (
+          {(data.pendingDataCount > 0 || data.ineligibleCount > 0 || flagged.length > 0) && (
             <div style={{ background: '#FFFFFF', border: '1px solid #E2E8F0', borderRadius: 10, padding: '8px 10px', display: 'flex', flexDirection: 'column', gap: 4 }}>
-              <div style={{ display: 'flex', alignItems: 'center', gap: 6, fontSize: 12.5, fontWeight: 700, color: '#0F172A' }}>
-                <AlertTriangle size={14} color="#D97706" />
-                <span>Cần chú ý trước khi tiếp tục</span>
+              <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 8, flexWrap: 'wrap' }}>
+                <div style={{ display: 'flex', alignItems: 'center', gap: 6, fontSize: 12.5, fontWeight: 700, color: '#0F172A' }}>
+                  <AlertTriangle size={14} color="#D97706" />
+                  <span>Cần chú ý trước khi tiếp tục ({flagged.length})</span>
+                </div>
+                {canBulkExcludeIneligible && (
+                  <button
+                    type="button"
+                    onClick={() => ineligibleItems.forEach(it => onExcludeCreator?.(it.creatorId))}
+                    style={{
+                      border: '1px solid #FECACA',
+                      background: '#FEF2F2',
+                      color: '#DC2626',
+                      borderRadius: 6,
+                      padding: '2px 8px',
+                      fontSize: 11,
+                      fontWeight: 600,
+                      cursor: 'pointer',
+                    }}
+                  >
+                    Bỏ tất cả &quot;Không đáp ứng&quot; ({ineligibleItems.length})
+                  </button>
+                )}
               </div>
               <div style={{ fontSize: 11.5, color: '#475569', lineHeight: 1.4 }}>
                 {data.pendingDataCount > 0 && (
@@ -154,8 +177,19 @@ export default function AiPreflightModal({
               </div>
 
               {flagged.length > 0 && (
-                <div style={{ borderTop: '1px solid #F1F5F9', paddingTop: 5, display: 'flex', flexDirection: 'column', gap: 3 }}>
-                  {visibleFlagged.map(it => {
+                <div
+                  style={{
+                    borderTop: '1px solid #F1F5F9',
+                    paddingTop: 6,
+                    display: 'flex',
+                    flexDirection: 'column',
+                    gap: 4,
+                    maxHeight: 168,
+                    overflowY: 'auto',
+                    paddingRight: 4,
+                  }}
+                >
+                  {flagged.map(it => {
                     const displayName = it.creatorName?.trim() || creatorNames?.[it.creatorId] || 'Kênh chưa có tên';
                     return (
                       <div key={it.creatorId} style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 8, fontSize: 12 }}>
@@ -198,11 +232,6 @@ export default function AiPreflightModal({
                       </div>
                     );
                   })}
-                  {hiddenFlaggedCount > 0 && (
-                    <span style={{ fontSize: 11, color: '#64748B' }}>
-                      Còn {hiddenFlaggedCount} ứng viên cần chú ý. Quay lại danh sách để chỉnh sửa thêm.
-                    </span>
-                  )}
                 </div>
               )}
             </div>
