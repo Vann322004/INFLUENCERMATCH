@@ -106,6 +106,8 @@ try {
   await page.getByText('Nhãn hàng đã ký · Chờ nhà sáng tạo ký', { exact: true }).waitFor();
   await pdf.waitFor();
   const delivery = page.getByRole('button', { name: /Quản lý bàn giao|Bắt đầu bàn giao/ });
+  assert.equal(await page.locator('.reader-steps > i').count(), 2);
+  assert.equal(await page.locator('.reader-steps > i.connected').count(), 0);
   await delivery.click();
   assert.equal(await page.locator('body').getAttribute('data-delivery'), 'opened');
 
@@ -127,12 +129,14 @@ try {
   assert.equal(await delivery.isDisabled(), true);
   state = { ...state, state: 'COMPLETED', finalReady: true };
   await page.getByText('Hợp đồng đã ký', { exact: true }).waitFor();
+  assert.equal(await page.locator('.reader-steps > i.connected').count(), 2);
   await page.getByRole('link', { name: 'Tải bản gốc' }).waitFor();
   await pdf.waitFor();
   await delivery.click();
   assert.equal(await page.locator('body').getAttribute('data-delivery'), 'opened');
   await page.goto(url + '?brand');
   await page.getByText('Hợp đồng đã ký', { exact: true }).waitFor();
+  assert.equal(await page.locator('.reader-steps > i.connected').count(), 2);
   await pdf.waitFor();
   assert.equal(finalPdfLoads, 2);
   for (const [width, height] of [[1366, 768], [1920, 1080], [390, 844]]) {

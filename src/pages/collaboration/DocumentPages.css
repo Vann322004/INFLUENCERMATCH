@@ -77,6 +77,13 @@ body:has(.contract-reader .ant-modal-wrap:not([style*="display: none"])) { overf
 .reader-title small, .reader-steps .done { color: #09664f; background: #def8ef; border-radius: 12px; padding: 4px 10px; }
 .reader-steps { justify-content: space-between; font-size: 13px; color: var(--im-text-2); padding-block: 6px; }
 .reader-steps span { padding: 4px 10px; }
+.reader-steps > i {
+  flex: 1 0 12px;
+  height: 2px;
+  border-radius: 2px;
+  background: var(--im-border-strong, #cbd5e1);
+}
+.reader-steps > i.connected { background: #55c9a7; }
 .reader-steps b { border-radius: 50%; padding: 1px 7px; background: var(--im-accent-soft); }
 .contract-reader .ant-alert { border-radius: 12px; }
 .contract-reader .ant-modal-footer { margin-top: 12px; }

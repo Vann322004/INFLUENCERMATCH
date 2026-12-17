@@ -76,10 +76,10 @@ export function useBookingFilters<T>(tab: 'offers' | 'work', rows: T[], fields: 
     });
     return () => cancelAnimationFrame(frame);
   }, [rows.length, location.key, location.state, tab]);
-  const open = (collaborationId: string, results = false) => {
+  const open = (collaborationId: string) => {
     if (offsets.size >= 20) offsets.delete(Array.from(offsets.keys())[0]);
     if (anchor.current) offsets.set(location.key + tab, anchor.current.getBoundingClientRect().top);
-    navigate('/creator/bookings/detail' + (results ? '?tab=kpi' : ''), { state: {
+    navigate('/creator/bookings/detail', { state: {
       collaborationId, bookingSearch: location.search, bookingTab: tab,
       bookingOffset: anchor.current?.getBoundingClientRect().top,
     } });

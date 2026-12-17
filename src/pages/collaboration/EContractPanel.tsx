@@ -1,3 +1,4 @@
+import { Fragment } from 'react';
 import { FileProtectOutlined, CheckCircleFilled } from '@ant-design/icons';
 import { useEffect, useRef, useState } from 'react';
 import { Alert, Button, Modal, Space, Spin } from 'antd';
@@ -194,9 +195,12 @@ export default function EContractPanel({ id, brand, readOnly, onClose, onChange,
     onCancel={onClose}>
     {state && !['DECLINED', 'VOIDED', 'FAILED'].includes(state.state) && <div className="reader-steps">
       {['Nhãn hàng', 'Nhà sáng tạo', 'Hoàn tất'].map((label, i) =>
-        <span key={label} className={progress[i] ? 'done' : ''}>
+        <Fragment key={label}>
+          {i > 0 && <i aria-hidden="true" className={progress[i] ? 'connected' : ''} />}
+          <span className={progress[i] ? 'done' : ''}>
           {progress[i] ? <CheckCircleFilled /> : <b>{i + 1}</b>} {label}{i < 2 && progress[i] ? ' đã ký' : ''}
-        </span>)}
+          </span>
+        </Fragment>)}
     </div>}
     {(error || syncError) && <Alert showIcon type="error" title={error || syncError}
       action={<Button size="small" onClick={retryPreview}>Thử lại</Button>} />}

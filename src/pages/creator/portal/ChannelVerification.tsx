@@ -566,7 +566,7 @@ export default function ChannelVerification({ canVerify, canViewClaims, linked, 
                   onClick={() => void start(option, existingChannel)}>
                   {productionTikTok ? (existingChannel ? 'Xác minh lại qua TikTok' : 'Xác minh qua TikTok')
                     : existingChannel ? `Xác minh lại ${label}`
-                    : option.platform === 'INSTAGRAM' ? 'Đăng nhập bằng Instagram'
+                    : option.platform === 'INSTAGRAM' ? 'Xác minh Instagram'
                       : alreadyVerified ? `Đã xác minh ${label} · Liên kết thêm`
                         : `Xác minh ${label}`}
                 </Button>
@@ -742,9 +742,6 @@ export default function ChannelVerification({ canVerify, canViewClaims, linked, 
                     || (views.source === 'PLATFORM_API' && views.value === 0 && synced?.videoCount === 0));
                 const displayedVideoCount = !showDemoMetrics && hasViews ? synced?.videoCount : null;
                 const syncState = synced?.syncAvailable ? synced.syncStatus : null;
-                const erVal = metrics?.engagementRate != null && (metrics.engagementRate > 0 || (metrics.followers ?? 0) > 0)
-                  ? (metrics.engagementRate <= 1 ? metrics.engagementRate * 100 : metrics.engagementRate)
-                  : null;
                 const verifiedAt = channel.verification?.verifiedAt;
                 return (
                   <div
@@ -790,7 +787,6 @@ export default function ChannelVerification({ canVerify, canViewClaims, linked, 
                             : hasViews ? renderMetric(views) : <strong>{metricStatus.NO_DATA}</strong>}
                         </div>
                         {showDemoMetrics && <Tag color="purple">Dữ liệu demo</Tag>}
-                        <div><span style={{ color: '#667085' }}>ER:</span> <strong>{erVal != null ? `${erVal.toFixed(2)}%` : '—'}</strong></div>
                         {syncState === 'PENDING' && <Tag color="processing">Đang cập nhật</Tag>}
                         {(syncState === 'NOT_AUTHORIZED' || syncState === 'REAUTH_REQUIRED')
                           && <Tag color="warning">Cần cấp lại quyền · Xác minh lại kênh</Tag>}

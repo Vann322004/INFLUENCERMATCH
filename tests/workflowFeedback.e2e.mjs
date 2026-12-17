@@ -117,6 +117,57 @@ try {
     'Phiên xác minh TikTok đã hết hạn. Hãy bắt đầu xác minh lại.',
     'Kênh đang có lời mời hoặc hợp tác còn hiệu lực. Hãy xử lý hồ sơ liên quan trước khi gỡ liên kết.',
   ]);
+  const offer = {
+    id: 'offer', brandName: 'QA', campaignId: 'campaign', status: 'NEGOTIATING', revision: 1,
+    econtractInvitation: true, channels: [{ creatorId: 'channel', username: 'qa', platform: 'TIKTOK' }],
+    proposal: { kind: 'OFFER', revision: 1, terms: 'QA', fee: 1000000, deliverables: [{
+      creatorId: 'channel', contentType: 'Video', quantity: 1, maxRevisionRounds: 1,
+      dueAt: '2030-01-01T10:00:00Z', acceptanceChecklist: ['QA'],
+    }] },
+  };
+  let current = offer;
+  let reject = false;
+  await page.route('**/creators/portal/cooperation-deals**', route => {
+    const path = new URL(route.request().url()).pathname;
+    if (route.request().method() === 'POST') {
+      if (reject) return route.fulfill({ status: 409, json: { code: 'DEAL_REVISION_CONFLICT' } });
+      if (path.endsWith('/accept')) current = { ...offer, status: 'CONFIRMED', acceptedRevision: 1 };
+      if (path.endsWith('/decline')) current = { ...offer, status: 'DECLINED' };
+      if (path.endsWith('/counteroffers')) current = { ...offer, revision: 2, proposal: { ...offer.proposal, revision: 2, kind: 'COUNTEROFFER' } };
+    }
+    return route.fulfill({ json: { data: path.endsWith('/cooperation-deals') ? [current] : current } });
+  });
+  const button = name => page.getByRole('button', { name, exact: true });
+  const drawer = page.getByText('Chi tiết lời mời', { exact: true });
+  page.setDefaultTimeout(8000);
+  for (const action of ['accept', 'decline', 'counteroffers']) {
+    current = offer;
+    await page.goto(url + '?role=creator');
+    await button('Xem lời mời').click();
+    await drawer.waitFor();
+    if (action === 'counteroffers') {
+      await button('Đề xuất thay đổi').click();
+      reject = true;
+      await page.getByRole('button', { name: /Gửi đề xuất thay đổi/ }).click();
+      await page.getByText(/Đề xuất đã có phiên bản mới/).first().waitFor();
+      assert.ok(await drawer.isVisible());
+      reject = false;
+      await page.getByRole('button', { name: /Gửi đề xuất thay đổi/ }).click();
+      await page.getByText('Bản đề xuất 2', { exact: true }).first().waitFor();
+      assert.ok(await drawer.isVisible());
+    } else {
+      await button(action === 'accept' ? 'Xác nhận hợp tác' : 'Từ chối').click();
+      await page.locator('.ant-modal-confirm').getByRole('button', { name: action === 'accept' ? 'Đồng ý' : 'Từ chối' }).click();
+      await drawer.waitFor({ state: 'hidden' });
+      assert.equal(current.status, action === 'accept' ? 'CONFIRMED' : 'DECLINED');
+    }
+  }
+  current = { ...offer, status: 'CONFIRMED', collaborationStatus: 'COMPLETED', hasFinalContract: true,
+    collaborationId: 'finished', contractStatus: 'SIGNED' };
+  await page.goto(url + '?role=creator');
+  await button('Chi tiết hợp tác').click();
+  await page.waitForURL('**/creator/bookings/detail');
+  assert.equal(await page.evaluate(() => history.state.usr.collaborationId), 'finished');
   console.log('Vietnamese workflow feedback passed for Brand, Creator and Data Manager');
 } finally {
   await browser?.close();
