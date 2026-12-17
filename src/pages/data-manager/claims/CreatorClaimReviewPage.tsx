@@ -47,12 +47,6 @@ function ReviewEvidenceFields({ approving }: { approving: boolean }) {
   </>;
 }
 
-function actionError(error: any, fallback: string) {
-  return error?.response?.status === 409
-    ? 'Hồ sơ hoặc quyền sở hữu đã thay đổi. Hãy tải lại danh sách trước khi quyết định.'
-    : getErrorMessage(error, fallback);
-}
-
 function ownershipResult(claim: ClaimResponse) {
   if (claim.linkedToClaimant === undefined) return null;
   return claim.linkedToClaimant
@@ -107,18 +101,20 @@ function ClaimDetailDrawer({
 }) {
   const [detail, setDetail] = useState<ClaimResponse | null>(null);
   const [loading, setLoading] = useState(false);
-  const [detailError, setDetailError] = useState(false);
+  const [detailError, setDetailError] = useState('');
   const [retry, setRetry] = useState(0);
 
   useEffect(() => {
     let active = true;
     setDetail(null);
-    setDetailError(false);
+    setDetailError('');
     if (open && claim?.id) {
       setLoading(true);
       claimService.getClaimById(claim.id)
         .then(value => { if (active) setDetail(value); })
-        .catch(() => { if (active) setDetailError(true); })
+        .catch(error => {
+          if (active) setDetailError(getErrorMessage(error, 'Hãy tải lại hồ sơ trước khi quyết định.'));
+        })
         .finally(() => { if (active) setLoading(false); });
     } else {
       setDetail(null);
@@ -169,7 +165,7 @@ function ClaimDetailDrawer({
     >
       {loading ? (
         <div style={{ textAlign: "center", padding: 60 }}><Spin size="large" /></div>
-      ) : detailError ? <Alert type="error" title="Không tải được bằng chứng" description="Hãy tải lại hồ sơ trước khi quyết định." action={<Button onClick={() => setRetry(value => value + 1)}>Thử lại</Button>} /> : (
+      ) : detailError ? <Alert type="error" title="Không tải được bằng chứng" description={detailError} action={<Button onClick={() => setRetry(value => value + 1)}>Thử lại</Button>} /> : (
         <div style={{ display: "flex", flexDirection: "column", gap: 20 }}>
           <Card size="small" bordered={false}
             style={{ background: "linear-gradient(135deg,#F3E8FF,#F0FDF4)", border: "1px solid #DDD6FE", borderRadius: 12 }}>
@@ -274,7 +270,7 @@ function ApproveModal({ claim, open, onClose, onDone }: { claim: ClaimResponse |
       message.success("Đã ghi nhận quyết định xác minh quyền sở hữu kênh.");
       onDone(updated); onClose();
     } catch (err: any) {
-      message.error(actionError(err, 'Chưa xác nhận được kết quả duyệt. Hãy tải lại hồ sơ trước khi thử lại.'));
+      message.error(getErrorMessage(err, 'Chưa xác nhận được kết quả duyệt. Hãy tải lại hồ sơ trước khi thử lại.'));
       if (err?.response?.status === 409) { onDone(claim); onClose(); }
     } finally { setLoading(false); }
   };
@@ -316,10 +312,10 @@ function RejectModal({ claim, open, onClose, onDone }: { claim: ClaimResponse | 
     try {
       setLoading(true);
       const updated = await claimService.reviewClaim(claim.id, { approved: false, ...values });
-      message.success("Đã từ chối đơn claim.");
+      message.success("Đã từ chối yêu cầu xác minh kênh.");
       onDone(updated); onClose(); form.resetFields();
     } catch (err: any) {
-      message.error(actionError(err, 'Chưa xác nhận được kết quả từ chối. Hãy tải lại hồ sơ trước khi thử lại.'));
+      message.error(getErrorMessage(err, 'Chưa xác nhận được kết quả từ chối. Hãy tải lại hồ sơ trước khi thử lại.'));
       if (err?.response?.status === 409) { onDone(claim); onClose(); }
     } finally { setLoading(false); }
   };
@@ -357,7 +353,7 @@ function RevokeModal({ claim, open, onClose, onDone }: { claim: ClaimResponse | 
       onDone(updated); onClose(); form.resetFields();
     } catch (err: any) {
       if (err?.errorFields) return;
-      message.error(actionError(err, 'Chưa xác nhận được kết quả thu hồi. Hãy tải lại hồ sơ trước khi thử lại.'));
+      message.error(getErrorMessage(err, 'Chưa xác nhận được kết quả thu hồi. Hãy tải lại hồ sơ trước khi thử lại.'));
       if (err?.response?.status === 409) { onDone(claim); onClose(); }
     } finally { setLoading(false); }
   };
@@ -416,11 +412,11 @@ export default function CreatorClaimReviewPage() {
       const list = res.items ?? res.content ?? (Array.isArray(res) ? res : []);
       setClaims(list);
       setTotal(res.totalElements ?? list.length);
-    } catch (err: any) {
+    } catch (err) {
       if (version !== loadVersion.current) return;
       setClaims([]);
       setTotal(0);
-      setLoadError(err?.response?.data?.message || err?.message || "Không kết nối được máy chủ.");
+      setLoadError(getErrorMessage(err, 'Chưa tải được các yêu cầu xác minh kênh. Hãy thử lại.'));
     } finally { if (version === loadVersion.current) setLoading(false); }
   }, [tab, statusFilter, serverSearch]);
 
@@ -642,15 +638,15 @@ export default function CreatorClaimReviewPage() {
       </div>
 
       <div className="dm-flow-highlights">
-        <article><strong>Hai cách xác minh</strong><p>OAuth kiểm tra quyền quản lý qua nền tảng; bằng chứng thủ công được gửi vào hàng đợi xét duyệt.</p></article>
+        <article><strong>Hai cách xác minh</strong><p>Bạn có thể kiểm tra quyền quản lý qua nền tảng hoặc xét duyệt bằng chứng do nhà sáng tạo gửi.</p></article>
         <article><strong>Quyết định có căn cứ</strong><p>Xem bằng chứng và ghi rõ lý do duyệt, từ chối hoặc thu hồi. Đây không phải tích xanh của mạng xã hội.</p></article>
-        <article><strong>Giữ dấu vết sở hữu</strong><p>BE lưu lịch sử xét duyệt; khi thu hồi, bằng chứng độc lập còn hiệu lực được kiểm tra trước khi bỏ liên kết.</p></article>
+        <article><strong>Lịch sử xét duyệt</strong><p>Khi thu hồi yêu cầu, hệ thống kiểm tra các bằng chứng độc lập còn hiệu lực trước khi gỡ liên kết.</p></article>
       </div>
       {loadError && (
         <Alert
           type="error" showIcon style={{ marginBottom: 16, borderRadius: 10 }}
-          message="Không tải được danh sách đơn claim từ máy chủ"
-          description={`${loadError} — Không hiển thị dữ liệu giả lập. Kiểm tra đăng nhập, CORS hoặc kết nối backend rồi thử lại.`}
+          title="Không tải được danh sách yêu cầu xác minh kênh"
+          description={loadError}
           action={<Button size="small" onClick={() => fetchClaims(page)}>Thử lại</Button>}
         />
       )}

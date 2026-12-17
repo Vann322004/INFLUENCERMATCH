@@ -1,5 +1,8 @@
+import { Fragment } from 'react';
+import { FileProtectOutlined, CheckCircleFilled } from '@ant-design/icons';
 import { useEffect, useRef, useState } from 'react';
 import { Alert, Button, Modal, Space, Spin } from 'antd';
+import { AxiosError, isAxiosError } from 'axios';
 import DocumentPages from './DocumentPages';
 import apiClient, { getErrorMessage, resolveStreamBaseUrl } from '../../services/apiClient';
 
@@ -36,13 +39,13 @@ export default function EContractPanel({ id, brand, readOnly, onClose, onChange,
       change.current?.();
   }
 
-  async function run(task: () => Promise<void>) {
+  async function run(task: () => Promise<void>, fallback: string) {
     if (lock.current) return;
     lock.current = true;
     setBusy(true);
     setError('');
     try { await task(); }
-    catch (cause) { setError(getErrorMessage(cause)); }
+    catch (cause) { setError(getErrorMessage(cause, fallback)); }
     finally { lock.current = false; setBusy(false); }
   }
 
@@ -61,7 +64,7 @@ export default function EContractPanel({ id, brand, readOnly, onClose, onChange,
           setSyncError('');
         }
       } catch (cause) {
-        if (active) setSyncError(getErrorMessage(cause));
+        if (active) setSyncError(getErrorMessage(cause, 'Chưa tải được trạng thái hợp đồng. Hãy thử tải lại.'));
       } finally { pending = false; }
     };
     void refresh();
@@ -81,7 +84,7 @@ export default function EContractPanel({ id, brand, readOnly, onClose, onChange,
     if (!state) return;
     const response = await apiClient.post(root + '/draft', { revision: state.revision });
     apply(response.data.data);
-  });
+  }, 'Chưa tạo được bản nháp hợp đồng. Hãy kiểm tra thông tin hai bên rồi thử lại.');
 
   const needsDraft = canUpdate && (state.state === 'WAITING_DETAILS' || state.draftNeedsRefresh);
   const draftKey = needsDraft ? [state.attemptId, state.revision, retry].join(':') : '';
@@ -110,7 +113,16 @@ export default function EContractPanel({ id, brand, readOnly, onClose, onChange,
       if (controller.signal.aborted) return;
       url = URL.createObjectURL(data);
       setPreview({ url, key: previewKey });
-    }).catch(cause => { if (!controller.signal.aborted) setError(getErrorMessage(cause)); });
+    }).catch(async cause => {
+      if (controller.signal.aborted) return;
+      if (isAxiosError(cause) && cause.response?.data instanceof Blob && cause.response.data.type.includes('json')) {
+        const data = await cause.response.data.text().then(JSON.parse).catch(() => undefined);
+        if (data !== undefined) {
+          cause = new AxiosError(cause.message, cause.code, cause.config, cause.request, { ...cause.response, data });
+        }
+      }
+      if (!controller.signal.aborted) setError(getErrorMessage(cause, 'Chưa tải được bản hợp đồng. Hãy thử tải lại.'));
+    });
     return () => { controller.abort(); if (url) URL.revokeObjectURL(url); };
   }, [previewKey, previewPath, retry]);
 
@@ -136,15 +148,15 @@ export default function EContractPanel({ id, brand, readOnly, onClose, onChange,
         const { data } = await apiClient.post(root + '/signing-link');
         const url = new URL(data.data.url);
         if (url.origin !== 'https://econtract.online' || !url.pathname.startsWith('/sign/'))
-          throw new Error('Đường dẫn ký hợp đồng không hợp lệ.');
+          throw new Error('Đường dẫn ký hợp đồng không hợp lệ. Hãy mở lại hợp đồng để lấy đường dẫn mới.');
         tab.location.replace(url.href);
       } catch (cause) { tab.close(); throw cause; }
-    });
+    }, 'Chưa mở được trang ký hợp đồng. Hãy kiểm tra trạng thái hợp đồng rồi thử lại.');
   }
 
   const missing = state?.missingParties ?? [];
   const missingMessage = missing.length === 2 ? 'Cả hai bên chưa đủ thông tin hợp đồng' :
-    missing[0] === 'BRAND' ? 'Brand chưa đủ thông tin hợp đồng' : 'Creator chưa đủ thông tin hợp đồng';
+    missing[0] === 'BRAND' ? 'Nhãn hàng chưa bổ sung đủ thông tin hợp đồng' : 'Nhà sáng tạo chưa bổ sung đủ thông tin hợp đồng';
   const canSign = !readOnly && !confirmDecline && displayed === previewKey && !!previewKey && !finalizing &&
     (signing ? (brand ? !state.brandSigned : state.released) : brand && state?.state === 'DRAFT');
   const pending = ['PREPARING','SUBMITTING'].includes(state?.state ?? '') || needsDraft;
@@ -158,6 +170,7 @@ export default function EContractPanel({ id, brand, readOnly, onClose, onChange,
 
   const canVoid = !readOnly && brand && state && ['DRAFT', 'SUBMITTING', 'SIGNING'].includes(state.state) && !finalReady;
   const canDecline = !readOnly && !brand && signing && state?.released && !state.creatorSigned;
+  const progress = [state?.brandSigned || finalReady, state?.creatorSigned || finalReady, finalReady];
 
   return <Modal open centered width={920} title="Hợp đồng"
     styles={{
@@ -185,7 +198,7 @@ export default function EContractPanel({ id, brand, readOnly, onClose, onChange,
               onOk: () => run(async () => {
                 const { data } = await apiClient.post(root + '/void');
                 apply(data.data);
-              }),
+              }, 'Chưa hủy được yêu cầu ký. Vui lòng thử lại.'),
             })}>Hủy yêu cầu ký</Button>
           )}
           {canDecline && !confirmDecline && (
@@ -202,9 +215,19 @@ export default function EContractPanel({ id, brand, readOnly, onClose, onChange,
       </div>
     }
     onCancel={onClose}>
+    {state && !['DECLINED', 'VOIDED', 'FAILED'].includes(state.state) && <div className="reader-steps">
+      {['Nhãn hàng', 'Nhà sáng tạo', 'Hoàn tất'].map((label, i) =>
+        <Fragment key={label}>
+          {i > 0 && <i aria-hidden="true" className={progress[i] ? 'connected' : ''} />}
+          <span className={progress[i] ? 'done' : ''}>
+          {progress[i] ? <CheckCircleFilled /> : <b>{i + 1}</b>} {label}{i < 2 && progress[i] ? ' đã ký' : ''}
+          </span>
+        </Fragment>)}
+    </div>}
     {(error || syncError) && <Alert showIcon type="error" title={error || syncError}
       action={<Button size="small" onClick={retryPreview}>Thử lại</Button>} />}
-    {state?.state === 'FAILED' && !error && <Alert type="error" title="Tạo hợp đồng thất bại"
+    {state?.state === 'FAILED' && !error && <Alert type="error" title="Chưa tạo được hợp đồng điện tử"
+      description="Hãy thử tải lại. Nếu lỗi vẫn còn, hãy liên hệ bộ phận hỗ trợ."
       action={canUpdate && <Button size="small" onClick={retryPreview}>Thử lại</Button>} />}
     {state?.state === 'DECLINED' && <Alert type="warning" title="Hợp đồng bị từ chối" />}
     {state?.state === 'VOIDED' && <Alert type="warning" title="Yêu cầu ký đã đóng"
@@ -215,7 +238,7 @@ export default function EContractPanel({ id, brand, readOnly, onClose, onChange,
       action={missing.includes(brand ? 'BRAND' : 'CREATOR') &&
         <Button size="small" onClick={onProfile}>Đi đến hồ sơ</Button>} />}
     {!brand && state?.prepareReady && !state.released && (state.editable || signing || state.state === 'SUBMITTING')
-      && <p>Brand chưa gửi hợp đồng.</p>}
+      && <p>Nhãn hàng chưa gửi hợp đồng.</p>}
     {!state && !error && !syncError && <Spin />}
     {pending && !error && !syncError && <div role="status"><Spin size="small" /> Đang cập nhật hợp đồng</div>}
     {finalReady && (
@@ -253,7 +276,7 @@ export default function EContractPanel({ id, brand, readOnly, onClose, onChange,
               const { data } = await apiClient.post(root + '/decline');
               apply(data.data);
               setConfirmDecline(false);
-            })}>Từ chối hợp đồng</Button>
+            }, 'Chưa xác nhận được việc từ chối. Hãy tải lại hợp đồng để kiểm tra trước khi thử lại.')}>Từ chối hợp đồng</Button>
           </Space>
         }
       />

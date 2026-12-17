@@ -57,3 +57,65 @@
   color: #475569;
 }
 .document-pages-loading { display: flex; gap: 8px; align-items: center; padding-block: 14px; }
+
+body:has(.contract-reader .ant-modal-wrap:not([style*="display: none"])) { overflow: hidden; }
+.contract-reader .ant-modal-wrap { overflow: hidden; }
+.contract-reader .ant-modal { padding: 0; top: 0; max-width: calc(100vw - 20px); }
+.contract-reader .ant-modal-container {
+  max-height: 92vh;
+  max-height: 92dvh;
+  display: flex;
+  flex-direction: column;
+  border-radius: 20px;
+  overflow: hidden;
+  padding: clamp(12px, 2vw, 24px);
+}
+.contract-reader .ant-modal-body, .contract-reader .document-pages {
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+.contract-reader .ant-modal-body > :not(.document-pages), .contract-reader .document-pages-tools { flex: none; }
+.contract-reader .document-pages {
+  height: 75dvh;
+  gap: 0;
+  margin: 0;
+  background: color-mix(in srgb, var(--im-accent-soft) 60%, var(--im-surface));
+  border-color: var(--im-border);
+}
+.contract-reader .document-pages-scroll { min-height: 0; max-height: none; overscroll-behavior: contain; }
+.contract-reader .document-pages-tools {
+  background: var(--im-surface);
+  color: var(--im-text);
+  border-color: var(--im-border);
+  flex-wrap: wrap;
+  font-size: 13px;
+}
+.contract-reader .document-pages-caption { color: var(--im-text-2); }
+.reader-title, .reader-steps, .reader-steps span { display: flex; gap: 8px; align-items: center; }
+.reader-title { font-size: 18px; padding-right: 25px; }
+.reader-title .anticon { color: #9856ee; font-size: 24px; }
+.reader-title small, .reader-steps .done { color: #09664f; background: #def8ef; border-radius: 12px; padding: 4px 10px; }
+.reader-steps { justify-content: space-between; font-size: 13px; color: var(--im-text-2); padding-block: 6px; }
+.reader-steps span { padding: 4px 10px; }
+.reader-steps > i {
+  flex: 1 0 12px;
+  height: 2px;
+  border-radius: 2px;
+  background: var(--im-border-strong, #cbd5e1);
+}
+.reader-steps > i.connected { background: #55c9a7; }
+.reader-steps b { border-radius: 50%; padding: 1px 7px; background: var(--im-accent-soft); }
+.contract-reader .ant-alert { border-radius: 12px; }
+.contract-reader .ant-modal-footer { margin-top: 12px; }
+@media (max-width: 600px), (max-height: 550px) {
+  .reader-steps { gap: 3px; font-size: 11px; padding: 0; }
+  .reader-steps span, .reader-steps .done { padding: 4px; gap: 3px; }
+  .contract-reader .document-pages-tools { padding: 6px; font-size: 12px; }
+  .contract-reader .ant-modal-container { max-height: 97dvh; }
+  .contract-reader .ant-alert { padding: 6px; }
+}
+@media (max-height: 480px) {
+  .reader-steps, .contract-reader .ant-alert-description { display: none; }
+}

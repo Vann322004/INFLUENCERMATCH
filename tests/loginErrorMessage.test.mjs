@@ -9,6 +9,7 @@ import axios from 'axios';
 const source = readFileSync(new URL('../src/services/apiClient.ts', import.meta.url), 'utf8');
 const formatter = source.slice(source.indexOf('const KNOWN_ERROR_MESSAGES'))
   .replace('export const getErrorMessage', 'const getErrorMessage')
+  .replace('export function getApiErrorCodeMessage', 'function getApiErrorCodeMessage')
   .replace('export default apiClient;', '');
 const context = vm.createContext({ axios });
 vm.runInContext(stripTypeScriptTypes(formatter) + '\nglobalThis.formatError = getErrorMessage;', context);
@@ -30,5 +31,5 @@ test('an expired session still displays the session error', () => {
 
 test('network failures remain distinct from incorrect login details', () => {
   assert.equal(context.formatError(new axios.AxiosError('Network Error')),
-    'Không thể kết nối đến máy chủ. Vui lòng kiểm tra kết nối mạng.');
+    'Không thể kết nối đến máy chủ. Hãy kiểm tra kết nối mạng rồi thử lại.');
 });

@@ -96,7 +96,7 @@ export default function ManualChannelClaim({ initialPlatform, initialQuery, invi
       const items = await claimService.lookupChannels(platform, value.trim(), controller.signal);
       if (!controller.signal.aborted) setResults(items);
     } catch (cause) {
-      if (!controller.signal.aborted) setError(getErrorMessage(cause, 'Không tra cứu được kênh.'));
+      if (!controller.signal.aborted) setError(getErrorMessage(cause, 'Chưa tra cứu được kênh. Hãy kiểm tra tên người dùng hoặc mã kênh rồi thử lại.'));
     } finally {
       if (!controller.signal.aborted) setLookingUp(false);
     }
@@ -122,7 +122,7 @@ export default function ManualChannelClaim({ initialPlatform, initialQuery, invi
       if (claim.status !== 'PENDING') throw new Error('Chưa xác nhận được yêu cầu chờ duyệt.');
       onSubmitted();
     } catch (cause) {
-      setError(getErrorMessage(cause, 'Không gửi được bằng chứng.'));
+      setError(getErrorMessage(cause, 'Chưa xác nhận được việc gửi bằng chứng. Hãy kiểm tra mục Yêu cầu nhận kênh trước khi thử lại.'));
     } finally {
       saving.current = false;
       setSubmitting(false);

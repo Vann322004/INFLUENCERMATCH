@@ -74,7 +74,9 @@ function Detail({ id, brand }: { id: string; brand: boolean }) {
   const validId = uuid.test(id);
   const back = brand
     ? collaborationListLocation(state, detail?.campaignId)
-    : { to: '/creator/bookings?view=work', state: undefined };
+    : { to: { pathname: '/creator/bookings', search: state?.bookingTab === 'offers' || state?.bookingTab === 'work'
+          ? state.bookingSearch : '?view=work' },
+        state: { bookingOffset: state?.bookingOffset, bookingTab: state?.bookingTab } };
 
   function returnAfterReview(campaignId: string) {
     const destination = collaborationListLocation(state, campaignId);

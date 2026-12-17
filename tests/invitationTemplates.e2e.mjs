@@ -33,13 +33,31 @@ const server = await createServer({
           <main id="root"></main><script type="module">
             import React from 'react';
             import { createRoot } from 'react-dom/client';
-            import { App } from 'antd';
+            import { App, ConfigProvider, Modal } from 'antd';
+            import viVN from 'antd/locale/vi_VN';
             import { BrowserRouter } from 'react-router-dom';
+            import { MailOutlined } from '@ant-design/icons';
             import DealProposalDrawer from '/src/pages/crm/DealProposalDrawer.tsx';
+            import { createEditorialTheme } from '/src/theme/themeConfig.ts';
+            import '/src/styles/tokens.css';
+            import '/src/pages/crm/CampaignOutreachPage.css';
+            import InvitationPage from '/src/pages/crm/CooperationInvitationPage.tsx';
+            function Composer() {
+              const [open, setOpen] = React.useState(true);
+              return React.createElement(Modal, {
+              title: React.createElement('span', { className: 'contact-compose-title' },
+                React.createElement('span', { 'aria-hidden': true }, React.createElement(MailOutlined)),
+                'Soạn lời mời hợp tác'),
+              className: 'contact-compose-modal',
+              classNames: { container: 'contact-compose-shell', header: 'contact-compose-header', body: 'contact-compose-body' },
+              centered: true, open, width: 944, footer: null,
+            }, React.createElement(DealProposalDrawer, { campaignId: 'campaign', dealId: 'deal', readOnly: false,
+              availableToInvite: 2_000_000, budgetLoading: false, onBudgetRefresh() {}, onSaved() {}, onSent() { setOpen(false); } }));
+            }
+            const compose = React.createElement(location.search ? InvitationPage : Composer);
             createRoot(document.getElementById('root')).render(
-              React.createElement(BrowserRouter, null, React.createElement(App, null,
-                React.createElement(DealProposalDrawer, { campaignId: 'campaign', dealId: 'deal', readOnly: false,
-                  availableToInvite: 2_000_000, budgetLoading: false, onBudgetRefresh() {}, onSaved() {} }))));
+              React.createElement(ConfigProvider, { locale: viVN, theme: createEditorialTheme('light') },
+                React.createElement(BrowserRouter, null, React.createElement(App, null, compose))));
           </script>`));
       });
     },
@@ -62,6 +80,9 @@ try {
     const request = route.request();
     const path = new URL(request.url()).pathname;
     let data = deal;
+    if (path.endsWith('/preview')) data = {
+      brandName: 'LumiSkin Beauty Demo', campaignName: 'Launch organic shampoo for Gen Z', expiresAt: '2030-12-20T10:00:00Z',
+    };
     if (path.endsWith('/history')) data = { events: [], proposals: [] };
     if (path.endsWith('/rate-cards')) data = [];
     if (path.endsWith('/proposals')) {
@@ -80,6 +101,24 @@ try {
   await page.goto(`http://127.0.0.1:${server.httpServer.address().port}/__invitation_templates`);
   const selector = page.getByRole('combobox', { name: 'Mẫu lời mời', exact: true });
   const terms = page.getByLabel('Điều khoản hợp tác');
+  const deliveryMethod = page.getByRole('combobox', { name: 'Cách gửi lời mời', exact: true });
+  const send = page.getByRole('button', { name: 'Gửi lời mời', exact: true });
+  const modalBody = page.locator('.contact-compose-body');
+  await selector.waitFor();
+  assert.ok((await selector.boundingBox()).x > (await deliveryMethod.boundingBox()).x);
+  await page.setViewportSize({ width: 390, height: 844 });
+  assert.equal(await modalBody.evaluate(body => body.scrollWidth === body.clientWidth), true);
+  assert.ok((await selector.boundingBox()).y > (await deliveryMethod.boundingBox()).y);
+  const footerIsVisible = () => page.locator('.contact-proposal-footer').evaluate(footer => {
+    const body = footer.closest('.contact-compose-body').getBoundingClientRect();
+    const bounds = footer.getBoundingClientRect();
+    return bounds.bottom <= Math.min(body.bottom, window.innerHeight) + 1 && bounds.top >= body.top;
+  });
+  assert.equal(await footerIsVisible(), true);
+  await modalBody.evaluate(body => { body.scrollTop = body.scrollHeight; });
+  assert.equal(await footerIsVisible(), true);
+  await page.setViewportSize({ width: 1280, height: 800 });
+  await modalBody.evaluate(body => { body.scrollTop = 0; });
   const names = Object.values(invitationTemplates).map(template => template.label);
   const openTemplates = async () => {
     await selector.click();
@@ -88,6 +127,12 @@ try {
   await openTemplates();
   await page.getByRole('option', { name: 'Video đánh giá', exact: true }).click();
   assert.equal(await terms.inputValue(), invitationTemplates.review.terms);
+  const units = page.locator('.contact-proposal-unit');
+  await page.getByRole('button', { name: 'Thêm hạng mục', exact: true }).click();
+  await page.getByRole('heading', { name: 'Hạng mục 3', exact: true }).waitFor();
+  await units.last().getByRole('button', { name: 'Bỏ hạng mục', exact: true }).click();
+  await page.getByRole('heading', { name: 'Hạng mục 3', exact: true }).waitFor({ state: 'detached' });
+  assert.equal(await units.count(), 2);
   await terms.fill('Điều khoản Brand đã chỉnh');
   await openTemplates();
   await page.getByRole('option', { name: 'Video mở hộp', exact: true }).click();
@@ -98,7 +143,6 @@ try {
   await page.getByRole('button', { name: 'Áp dụng', exact: true }).click();
   assert.equal(await terms.inputValue(), invitationTemplates.tutorial.terms);
   assert.equal(proposals.length, 0);
-  const send = page.getByRole('button', { name: 'Gửi lời mời', exact: true });
   await page.getByText('Phí đề xuất vượt ngân sách còn lại.', { exact: false }).waitFor();
   assert.equal(await send.isDisabled(), true);
 
@@ -109,17 +153,36 @@ try {
   await page.getByText('Bản đề xuất 2', { exact: false }).first().waitFor();
   assert.equal(proposals[0].terms, 'Điều khoản khi lưu');
 
-  await page.getByRole('spinbutton', { name: 'Tổng phí thỏa thuận (VNĐ)' }).fill('2000000');
+  const feeField = page.getByRole('spinbutton', { name: 'Tổng phí thỏa thuận (VNĐ)' });
+  await feeField.fill('');
+  await feeField.blur();
+  assert.equal(await feeField.inputValue(), '');
+  await send.click();
+  await page.getByText('Vui lòng nhập tổng phí thỏa thuận.', { exact: true }).first().waitFor();
+  assert.equal(invitations.length, 0);
+  await feeField.fill('2000000');
   await terms.fill('Điều khoản khi gửi');
   await send.click();
   const sent = page.waitForResponse(response => response.url().endsWith('/invitations') && response.ok());
   await page.getByRole('button', { name: 'Xác nhận gửi', exact: true }).click();
   await sent;
+  await send.waitFor({ state: 'hidden' });
+
   assert.equal(proposals[1].terms, 'Điều khoản khi gửi');
   assert.equal(proposals[1].fee, 2_000_000);
   assert.equal(proposals[1].deliverables.length, 2);
   assert.equal(invitations[0].deliveryMethod, 'PORTAL_ONLY');
   assert.equal(invitations[0].expectedRevision, 3);
+  await page.goto(`http://127.0.0.1:${server.httpServer.address().port}/__invitation_templates?token=${'a'.repeat(64)}`);
+  await page.getByText('Launch organic shampoo for Gen Z').waitFor({ timeout: 10000 });
+  assert.ok(!page.url().includes('token='));
+  for (const width of [1440, 390]) {
+    await page.setViewportSize({ width, height: 850 });
+    assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth));
+    assert.ok(await page.getByText('Đăng nhập để xem đề xuất').isVisible());
+  }
+  await page.getByText('Tạo tài khoản Creator', { exact: true }).click();
+  await page.getByLabel('Email nhận lời mời').waitFor();
   console.log('Invitation templates, confirmation, draft save and send passed');
 } finally {
   await browser?.close();

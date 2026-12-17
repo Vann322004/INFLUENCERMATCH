@@ -74,10 +74,12 @@ export default function DocumentPages({
   src: string;
   onReady?: () => void;
   downloadName?: string;
+  download?: boolean;
 }) {
   const [pdfDoc, setPdfDoc] = useState<PDFDocumentProxy>();
   const [failed, setFailed] = useState(false);
   const [retry, setRetry] = useState(0);
+  const [page, setPage] = useState(1);
   const [zoom, setZoom] = useState(100);
   const [fullscreen, setFullscreen] = useState(false);
 

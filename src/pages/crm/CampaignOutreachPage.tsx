@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react';
 import { Alert, App, Button, Checkbox, Empty, Input, Modal, Select, Skeleton, Tag } from 'antd';
-import { ArrowLeftOutlined, ReloadOutlined, ThunderboltOutlined } from '@ant-design/icons';
+import { ArrowLeftOutlined, MailOutlined, ReloadOutlined, ThunderboltOutlined } from '@ant-design/icons';
 import { useLocation, useNavigate } from 'react-router-dom';
 import CampaignImage from '../../components/common/CampaignImage';
 import { useAsyncResource } from '../../hooks/useAsyncResource';
@@ -25,6 +25,7 @@ import EContractPanel from '../collaboration/EContractPanel';
 import DealProposalDrawer from './DealProposalDrawer';
 import { buildCampaignSelectOptions, filterCampaignOption } from '../../utils/campaignSelect';
 import InvitationListItem from './InvitationListItem';
+import { outreachExclusionMessage } from './cooperationDisplay';
 import './CampaignOutreachPage.css';
 
 const uuid = /^[\da-f]{8}-[\da-f]{4}-[\da-f]{4}-[\da-f]{4}-[\da-f]{12}$/i;
@@ -51,23 +52,47 @@ export default function CampaignOutreachPage() {
     ),
     [sessionId],
   );
-  const campaigns = useAsyncResource(campaignQuery, permissions.includes('MANAGE_OWN_RELATIONSHIP') && permissions.includes('VIEW_OWN_RECOMMENDATION'));
+  const campaigns = useAsyncResource(campaignQuery, permissions.includes('MANAGE_OWN_RELATIONSHIP') && permissions.includes('VIEW_OWN_RECOMMENDATION'), 'Chưa tải được danh sách chiến dịch. Hãy thử lại.');
   useEffect(() => {
     if (!legacyId) return;
     rememberCampaign(legacyId);
     const params = new URLSearchParams(location.search); params.delete('campaignId');
     navigate({ pathname: location.pathname, search: params.toString() }, { replace: true, state: { ...location.state, campaignId: legacyId } });
   }, [legacyId, location.pathname, location.search, location.state, navigate]);
-  const selector = <div className="contact-campaign-selector"><label htmlFor="outreach-campaign">Chiến dịch</label><Select id="outreach-campaign" showSearch optionFilterProp="label" filterOption={filterCampaignOption} placeholder="Chọn chiến dịch đã có kết quả AI" loading={campaigns.status === 'loading'} value={campaigns.data?.some(item => item.id === campaignId) ? campaignId : undefined} options={buildCampaignSelectOptions(campaigns.data ?? [])} onChange={id => { rememberCampaign(id); navigate(location.pathname, { replace: true, state: { campaignId: id } }); }} />{campaigns.status === 'error' && <Alert type="error" title="Không tải được danh sách chiến dịch" action={<Button onClick={() => void campaigns.reload()}>Thử lại</Button>} />}{campaigns.status === 'success' && !campaigns.data?.length && <p>Chưa có chiến dịch đang hoạt động đã hoàn tất đánh giá AI.</p>}</div>;
-  if (!uuid.test(campaignId)) return <div className="contact-workspace contact-brand-workspace"><header className="contact-heading"><h1>Lời mời & thỏa thuận</h1></header>{selector}<Empty description="Chọn chiến dịch để xem các kênh và lời mời đã lưu" /></div>;
+  const selector = (current?: { id: string; name: string }) => {
+    const baseList = campaigns.data ?? [];
+    const mergedList = current && !baseList.some(item => item.id === current.id)
+      ? [current, ...baseList]
+      : baseList;
+    const options = buildCampaignSelectOptions(mergedList);
+    return (
+      <div className="contact-campaign-selector">
+        <label htmlFor="outreach-campaign">Chiến dịch</label>
+        <Select
+          id="outreach-campaign"
+          showSearch
+          optionFilterProp="label"
+          filterOption={filterCampaignOption}
+          placeholder="Chọn chiến dịch đã có kết quả AI"
+          loading={campaigns.status === 'loading'}
+          value={options.some(item => item.value === campaignId) ? campaignId : undefined}
+          options={options}
+          onChange={id => { rememberCampaign(id); navigate(location.pathname, { replace: true, state: { campaignId: id } }); }}
+        />
+        {campaigns.status === 'error' && <Alert type="error" title="Không tải được danh sách chiến dịch" description={campaigns.error} action={<Button onClick={() => void campaigns.reload()}>Thử lại</Button>} />}
+        {campaigns.status === 'success' && !options.length && <p>Chưa có chiến dịch đang hoạt động đã hoàn tất đánh giá AI.</p>}
+      </div>
+    );
+  };
+  if (!uuid.test(campaignId)) return <div className="contact-workspace contact-brand-workspace"><header className="contact-heading"><h1>Lời mời & thỏa thuận</h1></header>{selector()}<Empty description="Chọn chiến dịch để xem các kênh và lời mời đã lưu" /></div>;
   return <OutreachWorkspace key={sessionId + ':' + campaignId} campaignId={campaignId} campaignSelector={selector}
     initialIds={Array.isArray(context?.creatorIds) && context.creatorIds.length <= 100 && context.creatorIds.every((id: unknown) => typeof id === 'string' && uuid.test(id)) ? context.creatorIds : []}
     assessment={context?.assessment} />;
 }
 
-function OutreachWorkspace({ campaignId, initialIds, assessment, campaignSelector }: { campaignId: string; initialIds: string[]; assessment?: ContactAssessment; campaignSelector: import('react').ReactNode }) {
+function OutreachWorkspace({ campaignId, initialIds, assessment, campaignSelector }: { campaignId: string; initialIds: string[]; assessment?: ContactAssessment; campaignSelector: (current?: { id: string; name: string }) => import('react').ReactNode }) {
   const navigate = useNavigate();
-  const { message } = App.useApp();
+  const { message, modal } = App.useApp();
   const permissions = getStoredUser()?.permissions ?? [];
   const canManage = permissions.includes('MANAGE_OWN_RELATIONSHIP');
   const canSelect = permissions.includes('MANAGE_OWN_SHORTLIST');
@@ -105,7 +130,7 @@ function OutreachWorkspace({ campaignId, initialIds, assessment, campaignSelecto
     ),
     [campaignId, canSelect, canViewAI],
   );
-  const resource = useAsyncResource(load, uuid.test(campaignId) && canManage);
+  const resource = useAsyncResource(load, uuid.test(campaignId) && canManage, 'Chưa tải được danh sách kênh và lời mời của chiến dịch. Hãy thử lại.');
   const loadBudget = useMemo(
     () => createBrandQuery(
       `outreach:budget:${campaignId}`,
@@ -114,7 +139,7 @@ function OutreachWorkspace({ campaignId, initialIds, assessment, campaignSelecto
     ),
     [campaignId],
   );
-  const budget = useAsyncResource(loadBudget, canManage);
+  const budget = useAsyncResource(loadBudget, canManage, 'Chưa kiểm tra được ngân sách khả dụng. Hãy thử tải lại ngân sách.');
   const refresh = useCallback(() => {
     invalidateBrandKey(`deals:list:${campaignId}`);
     void resource.silentReload();
@@ -278,11 +303,11 @@ function OutreachWorkspace({ campaignId, initialIds, assessment, campaignSelecto
             <h2>{resource.data.campaign.name}</h2>
           </div>
         </div>
-        {campaignSelector}
+        {campaignSelector(resource.data.campaign)}
         <div className="contact-campaign-budget" aria-label="Ngân sách chiến dịch" aria-live="polite">
           {budget.status === 'loading' ? <span>Đang tải ngân sách…</span>
             : budget.status === 'error' || availableToInvite == null
-              ? <><span>{budget.status === 'error' ? 'Không tải được ngân sách.' : 'Chiến dịch chưa có ngân sách VND khả dụng.'}</span>
+              ? <><span>{budget.status === 'error' ? budget.error : 'Chiến dịch chưa có ngân sách VND khả dụng.'}</span>
                 {budget.status === 'error' && <Button size="small" onClick={() => void budget.reload()}>Thử lại</Button>}</>
               : <dl>
                 <div><dt>Tổng ngân sách</dt><dd>{formatBudget(budget.data?.totalBudget)}</dd></div>
@@ -293,7 +318,7 @@ function OutreachWorkspace({ campaignId, initialIds, assessment, campaignSelecto
         </div>
       </section>
     )}
-    {!resource.data?.campaign && campaignSelector}
+    {!resource.data?.campaign && campaignSelector()}
     {resource.status === 'loading' ? <Skeleton active /> : resource.status === 'error' ? <Alert type="error" title="Không tải được dữ liệu tiếp cận" description={resource.error} action={<Button onClick={() => void resource.reload()}>Thử lại</Button>} /> : <>
       {terminal && <Alert type="info" title="Chiến dịch đã kết thúc hoặc lưu trữ. Chỉ xem lại hồ sơ." />}
       {(() => {
@@ -343,7 +368,7 @@ function OutreachWorkspace({ campaignId, initialIds, assessment, campaignSelecto
                 type="warning"
                 showIcon
                 title={`Đã bỏ qua ${excludedInSelection.length} kênh không đủ điều kiện chấm điểm AI`}
-                description={excludedInSelection.map(c => `${c.creatorName || c.userName || 'Kênh'}: ${excludedMap.get(c.creatorId)?.message || 'Thiếu dữ liệu đánh giá'}`).join(' · ')}
+                description={excludedInSelection.map(c => `${c.creatorName || c.userName || 'Kênh'} · ${outreachExclusionMessage(excludedMap.get(c.creatorId))}`).join(' ')}
               />
             )}
             {unevaluatedInSelection.length > 0 && (
@@ -466,6 +491,29 @@ function OutreachWorkspace({ campaignId, initialIds, assessment, campaignSelecto
           availableToInvite={availableToInvite} budgetLoading={budget.status === 'loading'} budgetExpiredRevision={budgetExpiredRevision}
           onBudgetRefresh={() => void budget.reload()}
           contactChannel={eligible?.items.find(item => edit.channels.some(channel => channel.creatorId === item.creatorId))?.contactChannel ?? undefined}
+          onSent={async manualId => {
+            if (!live.current) return;
+            setEdit(null);
+            setGroup('discussion');
+            setWorkspaceTab('invitations');
+            refresh();
+            if (!manualId) { message.success('Đã gửi lời mời hợp tác thành công!'); return; }
+            try {
+              const { link } = await dealService.manualLink(manualId);
+              if (live.current) modal.info({
+                title: 'Chia sẻ lời mời hợp tác', okText: 'Đóng',
+                content: <>
+                  <Input.TextArea readOnly autoSize aria-label="Liên kết lời mời" value={link} onFocus={event => event.target.select()} />
+                  <Button style={{ marginTop: 16 }} onClick={async () => {
+                    try { await navigator.clipboard.writeText(link); message.success('Đã sao chép liên kết.'); }
+                    catch { message.warning('Hãy chọn và sao chép liên kết trong ô phía trên.'); }
+                  }}>Sao chép liên kết</Button>
+                </>,
+              });
+            } catch {
+              if (live.current) message.warning('Đã tạo lời mời. Hãy mở lại thỏa thuận để lấy liên kết chia sẻ.');
+            }
+          }}
           onSaved={() => { refresh(); setWorkspaceTab('invitations'); }} />}
       </Modal>}
   </div >;

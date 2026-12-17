@@ -23,6 +23,7 @@ const server = await createServer({
           <script type="module">
             import React from 'react';
             import { createRoot } from 'react-dom/client';
+            import '/src/styles/tokens.css';
             import EContractPanel from '/src/pages/collaboration/EContractPanel.tsx';
             createRoot(document.getElementById('root')).render(React.createElement(EContractPanel, {
               id: 'test-collaboration', brand: location.search.includes('brand'), onClose: () => {},
@@ -53,7 +54,8 @@ try {
     if (relative.endsWith('/file') || relative === '/document') {
       if (failNextPdf) {
         failNextPdf = false;
-        return route.fulfill({ status: 500, json: { title: 'Không tải được tài liệu' } });
+        return route.fulfill({ status: 503, contentType: 'application/problem+json',
+          json: { code: 'ECONTRACT_UNAVAILABLE', detail: 'eContract chưa trả PDF đã ký.' } });
       }
       if (state.finalReady) finalPdfLoads++;
       return route.fulfill({ contentType: 'application/pdf', body: documentBytes });
@@ -77,9 +79,9 @@ try {
   await page.getByText('Cả hai bên chưa đủ thông tin hợp đồng').waitFor();
   await page.getByRole('button', { name: 'Đi đến hồ sơ' }).waitFor();
   state = { ...state, missingParties: ['BRAND'] };
-  await page.getByText('Brand chưa đủ thông tin hợp đồng', { exact: true }).waitFor();
+  await page.getByText('Nhãn hàng chưa bổ sung đủ thông tin hợp đồng', { exact: true }).waitFor();
   state = { ...state, missingParties: ['CREATOR'] };
-  await page.getByText('Creator chưa đủ thông tin hợp đồng', { exact: true }).waitFor();
+  await page.getByText('Nhà sáng tạo chưa bổ sung đủ thông tin hợp đồng', { exact: true }).waitFor();
   assert.equal(await page.getByRole('button', { name: 'Đi đến hồ sơ' }).count(), 0);
   state = { ...state, prepareReady: true, missingParties: [] };
   await pdf.waitFor();
@@ -101,9 +103,11 @@ try {
   await signingPage.waitForURL('https://econtract.online/sign/test');
   state = { ...state, brandSigned: true, released: true };
   await signingPage.close();
-  await page.getByText('Brand đã ký · Chờ Creator ký', { exact: true }).waitFor();
+  await page.getByText('Nhãn hàng đã ký · Chờ nhà sáng tạo ký', { exact: true }).waitFor();
   await pdf.waitFor();
-  const delivery = page.getByRole('button', { name: 'Quản lý bàn giao' });
+  const delivery = page.getByRole('button', { name: /Quản lý bàn giao|Bắt đầu bàn giao/ });
+  assert.equal(await page.locator('.reader-steps > i').count(), 2);
+  assert.equal(await page.locator('.reader-steps > i.connected').count(), 0);
   await delivery.click();
   assert.equal(await page.locator('body').getAttribute('data-delivery'), 'opened');
 
@@ -125,17 +129,34 @@ try {
   assert.equal(await delivery.isDisabled(), true);
   state = { ...state, state: 'COMPLETED', finalReady: true };
   await page.getByText('Hợp đồng đã ký', { exact: true }).waitFor();
+  assert.equal(await page.locator('.reader-steps > i.connected').count(), 2);
   await page.getByRole('link', { name: 'Tải bản gốc' }).waitFor();
   await pdf.waitFor();
   await delivery.click();
   assert.equal(await page.locator('body').getAttribute('data-delivery'), 'opened');
   await page.goto(url + '?brand');
   await page.getByText('Hợp đồng đã ký', { exact: true }).waitFor();
+  assert.equal(await page.locator('.reader-steps > i.connected').count(), 2);
   await pdf.waitFor();
   assert.equal(finalPdfLoads, 2);
-  await page.setViewportSize({ width: 390, height: 844 });
+  for (const [width, height] of [[1366, 768], [1920, 1080], [390, 844]]) {
+    await page.setViewportSize({ width, height });
+    for (const theme of ['light', 'dark']) {
+      await page.evaluate(value => { document.documentElement.dataset.theme = value; }, theme);
+      await page.waitForTimeout(250);
+      const sizes = await page.evaluate(() => {
+        const modal = document.querySelector('.contract-reader .ant-modal-container');
+        const region = modal.querySelector('.document-pages-scroll');
+        const rect = modal.getBoundingClientRect();
+        return [rect.top >= 0, rect.bottom <= innerHeight + 1, modal.scrollHeight <= modal.clientHeight + 1,
+          region.clientHeight > 100, region.scrollHeight > region.clientHeight, getComputedStyle(document.body).overflowY === 'hidden'];
+      });
+      assert.ok(sizes.every(Boolean), JSON.stringify({ width, height, theme, sizes }));
+    }
+  }
   failNextPdf = true;
   await page.reload();
+  await page.getByText('Bản hợp đồng đã ký chưa được đồng bộ. Hãy tải lại sau ít phút.', { exact: true }).waitFor();
   await page.getByRole('button', { name: 'Thử lại', exact: true }).click();
   await pdf.waitFor();
   assert.ok(await pdf.evaluate(node => node.getBoundingClientRect().right <= window.innerWidth));

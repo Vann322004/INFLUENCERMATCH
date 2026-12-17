@@ -34,7 +34,7 @@ type BudgetProps = {
 };
 
 export default function DealProposalDrawer({ campaignId, dealId, readOnly, onSaved, contactChannel, ...budget }: {
-  campaignId: string; dealId: string; readOnly: boolean; onSaved: () => void; contactChannel?: string;
+  campaignId: string; dealId: string; readOnly: boolean; onSaved: () => void; onSent: (manualId?: string) => void; contactChannel?: string;
 } & BudgetProps) {
   const query = useCallback(async () => {
     const [deal, history] = await Promise.all([dealService.detail(campaignId, dealId), dealService.history(campaignId, dealId)]);
@@ -43,16 +43,16 @@ export default function DealProposalDrawer({ campaignId, dealId, readOnly, onSav
     const delivery = invitation?.metadata.invitationId ? await dealService.delivery(invitation.metadata.invitationId) : null;
     return { deal, delivery, history };
   }, [campaignId, dealId]);
-  const resource = useAsyncResource(query);
+  const resource = useAsyncResource(query, true, 'Chưa tải được đề xuất và lịch sử thỏa thuận. Hãy thử lại.');
   return resource.status === 'loading' ? <Skeleton active /> : resource.status === 'error' || !resource.data ? <Alert type="error" title="Không tải được thỏa thuận" description={resource.error} action={<Button onClick={() => void resource.reload()}>Thử lại</Button>} /> : <ProposalEditor key={[campaignId, dealId, resource.data.deal.revision].join(':')} campaignId={campaignId} deal={resource.data.deal} initialDelivery={resource.data.delivery} history={resource.data.history} readOnly={readOnly} contactChannel={contactChannel} {...budget} onSaved={() => { onSaved(); void resource.reload(); }} />;
 }
 
-function ProposalEditor({ campaignId, deal, initialDelivery, history, readOnly, onSaved, availableToInvite,
+function ProposalEditor({ campaignId, deal, initialDelivery, history, readOnly, onSaved, onSent, availableToInvite,
   budgetLoading, budgetExpiredRevision, onBudgetRefresh }: {
   campaignId: string; deal: Deal; initialDelivery: Delivery | null; history: DealHistory; readOnly: boolean;
-  onSaved: () => void; contactChannel?: string;
+  onSaved: () => void; onSent: (manualId?: string) => void; contactChannel?: string;
 } & BudgetProps) {
-  const { message } = App.useApp();
+  const { message, modal } = App.useApp();
   const [form] = Form.useForm<ProposalForm>();
   const [confirmForm] = Form.useForm();
   const [confirmOpen, setConfirmOpen] = useState(false);
@@ -166,7 +166,7 @@ function ProposalEditor({ campaignId, deal, initialDelivery, history, readOnly, 
       setDirty(true);
     };
     if (dirty || deal.proposal) {
-      Modal.confirm({
+      modal.confirm({
         title: 'Áp dụng mẫu lời mời?',
         content: 'Mẫu sẽ thay thế phí, KPI, điều khoản và các hạng mục bàn giao hiện tại.',
         okText: 'Áp dụng', cancelText: 'Hủy', onOk: apply,
@@ -179,7 +179,7 @@ function ProposalEditor({ campaignId, deal, initialDelivery, history, readOnly, 
       const values = await form.validateFields();
       const proposal = proposalPayload(values, deal);
       if (availableToInvite == null || proposal.fee > availableToInvite || (budgetExpired && !dirty)) return;
-      Modal.confirm({ title: manual ? 'Tạo liên kết lời mời hợp tác?' : 'Gửi lời mời hợp tác?', content: <><p>{deal.channels.map(channel => '@' + channel.username).join(', ')}</p><p>{proposal.fee.toLocaleString('vi-VN')} ₫ · {proposal.deliverables.reduce((sum, item) => sum + item.quantity, 0)} ấn phẩm</p><p>{channelDescription}</p><p>Phí, điều khoản và ấn phẩm được xem trên trang lời mời. Chưa ghi nhận Nhà sáng tạo đồng ý ở bước này.</p></>, okText: manual ? 'Tạo lời mời' : 'Xác nhận gửi', cancelText: 'Kiểm tra lại', onOk: () => perform(async () => {
+      modal.confirm({ title: manual ? 'Tạo liên kết lời mời hợp tác?' : 'Gửi lời mời hợp tác?', content: <><p>{deal.channels.map(channel => '@' + channel.username).join(', ')}</p><p>{proposal.fee.toLocaleString('vi-VN')} ₫ · {proposal.deliverables.reduce((sum, item) => sum + item.quantity, 0)} ấn phẩm</p><p>{channelDescription}</p><p>Phí, điều khoản và ấn phẩm được xem trên trang lời mời. Chưa ghi nhận Nhà sáng tạo đồng ý ở bước này.</p></>, okText: manual ? 'Tạo lời mời' : 'Xác nhận gửi', cancelText: 'Kiểm tra lại', onOk: () => perform(async () => {
         let current = deal;
         if (dirty || current.proposal?.kind !== 'OFFER') {
           if (signedDocumentId) throw new Error('Lưu và ký bản đề xuất hiện tại trước khi gửi.');
@@ -188,7 +188,7 @@ function ProposalEditor({ campaignId, deal, initialDelivery, history, readOnly, 
         const body = { expectedRevision: current.revision, deliveryMethod, signedDocumentId };
         const result = await dealService.write(campaignId, deal.id, 'invitations', body, await writeKey(deal.id + ':invitations:' + (delivery?.invitationId ?? 'first'), body)) as Delivery;
         if (getAuthSessionId() !== sessionId) return;
-        setDelivery(result); onSaved();
+        onSent(manual ? result.invitationId : undefined);
       }) });
     } catch (error) { if (!(error as { errorFields?: unknown }).errorFields) setError(getErrorMessage(error)); }
   };

@@ -1,12 +1,23 @@
 import { Button, Form, Input, InputNumber, Select } from 'antd';
 import type { FormInstance } from 'antd';
+import { DeleteOutlined, PlusOutlined } from '@ant-design/icons';
 import dayjs from 'dayjs';
 import { FormDateTimePicker } from '../../components/common/FormDatePickers';
 import type { Deal } from '../../services/api/dealService';
 import type { ProposalForm } from './proposalForm';
-export default function ProposalFields({form, deal, initialValues, mutable, busy, onDirty, onFinish}: {form:FormInstance<ProposalForm>; deal:Deal; initialValues:Partial<ProposalForm>; mutable:boolean; busy:boolean; onDirty:()=>void; onFinish:(values:ProposalForm)=>void}) { return (<Form form={form} layout="vertical" initialValues={initialValues} disabled={!mutable || busy} onValuesChange={onDirty} onFinish={onFinish}>
+export default function ProposalFields({ form, deal, initialValues, mutable, busy, onDirty, onFinish }: {
+  form: FormInstance<ProposalForm>;
+  deal: Deal;
+  initialValues: Partial<ProposalForm>;
+  mutable: boolean;
+  busy: boolean;
+  onDirty: () => void;
+  onFinish: (values: ProposalForm) => void;
+  compose?: boolean;
+}) {
+  return (<Form form={form} layout="vertical" initialValues={initialValues} disabled={!mutable || busy} onValuesChange={onDirty} onFinish={onFinish}>
       <div className="contact-step-block">
-        <div className="contact-step-head"><h4>1. Chi phí & KPI cam kết</h4></div>
+        <div className="contact-step-head"><h4>1. Chi phí &amp; KPI cam kết</h4></div>
         <div className="contact-form-grid-3">
           <Form.Item name="fee" label="Tổng phí (VNĐ)" rules={[{ required: true, message: 'Nhập phí hợp tác.' }]}><InputNumber min={1} max={Number.MAX_SAFE_INTEGER} precision={0} controls={false} suffix="₫" style={{ width: '100%' }} formatter={value => value == null ? '' : `${value}`.replace(/\B(?=(\d{3})+(?!\d))/g, '.')} parser={value => Number((value ?? '').replace(/\./g, ''))} /></Form.Item>
           <Form.Item name="kpiType" label="KPI cam kết">

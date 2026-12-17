@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
+import { getErrorMessage } from '../services/apiClient';
 import type { CacheHit } from '../services/requestCache';
 
 type Fetcher<T> = (() => Promise<T>) & { peek?: () => CacheHit<T> | undefined; invalidate?: () => void };
@@ -6,7 +7,11 @@ export type AsyncResource<T> = {
   status: 'loading' | 'success' | 'error'; data: T | null; error: string | null; reload: () => Promise<void>; silentReload: () => Promise<void>;
 };
 
-export function useAsyncResource<T>(fetcher: Fetcher<T>, enabled = true): AsyncResource<T> {
+export function useAsyncResource<T>(
+  fetcher: Fetcher<T>,
+  enabled = true,
+  errorFallback = 'Không tải được dữ liệu. Hãy thử lại.',
+): AsyncResource<T> {
   const generation = useRef(0);
   const [state, setState] = useState<{
     fetcher: Fetcher<T>; status: AsyncResource<T>['status']; data: T | null; error: string | null;
@@ -32,9 +37,9 @@ export function useAsyncResource<T>(fetcher: Fetcher<T>, enabled = true): AsyncR
       if (current === generation.current) setState({ fetcher, status: 'success', data, error: null });
     } catch (error) {
       if (current === generation.current && !silent) setState({ fetcher, status: 'error', data: null,
-        error: error instanceof Error ? error.message : 'Không thể tải dữ liệu.' });
+        error: getErrorMessage(error, errorFallback) });
     }
-  }, [fetcher, enabled]);
+  }, [fetcher, enabled, errorFallback]);
 
   const reload = useCallback(() => load(true, false), [load]);
   const silentReload = useCallback(() => load(true, true), [load]);

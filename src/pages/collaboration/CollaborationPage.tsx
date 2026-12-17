@@ -1,4 +1,5 @@
-import { Alert, Avatar, Button, Card, Empty, Input, Modal, Pagination, Select, Space, Spin, Table, Tag } from 'antd';
+import { useBookingFilters } from './BookingFilters';
+import { Alert, Avatar, Button, Card, Empty, Input, Modal, Pagination, Progress, Select, Space, Spin, Table, Tag } from 'antd';
 import type { TableColumnsType } from 'antd';
 import { ReloadOutlined, SearchOutlined } from '@ant-design/icons';
 import { useEffect, useMemo, useRef, useState } from 'react';
@@ -619,6 +620,13 @@ export function CreatorCollaborations() {
   const canView = authService.getCurrentUser()?.role === 'CREATOR' && permissions.has('RESPOND_OWN_COOPERATION');
   const navigate = useNavigate();
   const [rows, setRows] = useState<CollaborationSummary[]>();
+  const running = (row: CollaborationSummary) => (!row.contractStatus || row.contractStatus === 'SIGNED') &&
+    ['PLANNED', 'IN_PROGRESS', 'ACTIVE'].includes(row.status);
+  const list = useBookingFilters('work', rows ?? [], row => ({
+    text: [row.brandName, row.campaignName, row.channelName, ...(row.channels ?? []).map(channelLabel)].join(' '),
+    platforms: [row.platform, ...(row.channels ?? []).map(c => c.platform)],
+    status: row.status, quick: running(row) ? 'active' : undefined, date: row.updatedAt, fee: row.agreedFee,
+  }));
   const [assignments, setAssignments] = useState<PendingAssignment[]>([]);
   const [selected, setSelected] = useState<PendingAssignment>();
   const [assignmentError, setAssignmentError] = useState('');
@@ -720,7 +728,7 @@ export function CreatorCollaborations() {
         <Button
           type="primary"
           size="small"
-          onClick={() => navigate('/creator/bookings/detail', { state: { collaborationId: row.id } })}
+          onClick={() => list.open(row.id)}
         >
           Xem hợp tác
         </Button>
@@ -730,23 +738,22 @@ export function CreatorCollaborations() {
 
   if (!canView) return <Alert type="warning" showIcon title="Bạn chưa có quyền xem hợp tác." />;
 
-  const activeCount = (rows ?? []).filter(r => (!r.contractStatus || r.contractStatus === 'SIGNED') &&
-    ['PLANNED', 'IN_PROGRESS', 'ACTIVE'].includes(String(r.status).toUpperCase())).length + assignments.length;
+  const activeCount = (rows ?? []).filter(running).length;
   const completedCount = (rows ?? []).filter(r => String(r.status).toUpperCase() === 'COMPLETED').length;
 
   return <div className="creator-studio-stack">
     <div className="creator-admin-rate-stats" style={{ marginBottom: 0 }}>
-      <section>
+      <section {...list.quick('')}>
         <span>Tổng hợp tác</span>
         <strong>{rows?.length ?? 0} chiến dịch</strong>
         <small>Các thỏa thuận đã được chốt với Thương hiệu</small>
       </section>
-      <section>
+      <section {...list.quick('active')}>
         <span>Đang triển khai</span>
         <strong>{activeCount} hợp tác</strong>
         <small>{assignments.length > 0 ? `${assignments.length} điều khoản chờ bạn xác nhận` : 'Sẵn sàng hoặc đang thực hiện bàn giao'}</small>
       </section>
-      <section>
+      <section {...list.quick('COMPLETED')}>
         <span>Đã hoàn tất</span>
         <strong>{completedCount} hợp tác</strong>
         <small>Đã nghiệm thu và hoàn thành KPI</small>
@@ -781,8 +788,10 @@ export function CreatorCollaborations() {
       }
     >
       {error ? <RetryAlert error={error} retry={retry} /> : <Spin spinning={loading}>
-        {rows && <Table<CollaborationSummary> rowKey="id" columns={columns} dataSource={rows} scroll={{ x: 'max-content' }} pagination={false}
-          locale={{ emptyText: <Empty image={Empty.PRESENTED_IMAGE_SIMPLE} description="Chưa có hợp tác" /> }} />}
+        {list.toolbar}
+        {rows && <Table<CollaborationSummary> rowKey="id" columns={columns} dataSource={list.rows} scroll={{ x: 'max-content' }} pagination={false}
+          locale={{ emptyText: <Empty image={Empty.PRESENTED_IMAGE_SIMPLE} description={rows.length ? "Không có hợp tác phù hợp với bộ lọc." : "Chưa có hợp tác"} /> }} />}
+        {list.pagination}
       </Spin>}
     </Card>
     {selected && <Modal open title="Xác nhận điều khoản hợp tác" okText="Xác nhận điều khoản" cancelText="Đóng"

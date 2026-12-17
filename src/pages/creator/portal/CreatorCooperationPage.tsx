@@ -94,7 +94,7 @@ function CreatorOffers() {
     ),
     [session],
   );
-  const resource = useAsyncResource(query, canRespond);
+  const resource = useAsyncResource(query, canRespond, 'Chưa tải được danh sách lời mời hợp tác. Hãy thử lại.');
   useRealtimePageSync(() => { void resource.silentReload(); }, canRespond, { syncOnFocus: true, pollIntervalMs: 30_000 });
   const [contract, setContract] = useState<{ id: string; readOnly?: boolean }>();
   const [selected, setSelected] = useState<string | null>(null);
@@ -391,19 +391,22 @@ function CreatorOffers() {
         onProfile={() => navigate('/creator/profile')}
         onDelivery={() => navigate('/creator/bookings/detail', { state: { collaborationId: contract.id } })} />
         : <Drawer title="Chi tiết lời mời" open={!!id} onClose={closeInvitation} destroyOnHidden size="min(700px, 100vw)" rootClassName="contact-proposal-drawer">
-          {id && <CreatorOffer key={session + id} id={id} onSaved={() => void resource.reload()} onOpenContract={openContract} />}
+          {id && <CreatorOffer key={session + id} id={id} onResolved={() => {
+            closeInvitation();
+            void resource.reload();
+          }} onSaved={() => void resource.reload()} onOpenContract={openContract} />}
         </Drawer>}
     </div>
   );
 }
-function CreatorOffer({ id, onSaved, onOpenContract }: {
-  id: string; onSaved: () => void; onOpenContract: (id: string, readOnly: boolean) => void;
+function CreatorOffer({ id, onResolved, onSaved, onOpenContract }: {
+  id: string; onResolved: () => void; onSaved: () => void; onOpenContract: (id: string, readOnly: boolean) => void;
 }) {
   const query = useMemo(
     () => createCreatorQuery(`portal-deal:${id}`, () => dealService.portalDetail(id), { ttl: 60_000, tags: ['creator-deals'] }),
     [id],
   );
-  const resource = useAsyncResource(query);
+  const resource = useAsyncResource(query, true, 'Chưa tải được chi tiết đề xuất. Hãy mở lại lời mời.');
   useRealtimePageSync(() => { void resource.silentReload(); }, true, { syncOnFocus: true });
   if (resource.status === 'loading') return <Skeleton active />;
   const deal = resource.data;
@@ -416,11 +419,11 @@ function CreatorOffer({ id, onSaved, onOpenContract }: {
       <Button type="primary" onClick={() => onOpenContract(collaborationId, signed)}>
         {signed ? 'Xem hợp đồng' : 'Ký hợp đồng'}
       </Button>}
-    <CreatorResponse key={deal.revision + ':' + deal.acceptedRevision} deal={deal}
+    <CreatorResponse onResolved={onResolved} key={deal.revision + ':' + deal.acceptedRevision} deal={deal}
       onSaved={() => { onSaved(); void resource.reload(); }} />
   </>;
 }
-function CreatorResponse({ deal, onSaved }: { deal: Deal; onSaved: () => void }) {
+function CreatorResponse({ deal, onSaved, onResolved }: { deal: Deal; onResolved: () => void; onSaved: () => void }) {
   const { message } = App.useApp();
   const [form] = Form.useForm<ProposalForm>();
   const [counter, setCounter] = useState(false);
@@ -444,10 +447,12 @@ function CreatorResponse({ deal, onSaved }: { deal: Deal; onSaved: () => void })
       const body = action === 'counteroffers' && values ? proposalPayload(values, deal) : { expectedRevision: deal.revision };
       await dealService.portalRespond(deal.id, action, body, action === 'counteroffers' ? await writeKey(deal.id + ':counteroffers', body) : undefined);
       if (getAuthSessionId() !== session) return;
-      message.success(action === 'accept' ? (deal.econtractInvitation ? 'Đã xác nhận hợp tác. Hai bên có thể bổ sung thông tin hợp đồng.' : 'Đã ghi nhận đồng ý. Chờ thương hiệu xác nhận hợp tác.') : action === 'decline' ? 'Đã từ chối lời mời.' : 'Đã gửi đề xuất thay đổi.'); onSaved();
+      message.success(action === 'accept' ? (deal.econtractInvitation ? 'Đã xác nhận hợp tác. Hai bên có thể bổ sung thông tin hợp đồng.' : 'Đã ghi nhận đồng ý. Chờ thương hiệu xác nhận hợp tác.') : action === 'decline' ? 'Đã từ chối lời mời.' : 'Đã gửi đề xuất thay đổi.');
+      if (action === 'counteroffers') onSaved();
+      else onResolved();
     } catch (error) {
       if (getAuthSessionId() === session) {
-        const msg = getErrorMessage(error, 'Đề xuất có thể đã thay đổi. Tải lại trước khi phản hồi.');
+        const msg = getErrorMessage(error, 'Chưa xác nhận được phản hồi của bạn. Hãy tải lại lời mời để kiểm tra trước khi thử lại.');
         setError(msg);
         message.error(msg);
         requestAnimationFrame(() => errorRef.current?.scrollIntoView({ behavior: 'smooth', block: 'center' }));
@@ -565,7 +570,7 @@ function CreatorResponse({ deal, onSaved }: { deal: Deal; onSaved: () => void })
   }
   return <div className="contact-proposal">
     {!budgetExpired && !deal.econtractInvitation && !deal.collaborationId && !counter && deal.proposal.kind === 'OFFER' && <HandSignedContract deal={deal} brand={false} disabled={!mutable || busy}
-      onPresence={setHandSignedFlow} onRefresh={onSaved} onConfirmed={() => { message.success('Đã xác nhận hợp tác.'); onSaved(); }} />}
+      onPresence={setHandSignedFlow} onRefresh={onSaved} onConfirmed={() => { message.success('Đã xác nhận hợp tác.'); onResolved(); }} />}
     <div style={{
       display: 'flex',
       alignItems: 'center',
@@ -589,7 +594,7 @@ function CreatorResponse({ deal, onSaved }: { deal: Deal; onSaved: () => void })
         )}
       </div>
     </div>
-    {budgetExpired && <Alert type="warning" showIcon title={budgetExpirationMessage} />}
+    {budgetExpired && <Alert type="warning" showIcon title={budgetExpirationMessage} description="Hãy liên hệ nhãn hàng nếu bạn vẫn muốn hợp tác." />}
     {deal.status === 'CONFIRMED' ? <Alert type="success" showIcon title="Hợp tác đã được xác nhận." />
       : accepted && <Alert type="success" showIcon title="Bạn đã đồng ý. Hợp tác chỉ được tạo sau khi thương hiệu xác nhận." />}
     {mutable && counter && !accepted && <Alert type="info" showIcon title="Chế độ đề xuất thay đổi" description="Chỉnh sửa ngân sách, KPI, điều khoản hoặc ấn phẩm bên dưới rồi bấm Gửi đề xuất thay đổi." />}
