@@ -86,10 +86,14 @@ export default function DocumentPages({
   useEffect(() => {
     if (!fullscreen) return;
     const onKeyDown = (event: KeyboardEvent) => {
-      if (event.key === 'Escape') setFullscreen(false);
+      if (event.key === 'Escape') {
+        event.preventDefault();
+        event.stopPropagation();
+        setFullscreen(false);
+      }
     };
-    window.addEventListener('keydown', onKeyDown);
-    return () => window.removeEventListener('keydown', onKeyDown);
+    window.addEventListener('keydown', onKeyDown, true);
+    return () => window.removeEventListener('keydown', onKeyDown, true);
   }, [fullscreen]);
 
   useEffect(() => {
@@ -133,6 +137,7 @@ export default function DocumentPages({
           </a>
           <Button
             size="small"
+            aria-label={fullscreen ? 'Thu gọn' : 'Toàn màn hình'}
             icon={fullscreen ? <FullscreenExitOutlined /> : <FullscreenOutlined />}
             onClick={() => setFullscreen(value => !value)}
           >

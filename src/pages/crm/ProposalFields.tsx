@@ -19,7 +19,7 @@ export default function ProposalFields({ form, deal, initialValues, mutable, bus
       <div className="contact-step-block">
         <div className="contact-step-head"><h4>1. Chi phí &amp; KPI cam kết</h4></div>
         <div className="contact-form-grid-3">
-          <Form.Item name="fee" label="Tổng phí (VNĐ)" rules={[{ required: true, message: 'Nhập phí hợp tác.' }]}><InputNumber min={1} max={Number.MAX_SAFE_INTEGER} precision={0} controls={false} suffix="₫" style={{ width: '100%' }} formatter={value => value == null ? '' : `${value}`.replace(/\B(?=(\d{3})+(?!\d))/g, '.')} parser={value => Number((value ?? '').replace(/\./g, ''))} /></Form.Item>
+          <Form.Item name="fee" label="Tổng phí (VNĐ)" rules={[{ required: true, message: 'Vui lòng nhập tổng phí thỏa thuận.' }]}><InputNumber<number | string> min={1} max={Number.MAX_SAFE_INTEGER} precision={0} controls={false} suffix="₫" style={{ width: '100%' }} formatter={value => value == null ? '' : `${value}`.replace(/\B(?=(\d{3})+(?!\d))/g, '.')} parser={value => (value ?? '').replace(/\./g, '')} /></Form.Item>
           <Form.Item name="kpiType" label="KPI cam kết">
             <Select allowClear placeholder="Không cam kết KPI" onChange={value => { if (!value) form.setFieldValue('kpiTarget', null); }} options={[
               { value: 'VIEWS', label: 'Lượt xem' },
@@ -86,6 +86,6 @@ export default function ProposalFields({ form, deal, initialValues, mutable, bus
 
       <div className="contact-step-block">
         <div className="contact-step-head"><h4>3. Điều khoản hợp tác</h4></div>
-        <Form.Item name="terms" rules={[{ required: true, whitespace: true, message: 'Nhập điều khoản hợp tác.' }]}><Input.TextArea rows={mutable ? 3 : 4} maxLength={4000} placeholder="Phạm vi công việc, thanh toán, quyền sử dụng nội dung…" /></Form.Item>
+        <Form.Item name="terms" rules={[{ required: true, whitespace: true, message: 'Nhập điều khoản hợp tác.' }]}><Input.TextArea aria-label="Điều khoản hợp tác" rows={mutable ? 3 : 4} maxLength={4000} placeholder="Phạm vi công việc, thanh toán, quyền sử dụng nội dung…" /></Form.Item>
       </div>
     </Form>); }

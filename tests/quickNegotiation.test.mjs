@@ -95,3 +95,10 @@ test('compareProposals highlights fee diff, KPI change, and classifies updated d
   assert.equal(diff.unitDiffs[0].kind, 'UPDATED');
   assert.ok(diff.unitDiffs[0].detail.includes('TikTok Video → TikTok Video 60s'));
 });
+
+test('a time-only change on the same Vietnam date is visible', () => {
+  const current = { ...baseOffer, deliverables: [{ ...baseOffer.deliverables[0], dueAt: '2026-12-25T11:00:00Z' }] };
+  const change = compareProposals(current, baseOffer).unitDiffs[0];
+  assert.equal(change.kind, 'UPDATED');
+  assert.match(change.detail, /17:00.*18:00/);
+});

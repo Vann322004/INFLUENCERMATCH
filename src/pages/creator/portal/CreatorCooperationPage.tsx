@@ -1,3 +1,4 @@
+import NegotiationSummary from '../../crm/NegotiationSummary';
 import HandSignedContract from '../../crm/HandSignedContract';
 import EContractPanel from '../../collaboration/EContractPanel';
 import { useCallback, useMemo, useRef, useState, useSyncExternalStore } from 'react';
@@ -302,14 +303,18 @@ function CreatorOffers() {
               const isConfirmed = deal.status === 'CONFIRMED';
               const connectStatus = deal.connectRequest?.status ?? 'NONE';
               const isConnectOnly = !deal.proposal && deal.status === 'CONTACTED' && connectStatus !== 'NONE';
-              const actionLabel = deal.collaborationId && ['WAITING_CREATOR', 'SIGNED'].includes(deal.contractStatus ?? '')
+              const readOnlyOffer = !!deal.invitationExpirationReason || deal.proposalDraft ||
+                (!isConfirmed && !isConnectOnly && (deal.proposal?.kind === 'COUNTEROFFER' ||
+                  acceptedThisRevision || ['DECLINED', 'CANCELLED'].includes(deal.status)));
+              const canDeliver = isConfirmed && deal.collaborationId && deal.hasFinalContract && deal.contractStatus === 'SIGNED';
+              const actionLabel = readOnlyOffer ? 'Xem chi tiết' : deal.collaborationId && ['WAITING_CREATOR', 'SIGNED'].includes(deal.contractStatus ?? '')
                 ? (deal.contractStatus === 'SIGNED' ? 'Xem hợp đồng' : 'Ký hợp đồng')
                 : isConfirmed || (isConnectOnly && connectStatus !== 'SENT')
                   ? 'Xem chi tiết'
                   : isConnectOnly && connectStatus === 'SENT'
                     ? 'Phản hồi kết nối'
                     : 'Phản hồi ngay';
-              const statusText = budgetExpired ? 'Hết hạn ngân sách'
+              const statusText = deal.invitationExpirationReason === 'TIMEOUT' ? 'Hết hạn phản hồi' : budgetExpired ? 'Hết hạn ngân sách'
                 : deal.contractStatus === 'WAITING_BRAND' && isConfirmed ? 'Chưa có hợp đồng'
                   : deal.contractStatus === 'WAITING_CREATOR' ? 'Chưa ký hợp đồng'
                     : deal.contractStatus === 'DECLINED' ? 'Hợp đồng bị từ chối'
@@ -351,6 +356,7 @@ function CreatorOffers() {
                         </Tag>
                         {acceptedThisRevision && !isConfirmed && <Tag color="success" style={{ margin: 0 }}>Đã đồng ý</Tag>}
                       </div>
+                      <NegotiationSummary deal={deal} />
                       <strong className="cp-booking-row-title">{deal.campaignName ?? deal.channels.map(c => `@${c.username}`).join(', ')}</strong>
                     </div>
                   </div>
@@ -364,6 +370,9 @@ function CreatorOffers() {
                     <strong className="cp-booking-fee">
                       {deal.proposal ? `${deal.proposal.fee.toLocaleString('vi-VN')} ₫` : '—'}
                     </strong>
+                    {canDeliver && <Button type="primary" onClick={() => navigate('/creator/bookings/detail', { state: { collaborationId: deal.collaborationId } })}>
+                      {deal.collaborationStatus === 'COMPLETED' ? 'Chi tiết hợp tác' : 'Quản lý bàn giao'}
+                    </Button>}
                     <Button type={actionLabel === 'Ký hợp đồng' || actionLabel === 'Phản hồi ngay' ? 'primary' : 'default'} onClick={() => openDealAction(deal)}>
                       {actionLabel}
                     </Button>
@@ -402,15 +411,16 @@ function CreatorOffers() {
 function CreatorOffer({ id, onResolved, onSaved, onOpenContract }: {
   id: string; onResolved: () => void; onSaved: () => void; onOpenContract: (id: string, readOnly: boolean) => void;
 }) {
-  const query = useMemo(
-    () => createCreatorQuery(`portal-deal:${id}`, () => dealService.portalDetail(id), { ttl: 60_000, tags: ['creator-deals'] }),
-    [id],
-  );
+  const query = useCallback(() => dealService.portalDetail(id), [id]);
   const resource = useAsyncResource(query, true, 'Chưa tải được chi tiết đề xuất. Hãy mở lại lời mời.');
-  useRealtimePageSync(() => { void resource.silentReload(); }, true, { syncOnFocus: true });
+  const [editing, setEditing] = useState<Deal>();
+  useRealtimePageSync(() => { void resource.silentReload(); }, true, { syncOnFocus: true, pollIntervalMs: 30000 });
   if (resource.status === 'loading') return <Skeleton active />;
-  const deal = resource.data;
-  if (resource.status === 'error' || !deal)
+  const deal = editing ?? resource.data;
+  const newer = editing && resource.data && (resource.data.revision > editing.revision ||
+    resource.data.proposal?.revision !== editing.proposal?.revision ||
+    resource.data.invitationExpirationReason !== editing.invitationExpirationReason) ? resource.data : undefined;
+  if (!deal || (!editing && resource.status === 'error'))
     return <Alert type="error" title={resource.error} action={<Button onClick={() => void resource.reload()}>Thử lại</Button>} />;
   const signed = deal.contractStatus === 'SIGNED';
   const collaborationId = deal.collaborationId;
@@ -419,14 +429,16 @@ function CreatorOffer({ id, onResolved, onSaved, onOpenContract }: {
       <Button type="primary" onClick={() => onOpenContract(collaborationId, signed)}>
         {signed ? 'Xem hợp đồng' : 'Ký hợp đồng'}
       </Button>}
-    <CreatorResponse onResolved={onResolved} key={deal.revision + ':' + deal.acceptedRevision} deal={deal}
-      onSaved={() => { onSaved(); void resource.reload(); }} />
+    {newer && <Alert type="warning" title="Đề xuất đã thay đổi. Nội dung bạn đang nhập vẫn được giữ lại." description={<><NegotiationSummary deal={newer} />{newer.proposal && <ProposalComparison current={newer.proposal} previous={deal.proposal} />}</>} action={<Button onClick={() => setEditing(undefined)}>Bỏ chỉnh sửa và tải bản mới</Button>} />}
+    <CreatorResponse onEditing={active => setEditing(active ? deal : undefined)} onResolved={onResolved} key={[deal.id, deal.revision, deal.proposal?.revision, deal.acceptedRevision].join(':')} deal={deal}
+      onSaved={() => { setEditing(undefined); onSaved(); void resource.reload(); }} />
   </>;
 }
-function CreatorResponse({ deal, onSaved, onResolved }: { deal: Deal; onResolved: () => void; onSaved: () => void }) {
+function CreatorResponse({ deal, onSaved, onResolved, onEditing }: { onEditing: (active: boolean) => void; deal: Deal; onResolved: () => void; onSaved: () => void }) {
   const { message } = App.useApp();
   const [form] = Form.useForm<ProposalForm>();
-  const [counter, setCounter] = useState(false);
+  const [counter, setCounterState] = useState(false);
+  const setCounter = (active: boolean) => { setCounterState(active); onEditing(active); };
   const [fullEdit, setFullEdit] = useState(false);
   const [handSignedFlow, setHandSignedFlow] = useState<boolean>();
   const [busy, setBusy] = useState(false);
@@ -437,7 +449,7 @@ function CreatorResponse({ deal, onSaved, onResolved }: { deal: Deal; onResolved
   const historyQuery = useCallback(() => dealService.portalHistory(deal.id), [deal.id]);
   const history = useAsyncResource(historyQuery);
   const budgetExpired = deal.invitationExpirationReason === 'BUDGET_EXCEEDED';
-  const mutable = !budgetExpired && ['CONTACTED', 'NEGOTIATING'].includes(deal.status) && deal.proposal?.kind === 'OFFER' && !['COMPLETED', 'ARCHIVED', 'CLOSED'].includes(deal.campaignStatus ?? '');
+  const mutable = !deal.proposalDraft && !deal.invitationExpirationReason && ['CONTACTED', 'NEGOTIATING'].includes(deal.status) && deal.proposal?.kind === 'OFFER' && !['COMPLETED', 'ARCHIVED', 'CLOSED'].includes(deal.campaignStatus ?? '');
   const accepted = !budgetExpired && deal.proposal != null && deal.acceptedRevision === deal.proposal.revision;
   const perform = async (action: 'accept' | 'decline' | 'counteroffers', values?: ProposalForm) => {
     if (lock.current || !mutable) return;
@@ -569,7 +581,7 @@ function CreatorResponse({ deal, onSaved, onResolved }: { deal: Deal; onResolved
     );
   }
   return <div className="contact-proposal">
-    {!budgetExpired && !deal.econtractInvitation && !deal.collaborationId && !counter && deal.proposal.kind === 'OFFER' && <HandSignedContract deal={deal} brand={false} disabled={!mutable || busy}
+    {!deal.proposalDraft && !deal.invitationExpirationReason && !deal.econtractInvitation && !deal.collaborationId && !counter && deal.proposal.kind === 'OFFER' && <HandSignedContract deal={deal} brand={false} disabled={!mutable || busy}
       onPresence={setHandSignedFlow} onRefresh={onSaved} onConfirmed={() => { message.success('Đã xác nhận hợp tác.'); onResolved(); }} />}
     <div style={{
       display: 'flex',
@@ -587,13 +599,16 @@ function CreatorResponse({ deal, onSaved, onResolved }: { deal: Deal; onResolved
       </strong>
       <div style={{ display: 'flex', alignItems: 'center', gap: 6, flexWrap: 'wrap' }}>
         <Tag color="purple" style={{ margin: 0, fontWeight: 600 }}>Bản đề xuất {deal.proposal.revision}</Tag>
-        {deal.status === 'NEGOTIATING' && !accepted && (
+        {deal.status === 'NEGOTIATING' && !accepted && !deal.proposalDraft && !deal.invitationExpirationReason && (
           <Tag color={deal.proposal.kind === 'COUNTEROFFER' ? 'blue' : 'gold'} style={{ margin: 0, fontWeight: 600 }}>
             {deal.proposal.kind === 'COUNTEROFFER' ? 'Chờ Thương hiệu phản hồi' : 'Chờ bạn phản hồi'}
           </Tag>
         )}
       </div>
     </div>
+    <NegotiationSummary deal={deal} />
+    {deal.invitationExpirationReason === 'TIMEOUT' && <Alert type="warning" title="Đã hết hạn phản hồi. Hãy liên hệ thương hiệu để nhận lời mời mới." />}
+    {deal.proposalDraft && <Alert type="info" title="Thương hiệu đang cập nhật đề xuất. Bạn đang xem bản đã gửi gần nhất." />}
     {budgetExpired && <Alert type="warning" showIcon title={budgetExpirationMessage} description="Hãy liên hệ nhãn hàng nếu bạn vẫn muốn hợp tác." />}
     {deal.status === 'CONFIRMED' ? <Alert type="success" showIcon title="Hợp tác đã được xác nhận." />
       : accepted && <Alert type="success" showIcon title="Bạn đã đồng ý. Hợp tác chỉ được tạo sau khi thương hiệu xác nhận." />}
@@ -601,7 +616,7 @@ function CreatorResponse({ deal, onSaved, onResolved }: { deal: Deal; onResolved
     {deal.proposal.kind === 'COUNTEROFFER' && <Alert type="info" showIcon title="Đang chờ thương hiệu phản hồi đề xuất thay đổi của bạn." description={<>Phí bạn đã đề xuất <strong>{deal.proposal.fee.toLocaleString('vi-VN')} ₫</strong></>} />}
     {history.data && (() => {
       const prior = history.data.proposals.filter(p => p.revision < deal.proposal!.revision);
-      const prev = prior.length ? prior[prior.length - 1] : null;
+      const prev = deal.previousSentProposal ?? (prior.length ? prior[prior.length - 1] : null);
       return prev ? <ProposalComparison current={deal.proposal!} previous={prev} /> : null;
     })()}
     {error && <div ref={errorRef}><Alert type="error" showIcon title={error} action={<Button onClick={onSaved}>Tải lại</Button>} /></div>}

@@ -1,3 +1,4 @@
+import NegotiationSummary from './NegotiationSummary';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { App, Button } from 'antd';
 import { CheckCircleFilled, ClockCircleOutlined, EyeOutlined, MailOutlined, VideoCameraOutlined } from '@ant-design/icons';
@@ -132,7 +133,7 @@ export default function InvitationListItem({ deal, name, readOnly, onOpen, onOpe
         </div>
         <span className={`contact-inv-status-pill ${statusTone}`}>
           <i />
-          {deal.contractStatus === 'DECLINED'
+          {deal.invitationExpirationReason === 'TIMEOUT' ? 'Hết hạn phản hồi' : deal.contractStatus === 'DECLINED'
             ? 'Hợp đồng bị từ chối'
             : !deal.proposal && connectStatus === 'INTERESTED'
               ? 'Đã quan tâm · Soạn đề xuất'
@@ -142,6 +143,7 @@ export default function InvitationListItem({ deal, name, readOnly, onOpen, onOpe
         </span>
       </div>
 
+      <NegotiationSummary deal={deal} />
       <div className="contact-inv-proposal-box">
         <div className="contact-inv-proposal-left">
           <VideoCameraOutlined style={{ color: '#6d28d9', fontSize: 15, flexShrink: 0 }} />
@@ -151,7 +153,7 @@ export default function InvitationListItem({ deal, name, readOnly, onOpen, onOpe
           </div>
         </div>
         <div className="contact-inv-proposal-fee">
-          {deal.proposal ? `${deal.proposal.fee.toLocaleString('vi-VN')} ₫` : '—'}
+          {deal.proposalDraft && 'Có bản nháp · '}{deal.proposal ? (deal.lastSentProposal ?? deal.proposal).fee.toLocaleString('vi-VN') + ' ₫' : '—'}
         </div>
       </div>
 

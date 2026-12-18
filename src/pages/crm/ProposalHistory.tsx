@@ -38,7 +38,7 @@ export default function ProposalHistory({ history }: { history: DealHistory }) {
   return (
     <section className="contact-history-card">
       <div className="contact-history-head">
-        <span className="contact-history-title"><HistoryOutlined /> Lịch sử trao đổi</span>
+        <span className="contact-history-title"><HistoryOutlined /> Lịch sử thương lượng</span>
         {events.length > 0 && (
           <button type="button" className="contact-history-toggle" onClick={() => setExpanded(prev => !prev)}>
             {expanded ? 'Thu gọn' : `Xem tất cả (${events.length})`}
@@ -94,10 +94,15 @@ export default function ProposalHistory({ history }: { history: DealHistory }) {
         <div className="contact-history-proposals">
           {history.proposals.map(proposal => (
             <p key={proposal.revision}>
-              Bản {proposal.revision} · {proposal.kind === 'COUNTEROFFER' ? 'Nhà sáng tạo đề xuất' : 'Thương hiệu đề xuất'} · {proposal.fee.toLocaleString('vi-VN')} ₫
+              Bản {proposal.revision} · {proposal.sentAt ? formatShortTime(proposal.sentAt) : proposal.sentAt === null ? 'Bản nháp' : formatShortTime(proposal.createdAt)} · {proposal.kind === 'COUNTEROFFER' ? 'Nhà sáng tạo đề xuất' : 'Thương hiệu đề xuất'} · {proposal.fee.toLocaleString('vi-VN')} ₫
               {proposal.kpiType && proposal.kpiTarget != null
                 ? ` · KPI cam kết: ${kpiLabels[proposal.kpiType] ?? proposal.kpiType} ≥ ${proposal.kpiTarget.toLocaleString('vi-VN')}`
                 : ' · Không cam kết KPI'}
+              <br />{proposal.terms}
+              {proposal.deliverables.map((item, index) => <span key={index}>
+                <br />{item.quantity} × {item.contentType} · {formatShortTime(item.dueAt)} · {item.maxRevisionRounds} vòng sửa
+                <br />{item.acceptanceChecklist?.join(' · ')}
+              </span>)}
             </p>
           ))}
         </div>

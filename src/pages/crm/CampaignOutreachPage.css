@@ -1483,9 +1483,9 @@
 
 /* Fix sticky footer overlap, full-width cancel button, and Hạn bàn giao width */
 .contact-compose-modal .contact-proposal-footer {
-  position: static;
+  position: sticky;
   margin-top: 6px;
-  padding: 12px 0 2px;
+  padding: 12px var(--compose-gutter);
   align-items: center;
 }
 
@@ -1555,4 +1555,8 @@
 .contact-proposal-left .contact-step-block:last-child textarea.ant-input {
   flex: 1;
   height: 100%;
+}
+
+@media (max-width: 768px) {
+  .contact-compose-modal .contact-proposal-right { position: static; }
 }

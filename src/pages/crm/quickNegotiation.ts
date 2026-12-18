@@ -6,11 +6,11 @@ export function formatShortDateVn(iso?: string | null): string {
   if (!iso) return '—';
   const d = new Date(iso);
   if (Number.isNaN(d.getTime())) return iso;
-  return d.toLocaleDateString('vi-VN', {
+  return d.toLocaleString('vi-VN', {
     timeZone: 'Asia/Ho_Chi_Minh',
     day: '2-digit',
     month: '2-digit',
-    year: 'numeric',
+    year: 'numeric', hour: '2-digit', minute: '2-digit', hourCycle: 'h23',
   });
 }
 
@@ -115,7 +115,7 @@ export function compareProposals(current: DealProposal, previous: DealProposal):
       changes.push(`Vòng sửa: ${prevUnit.maxRevisionRounds} → ${currUnit.maxRevisionRounds}`);
     }
     if (!sameChecklist(prevUnit.acceptanceChecklist ?? [], currUnit.acceptanceChecklist ?? [])) {
-      changes.push('Cập nhật tiêu chí nghiệm thu');
+      changes.push('Tiêu chí: ' + prevUnit.acceptanceChecklist.join('; ') + ' → ' + currUnit.acceptanceChecklist.join('; '));
     }
     unitDiffs.push({ kind: 'UPDATED', label: currUnit.contentType, detail: changes.join(' · ') });
   });

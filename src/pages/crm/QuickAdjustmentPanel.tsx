@@ -148,10 +148,10 @@ export default function QuickAdjustmentPanel({
             <div key={`${u.creatorId}-${idx}`} style={{ display: 'flex', alignItems: 'center', gap: 10, flexWrap: 'wrap' }}>
               <span style={{ fontSize: 12.5, fontWeight: 600, minWidth: 160 }}>{u.quantity}x {u.contentType}</span>
               <Input
-                type="date"
+                type="datetime-local" aria-label="Hạn bàn giao theo giờ Việt Nam"
                 value={dueDates[idx]}
                 onChange={e => setDueDates(prev => prev.map((d, i) => (i === idx ? e.target.value : d)))}
-                style={{ width: 165 }}
+                style={{ width: 225 }}
               />
               <InputNumber
                 min={0}

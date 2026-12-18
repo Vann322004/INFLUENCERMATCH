@@ -40,16 +40,16 @@ export default function ProposalComparison({
       style={{
         padding: '12px 14px',
         borderRadius: 10,
-        border: '1px solid #E2E8F0',
-        background: '#F8FAFC',
+        border: '1px solid #e9d5ff',
+        background: '#faf7ff',
         display: 'flex',
         flexDirection: 'column',
         gap: 8,
       }}
     >
       <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', flexWrap: 'wrap', gap: 8 }}>
-        <strong style={{ fontSize: 13, color: '#0F172A' }}>
-          So sánh thay đổi: Bản {previous.revision} → Bản {current.revision} ({current.kind === 'COUNTEROFFER' ? 'Creator điều chỉnh' : 'Brand đề xuất'})
+        <strong style={{ fontSize: 13, color: '#047857' }}>
+          So sánh thay đổi: Bản {previous.revision} → Bản {current.revision} ({current.kind === 'COUNTEROFFER' ? 'Nhà sáng tạo điều chỉnh' : 'Thương hiệu đề xuất'})
         </strong>
         {unchangedItems.length > 0 && (
           <button
@@ -67,7 +67,7 @@ export default function ProposalComparison({
           <Tag color={feeDiff > 0 ? 'orange' : 'green'} style={{ margin: 0 }}>Thù lao</Tag>
           <span style={{ color: '#64748B', textDecoration: 'line-through' }}>{previous.fee.toLocaleString('vi-VN')} ₫</span>
           <span>→</span>
-          <strong style={{ color: '#0F172A' }}>{current.fee.toLocaleString('vi-VN')} ₫</strong>
+          <strong style={{ color: '#047857' }}>{current.fee.toLocaleString('vi-VN')} ₫</strong>
           <span style={{ color: feeDiff > 0 ? '#C2410C' : '#047857', fontWeight: 600 }}>
             ({feeDiff > 0 ? '+' : ''}{feeDiff.toLocaleString('vi-VN')} ₫, {feeDiff > 0 ? '+' : ''}{feePct}%)
           </span>
@@ -84,7 +84,7 @@ export default function ProposalComparison({
           <Tag color="blue" style={{ margin: 0 }}>KPI</Tag>
           <span style={{ color: '#64748B' }}>{prevKpi}</span>
           <span>→</span>
-          <strong>{currKpi}</strong>
+          <strong style={{color: '#047857'}}>{currKpi}</strong>
         </div>
       )}
 
@@ -101,7 +101,9 @@ export default function ProposalComparison({
       {termsChanged && (
         <div style={{ fontSize: 12.5 }}>
           <Tag color="geekblue" style={{ marginRight: 8 }}>Điều khoản</Tag>
-          <span style={{ color: '#475569' }}>{current.terms}</span>
+          <span style={{ color: '#64748B', overflowWrap: 'anywhere' }}>{previous.terms}</span>
+          <span> → </span>
+          <strong style={{ color: '#047857', overflowWrap: 'anywhere' }}>{current.terms}</strong>
         </div>
       )}
 

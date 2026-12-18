@@ -172,12 +172,12 @@ export default function EContractPanel({ id, brand, readOnly, onClose, onChange,
   const canDecline = !readOnly && !brand && signing && state?.released && !state.creatorSigned;
   const progress = [state?.brandSigned || finalReady, state?.creatorSigned || finalReady, finalReady];
 
-  return <Modal open centered width={920} title="Hợp đồng"
+  return <Modal open centered rootClassName="contract-reader" width={1080} title="Hợp đồng hợp tác"
     styles={{
       wrapper: { overflow: 'hidden' },
       body: {
         maxHeight: 'calc(100dvh - 160px)',
-        overflowY: 'auto',
+        overflowY: previewPath ? 'hidden' : 'auto',
         display: 'flex',
         flexDirection: 'column',
         gap: 10,
@@ -246,15 +246,12 @@ export default function EContractPanel({ id, brand, readOnly, onClose, onChange,
         showIcon
         type="success"
         title="Hợp đồng đã ký"
-        action={previewKey && preview?.key === previewKey ? (
-          <Button size="small" href={preview.url} download="hop-dong-da-ky.pdf">Tải bản gốc</Button>
-        ) : undefined}
       />
     )}
-    {brandWaiting && !finalizing && <Alert showIcon type="success" title="Brand đã ký · Chờ Creator ký"
+    {brandWaiting && !finalizing && <Alert showIcon type="success" title="Nhãn hàng đã ký · Chờ nhà sáng tạo ký"
       description="Bản xem trước là PDF đã gửi ký. PDF đủ chữ ký sẽ xuất hiện tại đây sau khi Creator ký." />}
     {finalizing && <Alert type="info" title="Đang cập nhật bản đã ký" />}
-    {!brand && signing && state.released && !finalizing && <p>Brand đã ký</p>}
+    {!brand && signing && state.released && !finalizing && <p>Nhãn hàng đã ký</p>}
     {previewKey && preview?.key !== previewKey && !error && <div role="status"><Spin size="small" /> Đang tải PDF</div>}
     {previewKey && preview?.key === previewKey && (
       <DocumentPages

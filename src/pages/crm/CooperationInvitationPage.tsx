@@ -111,7 +111,7 @@ export default function CooperationInvitationPage() {
           <ol>
             <li><strong>Đăng nhập</strong>Dùng tài khoản Creator của bạn.</li>
             <li><strong>Kiểm tra kênh</strong>Xác minh kênh được mời nếu chưa liên kết.</li>
-            <li><strong>Xem đề xuất</strong>Xem phí, KPI và ấn phẩm trước khi phản hồi.</li>
+            {preview?.kind === 'CONNECT_REQUEST' ? <li><strong>Phản hồi kết nối</strong>Quan tâm hoặc từ chối. Bạn chưa cam kết hợp tác.</li> : <li><strong>Xem đề xuất</strong>Xem phí, KPI và ấn phẩm trước khi phản hồi.</li>}
           </ol>
         </section>}
       </article>
@@ -123,8 +123,8 @@ export default function CooperationInvitationPage() {
         {preview && Number.isFinite(Date.parse(preview.expiresAt)) && <p>Hạn phản hồi · {new Date(preview.expiresAt).toLocaleString('vi-VN', { timeZone: 'Asia/Ho_Chi_Minh', dateStyle: 'short', timeStyle: 'short' })} (giờ Việt Nam)</p>}
         {error && <Alert showIcon type="error" title={error} />}
         {!creator ? <>
-          <p>Đăng nhập tài khoản Creator để xem và phản hồi đề xuất.</p>
-          <div className="invite-login"><Button size="large" type="primary" onClick={() => void login()}>{user ? 'Đăng nhập tài khoản Creator' : 'Đăng nhập để xem đề xuất'}</Button>{!user && <Button onClick={() => setRegister(value => !value)}>Tạo tài khoản Creator</Button>}</div>
+          <p>Đăng nhập tài khoản Creator để xem và phản hồi lời mời.</p>
+          <div className="invite-login"><Button size="large" type="primary" onClick={() => void login()}>{user ? 'Đăng nhập tài khoản Creator' : 'Đăng nhập để xem lời mời'}</Button>{!user && <Button onClick={() => setRegister(value => !value)}>Tạo tài khoản Creator</Button>}</div>
           {register && !user && <Form layout="vertical" onFinish={requestRegistration}>
             <Form.Item name="email" label="Email nhận lời mời" rules={[{ required: true, type: 'email', message: 'Nhập email hợp lệ.' }]}><Input autoComplete="email" maxLength={255} /></Form.Item>
             {sent && <Alert type="info" title={sent === 'EMAIL_SUBMITTED' ? 'Đã gửi email hướng dẫn' : 'Đã tiếp nhận yêu cầu, chưa xác nhận gửi email'} description={sent === 'EMAIL_SUBMITTED'
@@ -133,16 +133,16 @@ export default function CooperationInvitationPage() {
             <Button htmlType="submit" loading={busy} disabled={cooldown > 0}>{cooldown ? `Gửi lại sau ${cooldown}s` : 'Gửi liên kết đăng ký'}</Button>
           </Form>}
         </> : context.status === 'loading' ? <Skeleton active /> : context.status === 'error' ? <Alert type="warning" title="Chưa kiểm tra được quyền truy cập" description={context.error} action={<Button onClick={() => void context.reload()}>Thử lại</Button>} /> : context.data?.status === 'READY' ? <>
-          <Alert type="success" showIcon title="Kênh đã được xác minh" description="Kênh đã liên kết với tài khoản của bạn. Xem đề xuất trước khi quyết định đồng ý, từ chối hoặc đề xuất thay đổi." />
-          <Button type="primary" size="large" loading={busy} onClick={() => void proceed()}>Xem đề xuất hợp tác</Button>
+          <Alert type="success" showIcon title="Kênh đã được xác minh" description={preview?.kind === 'CONNECT_REQUEST' ? 'Bạn có thể chọn quan tâm hoặc từ chối. Kết nối chưa tạo cam kết ngân sách.' : 'Xem đề xuất trước khi quyết định đồng ý, từ chối hoặc đề xuất thay đổi.'} />
+          <Button type="primary" size="large" loading={busy} onClick={() => void proceed()}>{preview?.kind === 'CONNECT_REQUEST' ? 'Phản hồi kết nối' : 'Xem đề xuất hợp tác'}</Button>
         </> : context.data?.status === 'NEEDS_CHANNEL_VERIFICATION' ? <>
-          <Alert type="info" showIcon icon={<SafetyCertificateOutlined />} title="Xác minh quyền quản lý kênh" description="Bạn cần liên kết đúng kênh được mời trước khi xem và phản hồi đề xuất." />
+          <Alert type="info" showIcon icon={<SafetyCertificateOutlined />} title="Xác minh quyền quản lý kênh" description="Bạn cần liên kết đúng kênh được mời trước khi xem và phản hồi lời mời." />
           {manualSubmitted && (
             <Alert
               type="success"
               showIcon
               title="Đã gửi yêu cầu xác minh thủ công"
-              description="Yêu cầu đang chờ quản lý dữ liệu phê duyệt. Sau khi được duyệt, hãy nhấn 'Tôi đã xác minh kênh' để mở đề xuất hợp tác."
+              description="Yêu cầu đang chờ quản lý dữ liệu phê duyệt. Sau khi được duyệt, hãy nhấn 'Tôi đã xác minh kênh' để mở lời mời."
             />
           )}
           {channelOAuthResult === 'MANUAL_RESOLUTION' && !manualSubmitted && (

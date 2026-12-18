@@ -143,25 +143,41 @@ try {
   for (const action of ['accept', 'decline', 'counteroffers']) {
     current = offer;
     await page.goto(url + '?role=creator');
-    await button('Xem lời mời').click();
+    await button('Phản hồi ngay').click();
     await drawer.waitFor();
     if (action === 'counteroffers') {
       await button('Đề xuất thay đổi').click();
+      await page.locator('.ant-drawer input[role="spinbutton"]').first().fill('1200000');
       reject = true;
-      await page.getByRole('button', { name: /Gửi đề xuất thay đổi/ }).click();
+      await page.getByRole('button', { name: /Gửi điều chỉnh/ }).click();
       await page.getByText(/Đề xuất đã có phiên bản mới/).first().waitFor();
       assert.ok(await drawer.isVisible());
       reject = false;
-      await page.getByRole('button', { name: /Gửi đề xuất thay đổi/ }).click();
+      await page.getByRole('button', { name: /Gửi điều chỉnh/ }).click();
       await page.getByText('Bản đề xuất 2', { exact: true }).first().waitFor();
       assert.ok(await drawer.isVisible());
     } else {
-      await button(action === 'accept' ? 'Xác nhận hợp tác' : 'Từ chối').click();
-      await page.locator('.ant-modal-confirm').getByRole('button', { name: action === 'accept' ? 'Đồng ý' : 'Từ chối' }).click();
+      await button(action === 'accept' ? 'Đồng ý đề xuất' : 'Từ chối').click();
+      await page.locator('.ant-modal-confirm').getByRole('button', { name: action === 'accept' ? 'Đồng ý đề xuất' : 'Từ chối' }).click();
       await drawer.waitFor({ state: 'hidden' });
       assert.equal(current.status, action === 'accept' ? 'CONFIRMED' : 'DECLINED');
     }
   }
+  current = { ...offer, brandResponseCount: 1, creatorResponseCount: 2 };
+  await page.goto(url + '?role=creator');
+  await button('Phản hồi ngay').click();
+  await drawer.waitFor();
+  await page.locator('.ant-drawer').getByText('Thương hiệu · 1', { exact: true }).waitFor();
+  await page.locator('.ant-drawer').getByText('Nhà sáng tạo · 2', { exact: true }).waitFor();
+  await button('Đề xuất thay đổi').click();
+  const edit = page.locator('.ant-drawer input[role="spinbutton"]').first();
+  await edit.fill('1300000');
+  current = { ...offer, revision: 3, proposal: { ...offer.proposal, revision: 3, fee: 1400000 } };
+  await page.evaluate(() => window.dispatchEvent(new Event('focus')));
+  await page.getByText(/Nội dung bạn đang nhập vẫn được giữ lại/).waitFor();
+  assert.equal(await edit.inputValue(), '1300000');
+  await button('Bỏ chỉnh sửa và tải bản mới').click();
+  await page.getByText('Bản đề xuất 3', {exact:true}).first().waitFor();
   current = { ...offer, status: 'CONFIRMED', collaborationStatus: 'COMPLETED', hasFinalContract: true,
     collaborationId: 'finished', contractStatus: 'SIGNED' };
   await page.goto(url + '?role=creator');

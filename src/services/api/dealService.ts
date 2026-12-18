@@ -3,6 +3,7 @@ import { runBrandCached } from '../brandCache';
 export interface DealChannel { creatorId: string; relationshipId: string; platform: string; username: string }
 export interface ProposalUnit { creatorId: string; contentType: string; quantity: number; dueAt: string; acceptanceChecklist: string[]; maxRevisionRounds: number }
 export interface DealProposal {
+  sentAt?: string | null;
   id?: string;
   revision: number;
   kind: string;
@@ -25,7 +26,13 @@ export interface ConnectRequestView {
   respondedAt?: string | null;
   expiresAt?: string | null;
 }
-export interface Deal { hasFinalContract?: boolean; contractStatus?: 'WAITING_BRAND' | 'WAITING_CREATOR' | 'SIGNED' | 'DECLINED'; econtractInvitation?: boolean; econtractAvailable?: boolean; handSignatureRequired?: boolean; connectRequest?: ConnectRequestView; id: string; campaignId: string; campaignName?: string; campaignStatus?: string; campaignImageUrl?: string | null; brandName?: string; plannedContactChannel?: string; availableDeliveryMethods?: string[]; masterId: string | null; status: string; revision: number; acceptedRevision: number | null; collaborationId: string | null; collaborationStatus?: string; channels: DealChannel[]; proposal: DealProposal | null; agreedFee: number | null; invitationExpirationReason?: 'BUDGET_EXCEEDED' | null }
+export interface Deal {
+  brandResponseCount?: number;
+  creatorResponseCount?: number;
+  proposalDraft?: boolean;
+  lastSentProposal?: DealProposal | null;
+  previousSentProposal?: DealProposal | null;
+  hasFinalContract?: boolean; contractStatus?: 'WAITING_BRAND' | 'WAITING_CREATOR' | 'SIGNED' | 'DECLINED'; econtractInvitation?: boolean; econtractAvailable?: boolean; handSignatureRequired?: boolean; connectRequest?: ConnectRequestView; id: string; campaignId: string; campaignName?: string; campaignStatus?: string; campaignImageUrl?: string | null; brandName?: string; plannedContactChannel?: string; availableDeliveryMethods?: string[]; masterId: string | null; status: string; revision: number; acceptedRevision: number | null; collaborationId: string | null; collaborationStatus?: string; channels: DealChannel[]; proposal: DealProposal | null; agreedFee: number | null; invitationExpirationReason?: 'BUDGET_EXCEEDED' | 'TIMEOUT' | null }
 export interface CooperationBudget { status: string; totalBudget: number | null; currency: string | null; committedBudget: number | null; remainingBudget: number | null; confirmedCreatorCount: number; negotiatingBudget: number | null; signedOrRecordedBudget?: number | null; pendingSignatureBudget?: number | null; availableToInvite?: number | null }
 export interface Delivery { invitationId: string; dealId?: string; deliveryMethod?: string; emailStatus: string; sentAt?: string | null; canRetry?: boolean; canResend?: boolean; resendUnavailableReason?: string; resendAvailableAt?: string; portalNotificationCreated?: boolean; active?: boolean; invitationStatus?: string; expiresAt?: string; expirationReason?: 'BUDGET_EXCEEDED' | null }
 export interface DealHistory { events: { action: string; revision: number; createdAt: string; metadata: { invitationId?: string; agreementSource?: string; agreedAt?: string; evidenceSource?: string; evidenceUrl?: string; evidenceDescription?: string } }[]; proposals: DealProposal[] }

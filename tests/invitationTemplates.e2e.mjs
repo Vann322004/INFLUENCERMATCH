@@ -72,6 +72,7 @@ try {
     headless: true,
   });
   const page = await browser.newPage();
+  page.setDefaultTimeout(10000);
   const proposals = [];
   const invitations = [];
   let deal = { id: 'deal', campaignId: 'campaign', status: 'CONTACTED', revision: 1, proposal: null,
@@ -85,11 +86,19 @@ try {
     };
     if (path.endsWith('/history')) data = { events: [], proposals: [] };
     if (path.endsWith('/rate-cards')) data = [];
+    if (path.endsWith('/proposals/send')) {
+      const {proposal, deliveryMethod} = request.postDataJSON();
+      proposals.push(proposal);
+      invitations.push({deliveryMethod, expectedRevision: proposal.expectedRevision});
+      const revision = deal.revision + 1;
+      deal = { ...deal, revision, proposal: { ...proposal, revision, kind: 'OFFER' }, proposalDraft: false };
+      data = {deal, delivery: {invitationId: 'invitation', dealId: deal.id}};
+    }
     if (path.endsWith('/proposals')) {
       const body = request.postDataJSON();
       proposals.push(body);
       const revision = deal.revision + 1;
-      deal = { ...deal, status: 'NEGOTIATING', revision, proposal: { ...body, revision, kind: 'OFFER' } };
+      deal = { ...deal, status: 'NEGOTIATING', proposalDraft: true, revision, proposal: { ...body, revision, kind: 'OFFER' } };
       data = deal;
     }
     if (path.endsWith('/invitations')) {
@@ -104,11 +113,12 @@ try {
   const deliveryMethod = page.getByRole('combobox', { name: 'Cách gửi lời mời', exact: true });
   const send = page.getByRole('button', { name: 'Gửi lời mời', exact: true });
   const modalBody = page.locator('.contact-compose-body');
+  await page.getByText('Gửi đề xuất hợp tác chính thức', {exact:true}).click();
   await selector.waitFor();
-  assert.ok((await selector.boundingBox()).x > (await deliveryMethod.boundingBox()).x);
+  assert.ok((await selector.boundingBox()).x < (await deliveryMethod.boundingBox()).x);
   await page.setViewportSize({ width: 390, height: 844 });
   assert.equal(await modalBody.evaluate(body => body.scrollWidth === body.clientWidth), true);
-  assert.ok((await selector.boundingBox()).y > (await deliveryMethod.boundingBox()).y);
+  assert.ok((await selector.boundingBox()).y < (await deliveryMethod.boundingBox()).y);
   const footerIsVisible = () => page.locator('.contact-proposal-footer').evaluate(footer => {
     const body = footer.closest('.contact-compose-body').getBoundingClientRect();
     const bounds = footer.getBoundingClientRect();
@@ -128,10 +138,10 @@ try {
   await page.getByRole('option', { name: 'Video đánh giá', exact: true }).click();
   assert.equal(await terms.inputValue(), invitationTemplates.review.terms);
   const units = page.locator('.contact-proposal-unit');
-  await page.getByRole('button', { name: 'Thêm hạng mục', exact: true }).click();
-  await page.getByRole('heading', { name: 'Hạng mục 3', exact: true }).waitFor();
+  await page.getByRole('button', { name: /Thêm hạng mục/ }).click();
+  await units.nth(2).waitFor();
   await units.last().getByRole('button', { name: 'Bỏ hạng mục', exact: true }).click();
-  await page.getByRole('heading', { name: 'Hạng mục 3', exact: true }).waitFor({ state: 'detached' });
+  await units.nth(2).waitFor({ state: 'detached' });
   assert.equal(await units.count(), 2);
   await terms.fill('Điều khoản Brand đã chỉnh');
   await openTemplates();
@@ -150,10 +160,10 @@ try {
   const saved = page.waitForResponse(response => response.url().endsWith('/proposals') && response.ok());
   await page.getByRole('button', { name: 'Lưu bản nháp', exact: true }).click();
   await saved;
-  await page.getByText('Bản đề xuất 2', { exact: false }).first().waitFor();
+  await page.getByText('Bản 2 · Bản nháp', { exact: false }).first().waitFor();
   assert.equal(proposals[0].terms, 'Điều khoản khi lưu');
 
-  const feeField = page.getByRole('spinbutton', { name: 'Tổng phí thỏa thuận (VNĐ)' });
+  const feeField = page.getByRole('spinbutton', { name: 'Tổng phí (VNĐ)' });
   await feeField.fill('');
   await feeField.blur();
   assert.equal(await feeField.inputValue(), '');
@@ -163,7 +173,7 @@ try {
   await feeField.fill('2000000');
   await terms.fill('Điều khoản khi gửi');
   await send.click();
-  const sent = page.waitForResponse(response => response.url().endsWith('/invitations') && response.ok());
+  const sent = page.waitForResponse(response => response.url().endsWith('/proposals/send') && response.ok());
   await page.getByRole('button', { name: 'Xác nhận gửi', exact: true }).click();
   await sent;
   await send.waitFor({ state: 'hidden' });
@@ -172,14 +182,14 @@ try {
   assert.equal(proposals[1].fee, 2_000_000);
   assert.equal(proposals[1].deliverables.length, 2);
   assert.equal(invitations[0].deliveryMethod, 'PORTAL_ONLY');
-  assert.equal(invitations[0].expectedRevision, 3);
+  assert.equal(invitations[0].expectedRevision, 2);
   await page.goto(`http://127.0.0.1:${server.httpServer.address().port}/__invitation_templates?token=${'a'.repeat(64)}`);
   await page.getByText('Launch organic shampoo for Gen Z').waitFor({ timeout: 10000 });
   assert.ok(!page.url().includes('token='));
   for (const width of [1440, 390]) {
     await page.setViewportSize({ width, height: 850 });
     assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth));
-    assert.ok(await page.getByText('Đăng nhập để xem đề xuất').isVisible());
+    assert.ok(await page.getByText('Đăng nhập để xem lời mời').isVisible());
   }
   await page.getByText('Tạo tài khoản Creator', { exact: true }).click();
   await page.getByLabel('Email nhận lời mời').waitFor();

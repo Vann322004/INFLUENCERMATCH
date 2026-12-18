@@ -130,7 +130,12 @@ try {
   state = { ...state, state: 'COMPLETED', finalReady: true };
   await page.getByText('Hợp đồng đã ký', { exact: true }).waitFor();
   assert.equal(await page.locator('.reader-steps > i.connected').count(), 2);
-  await page.getByRole('link', { name: 'Tải bản gốc' }).waitFor();
+  await page.getByRole('link', { name: 'Tải PDF' }).waitFor();
+  assert.equal(await page.locator('a[download]').count(), 1);
+  await page.getByRole('button', { name: 'Toàn màn hình' }).click();
+  await page.getByRole('button', { name: 'Thu gọn', exact: true }).waitFor();
+  await page.keyboard.press('Escape');
+  await page.getByRole('button', { name: 'Toàn màn hình' }).waitFor();
   await pdf.waitFor();
   await delivery.click();
   assert.equal(await page.locator('body').getAttribute('data-delivery'), 'opened');
