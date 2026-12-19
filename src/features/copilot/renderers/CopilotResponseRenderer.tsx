@@ -1,4 +1,4 @@
-import { Alert, Button, Tag } from 'antd';
+import { Alert, Button } from 'antd';
 import {
   safeActionPath,
   type CopilotFact,
@@ -124,12 +124,11 @@ export function CopilotResponseRenderer({ result, en, onNavigate, onCopy }: Prop
 
   return (
     <div className="im-copilot-structured">
-      <div className="im-copilot-mode-row">
-        <Tag color={result.mode === 'AI' ? 'purple' : result.mode === 'DETERMINISTIC' ? 'blue' : 'default'}>
-          {result.mode}
-        </Tag>
-        <small>{result.asOf}</small>
-      </div>
+      {result.asOf && (
+        <div className="im-copilot-mode-row">
+          <small>{en ? 'Updated' : 'Cập nhật'}: {result.asOf}</small>
+        </div>
+      )}
 
       {result.sections.map((section, idx) => renderSection(section, idx, factsById, en))}
 

@@ -12,6 +12,7 @@ import {
   FileTextOutlined,
   SafetyCertificateOutlined,
   TagOutlined,
+  CustomerServiceOutlined,
 } from '@ant-design/icons';
 import { ADMIN_ROUTES, DATA_MANAGER_ROUTES } from '../../../constants/adminRoutes';
 
@@ -34,6 +35,7 @@ export const ROUTE_KEY_MAP: Record<string, string> = {
   '/admin/subscriptions':  'subscription-management',
   '/admin/payments':       'transaction-management',
   '/admin/audit':          'audit-logs',
+  '/admin/support':        'support-requests',
   // Data Manager Route Key Map
   '/data-manager/dashboard':      'dashboard',
   '/data-manager/creators':       'creators',
@@ -59,6 +61,13 @@ export const ADMIN_MENU_GROUPS: AdminMenuGroup[] = [
         icon: <AppstoreOutlined style={{ fontSize: 18 }} />,
         path: ADMIN_ROUTES.DASHBOARD,
         code: 'AD-DASH',
+      },
+      {
+        key: 'support-requests',
+        label: 'Yêu cầu hỗ trợ',
+        icon: <CustomerServiceOutlined style={{ fontSize: 18 }} />,
+        path: '/admin/support',
+        code: 'AD-SUP',
       },
     ],
   },

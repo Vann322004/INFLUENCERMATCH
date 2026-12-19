@@ -345,3 +345,190 @@
     transition: none !important;
   }
 }
+
+
+.im-copilot-context-compact {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  padding: 6px 10px;
+  border-radius: 999px;
+  border: 1px solid var(--im-border);
+  background: var(--im-surface-2);
+  font-size: 12px;
+  color: var(--im-text-muted);
+  width: fit-content;
+}
+
+.im-copilot-tab-body,
+.im-copilot-support-tab {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.im-copilot-support-form {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.im-copilot-support-form label {
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--im-text);
+}
+
+.im-copilot-support-history {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding-top: 8px;
+  border-top: 1px solid var(--im-border);
+}
+
+.im-copilot-support-item {
+  padding: 8px 10px;
+  border-radius: 8px;
+  border: 1px solid var(--im-border);
+  background: var(--im-surface-2);
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.im-copilot-support-item-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  font-size: 12.5px;
+  font-weight: 600;
+  color: var(--im-text);
+}
+
+.im-copilot-support-reply {
+  color: var(--im-text-muted);
+  font-size: 12px;
+}
+
+.im-copilot-title-icon {
+  position: relative;
+}
+
+.im-copilot-online-dot {
+  position: absolute;
+  right: -2px;
+  bottom: -2px;
+  width: 10px;
+  height: 10px;
+  border-radius: 50%;
+  background: #23a26d;
+  border: 2px solid var(--im-surface);
+}
+
+.im-copilot-title-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.im-copilot-badge {
+  display: inline-flex;
+  align-items: center;
+  padding: 1px 8px;
+  border-radius: 999px;
+  background: #f3e8ff;
+  color: #6d28d9;
+  font-size: 11px;
+  font-weight: 600;
+}
+
+.im-copilot-header-actions {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.im-copilot-context-bar {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 8px 12px;
+  border-radius: 10px;
+  border: 1px solid #a7f3d0;
+  background: #ecfdf5;
+  font-size: 12.5px;
+  color: #065f46;
+}
+
+.im-copilot-composer-box {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding: 8px 10px;
+  border: 1px solid var(--im-border);
+  border-radius: 12px;
+  background: var(--im-surface);
+}
+
+.im-copilot-composer-box .ant-input {
+  padding: 2px 4px;
+  box-shadow: none !important;
+}
+
+.im-copilot-message.is-user {
+  align-self: flex-end;
+  background: #6d28d9;
+  color: #ffffff;
+  border-radius: 12px 12px 2px 12px;
+  padding: 10px 14px;
+  max-width: 85%;
+  border: none;
+}
+
+.im-copilot-message.is-user small {
+  display: none;
+}
+
+.im-copilot-message.is-user p {
+  margin: 0;
+  color: #ffffff;
+}
+
+.im-copilot-suggestions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.im-copilot-suggestions strong {
+  display: none;
+}
+
+.im-copilot-suggestions .ant-btn {
+  border-radius: 999px;
+  font-size: 12px;
+}
+
+.im-copilot-drawer .ant-drawer-body {
+  padding: 12px 16px;
+  gap: 8px;
+}
+
+.im-copilot-drawer .ant-tabs-nav {
+  margin-bottom: 10px;
+}
+
+.im-copilot-support-tab {
+  gap: 8px;
+}
+
+.im-copilot-support-form {
+  gap: 5px;
+}
+
+.im-copilot-support-history {
+  gap: 4px;
+  padding-top: 6px;
+}

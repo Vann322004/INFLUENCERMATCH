@@ -48,6 +48,7 @@ const AccountDetailPage = lazy(() => import('./pages/admin/accounts/AccountDetai
 const SubscriptionPlansPage = lazy(() => import('./pages/admin/subscriptions/SubscriptionPlansPage'));
 const PaymentsPage = lazy(() => import('./pages/admin/payments/PaymentsPage'));
 const AuditLogPage = lazy(() => import('./pages/admin/audit/AuditLogPage'));
+const AdminSupportRequestsPage = lazy(() => import('./pages/admin/support/AdminSupportRequestsPage'));
 
 // ── Data Manager Imports ─────────────────────────────
 const DataManagerDashboardPage = lazy(() => import('./pages/data-manager/dashboard/DataManagerDashboardPage'));
@@ -625,6 +626,7 @@ function RouteShell() {
             <Route path="payments" element={<AdminProtectedRoute requireAdmin><PaymentsPage /></AdminProtectedRoute>} />
             {/* Phase 8 — Audit Log (Admin only) */}
             <Route path="audit" element={<AdminProtectedRoute requireAdmin><AuditLogPage /></AdminProtectedRoute>} />
+            <Route path="support" element={<AdminProtectedRoute requireAdmin><AdminSupportRequestsPage /></AdminProtectedRoute>} />
             <Route path="profile" element={<UserProfilePage />} />
           </Route>
 
