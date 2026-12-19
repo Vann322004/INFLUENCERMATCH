@@ -15,7 +15,7 @@ export default function ProposalFields({ form, deal, initialValues, mutable, bus
   onFinish: (values: ProposalForm) => void;
   compose?: boolean;
 }) {
-  return (<Form form={form} layout="vertical" initialValues={initialValues} disabled={!mutable || busy} onValuesChange={onDirty} onFinish={onFinish}>
+  return (<Form scrollToFirstError={{ block: 'center', focus: true }} form={form} layout="vertical" initialValues={initialValues} disabled={!mutable || busy} onValuesChange={onDirty} onFinish={onFinish}>
       <div className="contact-step-block">
         <div className="contact-step-head"><h4>1. Chi phí &amp; KPI cam kết</h4></div>
         <div className="contact-form-grid-3">

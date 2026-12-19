@@ -497,18 +497,20 @@ function OutreachWorkspace({ campaignId, initialIds, assessment, campaignSelecto
       onChange={refresh}
       onProfile={() => navigate('/profile')}
       onDelivery={() => navigate('/collaboration/detail', { state: { collaborationId: contract.id } })} />
-      : <Modal title="Soạn lời mời hợp tác" className="contact-compose-modal" centered width={920} open={!!edit} onCancel={() => setEdit(null)} footer={null} destroyOnHidden maskClosable={false}>
+      : <Modal title={<span className="contact-compose-title"><span aria-hidden><MailOutlined /></span>Soạn lời mời hợp tác</span>}
+          className="contact-compose-modal" centered width={1080}
+          classNames={{ container: 'contact-compose-shell', header: 'contact-compose-header', body: 'contact-compose-body' }} open={!!edit} onCancel={() => setEdit(null)} footer={null} destroyOnHidden maskClosable={false}>
         {edit && <DealProposalDrawer onResolved={() => { setEdit(null); refresh(); }} key={edit.id} campaignId={campaignId} dealId={edit.id} readOnly={terminal}
           availableToInvite={availableToInvite} budgetLoading={budget.status === 'loading'} budgetExpiredRevision={budgetExpiredRevision}
           onBudgetRefresh={() => void budget.reload()}
           contactChannel={eligible?.items.find(item => edit.channels.some(channel => channel.creatorId === item.creatorId))?.contactChannel ?? undefined}
-          onSent={async manualId => {
+          onSent={async (manualId, feedback) => {
             if (!live.current) return;
             setEdit(null);
             setGroup('discussion');
             setWorkspaceTab('invitations');
             refresh();
-            if (!manualId) { message.success('Đã gửi lời mời hợp tác thành công!'); return; }
+            if (!manualId) { message.success(feedback || 'Đã gửi lời mời hợp tác thành công!'); return; }
             try {
               const { link } = await dealService.manualLink(manualId);
               if (live.current) modal.info({

@@ -35,7 +35,7 @@ type BudgetProps = {
 };
 
 export default function DealProposalDrawer({ campaignId, dealId, readOnly, onSaved, contactChannel, ...budget }: {
-  campaignId: string; dealId: string; readOnly: boolean; onSaved: () => void; onSent: (manualId?: string) => void; onResolved: () => void; contactChannel?: string;
+  campaignId: string; dealId: string; readOnly: boolean; onSaved: () => void; onSent: (manualId?: string, feedback?: string) => void; onResolved: () => void; contactChannel?: string;
 } & BudgetProps) {
   const query = useCallback(async () => {
     const [deal, history] = await Promise.all([dealService.detail(campaignId, dealId), dealService.history(campaignId, dealId)]);
@@ -51,7 +51,7 @@ export default function DealProposalDrawer({ campaignId, dealId, readOnly, onSav
 function ProposalEditor({ campaignId, deal, initialDelivery, history, readOnly, onSaved, onSent, onResolved, availableToInvite,
   budgetLoading, budgetExpiredRevision, onBudgetRefresh }: {
   campaignId: string; deal: Deal; initialDelivery: Delivery | null; history: DealHistory; readOnly: boolean;
-  onSaved: () => void; onSent: (manualId?: string) => void; onResolved: () => void; contactChannel?: string;
+  onSaved: () => void; onSent: (manualId?: string, feedback?: string) => void; onResolved: () => void; contactChannel?: string;
 } & BudgetProps) {
   const { message, modal } = App.useApp();
   const [form] = Form.useForm<ProposalForm>();
@@ -150,13 +150,26 @@ function ProposalEditor({ campaignId, deal, initialDelivery, history, readOnly, 
     units: deal.proposal?.deliverables.map(unit => ({ ...unit, dueAt: localDate(unit.dueAt), checklist: unit.acceptanceChecklist?.join('\n') ?? '' }))
       ?? deal.channels.map(channel => ({ creatorId: channel.creatorId, contentType: '', quantity: 1, dueAt: '', checklist: '', maxRevisionRounds: 1 })),
   };
-  const perform = async (action: () => Promise<void>) => {
+  const reportError = (reason: string) => {
+    setError(reason);
+    message.error(reason);
+  };
+  const deliveryFeedback = (result: Delivery, label: string) => {
+    if (!result?.invitationId || (result.dealId && result.dealId !== deal.id)) {
+      throw new Error('Chưa xác nhận được kết quả gửi. Hãy tải lại trạng thái trước khi thử lại.');
+    }
+    const portal = result.portalNotificationCreated ? ' Đã thông báo trong hệ thống.' : '';
+    const email = result.emailStatus && result.emailStatus !== 'NOT_REQUESTED' ? ' ' + deliveryLabel(result.emailStatus) : '';
+    return 'Đã tạo ' + label + '.' + portal + email;
+  };
+  const perform = async (action: () => Promise<void>, sending = false) => {
     if (lock.current) return;
     lock.current = true; setBusy(true); setError('');
     try { await action(); }
     catch (error) {
       if (getAuthSessionId() === sessionId) {
-        setError(getErrorMessage(error, 'Chưa thực hiện được. Kiểm tra trạng thái trước khi thử lại.'));
+        const reason = getErrorMessage(error, 'Chưa thực hiện được. Kiểm tra trạng thái trước khi thử lại.');
+        reportError(sending ? 'Chưa xác nhận được kết quả gửi. ' + reason : reason);
         if (isAxiosError(error) && ['DEAL_BUDGET_EXCEEDED', 'DEAL_BUDGET_UNAVAILABLE'].includes(error.response?.data?.code)) {
           onBudgetRefresh();
         }
@@ -202,13 +215,20 @@ function ProposalEditor({ campaignId, deal, initialDelivery, history, readOnly, 
           result = await dealService.write(campaignId, deal.id, 'invitations', body, await writeKey(deal.id + ':invitations:' + (delivery?.invitationId ?? 'first'), body)) as Delivery;
         }
         if (getAuthSessionId() !== sessionId) return;
-        if (!deal.lastSentProposal) onSent(manual ? result.invitationId : undefined);
+        const feedback = deliveryFeedback(result, deal.lastSentProposal ? 'đề xuất điều chỉnh' : 'lời mời hợp tác');
+        if (!deal.lastSentProposal) onSent(manual ? result.invitationId : undefined, feedback);
         else {
-          message.success(manual ? 'Đã tạo liên kết mới. Hãy sao chép và chia sẻ liên kết.' : 'Đã gửi đề xuất điều chỉnh.');
+          message.success(manual ? 'Đã tạo liên kết mới. Hãy sao chép và chia sẻ liên kết.' : feedback);
           onSaved();
         }
-      }) });
-    } catch (error) { if (!(error as { errorFields?: unknown }).errorFields) setError(getErrorMessage(error)); }
+      }, true) });
+    } catch (error) {
+      const first = (error as { errorFields?: { name: (string | number)[]; errors: string[] }[] }).errorFields?.[0];
+      if (first) {
+        form.scrollToField(first.name, { block: 'center', focus: true });
+        message.warning(first.errors[0] || 'Hãy kiểm tra các trường được đánh dấu.');
+      } else reportError(getErrorMessage(error));
+    }
   };
   const confirm = (values: { agreementSource: string; agreedAt?: string; evidenceSource?: string; evidenceUrl?: string; evidenceDescription?: string }) => perform(async () => {
     const body = { ...values, expectedRevision: deal.revision, agreedAt: values.agreementSource === 'EXTERNAL' && values.agreedAt ? new Date(values.agreedAt + ':00+07:00').toISOString() : undefined };
@@ -241,16 +261,15 @@ function ProposalEditor({ campaignId, deal, initialDelivery, history, readOnly, 
       deliveryMethod: deliveryMethod || undefined,
       message: connectMessage.trim() || undefined,
     };
-    await dealService.sendConnectRequest(
+    const result = await dealService.sendConnectRequest(
       campaignId,
       deal.id,
       body,
       await writeKey(`${deal.id}:connect:${deal.revision}`, body),
     );
     if (getAuthSessionId() !== sessionId) return;
-    message.success('Đã gửi lời mời kết nối tới Nhà sáng tạo.');
-    onSaved();
-  });
+    onSent(manual ? result.invitationId : undefined, deliveryFeedback(result, 'lời mời kết nối'));
+  }, true);
 
   const withdrawConnect = () => perform(async () => {
     const body = { expectedRevision: deal.revision };
@@ -341,7 +360,8 @@ function ProposalEditor({ campaignId, deal, initialDelivery, history, readOnly, 
       <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', flexWrap: 'wrap', gap: 10 }}>
         <Segmented
           value={outreachMode}
-          onChange={v => setOutreachMode(v as 'connect' | 'offer')}
+          disabled={busy}
+          onChange={v => { setError(''); setOutreachMode(v as 'connect' | 'offer'); }}
           options={[
             { label: 'Gửi lời mời kết nối', value: 'connect' },
             { label: 'Gửi đề xuất hợp tác chính thức', value: 'offer' },
@@ -349,7 +369,9 @@ function ProposalEditor({ campaignId, deal, initialDelivery, history, readOnly, 
         />
       </div>
     )}
+    {error && <Alert showIcon type="error" title={error} action={<Button onClick={onSaved}>Tải lại trạng thái</Button>} />}
     {showConnectChoice && outreachMode === 'connect' ? (
+      <>
       <div className="contact-proposal-grid">
         <div className="contact-proposal-left" style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
           {connectStatus === 'SENT' && (
@@ -374,34 +396,22 @@ function ProposalEditor({ campaignId, deal, initialDelivery, history, readOnly, 
             />
           )}
           <div style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
-            <strong style={{ fontSize: 13 }}>Lời nhắn kết nối ban đầu (tuỳ chọn)</strong>
+            <strong>Lời nhắn kết nối ban đầu (tuỳ chọn)</strong>
             <Input.TextArea
               rows={4}
               maxLength={1000}
-              showCount
+              aria-label="Lời nhắn kết nối"
               disabled={busy || connectStatus === 'SENT'}
               value={connectMessage}
               onChange={e => setConnectMessage(e.target.value)}
               placeholder="VD: Chào bạn, bên mình đang triển khai chiến dịch mới rất phù hợp với kênh của bạn. Nếu bạn quan tâm, mình sẽ gửi đề xuất hợp tác chi tiết."
             />
+            <small className="contact-message-count">{connectMessage.length} / 1000</small>
           </div>
-          {connectStatus !== 'SENT' && (
-            <div style={{ display: 'flex', gap: 10, justifyContent: 'flex-end', flexWrap: 'wrap' }}>
-              {canCancel && <Button danger disabled={busy} onClick={() => setCancelOpen(true)}>{cancelLabel}</Button>}
-              <Button
-                type="primary"
-                loading={busy}
-                disabled={busy || !deliveryMethod || !availableMethods.includes(deliveryMethod)}
-                onClick={() => void sendConnect()}
-              >
-                Gửi lời mời kết nối
-              </Button>
-            </div>
-          )}
         </div>
         <aside className="contact-proposal-right">
           <div className="contact-delivery-section">
-            <h3 className="contact-section-title">1. Hình thức gửi</h3>
+            <h3 className="contact-section-title">Cách gửi lời mời</h3>
             {availableMethods.length > 0 ? (
               <Select
                 value={deliveryMethod}
@@ -416,9 +426,22 @@ function ProposalEditor({ campaignId, deal, initialDelivery, history, readOnly, 
           <ProposalHistory history={history} />
         </aside>
       </div>
+          {connectStatus !== 'SENT' && (
+            <div className="contact-proposal-footer">
+              {canCancel && <Button className="contact-proposal-footer-left" danger disabled={busy} onClick={() => setCancelOpen(true)}>{cancelLabel}</Button>}
+              <Button
+                type="primary"
+                loading={busy}
+                disabled={busy || !deliveryMethod || !availableMethods.includes(deliveryMethod)}
+                onClick={() => void sendConnect()}
+              >
+                {busy ? 'Đang gửi…' : manual ? 'Tạo liên kết lời mời' : 'Gửi lời mời kết nối'}
+              </Button>
+            </div>
+          )}
+      </>
     ) : (
       <>
-    {error && <Alert type="error" title={error} action={<Button onClick={onSaved}>Tải lại trạng thái</Button>} />}
 
     <div className="contact-proposal-grid">
       <div className="contact-proposal-left">
@@ -534,12 +557,6 @@ function ProposalEditor({ campaignId, deal, initialDelivery, history, readOnly, 
         )}
       </aside>
     </div>
-    <Modal title={cancelLabel} open={cancelOpen} onCancel={() => { if (!busy) setCancelOpen(false); }} okText="Xác nhận hủy" cancelText="Giữ lại" okButtonProps={{ danger: true }} confirmLoading={busy} onOk={() => cancelForm.submit()} destroyOnHidden>
-      <p>Lời mời liên quan sẽ mất hiệu lực. Lịch sử được giữ lại; thao tác này không thực hiện thanh toán hoặc hoàn tiền.</p>
-      {dirty && <Alert type="warning" title="Nội dung đang chỉnh chưa được lưu sẽ không được gửi." />}
-      {error && <Alert type="error" title={error} />}
-      <Form form={cancelForm} layout="vertical" disabled={busy} onFinish={values => void cancel(values)}><Form.Item name="reason" label="Lý do dừng hợp tác" rules={[{ required: true, whitespace: true, message: 'Nhập lý do hủy.' }]}><Input.TextArea rows={3} maxLength={1000} showCount /></Form.Item></Form>
-    </Modal>
     {deal.contractStatus === 'DECLINED' && <Alert type="warning" title="Hợp đồng bị từ chối" />}
     {(mutable || canCancel) && <div className="contact-proposal-footer">
       {canCancel && <span className="contact-proposal-footer-left"><Button danger disabled={busy} onClick={() => setCancelOpen(true)}>{cancelLabel}</Button></span>}
@@ -599,5 +616,11 @@ function ProposalEditor({ campaignId, deal, initialDelivery, history, readOnly, 
       </Form>
     </Modal>
     </>)}
+    <Modal title={cancelLabel} open={cancelOpen} onCancel={() => { if (!busy) setCancelOpen(false); }} okText="Xác nhận hủy" cancelText="Giữ lại" okButtonProps={{ danger: true }} confirmLoading={busy} onOk={() => cancelForm.submit()} destroyOnHidden>
+      <p>Lời mời liên quan sẽ mất hiệu lực. Lịch sử được giữ lại; thao tác này không thực hiện thanh toán hoặc hoàn tiền.</p>
+      {dirty && <Alert type="warning" title="Nội dung đang chỉnh chưa được lưu sẽ không được gửi." />}
+      {error && <Alert type="error" title={error} />}
+      <Form form={cancelForm} layout="vertical" disabled={busy} onFinish={values => void cancel(values)}><Form.Item name="reason" label="Lý do dừng hợp tác" rules={[{ required: true, whitespace: true, message: 'Nhập lý do hủy.' }]}><Input.TextArea rows={3} maxLength={1000} showCount /></Form.Item></Form>
+    </Modal>
   </div>;
 }

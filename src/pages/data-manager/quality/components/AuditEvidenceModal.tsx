@@ -86,7 +86,7 @@ export default function AuditEvidenceModal({
   dryRun?: boolean;
   onReviewed?: (value: QualityItem) => void;
 }) {
-  const [evidence, setEvidence] = useState<any>(null);
+  const [evidence, setEvidence] = useState<Partial<AuditItem> | null>(null);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState('');
   const [decisionOpen, setDecisionOpen] = useState(false);
@@ -131,6 +131,7 @@ export default function AuditEvidenceModal({
   const recommendation = auditRecommendation(item);
   const isJunk = recommendation === 'excluded';
   const isValid = recommendation === 'valid';
+  const duplicateAccounts = evidence?.duplicateAccounts ?? item.duplicateAccounts ?? [];
   const ruleTrace = evidence?.ruleTrace || item.ruleTrace;
   const confidenceBreakdown = evidence?.dataConfidenceBreakdown || item.dataConfidenceBreakdown;
 
@@ -329,10 +330,10 @@ export default function AuditEvidenceModal({
           )}
         </div>
       </div>
-      {(evidence?.duplicateAccounts || item.duplicateAccounts)?.length > 1 && <Alert type="warning" showIcon
+      {duplicateAccounts.length > 1 && <Alert type="warning" showIcon
         style={{ marginTop: 12 }} title="Có nhiều hồ sơ cùng kênh nhưng khác external ID"
         description={<div>Đối chiếu kênh gốc và thời điểm thu thập trước khi giữ hoặc loại từng hồ sơ.
-          {(evidence?.duplicateAccounts || item.duplicateAccounts).map((account: { creatorId: string; externalId: string }) =>
+          {duplicateAccounts.map(account =>
             <div key={account.creatorId}><Text copyable>{account.externalId}</Text> · <Text copyable>{account.creatorId}</Text></div>)}
         </div>} />}
       {onReviewed && decisionOpen && <AuditDecisionPanel key={item.creatorId} item={item} onReviewed={onReviewed} />}

@@ -50,7 +50,7 @@ const server = await createServer({
                 'Soạn lời mời hợp tác'),
               className: 'contact-compose-modal',
               classNames: { container: 'contact-compose-shell', header: 'contact-compose-header', body: 'contact-compose-body' },
-              centered: true, open, width: 944, footer: null,
+              centered: true, open, width: 1080, footer: null,
             }, React.createElement(DealProposalDrawer, { campaignId: 'campaign', dealId: 'deal', readOnly: false,
               availableToInvite: 2_000_000, budgetLoading: false, onBudgetRefresh() {}, onSaved() {}, onSent() { setOpen(false); } }));
             }
@@ -73,6 +73,7 @@ try {
   });
   const page = await browser.newPage();
   page.setDefaultTimeout(10000);
+  let connectAttempts = 0;
   const proposals = [];
   const invitations = [];
   let deal = { id: 'deal', campaignId: 'campaign', status: 'CONTACTED', revision: 1, proposal: null,
@@ -84,6 +85,10 @@ try {
     if (path.endsWith('/preview')) data = {
       brandName: 'LumiSkin Beauty Demo', campaignName: 'Launch organic shampoo for Gen Z', expiresAt: '2030-12-20T10:00:00Z',
     };
+    if (path.endsWith('/connect-request')) {
+      if (++connectAttempts === 1) return route.fulfill({status: 500, json: {success: false}});
+      data = {invitationId: 'connect', dealId: deal.id, portalNotificationCreated: true, emailStatus: 'NOT_REQUESTED'};
+    }
     if (path.endsWith('/history')) data = { events: [], proposals: [] };
     if (path.endsWith('/rate-cards')) data = [];
     if (path.endsWith('/proposals/send')) {
@@ -113,6 +118,21 @@ try {
   const deliveryMethod = page.getByRole('combobox', { name: 'Cách gửi lời mời', exact: true });
   const send = page.getByRole('button', { name: 'Gửi lời mời', exact: true });
   const modalBody = page.locator('.contact-compose-body');
+  const connect = modalBody.locator('.contact-proposal-footer .ant-btn-primary');
+  await page.getByLabel('Lời nhắn kết nối').fill('Xin chào');
+  for (const [width, height] of [[1366,768], [1920,1080], [390,844]]) {
+    await page.setViewportSize({width, height});
+    assert.ok(await modalBody.evaluate(body => body.scrollWidth === body.clientWidth));
+    assert.ok((await connect.boundingBox()).y > (await page.locator('.contact-message-count').boundingBox()).y);
+  }
+  await connect.click();
+  await modalBody.locator('.ant-alert-error').getByText(/Chưa xác nhận được kết quả gửi/).waitFor();
+  assert.equal(await page.getByLabel('Lời nhắn kết nối').inputValue(), 'Xin chào');
+  await connect.click();
+  await modalBody.waitFor({state:'hidden'});
+  assert.equal(connectAttempts, 2);
+  await page.setViewportSize({width:1366, height:768});
+  await page.reload();
   await page.getByText('Gửi đề xuất hợp tác chính thức', {exact:true}).click();
   await selector.waitFor();
   assert.ok((await selector.boundingBox()).x < (await deliveryMethod.boundingBox()).x);

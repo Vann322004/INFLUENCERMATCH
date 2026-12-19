@@ -1177,11 +1177,7 @@
   gap: 8px 12px;
 }
 
-.contact-compose-modal .ant-modal-body {
-  padding: 16px 20px;
-  max-height: calc(100dvh - 96px);
-  overflow-y: auto;
-}
+
 
 .contact-proposal-grid {
   align-items: start;
@@ -1559,4 +1555,88 @@
 
 @media (max-width: 768px) {
   .contact-compose-modal .contact-proposal-right { position: static; }
+}
+
+/* Brand invitation composer */
+.contact-compose-modal .contact-compose-body {
+  padding: 18px var(--compose-gutter) 0;
+  overflow-x: hidden;
+  overscroll-behavior: contain;
+  scroll-padding-block: 24px 110px;
+}
+.contact-compose-modal .contact-proposal {
+  gap: 18px;
+  font-size: 14px;
+  line-height: 1.55;
+  overflow-wrap: anywhere;
+}
+.contact-compose-modal .contact-proposal-grid {
+  grid-template-columns: minmax(0, 1.9fr) minmax(285px, 1fr);
+  gap: 20px;
+}
+.contact-compose-modal :is(.contact-proposal-left,.contact-proposal-right) {
+  gap: 16px;
+  padding-bottom: 0;
+}
+.contact-compose-modal :is(.contact-proposal-left,.contact-delivery-section,.contact-route-summary,.contact-delivery) {
+  padding: 18px;
+  background: var(--im-surface);
+  border: 1px solid var(--compose-line);
+  border-radius: 16px;
+}
+.contact-compose-modal .contact-reuse-proposal {
+  display: grid;
+  grid-template-columns: minmax(0,1fr);
+  gap: 8px;
+  padding: 14px;
+  background: var(--compose-violet-wash);
+  border-radius: 12px;
+}
+.contact-compose-modal .contact-proposal-presets { flex-direction: column; }
+.contact-compose-modal :is(.ant-select,.ant-input-number,.ant-picker) { min-width: 0; width: 100%; }
+.contact-compose-modal :is(.contact-reuse-proposal > span,.ant-form-item-label > label,.contact-proposal-left strong) {
+  height: auto;
+  font-size: 14px !important;
+  font-weight: 600;
+  line-height: 1.5;
+  white-space: normal;
+}
+.contact-compose-modal .contact-proposal-left .ant-form-item { margin-bottom: 16px; min-width: 0; }
+.contact-compose-modal .contact-proposal-left .ant-form-item-label { padding-bottom: 7px; }
+.contact-compose-modal .contact-proposal-left .contact-step-block { padding-block: 18px 4px; }
+.contact-compose-modal .contact-proposal-left .contact-step-head { margin-bottom: 14px; flex-wrap: wrap; gap: 8px; }
+.contact-compose-modal :is(.contact-step-head h4,.contact-section-title) { font-size: 16px; color: var(--im-accent-text); margin: 0; }
+.contact-compose-modal .contact-message-count { text-align: right; font-variant-numeric: tabular-nums; }
+.contact-compose-modal :is(.contact-message-count,.contact-field-help,.contact-kpi-hint,.contact-reuse-proposal small) {
+  font-size: 13px;
+  color: var(--im-text-2);
+  line-height: 1.55;
+  margin: 0;
+}
+.contact-compose-modal .contact-delivery-section { display: grid; gap: 10px; grid-template-columns: minmax(0,1fr); }
+.contact-compose-modal .contact-form-grid-3 { grid-template-columns: 1fr 1.2fr 1fr; }
+.contact-compose-modal .contact-form-grid-unit-meta { grid-template-columns: 1fr 2fr 1fr; }
+.contact-compose-modal :is(.contact-form-grid,.contact-form-grid-3,.contact-form-grid-unit-meta) { gap: 0 14px; }
+.contact-compose-modal .contact-proposal-footer {
+  bottom: 0;
+  margin: 0;
+  padding: 14px 0;
+  box-shadow: var(--compose-gutter) 0 var(--im-surface), calc(-1 * var(--compose-gutter)) 0 var(--im-surface);
+  background: var(--im-surface);
+  z-index: 3;
+}
+.contact-compose-modal .contact-proposal-right details[open] > :not(summary) { max-height: none; overflow: visible; }
+@media (max-width: 960px) {
+  .contact-compose-modal .contact-proposal-grid { grid-template-columns: minmax(0,1fr); }
+  .contact-compose-modal .contact-proposal-right { position: static; }
+}
+@media (max-width: 640px) {
+  .contact-compose-modal .contact-compose-body { padding-top: 12px; scroll-padding-bottom: 170px; }
+  .contact-compose-modal :is(.contact-form-grid,.contact-form-grid-3,.contact-form-grid-unit-meta) { grid-template-columns: minmax(0,1fr); }
+  .contact-compose-modal .contact-proposal-left { padding: 14px; }
+  .contact-compose-modal .ant-segmented { width: 100%; }
+  .contact-compose-modal .ant-segmented-item { flex: 1; min-width: 0; }
+  .contact-compose-modal .ant-segmented-item-label { white-space: normal; line-height: 1.4; padding: 6px; }
+  .contact-compose-modal .contact-proposal-footer-left { flex-basis: 100%; }
+  .contact-compose-modal .contact-proposal-footer-left .ant-btn { width: 100%; }
 }

@@ -145,6 +145,7 @@ export const QualityTable: React.FC<QualityTableProps> = ({
       key: 'confidence',
       width: 150,
       render: (_, r) => {
+        if (r.dataConfidence == null) return <span>Chưa có dữ liệu</span>;
         const pct = Math.round(r.dataConfidence * 100);
         const color = pct >= 70 ? '#10B981' : pct >= 50 ? '#F59E0B' : '#EF4444';
         return (
