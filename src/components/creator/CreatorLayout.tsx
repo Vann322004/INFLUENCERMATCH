@@ -19,7 +19,7 @@ export default function CreatorLayout({ pageTitle }: CreatorLayoutProps) {
         minHeight: '100vh',
         maxHeight: '100vh',
         overflow: 'hidden',
-        background: 'linear-gradient(135deg, #F4ECFF 0%, #FAF5FF 48%, #EFE4FF 100%)',
+        background: 'var(--im-workspace-bg)',
       }}
     >
       <CreatorSidebar />

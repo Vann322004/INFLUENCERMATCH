@@ -1,6 +1,12 @@
 import { useCallback, useEffect, useRef, useState, useSyncExternalStore, type ReactNode } from 'react';
 import { Alert, App, Button, Drawer, Grid, Input, Tag } from 'antd';
-import { CommentOutlined, SendOutlined } from '@ant-design/icons';
+import {
+  BulbOutlined,
+  CommentOutlined,
+  DeleteOutlined,
+  RobotOutlined,
+  SendOutlined,
+} from '@ant-design/icons';
 import { useLocation, useNavigate } from 'react-router-dom';
 import { useLanguage } from '../../../contexts/languageHooks';
 import { getAccessToken, getAuthSessionId, subscribeAuthSession } from '../../../services/authSession';
@@ -171,10 +177,18 @@ function CopilotDrawerSession({
 
   return (
     <Drawer
-      title="InfluencerMatch Copilot"
+      title={
+        <div className="im-copilot-title">
+          <span className="im-copilot-title-icon"><RobotOutlined /></span>
+          <span>
+            <strong>Copilot</strong>
+            <small>{en ? 'Your workspace assistant' : 'Trợ lý trong công việc của bạn'}</small>
+          </span>
+        </div>
+      }
       open={open}
       onClose={onClose}
-      width={isMobile ? '100%' : expanded ? 760 : 460}
+      width={isMobile ? '100%' : expanded ? 760 : 500}
       className="im-copilot-drawer"
       extra={
         <Button size="small" onClick={onToggleExpand}>
@@ -218,8 +232,14 @@ function CopilotDrawerSession({
       }
     >
       <div className="im-copilot-context">
-        <Tag color={descriptor.implemented ? 'purple' : 'default'}>{context.workflow}</Tag>
-        <strong>{domainLabel}</strong>
+        <div className="im-copilot-context-label">
+          <span className="im-copilot-context-dot" />
+          {en ? 'Helping with this page' : 'Đang hỗ trợ theo trang này'}
+        </div>
+        <div className="im-copilot-context-details">
+          <Tag color={descriptor.implemented ? 'purple' : 'default'}>{context.workflow}</Tag>
+          <strong>{domainLabel}</strong>
+        </div>
         {context.campaignId && (
           <small>
             {en ? 'Campaign' : 'Chiến dịch'} · {context.campaignId}
@@ -230,14 +250,24 @@ function CopilotDrawerSession({
             {context.entityType ?? 'Entity'} · {context.entityId}
           </small>
         )}
-        <Button size="small" onClick={clearConversation}>
-          {en ? 'New conversation / Clear' : 'Cuộc trò chuyện mới / Xóa'}
+        <Button size="small" icon={<DeleteOutlined />} onClick={clearConversation}>
+          {en ? 'New chat' : 'Tạo cuộc trò chuyện mới'}
         </Button>
       </div>
 
       {!messages.length && (
         <div className="im-copilot-welcome">
-          <h2>{en ? 'Decisions backed by evidence' : 'Quyết định dựa trên bằng chứng'}</h2>
+          <div className="im-copilot-welcome-heading">
+            <span><BulbOutlined /></span>
+            <div>
+              <h2>{en ? 'What would you like to do?' : 'Bạn cần hỗ trợ việc gì?'}</h2>
+              <p>
+                {en
+                  ? 'Ask a question or choose a suggestion to get started.'
+                  : 'Đặt câu hỏi hoặc chọn một gợi ý để bắt đầu.'}
+              </p>
+            </div>
+          </div>
           <p>{welcomeText}</p>
           {contextLimitations.length > 0 && (
             <ul className="im-copilot-limitations">
@@ -308,8 +338,9 @@ function CopilotDrawerSession({
 
       {!busy && suggestions.length > 0 && (
         <div className="im-copilot-suggestions">
+          <strong>{en ? 'Suggested questions' : 'Câu hỏi gợi ý'}</strong>
           {suggestions.slice(0, 4).map((q: string) => (
-            <Button key={q} onClick={() => void sendQuestion(q)}>
+            <Button key={q} icon={<CommentOutlined />} onClick={() => void sendQuestion(q)}>
               {q}
             </Button>
           ))}

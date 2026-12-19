@@ -22,6 +22,7 @@
 
   /* Canvas & Elevated Surfaces (Light) */
   --im-canvas: #F8F7F4;
+  --im-workspace-bg: linear-gradient(135deg, #F4ECFF 0%, #FAF5FF 48%, #EFE4FF 100%);
   --im-surface: #FFFFFF;
   --im-surface-2: #F2EFE8;
   --im-surface-hover: #F5F2EC;

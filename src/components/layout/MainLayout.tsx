@@ -36,7 +36,7 @@ export default function MainLayout({ children }: {
         maxHeight: '100vh',
         overflow: 'hidden',
         width: '100%',
-        background: 'var(--im-canvas)',
+        background: 'var(--im-workspace-bg)',
       }}
     >
       {mobile ? (

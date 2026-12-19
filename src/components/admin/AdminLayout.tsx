@@ -25,7 +25,7 @@ export default function AdminLayout({ pageTitle }: AdminLayoutProps) {
         maxHeight: '100dvh',
         overflow: 'hidden',
         width: '100%',
-        background: 'linear-gradient(135deg, #F4ECFF 0%, #FAF5FF 48%, #EFE4FF 100%)',
+        background: 'var(--im-workspace-bg)',
       }}
     >
       <AdminSidebar mobile={mobile} compact={!screens.lg} open={menuOpen} onClose={closeMenu} />

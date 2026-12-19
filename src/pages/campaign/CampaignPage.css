@@ -774,7 +774,6 @@
 
 .im-cs-row.is-selected {
   background: var(--im-accent-soft);
-  box-shadow: inset 3px 0 0 var(--im-accent-action);
 }
 
 .im-cs-camp-cell {
