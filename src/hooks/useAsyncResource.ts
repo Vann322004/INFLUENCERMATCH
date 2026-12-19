@@ -11,10 +11,11 @@ export function useAsyncResource<T>(
   fetcher: Fetcher<T>,
   enabled = true,
   errorFallback = 'Không tải được dữ liệu. Hãy thử lại.',
+  describeError = getErrorMessage,
 ): AsyncResource<T> {
   const generation = useRef(0);
   const [state, setState] = useState<{
-    fetcher: Fetcher<T>; status: AsyncResource<T>['status']; data: T | null; error: string | null;
+    fetcher: Fetcher<T>; status: AsyncResource<T>['status']; data: T | null; error: unknown;
   }>(() => {
     const hit = enabled ? fetcher.peek?.() : undefined;
     return { fetcher, status: hit ? 'success' : 'loading', data: hit ? hit.value : null, error: null };
@@ -37,9 +38,9 @@ export function useAsyncResource<T>(
       if (current === generation.current) setState({ fetcher, status: 'success', data, error: null });
     } catch (error) {
       if (current === generation.current && !silent) setState({ fetcher, status: 'error', data: null,
-        error: getErrorMessage(error, errorFallback) });
+        error });
     }
-  }, [fetcher, enabled, errorFallback]);
+  }, [fetcher, enabled]);
 
   const reload = useCallback(() => load(true, false), [load]);
   const silentReload = useCallback(() => load(true, true), [load]);
@@ -53,5 +54,5 @@ export function useAsyncResource<T>(
     const hit = fetcher.peek?.();
     return { status: hit ? 'success' : 'loading', data: hit ? hit.value : null, error: null, reload, silentReload };
   }
-  return { status: state.status, data: state.data, error: state.error, reload, silentReload };
+  return { status: state.status, data: state.data, error: state.status === 'error' ? describeError(state.error, errorFallback) : null, reload, silentReload };
 }

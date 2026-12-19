@@ -34,8 +34,10 @@ const server = await createServer({
             import { App } from 'antd';
             import { AxiosError } from 'axios';
             import { BrowserRouter } from 'react-router-dom';
-            import { getErrorMessage } from '/src/services/apiClient.ts';
+            import i18n from '/src/i18n/index.ts'; window.testLanguage = lang => i18n.changeLanguage(lang);
+            import { getErrorMessage } from '/src/i18n/workflowErrors.ts';
             import DealProposalDrawer from '/src/pages/crm/DealProposalDrawer.tsx';
+            import ChannelVerification from '/src/pages/creator/portal/ChannelVerification.tsx';
             import CreatorCooperationPage from '/src/pages/creator/portal/CreatorCooperationPage.tsx';
             import CreatorClaimReviewPage from '/src/pages/data-manager/claims/CreatorClaimReviewPage.tsx';
             const pages = {
@@ -44,6 +46,9 @@ const server = await createServer({
                 budgetLoading: false, onBudgetRefresh() {}, onSaved() {},
               }),
               creator: React.createElement(CreatorCooperationPage),
+              channels: React.createElement(ChannelVerification, {
+                canVerify: true, canViewClaims: false, linked: [], linkedError: '', reloadLinked: async () => [],
+              }),
               manager: React.createElement(CreatorClaimReviewPage),
             };
             const role = new URLSearchParams(location.search).get('role');
@@ -117,6 +122,13 @@ try {
     'Phiên xác minh TikTok đã hết hạn. Hãy bắt đầu xác minh lại.',
     'Kênh đang có lời mời hoặc hợp tác còn hiệu lực. Hãy xử lý hồ sơ liên quan trước khi gỡ liên kết.',
   ]);
+  await page.evaluate(() => window.testLanguage('en'));
+  const translated = await page.evaluate(() => ['DEAL_REVISION_CONFLICT', 'DEAL_BUDGET_EXCEEDED', 'IDENTITY_MISMATCH', 'TIKTOK_SESSION_EXPIRED'].map(code => window.formatWorkflowError({status:409,code})));
+  assert.match(translated[0], /newer proposal/);
+  assert.match(translated[1], /budget/);
+  assert.match(translated[2], /channel/);
+  assert.match(translated[3], /TikTok/);
+  await page.evaluate(() => window.testLanguage('vi'));
   const offer = {
     id: 'offer', brandName: 'QA', campaignId: 'campaign', status: 'NEGOTIATING', revision: 1,
     econtractInvitation: true, channels: [{ creatorId: 'channel', username: 'qa', platform: 'TIKTOK' }],
@@ -126,6 +138,7 @@ try {
     }] },
   };
   let current = offer;
+  let layoutDeals;
   let reject = false;
   await page.route('**/creators/portal/cooperation-deals**', route => {
     const path = new URL(route.request().url()).pathname;
@@ -135,7 +148,7 @@ try {
       if (path.endsWith('/decline')) current = { ...offer, status: 'DECLINED' };
       if (path.endsWith('/counteroffers')) current = { ...offer, revision: 2, proposal: { ...offer.proposal, revision: 2, kind: 'COUNTEROFFER' } };
     }
-    return route.fulfill({ json: { data: path.endsWith('/cooperation-deals') ? [current] : current } });
+    return route.fulfill({ json: { data: path.endsWith('/cooperation-deals') ? (layoutDeals ?? [current]) : current } });
   });
   const button = name => page.getByRole('button', { name, exact: true });
   const drawer = page.getByText('Chi tiết lời mời', { exact: true });
@@ -180,11 +193,78 @@ try {
   await page.getByText('Bản đề xuất 3', {exact:true}).first().waitFor();
   current = { ...offer, status: 'CONFIRMED', collaborationStatus: 'COMPLETED', hasFinalContract: true,
     collaborationId: 'finished', contractStatus: 'SIGNED' };
+  layoutDeals = [
+    current,
+    { ...current, id: 'active', collaborationId: 'active', collaborationStatus: 'IN_PROGRESS',
+      proposal: { ...offer.proposal, fee: 1_000_000_000 } },
+    { ...offer, id: 'new' },
+  ];
   await page.goto(url + '?role=creator');
+  await button('Chi tiết hợp tác').waitFor();
+  for (const lang of ['en', 'vi']) {
+    await page.evaluate(lang => window.testLanguage(lang), lang);
+    await button(lang === 'en' ? 'Manage Delivery' : 'Quản lý bàn giao').waitFor();
+    for (const theme of ['light', 'dark']) {
+      await page.evaluate(theme => { document.documentElement.dataset.theme = theme; }, theme);
+      for (const [w,h] of [[1920,1080],[1366,768],[768,1024],[390,844]]) {
+        for (const zoom of [1,1.25,1.5]) {
+          // Browser zoom reduces the CSS viewport for a fixed screen resolution.
+          await page.setViewportSize({width: Math.floor(w/zoom), height: Math.floor(h/zoom)});
+          const errors = await page.evaluate(async () => {
+            await document.fonts.ready;
+            const problems = [];
+            const rows = document.querySelectorAll('.cp-booking-row');
+            if (rows.length !== 3) problems.push('missing rows');
+            for (const row of rows) {
+              const area = row.getBoundingClientRect();
+              const boxes = [];
+              for (const el of row.querySelectorAll('.cp-booking-fee, button')) {
+                const r = el.getBoundingClientRect();
+                if (r.left < area.left || r.right > area.right + 1 || el.scrollWidth > el.clientWidth + 1)
+                  problems.push(el.textContent + ' overflows');
+                for (const prev of boxes) {
+                  if (r.top < prev.bottom && r.bottom > prev.top && r.left < prev.right + (prev.fee ? 15 : 0))
+                    problems.push(el.textContent + ' overlaps');
+                }
+                boxes.push({right:r.right, top:r.top, bottom:r.bottom, fee:el.tagName === 'STRONG'});
+              }
+            }
+            const input = document.querySelector('.cp-bookings-search-wrap input');
+            const ctx = document.createElement('canvas').getContext('2d');
+            ctx.font = getComputedStyle(input).font;
+            if (ctx.measureText(input.placeholder).width > input.clientWidth + 1) problems.push('placeholder clipped');
+            return problems;
+          });
+          assert.deepEqual(errors, [], JSON.stringify({lang,theme,w,zoom,errors}));
+        }
+      }
+    }
+  }
   await button('Chi tiết hợp tác').click();
   await page.waitForURL('**/creator/bookings/detail');
   assert.equal(await page.evaluate(() => history.state.usr.collaborationId), 'finished');
-  console.log('Vietnamese workflow feedback passed for Brand, Creator and Data Manager');
+  await page.route('**/reach', route => route.fulfill({ json: { data: {} } }));
+  await page.route('**/connection-options', route => route.fulfill({json:{data:[]}}));
+  await page.goto(url + '?role=channels');
+  await page.locator('.cv-platform-tile').first().waitFor();
+  for (const lang of ['vi','en']) {
+    await page.evaluate(lang => window.testLanguage(lang), lang);
+    for (const width of [1920,1366,1100,768,390,320]) {
+      await page.setViewportSize({width,height:850});
+      const clipped = await page.evaluate(async () => {
+        await document.fonts.ready;
+        const tiles = [...document.querySelectorAll('.cv-platform-tile')];
+        return tiles.length !== 3 || tiles.some(tile => {
+          const btn = tile.querySelector('button');
+          const name = tile.querySelector('.cv-platform-name');
+          return name.scrollWidth > name.clientWidth + 1 || btn.scrollWidth > btn.clientWidth + 1 || tile.scrollWidth > tile.clientWidth + 1 ||
+            btn.getBoundingClientRect().right > tile.getBoundingClientRect().right + 1;
+        });
+      });
+      assert.equal(clipped,false,lang+' channel layout at '+width);
+    }
+  }
+  console.log('Workflow feedback, invitation rows and channel buttons passed');
 } finally {
   await browser?.close();
   await server.close();

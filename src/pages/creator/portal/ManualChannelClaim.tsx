@@ -1,8 +1,10 @@
+import { wf } from '../../../i18n/workflow.ts';
+import { useTranslation } from 'react-i18next';
 import { useEffect, useRef, useState } from 'react';
 import { Alert, Button, Empty, Form, Input, Modal, Radio, Select, Space } from 'antd';
 import { LinkOutlined, MinusCircleOutlined, PlusOutlined, SafetyCertificateOutlined, UploadOutlined } from '@ant-design/icons';
 import { claimService, type ClaimChannel } from '../../../services/api/claimService';
-import { getErrorMessage } from '../../../services/apiClient';
+import { getErrorMessage } from '../../../i18n/workflowErrors';
 import type { CooperationTarget } from '../../../services/cooperationContinuation';
 import './CreatorPortalPage.css';
 
@@ -33,17 +35,19 @@ interface Evidence {
 }
 
 function ImagePreview({ file, index }: { file: File; index: number }) {
+  useTranslation('outreach');
   const [url, setUrl] = useState<string>();
   useEffect(() => {
     const previewUrl = URL.createObjectURL(file);
     setUrl(previewUrl);
     return () => URL.revokeObjectURL(previewUrl);
   }, [file]);
-  return <img src={url} alt={`Ảnh bằng chứng ${index + 1}`} title={file.name} width={88} height={68}
+  return <img src={url} alt={wf('evidenceImage', { v0: index + 1 })} title={file.name} width={88} height={68}
     style={{ display: 'block', objectFit: 'contain', border: '1px solid #e2e8f0', borderRadius: 6 }} />;
 }
 
 export default function ManualChannelClaim({ initialPlatform, initialQuery, invitation, onClose, onSubmitted }: Props) {
+  useTranslation('outreach');
   const [form] = Form.useForm<Evidence>();
   const [platform, setPlatform] = useState(initialPlatform ?? 'FACEBOOK');
   const [query, setQuery] = useState(initialQuery ?? '');
@@ -64,11 +68,11 @@ export default function ManualChannelClaim({ initialPlatform, initialQuery, invi
     const next = [...images, ...files];
     const linkCount = (form.getFieldValue('evidenceUrls') ?? []).filter((url: string) => url?.trim()).length;
     if (next.length + linkCount > 5) {
-      setError('Chỉ gửi tối đa 5 bằng chứng, gồm liên kết và ảnh.');
+      setError(wf('upToLinksAndImagesCombined'));
     } else if (next.some(file => !['image/png', 'image/jpeg'].includes(file.type) || !file.size || file.size > 5 * megabyte)) {
-      setError('Chọn ảnh PNG hoặc JPG, tối đa 5 MB mỗi ảnh.');
+      setError(wf('choosePNGOrJPGUpToMB'));
     } else if (next.reduce((size, file) => size + file.size, 0) > 10 * megabyte) {
-      setError('Tổng dung lượng ảnh tối đa 10 MB.');
+      setError(wf('imagesMustTotalMBOrLess'));
     } else {
       setImages(next);
       setError('');
@@ -86,7 +90,7 @@ export default function ManualChannelClaim({ initialPlatform, initialQuery, invi
   async function findChannel(value: string) {
     resetSearch();
     if (!value.trim()) {
-      setError('Nhập tên người dùng hoặc mã kênh để tra cứu.');
+      setError(wf('enterUsernameOrChannelID'));
       return;
     }
     const controller = new AbortController();
@@ -96,7 +100,7 @@ export default function ManualChannelClaim({ initialPlatform, initialQuery, invi
       const items = await claimService.lookupChannels(platform, value.trim(), controller.signal);
       if (!controller.signal.aborted) setResults(items);
     } catch (cause) {
-      if (!controller.signal.aborted) setError(getErrorMessage(cause, 'Chưa tra cứu được kênh. Hãy kiểm tra tên người dùng hoặc mã kênh rồi thử lại.'));
+      if (!controller.signal.aborted) setError(getErrorMessage(cause, wf('checkUsernameOrChannelIDAndRetry')));
     } finally {
       if (!controller.signal.aborted) setLookingUp(false);
     }
@@ -107,7 +111,7 @@ export default function ManualChannelClaim({ initialPlatform, initialQuery, invi
     const evidenceUrls = (values.evidenceUrls ?? []).map(url => url?.trim()).filter(Boolean);
     const evidenceCount = evidenceUrls.length + images.length;
     if (evidenceCount < 1 || evidenceCount > 5) {
-      setError('Gửi từ 1 đến 5 bằng chứng, gồm liên kết và ảnh.');
+      setError(wf('submitLinksOrImages'));
       return;
     }
     saving.current = true;
@@ -119,10 +123,10 @@ export default function ManualChannelClaim({ initialPlatform, initialQuery, invi
         note: values.note.trim(),
         cooperationInvitationToken: invitation?.token,
       }, images);
-      if (claim.status !== 'PENDING') throw new Error('Chưa xác nhận được yêu cầu chờ duyệt.');
+      if (claim.status !== 'PENDING') throw new Error(wf('pendingClaimUnconfirmed'));
       onSubmitted();
     } catch (cause) {
-      setError(getErrorMessage(cause, 'Chưa xác nhận được việc gửi bằng chứng. Hãy kiểm tra mục Yêu cầu nhận kênh trước khi thử lại.'));
+      setError(getErrorMessage(cause, wf('checkChannelClaimsBeforeRetrying')));
     } finally {
       saving.current = false;
       setSubmitting(false);
@@ -146,9 +150,9 @@ export default function ManualChannelClaim({ initialPlatform, initialQuery, invi
             <SafetyCertificateOutlined />
           </div>
           <div>
-            <div className="manual-claim-modal-title">Gửi bằng chứng thủ công</div>
+            <div className="manual-claim-modal-title">{wf('submitEvidenceManually')}</div>
             <div className="manual-claim-modal-subtitle">
-              Tìm kênh và gửi liên kết hoặc ảnh xác minh để Data Manager phê duyệt
+              {wf('findYourChannelAndSubmitLinksOr')}
             </div>
           </div>
         </div>
@@ -160,12 +164,12 @@ export default function ManualChannelClaim({ initialPlatform, initialQuery, invi
         <div className="manual-claim-section">
           <div className="manual-claim-step-header">
             <span className="manual-claim-step-badge">1</span>
-            <span>Chọn nền tảng &amp; tra cứu kênh</span>
+            <span>{wf('choosePlatformFindChannel')}</span>
           </div>
 
           {invitation ? (
             <div className="manual-claim-invite-box">
-              <div className="manual-claim-invite-label">Kênh trong lời mời hợp tác</div>
+              <div className="manual-claim-invite-label">{wf('invitedChannel')}</div>
               <div className="manual-claim-invite-value">
                 {invitation.target.platform} · {invitation.target.username || invitation.target.creatorId}
               </div>
@@ -174,9 +178,9 @@ export default function ManualChannelClaim({ initialPlatform, initialQuery, invi
             <div className="manual-claim-lookup-stack">
               <div className="manual-claim-lookup-grid">
                 <div>
-                  <label className="manual-claim-field-label">Nền tảng</label>
+                  <label className="manual-claim-field-label">{wf('platform')}</label>
                   <Select
-                    aria-label="Nền tảng"
+                    aria-label={wf('platform')}
                     value={platform}
                     disabled={submitting}
                     style={{ width: '100%' }}
@@ -185,11 +189,11 @@ export default function ManualChannelClaim({ initialPlatform, initialQuery, invi
                   />
                 </div>
                 <div>
-                  <label className="manual-claim-field-label">Tên người dùng hoặc mã kênh</label>
+                  <label className="manual-claim-field-label">{wf('usernameOrChannelID')}</label>
                   <Input.Search
-                    aria-label="Tên người dùng hoặc mã kênh"
-                    placeholder="Ví dụ: @username hoặc ID kênh"
-                    enterButton="Tra cứu"
+                    aria-label={wf('usernameOrChannelID')}
+                    placeholder={wf('exampleUsernameOrChannelID')}
+                    enterButton={wf('search')}
                     maxLength={255}
                     loading={lookingUp}
                     disabled={submitting}
@@ -203,14 +207,14 @@ export default function ManualChannelClaim({ initialPlatform, initialQuery, invi
               {results?.length === 0 && (
                 <Empty
                   image={Empty.PRESENTED_IMAGE_SIMPLE}
-                  description="Không tìm thấy kênh có thể gửi yêu cầu. Kiểm tra lại tên người dùng hoặc mã kênh."
+                  description={wf('noEligibleChannelFoundCheckUsernameOr')}
                 />
               )}
 
               {!!results?.length && (
                 <Radio.Group
                   name="claim-channel"
-                  aria-label="Chọn kênh để gửi bằng chứng"
+                  aria-label={wf('selectChannelForEvidence')}
                   value={selected}
                   disabled={submitting}
                   style={{ width: '100%' }}
@@ -240,7 +244,7 @@ export default function ManualChannelClaim({ initialPlatform, initialQuery, invi
                               target="_blank"
                               rel="noreferrer"
                             >
-                              Mở kênh
+                              {wf('openChannel')}
                             </a>
                           )}
                         </label>
@@ -264,7 +268,7 @@ export default function ManualChannelClaim({ initialPlatform, initialQuery, invi
           <div className="manual-claim-section manual-claim-section--white">
             <div className="manual-claim-step-header">
               <span className="manual-claim-step-badge">2</span>
-              <span>Bằng chứng quyền sở hữu</span>
+              <span>{wf('ownershipEvidence')}</span>
             </div>
 
             <Form.List name="evidenceUrls">
@@ -273,7 +277,7 @@ export default function ManualChannelClaim({ initialPlatform, initialQuery, invi
                   {fields.map(field => (
                     <Form.Item
                       key={field.key}
-                      label={`Liên kết bằng chứng ${field.name + 1}`}
+                      label={wf('evidenceLink', { v0: field.name + 1 })}
                       style={{ marginBottom: 12 }}
                     >
                       <Space.Compact block>
@@ -282,7 +286,7 @@ export default function ManualChannelClaim({ initialPlatform, initialQuery, invi
                           noStyle
                           rules={[{
                             validator: (_, value?: string) => !value?.trim() || (value.trim().length <= 1000 && httpUrl(value.trim()))
-                              ? Promise.resolve() : Promise.reject(new Error('Nhập liên kết HTTP hoặc HTTPS hợp lệ.')),
+                              ? Promise.resolve() : Promise.reject(new Error(wf('enterAValidHTTPOrHTTPSLink'))),
                           }]}
                         >
                           <Input
@@ -293,7 +297,7 @@ export default function ManualChannelClaim({ initialPlatform, initialQuery, invi
                         </Form.Item>
                         {fields.length > 1 && (
                           <Button
-                            aria-label="Bỏ liên kết bằng chứng"
+                            aria-label={wf('removeLink')}
                             icon={<MinusCircleOutlined />}
                             onClick={() => remove(field.name)}
                           />
@@ -308,7 +312,7 @@ export default function ManualChannelClaim({ initialPlatform, initialQuery, invi
                       onClick={() => add('')}
                       className="manual-claim-add-link-btn"
                     >
-                      Thêm liên kết bằng chứng
+                      {wf('addEvidenceLink')}
                     </Button>
                   )}
                 </>
@@ -324,18 +328,18 @@ export default function ManualChannelClaim({ initialPlatform, initialQuery, invi
                 }} />
               <Button icon={<UploadOutlined />} disabled={submitting || images.length >= 5}
                 onClick={() => fileInput.current?.click()}>
-                Tải ảnh chụp màn hình
+                {wf('uploadScreenshot')}
               </Button>
               <div style={{ color: '#64748b', margin: '6px 0' }}>
-                PNG hoặc JPG, tối đa 5 MB mỗi ảnh và 10 MB tổng. Tối đa 5 ảnh hoặc liên kết cộng lại.
+                {wf('pngOrJPGMBEachMBTotal')}
               </div>
               <Space wrap>
                 {images.map((file, index) => (
                   <div key={`${index}:${file.name}:${file.lastModified}`}>
                     <ImagePreview file={file} index={index} />
-                    <Button type="text" size="small" disabled={submitting} aria-label={`Bỏ ảnh bằng chứng ${index + 1}`}
+                    <Button type="text" size="small" disabled={submitting} aria-label={wf('removeImage', { v0: index + 1 })}
                       onClick={() => { setImages(images.filter((_, position) => position !== index)); setError(''); }}>
-                      Bỏ ảnh
+                      {wf('removeImageLabel943')}
                     </Button>
                   </div>
                 ))}
@@ -344,22 +348,22 @@ export default function ManualChannelClaim({ initialPlatform, initialQuery, invi
 
             <Form.Item
               name="note"
-              label="Ghi chú xác minh"
+              label={wf('verificationNotes')}
               style={{ marginTop: 12, marginBottom: 0 }}
-              rules={[{ required: true, whitespace: true, message: 'Nhập ghi chú về quyền quản lý kênh.' }]}
+              rules={[{ required: true, whitespace: true, message: wf('describeYourAccessToThisChannel') }]}
             >
               <Input.TextArea
                 rows={2}
                 maxLength={2000}
                 showCount
-                placeholder="Ví dụ: Liên kết này dẫn đến ảnh phần cài đặt hiển thị quyền quản lý kênh của tôi."
+                placeholder={wf('exampleThisScreenshotShowsMyChannelManagement')}
               />
             </Form.Item>
           </div>
 
           <div className="manual-claim-footer">
             <Button onClick={onClose} className="manual-claim-cancel-btn">
-              Đóng
+              {wf('close')}
             </Button>
             <Button
               type="primary"
@@ -368,7 +372,7 @@ export default function ManualChannelClaim({ initialPlatform, initialQuery, invi
               loading={submitting}
               className="manual-claim-submit-btn"
             >
-              Gửi bằng chứng
+              {wf('submitEvidence')}
             </Button>
           </div>
         </Form>

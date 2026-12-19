@@ -24,6 +24,7 @@ const server = await createServer({
             import React from 'react';
             import { createRoot } from 'react-dom/client';
             import '/src/styles/tokens.css';
+            import i18n from '/src/i18n/index.ts'; window.testLanguage = lang => i18n.changeLanguage(lang);
             import EContractPanel from '/src/pages/collaboration/EContractPanel.tsx';
             createRoot(document.getElementById('root')).render(React.createElement(EContractPanel, {
               id: 'test-collaboration', brand: location.search.includes('brand'), onClose: () => {},
@@ -144,6 +145,8 @@ try {
   assert.equal(await page.locator('.reader-steps > i.connected').count(), 2);
   await pdf.waitFor();
   assert.equal(finalPdfLoads, 2);
+  await page.evaluate(() => window.testLanguage('en'));
+  await page.getByText('Signed contract', {exact:true}).waitFor();
   for (const [width, height] of [[1366, 768], [1920, 1080], [390, 844]]) {
     await page.setViewportSize({ width, height });
     for (const theme of ['light', 'dark']) {

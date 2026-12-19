@@ -1,3 +1,4 @@
+import { wf, workflowLocale } from '../../i18n/workflow.ts';
 import type { DealProposal, ProposalUnit } from '../../services/api/dealService';
 
 export type AdjustKey = 'fee' | 'kpi' | 'schedule' | 'terms';
@@ -6,10 +7,10 @@ export function formatShortDateVn(iso?: string | null): string {
   if (!iso) return '—';
   const d = new Date(iso);
   if (Number.isNaN(d.getTime())) return iso;
-  return d.toLocaleString('vi-VN', {
+  return d.toLocaleString(workflowLocale(), {
     timeZone: 'Asia/Ho_Chi_Minh',
     day: '2-digit',
-    month: '2-digit',
+    month: workflowLocale() === 'en-US' ? 'short' : '2-digit',
     year: 'numeric', hour: '2-digit', minute: '2-digit', hourCycle: 'h23',
   });
 }
@@ -91,7 +92,7 @@ export function compareProposals(current: DealProposal, previous: DealProposal):
       unitDiffs.push({
         kind: 'ADDED',
         label: `+ ${currUnit.quantity}x ${currUnit.contentType}`,
-        detail: `Hạn ${formatShortDateVn(currUnit.dueAt)} · Tối đa ${currUnit.maxRevisionRounds} vòng sửa`,
+        detail: `${wf('due')} ${formatShortDateVn(currUnit.dueAt)} · ${wf('maxRevisions', { n: currUnit.maxRevisionRounds })}`,
       });
       return;
     }
@@ -99,23 +100,23 @@ export function compareProposals(current: DealProposal, previous: DealProposal):
     if (sameDeliverable(prevUnit, currUnit)) {
       unitDiffs.push({
         kind: 'UNCHANGED',
-        label: `${currUnit.quantity}x ${currUnit.contentType} (Hạn ${formatShortDateVn(currUnit.dueAt)})`,
+        label: `${currUnit.quantity}x ${currUnit.contentType} (${wf('due')} ${formatShortDateVn(currUnit.dueAt)})`,
       });
       return;
     }
     const changes: string[] = [];
     if (prevUnit.contentType.trim() !== currUnit.contentType.trim()) {
-      changes.push(`Loại: ${prevUnit.contentType} → ${currUnit.contentType}`);
+      changes.push(`${wf('formatType')}: ${prevUnit.contentType} → ${currUnit.contentType}`);
     }
-    if (prevUnit.quantity !== currUnit.quantity) changes.push(`SL: ${prevUnit.quantity} → ${currUnit.quantity}`);
+    if (prevUnit.quantity !== currUnit.quantity) changes.push(`${wf('shortQuantity')}: ${prevUnit.quantity} → ${currUnit.quantity}`);
     if (formatShortDateVn(prevUnit.dueAt) !== formatShortDateVn(currUnit.dueAt)) {
-      changes.push(`Hạn: ${formatShortDateVn(prevUnit.dueAt)} → ${formatShortDateVn(currUnit.dueAt)}`);
+      changes.push(`${wf('due')}: ${formatShortDateVn(prevUnit.dueAt)} → ${formatShortDateVn(currUnit.dueAt)}`);
     }
     if (prevUnit.maxRevisionRounds !== currUnit.maxRevisionRounds) {
-      changes.push(`Vòng sửa: ${prevUnit.maxRevisionRounds} → ${currUnit.maxRevisionRounds}`);
+      changes.push(`${wf('revisionRounds')}: ${prevUnit.maxRevisionRounds} → ${currUnit.maxRevisionRounds}`);
     }
     if (!sameChecklist(prevUnit.acceptanceChecklist ?? [], currUnit.acceptanceChecklist ?? [])) {
-      changes.push('Tiêu chí: ' + prevUnit.acceptanceChecklist.join('; ') + ' → ' + currUnit.acceptanceChecklist.join('; '));
+      changes.push(wf('criteria') + ': ' + prevUnit.acceptanceChecklist.join('; ') + ' → ' + currUnit.acceptanceChecklist.join('; '));
     }
     unitDiffs.push({ kind: 'UPDATED', label: currUnit.contentType, detail: changes.join(' · ') });
   });
@@ -148,7 +149,7 @@ export function buildQuickAdjustmentFormValues(
   const nextKpiTarget = selected.includes('kpi') ? (overrides.kpiTarget ?? null) : (proposal.kpiTarget ?? null);
   const baseTerms = selected.includes('terms') ? (overrides.terms ?? '').trim() : proposal.terms.trim();
   const note = (overrides.reason ?? '').trim();
-  const nextTerms = note ? `${baseTerms}\n[Lý do điều chỉnh]: ${note}`.slice(0, 4000) : baseTerms;
+  const nextTerms = note ? `${baseTerms}\n[${wf('adjustmentReason')}]: ${note}`.slice(0, 4000) : baseTerms;
   const units = proposal.deliverables.map((u, idx) => ({
     creatorId: u.creatorId,
     contentType: u.contentType,

@@ -1,3 +1,5 @@
+import { wf, workflowLocale, workflowMoney } from '../../i18n/workflow.ts';
+import { useTranslation } from 'react-i18next';
 import { ProposalGuard, useProposalClose } from './proposalEditing';
 import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react';
 import { Alert, App, Button, Checkbox, Empty, Input, Modal, Select, Skeleton, Tag } from 'antd';
@@ -5,7 +7,7 @@ import { ArrowLeftOutlined, MailOutlined, ReloadOutlined, ThunderboltOutlined } 
 import { useLocation, useNavigate } from 'react-router-dom';
 import { useRegisterCopilotContext } from '../../features/copilot';
 import CampaignImage from '../../components/common/CampaignImage';
-import { useAsyncResource } from '../../hooks/useAsyncResource';
+import { useWorkflowResource } from '../../hooks/useWorkflowResource';
 import { useRealtimePageSync } from '../../hooks/useRealtimePageSync';
 import { getAuthSessionId, getStoredUser, subscribeAuthSession } from '../../services/authSession';
 import { createBrandQuery, invalidateBrandKey } from '../../services/brandCache';
@@ -19,7 +21,7 @@ import { shortlistService } from '../../services/api/shortlistService';
 import { dealService } from '../../services/api/dealService';
 import type { Deal } from '../../services/api/dealService';
 import type { ContactReadiness, OutreachResult } from '../../types/api/shortlist.types';
-import { getErrorMessage } from '../../services/apiClient';
+import { getErrorMessage } from '../../i18n/workflowErrors';
 import { readinessReason, outreachLabel } from '../creator/components/shortlistDisplay';
 import CreatorAvatar from '../creator/components/discovery/CreatorAvatar';
 import ShortlistQuickPicker from '../../components/campaign/ShortlistQuickPicker';
@@ -31,9 +33,10 @@ import { outreachExclusionMessage } from './cooperationDisplay';
 import './CampaignOutreachPage.css';
 
 const uuid = /^[\da-f]{8}-[\da-f]{4}-[\da-f]{4}-[\da-f]{4}-[\da-f]{12}$/i;
-const formatBudget = (value?: number | null) => value == null ? '—' : `${value.toLocaleString('vi-VN')} ₫`;
+const formatBudget = (value?: number | null) => value == null ? '—' : `${workflowMoney(value)}`;
 
 export default function CampaignOutreachPage() {
+  useTranslation('outreach');
   const location = useLocation();
   const navigate = useNavigate();
   const sessionId = useSyncExternalStore(subscribeAuthSession, getAuthSessionId);
@@ -64,7 +67,7 @@ export default function CampaignOutreachPage() {
     ),
     [sessionId],
   );
-  const campaigns = useAsyncResource(campaignQuery, permissions.includes('MANAGE_OWN_RELATIONSHIP') && permissions.includes('VIEW_OWN_RECOMMENDATION'), 'Chưa tải được danh sách chiến dịch. Hãy thử lại.');
+  const campaigns = useWorkflowResource(campaignQuery, permissions.includes('MANAGE_OWN_RELATIONSHIP') && permissions.includes('VIEW_OWN_RECOMMENDATION'), wf('couldNotLoadCampaignsTryAgain'));
   useEffect(() => {
     if (!legacyId) return;
     rememberCampaign(legacyId);
@@ -79,30 +82,31 @@ export default function CampaignOutreachPage() {
     const options = buildCampaignSelectOptions(mergedList);
     return (
       <div className="contact-campaign-selector">
-        <label htmlFor="outreach-campaign">Chiến dịch</label>
+        <label htmlFor="outreach-campaign">{wf('campaign')}</label>
         <Select
           id="outreach-campaign"
           showSearch
           optionFilterProp="label"
           filterOption={filterCampaignOption}
-          placeholder="Chọn chiến dịch đã có kết quả AI"
+          placeholder={wf('selectACampaignWithAIResults')}
           loading={campaigns.status === 'loading'}
           value={options.some(item => item.value === campaignId) ? campaignId : undefined}
           options={options}
           onChange={id => { rememberCampaign(id); navigate(location.pathname, { replace: true, state: { campaignId: id } }); }}
         />
-        {campaigns.status === 'error' && <Alert type="error" title="Không tải được danh sách chiến dịch" description={campaigns.error} action={<Button onClick={() => void campaigns.reload()}>Thử lại</Button>} />}
-        {campaigns.status === 'success' && !options.length && <p>Chưa có chiến dịch đang hoạt động đã hoàn tất đánh giá AI.</p>}
+        {campaigns.status === 'error' && <Alert type="error" title={wf('couldNotLoadCampaigns')} description={campaigns.error} action={<Button onClick={() => void campaigns.reload()}>{wf('retry')}</Button>} />}
+        {campaigns.status === 'success' && !options.length && <p>{wf('noActiveCampaignsHaveCompletedAIScoring')}</p>}
       </div>
     );
   };
-  if (!uuid.test(campaignId)) return <div className="contact-workspace contact-brand-workspace"><header className="contact-heading"><h1>Lời mời & thỏa thuận</h1></header>{selector()}<Empty description="Chọn chiến dịch để xem các kênh và lời mời đã lưu" /></div>;
+  if (!uuid.test(campaignId)) return <div className="contact-workspace contact-brand-workspace"><header className="contact-heading"><h1>{wf('invitationsDeals')}</h1></header>{selector()}<Empty description={wf('selectACampaignToViewSavedChannels')} /></div>;
   return <OutreachWorkspace key={sessionId + ':' + campaignId} campaignId={campaignId} campaignSelector={selector}
     initialIds={Array.isArray(context?.creatorIds) && context.creatorIds.length <= 100 && context.creatorIds.every((id: unknown) => typeof id === 'string' && uuid.test(id)) ? context.creatorIds : []}
     assessment={context?.assessment} />;
 }
 
 function OutreachWorkspace({ campaignId, initialIds, assessment, campaignSelector }: { campaignId: string; initialIds: string[]; assessment?: ContactAssessment; campaignSelector: (current?: { id: string; name: string }) => import('react').ReactNode }) {
+  useTranslation('outreach');
   const navigate = useNavigate();
   const { message, modal } = App.useApp();
   const permissions = getStoredUser()?.permissions ?? [];
@@ -143,7 +147,7 @@ function OutreachWorkspace({ campaignId, initialIds, assessment, campaignSelecto
     ),
     [campaignId, canSelect, canViewAI],
   );
-  const resource = useAsyncResource(load, uuid.test(campaignId) && canManage, 'Chưa tải được danh sách kênh và lời mời của chiến dịch. Hãy thử lại.');
+  const resource = useWorkflowResource(load, uuid.test(campaignId) && canManage, wf('couldNotLoadCampaignChannelsAndInvitations'));
   const loadBudget = useMemo(
     () => createBrandQuery(
       `outreach:budget:${campaignId}`,
@@ -152,7 +156,7 @@ function OutreachWorkspace({ campaignId, initialIds, assessment, campaignSelecto
     ),
     [campaignId],
   );
-  const budget = useAsyncResource(loadBudget, canManage, 'Chưa kiểm tra được ngân sách khả dụng. Hãy thử tải lại ngân sách.');
+  const budget = useWorkflowResource(loadBudget, canManage, wf('couldNotCheckTheAvailableBudgetRefresh'));
   const refresh = useCallback(() => {
     invalidateBrandKey(`deals:list:${campaignId}`);
     void resource.silentReload();
@@ -182,7 +186,7 @@ function OutreachWorkspace({ campaignId, initialIds, assessment, campaignSelecto
     const reference = rows.filter(item => item.isProvisional === true || ['LIMITED_HISTORY', 'LIMITED_STABILITY'].includes(item.recommendationTier ?? ''));
     return { runId: run.id, evaluatedCreatorIds: run.runMetadata?.evaluatedCreatorIds, items: assessmentItems(rows.filter(item => !reference.includes(item)), reference) };
   }, [assessment, campaignId, ids, resource.data?.runs]);
-  const ai = useAsyncResource(loadAssessment, canViewAI && resource.status === 'success' && uuid.test(campaignId));
+  const ai = useWorkflowResource(loadAssessment, canViewAI && resource.status === 'success' && uuid.test(campaignId));
   const records = resource.data?.records ?? [];
   const deals = resource.data?.deals ?? [];
   const grouped = (deal: Deal) => ['CONFIRMED', 'ACTIVE', 'COMPLETED'].includes(deal.status) ? 'confirmed'
@@ -205,8 +209,8 @@ function OutreachWorkspace({ campaignId, initialIds, assessment, campaignSelecto
       excludedMap.set(ineligibleId, {
         creatorId: ineligibleId,
         exclusionType: 'INELIGIBLE',
-        reasons: ['Kênh không đủ điều kiện chấm điểm AI (thiếu dữ liệu chỉ số hoặc chưa đạt tiêu chí chiến dịch).'],
-        message: 'Kênh không đủ điều kiện chấm điểm AI (thiếu dữ liệu chỉ số hoặc chưa đạt tiêu chí chiến dịch).',
+        reasons: [wf('insufficientMetricsOrCampaignCriteriaNotMet')],
+        message: wf('insufficientMetricsOrCampaignCriteriaNotMet'),
       });
     }
   }
@@ -241,7 +245,7 @@ function OutreachWorkspace({ campaignId, initialIds, assessment, campaignSelecto
     selected.filter(item => !readinessCacheRef.current.map.has(item.creatorId)).map(item => item.id).sort()
   );
   const readinessQuery = useCallback(() => shortlistService.readiness(campaignId, JSON.parse(uncachedKey)), [campaignId, uncachedKey]);
-  const contactRoutes = useAsyncResource(readinessQuery, canSelect && uncachedKey !== '[]' && resource.status === 'success');
+  const contactRoutes = useWorkflowResource(readinessQuery, canSelect && uncachedKey !== '[]' && resource.status === 'success');
   if (contactRoutes.status === 'success' && contactRoutes.data?.items) {
     for (const entry of contactRoutes.data.items) {
       readinessCacheRef.current.map.set(entry.creatorId, entry);
@@ -268,7 +272,7 @@ function OutreachWorkspace({ campaignId, initialIds, assessment, campaignSelecto
   const terminal = ['COMPLETED', 'ARCHIVED', 'CLOSED'].includes(resource.data?.campaign.status ?? '');
   const uncovered = selected.filter(item => !ai.data?.items.some(result => result.creatorId === item.creatorId) && !ai.data?.evaluatedCreatorIds?.includes(item.creatorId));
   const evaluated = canViewAI && ai.status === 'success' && !!ai.data?.runId && selected.length > 0 && uncovered.length === 0;
-  const visible = channels.filter(item => `${item.creatorName ?? ''} ${item.userName ?? ''}`.toLocaleLowerCase('vi-VN').includes(search.trim().toLocaleLowerCase('vi-VN')));
+  const visible = channels.filter(item => `${item.creatorName ?? ''} ${item.userName ?? ''}`.toLocaleLowerCase(workflowLocale()).includes(search.trim().toLocaleLowerCase(workflowLocale())));
   const changeSelection = (next: string[]) => { setIds(next); setReadiness(null); setPrepared(null); };
   const evaluateSelection = (targetIds: string[] = ids) => {
     if (!targetIds.length || terminal) return;
@@ -283,15 +287,15 @@ function OutreachWorkspace({ campaignId, initialIds, assessment, campaignSelecto
 
   const check = async () => {
     if (lock.current || stale || terminal) return;
-    if (!selected.length) { message.info('Vui lòng chọn ít nhất 1 kênh để soạn lời mời.'); return; }
-    if (!evaluated) { message.warning('Các kênh đang chọn cần được đánh giá AI trước khi soạn lời mời.'); return; }
+    if (!selected.length) { message.info(wf('selectAtLeastOneChannelToCreate')); return; }
+    if (!evaluated) { message.warning(wf('runAIScoringForSelectedChannelsFirst')); return; }
     lock.current = true; setChecking(true); setQuick(false);
     try {
       const data = await shortlistService.readiness(campaignId, selected.map(item => item.id));
       if (!live.current) return;
       setReadiness({ ids: selectionKey, data });
       const itemIds = data.items.filter(item => item.canProceed || ['ALREADY_CONTACTED', 'MANUAL_CONTACT'].includes(item.readinessStatus)).map(item => item.shortlistItemId);
-      if (!itemIds.length) { message.warning('Chưa có cách liên hệ khả dụng. Kiểm tra từng kênh bên dưới.'); return; }
+      if (!itemIds.length) { message.warning(wf('noContactMethodAvailableCheckEachChannel')); return; }
       const result = await shortlistService.prepareOutreach(campaignId, itemIds, ai.data!.runId);
       if (!live.current) return;
       setPrepared(result);
@@ -303,37 +307,37 @@ function OutreachWorkspace({ campaignId, initialIds, assessment, campaignSelecto
     finally { lock.current = false; if (live.current) setChecking(false); }
   };
 
-  if (!uuid.test(campaignId)) return <Empty description="Chọn một chiến dịch để tiếp tục"><Button onClick={() => navigate('/campaigns')}>Danh sách chiến dịch</Button></Empty>;
-  if (!canManage) return <Alert type="warning" title="Bạn chưa có quyền quản lý tiếp cận và thỏa thuận." />;
+  if (!uuid.test(campaignId)) return <Empty description={wf('selectACampaignToContinue')}><Button onClick={() => navigate('/campaigns')}>{wf('campaignList')}</Button></Empty>;
+  if (!canManage) return <Alert type="warning" title={wf('youDoNotHavePermissionToManage')} />;
   return <div className="contact-workspace contact-brand-workspace" ref={ref}>
-    <header className="contact-heading"><div className="contact-heading-copy"><h1>Lời mời & thỏa thuận</h1></div></header>
+    <header className="contact-heading"><div className="contact-heading-copy"><h1>{wf('invitationsDeals')}</h1></div></header>
     {resource.data?.campaign && (
       <section className="contact-campaign-banner">
         <div className="contact-campaign-banner-main">
           <CampaignImage src={resource.data.campaign.imageUrl} className="contact-campaign-thumb" />
           <div>
-            <span>CHIẾN DỊCH HIỆN TẠI</span>
+            <span>{wf('currentCAMPAIGN')}</span>
             <h2>{resource.data.campaign.name}</h2>
           </div>
         </div>
         {campaignSelector(resource.data.campaign)}
-        <div className="contact-campaign-budget" aria-label="Ngân sách chiến dịch" aria-live="polite">
-          {budget.status === 'loading' ? <span>Đang tải ngân sách…</span>
+        <div className="contact-campaign-budget" aria-label={wf('campaignBudget')} aria-live="polite">
+          {budget.status === 'loading' ? <span>{wf('loadingBudget')}</span>
             : budget.status === 'error' || availableToInvite == null
-              ? <><span>{budget.status === 'error' ? budget.error : 'Chiến dịch chưa có ngân sách VND khả dụng.'}</span>
-                {budget.status === 'error' && <Button size="small" onClick={() => void budget.reload()}>Thử lại</Button>}</>
+              ? <><span>{budget.status === 'error' ? budget.error : wf('noVNDBudgetAvailableForThisCampaign')}</span>
+                {budget.status === 'error' && <Button size="small" onClick={() => void budget.reload()}>{wf('retry')}</Button>}</>
               : <dl>
-                <div><dt>Tổng ngân sách</dt><dd>{formatBudget(budget.data?.totalBudget)}</dd></div>
-                <div><dt>Đã cam kết (gồm chờ ký)</dt><dd>{formatBudget(budget.data?.committedBudget)}</dd></div>
-                <div><dt>Còn khả dụng để chốt</dt><dd>{formatBudget(Math.max(0, budget.data?.remainingBudget ?? 0))}</dd></div>
-                <div><dt>Có thể gửi lời mời</dt><dd className="contact-budget-available">{formatBudget(Math.max(0, availableToInvite))}</dd></div>
+                <div><dt>{wf('totalBudget')}</dt><dd>{formatBudget(budget.data?.totalBudget)}</dd></div>
+                <div><dt>{wf('committedIncludingPendingSignatures')}</dt><dd>{formatBudget(budget.data?.committedBudget)}</dd></div>
+                <div><dt>{wf('availableToConfirm')}</dt><dd>{formatBudget(Math.max(0, budget.data?.remainingBudget ?? 0))}</dd></div>
+                <div><dt>{wf('availableForInvitations')}</dt><dd className="contact-budget-available">{formatBudget(Math.max(0, availableToInvite))}</dd></div>
               </dl>}
         </div>
       </section>
     )}
     {!resource.data?.campaign && campaignSelector()}
-    {resource.status === 'loading' ? <Skeleton active /> : resource.status === 'error' ? <Alert type="error" title="Không tải được dữ liệu tiếp cận" description={resource.error} action={<Button onClick={() => void resource.reload()}>Thử lại</Button>} /> : <>
-      {terminal && <Alert type="info" title="Chiến dịch đã kết thúc hoặc lưu trữ. Chỉ xem lại hồ sơ." />}
+    {resource.status === 'loading' ? <Skeleton active /> : resource.status === 'error' ? <Alert type="error" title={wf('couldNotLoadOutreachData')} description={resource.error} action={<Button onClick={() => void resource.reload()}>{wf('retry')}</Button>} /> : <>
+      {terminal && <Alert type="info" title={wf('campaignEndedOrArchivedViewOnly')} />}
       {(() => {
         const discussionCount = deals.filter(deal => grouped(deal) === 'discussion').length;
         const waitingBrandConfirmCount = deals.filter(
@@ -342,22 +346,22 @@ function OutreachWorkspace({ campaignId, initialIds, assessment, campaignSelecto
         ).length;
         const confirmedCount = deals.filter(deal => grouped(deal) === 'confirmed').length;
         return (
-          <div className="contact-pipeline-grid" role="region" aria-label="Tiến trình tiếp cận và chốt hợp tác">
+          <div className="contact-pipeline-grid" role="region" aria-label={wf('outreachAndConfirmationProgress')}>
             <button type="button" className={'contact-pipe-step' + (workspaceTab === 'channels' ? ' is-active' : '')}
               onClick={() => setWorkspaceTab('channels')}>
               <span className="contact-pipe-num">1</span>
               <div className="contact-pipe-copy">
-                <strong>Chọn kênh &amp; soạn lời mời</strong>
-                <small>Tick kênh đã đánh giá AI để gửi đề xuất</small>
+                <strong>{wf('selectChannelsCompose')}</strong>
+                <small>{wf('selectAIScoredChannelsToSendProposals')}</small>
               </div>
-              <span className="contact-pipe-count">{channels.length} kênh</span>
+              <span className="contact-pipe-count">{channels.length} {wf('channels')}</span>
             </button>
             <button type="button" className={'contact-pipe-step' + (workspaceTab === 'invitations' && group === 'discussion' ? ' is-active' : '') + (waitingBrandConfirmCount > 0 ? ' is-attention' : '')}
               onClick={() => { setWorkspaceTab('invitations'); setGroup('discussion'); }}>
               <span className="contact-pipe-num">2</span>
               <div className="contact-pipe-copy">
-                <strong>Trao đổi &amp; thương lượng</strong>
-                <small>{waitingBrandConfirmCount > 0 ? `${waitingBrandConfirmCount} lời mời chờ bạn xác nhận` : 'Theo dõi phản hồi & đề xuất thay đổi'}</small>
+                <strong>{wf('negotiation')}</strong>
+                <small>{waitingBrandConfirmCount > 0 ? wf('invitationsAwaitingYourConfirmation', { v0: waitingBrandConfirmCount }) : wf('trackResponsesAndRevisions')}</small>
               </div>
               <span className="contact-pipe-count">{discussionCount}</span>
             </button>
@@ -365,8 +369,8 @@ function OutreachWorkspace({ campaignId, initialIds, assessment, campaignSelecto
               onClick={() => { setWorkspaceTab('invitations'); setGroup('confirmed'); }}>
               <span className="contact-pipe-num">3</span>
               <div className="contact-pipe-copy">
-                <strong>Chốt thỏa thuận</strong>
-                <small>Xác nhận điều khoản để bắt đầu hợp tác</small>
+                <strong>{wf('confirmDeal')}</strong>
+                <small>{wf('confirmTermsToStartCollaboration')}</small>
               </div>
               <span className="contact-pipe-count">{confirmedCount}</span>
             </button>
@@ -380,16 +384,16 @@ function OutreachWorkspace({ campaignId, initialIds, assessment, campaignSelecto
               <Alert
                 type="warning"
                 showIcon
-                title={`Đã bỏ qua ${excludedInSelection.length} kênh không đủ điều kiện chấm điểm AI`}
-                description={excludedInSelection.map(c => `${c.creatorName || c.userName || 'Kênh'} · ${outreachExclusionMessage(excludedMap.get(c.creatorId))}`).join(' ')}
+                title={wf('skippedChannelsIneligibleForAIScoring', { v0: excludedInSelection.length })}
+                description={excludedInSelection.map(c => `${c.creatorName || c.userName || wf('channel')} · ${outreachExclusionMessage(excludedMap.get(c.creatorId))}`).join(' ')}
               />
             )}
             {unevaluatedInSelection.length > 0 && (
               <Alert
                 type="info"
                 showIcon
-                title={`${unevaluatedInSelection.length} kênh chưa chạy gợi ý AI`}
-                description="Chỉ những kênh đã được đánh giá AI mới có thể tick chọn để gửi lời mời hợp tác. Bấm Chạy gợi ý AI để chấm điểm cho các kênh này."
+                title={wf('channelsAwaitingAIRecommendations', { v0: unevaluatedInSelection.length })}
+                description={wf('onlyAIScoredChannelsCanReceiveInvitations')}
                 action={
                   <Button
                     type="primary"
@@ -397,25 +401,25 @@ function OutreachWorkspace({ campaignId, initialIds, assessment, campaignSelecto
                     disabled={terminal || !permissions.includes('RUN_RECOMMENDATION')}
                     onClick={() => evaluateSelection(unevaluatedInSelection.map(u => u.creatorId))}
                   >
-                    Chạy gợi ý AI
+                    {wf('runAIRecommendations')}
                   </Button>
                 }
               />
             )}
-            {ai.status === 'error' && ids.length > 0 && <Alert type="warning" title="Chưa kiểm tra được kết quả đánh giá" action={<Button onClick={() => void ai.reload()}>Thử lại</Button>} />}
-            {canViewAI && ai.status === 'success' && uncovered.length > 0 && <Alert type="info" title={`${uncovered.length} kênh chưa được đánh giá AI trong lượt này`} description="Cần chạy đánh giá AI cho các kênh này trước khi soạn lời mời." action={<Button type="primary" icon={<ThunderboltOutlined />} disabled={terminal || !permissions.includes('RUN_RECOMMENDATION')} onClick={() => evaluateSelection(uncovered.map(u => u.creatorId))}>Chạy gợi ý AI</Button>} />}
-            <section className="contact-panel"><div className="contact-section-heading"><h2>Kênh tiếp cận · {channels.length}</h2><div className="contact-channel-tools">{!!channels.length && <Input allowClear aria-label="Tìm kênh tiếp cận" placeholder="Tìm kênh tiếp cận" value={search} onChange={event => setSearch(event.target.value)} />}{(remainingShortlistCount > 0 || excludedRemainingCount > 0) && <Button disabled={!canSelect || busy || checking || terminal} onClick={() => { if (remainingShortlistCount === 0 && excludedRemainingCount > 0) { message.warning(`Hiện còn ${excludedRemainingCount} kênh trong Danh sách chọn lọc nhưng đang thuộc nhóm Chưa phù hợp (thiếu dữ liệu hoặc chưa đạt tiêu chí AI), nên chưa thể thêm để mời hợp tác.`); return; } setQuick(value => !value); }}>Thêm kênh</Button>}</div></div>
+            {ai.status === 'error' && ids.length > 0 && <Alert type="warning" title={wf('unableToCheckResults')} action={<Button onClick={() => void ai.reload()}>{wf('retry')}</Button>} />}
+            {canViewAI && ai.status === 'success' && uncovered.length > 0 && <Alert type="info" title={wf('channelsNotScoredInThisRun', { v0: uncovered.length })} description={wf('scoreTheseChannelsBeforeCreatingInvitations')} action={<Button type="primary" icon={<ThunderboltOutlined />} disabled={terminal || !permissions.includes('RUN_RECOMMENDATION')} onClick={() => evaluateSelection(uncovered.map(u => u.creatorId))}>{wf('runAIRecommendations')}</Button>} />}
+            <section className="contact-panel"><div className="contact-section-heading"><h2>{wf('outreachChannels')} {channels.length}</h2><div className="contact-channel-tools">{!!channels.length && <Input allowClear aria-label={wf('searchChannels')} placeholder={wf('searchChannels')} value={search} onChange={event => setSearch(event.target.value)} />}{(remainingShortlistCount > 0 || excludedRemainingCount > 0) && <Button disabled={!canSelect || busy || checking || terminal} onClick={() => { if (remainingShortlistCount === 0 && excludedRemainingCount > 0) { message.warning(wf('shortlistedChannelsLackDataOrDoNot', { v0: excludedRemainingCount })); return; } setQuick(value => !value); }}>{wf('addChannels')}</Button>}</div></div>
               {quick && excludedRemainingCount > 0 && (
                 <Alert
                   type="info"
                   showIcon
-                  title={`Có ${excludedRemainingCount} kênh thuộc nhóm Chưa phù hợp không hiển thị ở đây`}
-                  description="Chỉ các kênh đã đạt đánh giá AI hoặc kênh mới chưa chạy AI mới có thể thêm vào danh sách tiếp cận."
+                  title={wf('hiddenIneligibleChannels', { v0: excludedRemainingCount })}
+                  description={wf('onlyEligibleOrUnscoredChannelsCanBe')}
                 />
               )}
-              <ShortlistQuickPicker inline addOnly title="Thêm kênh từ Danh sách chọn lọc" emptyDescription="Tất cả kênh hợp lệ trong Danh sách chọn lọc đã có trong danh sách tiếp cận." excludedIds={[...channelIds, ...excludedMap.keys()]} maxSelection={Math.max(0, 100 - ids.length)} confirmLabel="Thêm kênh" open={quick} campaignId={campaignId} selectedIds={[]} onClose={() => setQuick(false)} onApply={next => { const nextIds = next.filter(id => !channelIds.includes(id)); const nextEvaluated = nextIds.filter(id => evaluatedIds.includes(id) && !excludedMap.has(id)); const nextUnevaluatedCount = nextIds.length - nextEvaluated.length; setManualAddedIds(previous => [...new Set([...previous, ...nextIds])]); setChannelIds(previous => [...new Set([...previous, ...nextIds])]); if (nextEvaluated.length) changeSelection([...new Set([...ids, ...nextEvaluated])]); if (nextUnevaluatedCount > 0) { message.info(`Đã thêm ${nextIds.length} kênh. Có ${nextUnevaluatedCount} kênh chưa chạy gợi ý AI — hãy bấm "Chạy gợi ý AI" trước khi gửi lời mời.`); } else if (nextEvaluated.length > 0) { message.success(`Đã thêm và chọn sẵn ${nextEvaluated.length} kênh để soạn lời mời.`); } setQuick(false); }} />
-              {stale && <Alert type="warning" title="Có kênh không còn trong Danh sách chọn lọc. Chọn lại trước khi tiếp tục." />}
-              {!channels.length ? <Empty image={Empty.PRESENTED_IMAGE_SIMPLE} description="Thêm kênh đã đánh giá AI để bắt đầu tiếp cận." /> : <>
+              <ShortlistQuickPicker inline addOnly title={wf('addFromShortlist')} emptyDescription={wf('allEligibleShortlistedChannelsAreAlreadyIncluded')} excludedIds={[...channelIds, ...excludedMap.keys()]} maxSelection={Math.max(0, 100 - ids.length)} confirmLabel={wf('addChannels')} open={quick} campaignId={campaignId} selectedIds={[]} onClose={() => setQuick(false)} onApply={next => { const nextIds = next.filter(id => !channelIds.includes(id)); const nextEvaluated = nextIds.filter(id => evaluatedIds.includes(id) && !excludedMap.has(id)); const nextUnevaluatedCount = nextIds.length - nextEvaluated.length; setManualAddedIds(previous => [...new Set([...previous, ...nextIds])]); setChannelIds(previous => [...new Set([...previous, ...nextIds])]); if (nextEvaluated.length) changeSelection([...new Set([...ids, ...nextEvaluated])]); if (nextUnevaluatedCount > 0) { message.info(wf('addedChannelsRunAIRecommendationsForUnscored', { v0: nextIds.length, v1: nextUnevaluatedCount })); } else if (nextEvaluated.length > 0) { message.success(wf('addedAndSelectedChannels', { v0: nextEvaluated.length })); } setQuick(false); }} />
+              {stale && <Alert type="warning" title={wf('someChannelsAreNoLongerShortlistedSelect')} />}
+              {!channels.length ? <Empty image={Empty.PRESENTED_IMAGE_SIMPLE} description={wf('addAIScoredChannelsToStartOutreach')} /> : <>
                 {(() => {
                   const selectableChannels = channels.filter(
                     item => (canViewAI && (ai.data?.items.some(row => row.creatorId === item.creatorId) || !!ai.data?.evaluatedCreatorIds?.includes(item.creatorId) || evaluatedIds.includes(item.creatorId)))
@@ -428,9 +432,9 @@ function OutreachWorkspace({ campaignId, initialIds, assessment, campaignSelecto
                         disabled={busy || terminal || selectableChannels.length === 0}
                         onChange={event => changeSelection(event.target.checked ? selectableChannels.map(item => item.creatorId) : [])}
                       >
-                        Chọn tất cả
+                        {wf('selectAll')}
                       </Checkbox>
-                      <span>Đã chọn {selected.length} kênh</span>
+                      <span>{wf('selected')} {selected.length} {wf('channels')}</span>
                     </div>
                   );
                 })()}
@@ -440,20 +444,20 @@ function OutreachWorkspace({ campaignId, initialIds, assessment, campaignSelecto
                   const ready = eligible?.items.find(row => row.creatorId === item.creatorId);
                   const isChecked = ids.includes(item.creatorId);
                   const rankPillText = result
-                    ? `${result.group === 'main' ? 'Đề xuất' : 'Tham khảo'} #${result.position}${result.score != null ? ` · ${result.score.toLocaleString('vi-VN', { maximumFractionDigits: 1 })}` : ''}`
+                    ? `${result.group === 'main' ? wf('recommended') : wf('reference')} #${result.position}${result.score != null ? ` · ${result.score.toLocaleString(workflowLocale(), { maximumFractionDigits: 1 })}` : ''}`
                     : canViewAI && ai.status === 'loading'
-                      ? 'Đang tải...'
+                      ? wf('loading')
                       : isEvaluatedItem
-                        ? 'Đã đánh giá'
-                        : 'Chưa đánh giá';
+                        ? wf('scored')
+                        : wf('notScored');
                   return (
                     <article className={`contact-channel${isChecked ? ' is-selected' : ''}`} key={item.id}>
-                      <Checkbox aria-label={`Chọn ${item.creatorName || item.userName || 'kênh'}`} checked={isChecked} disabled={busy || terminal || !isEvaluatedItem} onChange={event => changeSelection(event.target.checked ? [...new Set([...ids, item.creatorId])] : ids.filter(id => id !== item.creatorId))} />
+                      <Checkbox aria-label={wf('select', { v0: item.creatorName || item.userName || wf('channel') })} checked={isChecked} disabled={busy || terminal || !isEvaluatedItem} onChange={event => changeSelection(event.target.checked ? [...new Set([...ids, item.creatorId])] : ids.filter(id => id !== item.creatorId))} />
                       <CreatorAvatar size={40} src={item.avatarUrl || undefined} name={item.creatorName || undefined} />
                       <div className="contact-channel-copy">
                         <div className="contact-channel-top">
                           <div className="contact-channel-ident">
-                            <strong>{item.creatorName || item.userName || 'Kênh chưa có tên'}</strong>
+                            <strong>{item.creatorName || item.userName || wf('unnamedChannel')}</strong>
                             <small>{[item.userName ? '@' + item.userName.replace(/^@+/, '') : null, item.platform].filter(Boolean).join(' · ')}</small>
                           </div>
                           <span className={`contact-channel-rank-pill${result?.group === 'main' ? ' is-main' : ''}`}>
@@ -461,37 +465,37 @@ function OutreachWorkspace({ campaignId, initialIds, assessment, campaignSelecto
                           </span>
                         </div>
                         {!isEvaluatedItem && canViewAI && ai.status === 'success' && !terminal && permissions.includes('RUN_RECOMMENDATION') && (
-                          <div><Button size="small" icon={<ThunderboltOutlined />} onClick={() => evaluateSelection([item.creatorId])}>Chạy gợi ý AI</Button></div>
+                          <div><Button size="small" icon={<ThunderboltOutlined />} onClick={() => evaluateSelection([item.creatorId])}>{wf('runAIRecommendations')}</Button></div>
                         )}
                         {ready && (
                           <div className="contact-route">
-                            <Tag>{ready.contactChannel === 'IN_APP_PORTAL' ? 'Hệ thống & email' : ready.contactChannel === 'SYSTEM_EMAIL_OUTBOX' ? 'Email liên hệ' : ready.contactChannel === 'MANUAL_SOCIAL_LINK' ? 'Chia sẻ thủ công' : ready.contactChannel === 'EXISTING_INVITATION' ? 'Đã từng liên hệ' : 'Chưa thể liên hệ'}</Tag>
-                            <small>{ready.contactChannel === 'IN_APP_PORTAL' ? 'Nhà sáng tạo nhận thông báo trong tài khoản và email khi bạn gửi.' : ready.contactChannel === 'SYSTEM_EMAIL_OUTBOX' ? 'Hệ thống gửi email chứa liên kết xem lời mời.' : ready.contactChannel === 'MANUAL_SOCIAL_LINK' ? 'Bạn lấy liên kết lời mời và tự chia sẻ qua trang cá nhân.' : readinessReason(ready.readinessStatus)}</small>
+                            <Tag>{ready.contactChannel === 'IN_APP_PORTAL' ? wf('inAppEmail') : ready.contactChannel === 'SYSTEM_EMAIL_OUTBOX' ? wf('contactEmail') : ready.contactChannel === 'MANUAL_SOCIAL_LINK' ? wf('shareManually') : ready.contactChannel === 'EXISTING_INVITATION' ? wf('previouslyContacted') : wf('unavailable')}</Tag>
+                            <small>{ready.contactChannel === 'IN_APP_PORTAL' ? wf('theCreatorWillGetAnInApp') : ready.contactChannel === 'SYSTEM_EMAIL_OUTBOX' ? wf('anEmailWillContainTheInvitationLink') : ready.contactChannel === 'MANUAL_SOCIAL_LINK' ? wf('copyAndShareTheLinkViaThe') : readinessReason(ready.readinessStatus)}</small>
                           </div>
                         )}
-                        {!ready && isChecked && <small>{contactRoutes.status === 'loading' ? 'Đang kiểm tra cách liên hệ…' : contactRoutes.status === 'error' ? 'Chưa kiểm tra được cách liên hệ' : 'Cách gửi sẽ được kiểm tra khi soạn lời mời.'}</small>}
-                        {ready?.contactChannel === 'MANUAL_SOCIAL_LINK' && /^https?:\/\//i.test(ready.contactTarget ?? '') && <a href={ready.contactTarget!} target="_blank" rel="noopener noreferrer">Mở trang cá nhân để liên hệ</a>}
+                        {!ready && isChecked && <small>{contactRoutes.status === 'loading' ? wf('checkingContactOptions') : contactRoutes.status === 'error' ? wf('couldNotCheckContactOptions') : wf('contactOptionsWillBeCheckedWhenComposing')}</small>}
+                        {ready?.contactChannel === 'MANUAL_SOCIAL_LINK' && /^https?:\/\//i.test(ready.contactTarget ?? '') && <a href={ready.contactTarget!} target="_blank" rel="noopener noreferrer">{wf('openProfileToContact')}</a>}
                       </div>
                     </article>
                   );
                 })}</div>
-                {!visible.length && <Empty image={Empty.PRESENTED_IMAGE_SIMPLE} description="Không có kênh khớp tìm kiếm" />}
+                {!visible.length && <Empty image={Empty.PRESENTED_IMAGE_SIMPLE} description={wf('noMatchingChannels')} />}
               </>}
-              {prepared && <div className="contact-batch-results">{prepared.items.map(item => <p key={item.shortlistItemId}><strong>{item.creatorName || 'Kênh'}</strong> · {outreachLabel(item.contactStatus)}</p>)}</div>}
+              {prepared && <div className="contact-batch-results">{prepared.items.map(item => <p key={item.shortlistItemId}><strong>{item.creatorName || wf('channel')}</strong> · {outreachLabel(item.contactStatus)}</p>)}</div>}
             </section>
           </>}
-          {workspaceTab === 'invitations' && <section className="contact-panel"><div className="contact-section-heading"><h2>Lời mời & thỏa thuận · {deals.length}</h2><div className="contact-channel-tools"><Select aria-label="Lọc trạng thái lời mời" value={group} onChange={setGroup} options={[['all', 'Tất cả'], ['draft', 'Bản nháp'], ['discussion', 'Đang trao đổi'], ['confirmed', 'Đã xác nhận'], ['closed', 'Đã dừng / Từ chối / Hết hạn']].map(([value, label]) => ({ value, label: `${label} · ${value === 'all' ? deals.length : deals.filter(deal => grouped(deal) === value).length}` }))} /><Button icon={<ReloadOutlined />} disabled={busy} onClick={refresh}>Cập nhật</Button></div></div>
-            {prepared && <div className="contact-batch-results">{prepared.items.map(item => <p key={item.shortlistItemId}><strong>{item.creatorName || 'Kênh'}</strong> · {outreachLabel(item.contactStatus)}</p>)}</div>}
-            {!visibleDeals.length ? <Empty image={Empty.PRESENTED_IMAGE_SIMPLE} description="Chưa có lời mời trong nhóm này" /> : <div className="contact-deal-list">{visibleDeals.map(deal => <InvitationListItem key={deal.id} deal={deal} name={deal.channels.map(channel => records.find(item => item.creatorId === channel.creatorId)?.creatorName || channel.username || channel.platform).join(' · ')} readOnly={terminal} onOpen={() => setEdit(deal)} onOpenContract={(id, readOnly) => setContract({ id, readOnly })} />)}</div>}
+          {workspaceTab === 'invitations' && <section className="contact-panel"><div className="contact-section-heading"><h2>{wf('invitationsDealsLabel78')} {deals.length}</h2><div className="contact-channel-tools"><Select aria-label={wf('filterInvitationStatus')} value={group} onChange={setGroup} options={[['all', wf('all')], ['draft', wf('draft')], ['discussion', wf('negotiating')], ['confirmed', wf('confirmed')], ['closed', wf('stoppedDeclinedExpired')]].map(([value, label]) => ({ value, label: `${label} · ${value === 'all' ? deals.length : deals.filter(deal => grouped(deal) === value).length}` }))} /><Button icon={<ReloadOutlined />} disabled={busy} onClick={refresh}>{wf('refresh')}</Button></div></div>
+            {prepared && <div className="contact-batch-results">{prepared.items.map(item => <p key={item.shortlistItemId}><strong>{item.creatorName || wf('channel')}</strong> · {outreachLabel(item.contactStatus)}</p>)}</div>}
+            {!visibleDeals.length ? <Empty image={Empty.PRESENTED_IMAGE_SIMPLE} description={wf('noInvitationsInThisGroup')} /> : <div className="contact-deal-list">{visibleDeals.map(deal => <InvitationListItem key={deal.id} deal={deal} name={deal.channels.map(channel => records.find(item => item.creatorId === channel.creatorId)?.creatorName || channel.username || channel.platform).join(' · ')} readOnly={terminal} onOpen={() => setEdit(deal)} onOpenContract={(id, readOnly) => setContract({ id, readOnly })} />)}</div>}
           </section>}
         </div>
       </div>
     </>}
-    <footer className={workspaceTab === 'channels' && selected.length > 0 ? 'contact-bottom-bar is-floating' : 'contact-bottom-bar'} aria-label="Thao tác tiếp cận">
-      <strong>{workspaceTab === 'channels' ? selected.length ? `Đã chọn ${selected.length} kênh` : 'Chưa chọn kênh' : `${deals.length} lời mời & thỏa thuận`}</strong>
+    <footer className={workspaceTab === 'channels' && selected.length > 0 ? 'contact-bottom-bar is-floating' : 'contact-bottom-bar'} aria-label={wf('outreachActions')}>
+      <strong>{workspaceTab === 'channels' ? selected.length ? wf('selectedChannels', { v0: selected.length }) : wf('noChannelsSelected') : wf('invitationsDealsLabel90', { v0: deals.length })}</strong>
       <div className="contact-bottom-buttons">
-        <Button icon={<ArrowLeftOutlined />} disabled={busy} onClick={() => { rememberCampaign(campaignId); navigate('/campaign-management?tab=recommendation', { state: { recommendationContext: { sessionId: getAuthSessionId(), campaignId, creatorIds: [] }, recommendationViewRunId: ai.data?.runId } }); }}>Kết quả AI</Button>
-        {workspaceTab === 'channels' && <Button type="primary" loading={checking} disabled={resource.status !== 'success' || busy || terminal || stale || (selected.length > 0 && !evaluated)} onClick={() => void check()}>Soạn lời mời{selected.length ? ` · ${selected.length} kênh` : ''}</Button>}
+        <Button icon={<ArrowLeftOutlined />} disabled={busy} onClick={() => { rememberCampaign(campaignId); navigate('/campaign-management?tab=recommendation', { state: { recommendationContext: { sessionId: getAuthSessionId(), campaignId, creatorIds: [] }, recommendationViewRunId: ai.data?.runId } }); }}>{wf('aiResults')}</Button>
+        {workspaceTab === 'channels' && <Button type="primary" loading={checking} disabled={resource.status !== 'success' || busy || terminal || stale || (selected.length > 0 && !evaluated)} onClick={() => void check()}>{wf('createInvitation')}{selected.length ? wf('channelsLabel93', { v0: selected.length }) : ''}</Button>}
       </div>
     </footer>
     {contract ? <EContractPanel key={contract.id} id={contract.id} brand readOnly={contract.readOnly}
@@ -499,7 +503,7 @@ function OutreachWorkspace({ campaignId, initialIds, assessment, campaignSelecto
       onChange={refresh}
       onProfile={() => navigate('/profile')}
       onDelivery={() => navigate('/collaboration/detail', { state: { collaborationId: contract.id } })} />
-      : <Modal title={<span className="contact-compose-title"><span aria-hidden><MailOutlined /></span>{edit?.lastSentProposal ? 'Chi tiết đề xuất hợp tác' : 'Soạn lời mời hợp tác'}</span>}
+      : <Modal title={<span className="contact-compose-title"><span aria-hidden><MailOutlined /></span>{edit?.lastSentProposal ? wf('proposalDetails') : wf('createCollaborationInvitation')}</span>}
           className="contact-compose-modal" centered width={1080}
           classNames={{ container: 'contact-compose-shell', header: 'contact-compose-header', body: 'contact-compose-body' }} open={!!edit} onCancel={() => proposalClose.close(() => setEdit(null))} footer={null} destroyOnHidden maskClosable={false}>
         <ProposalGuard.Provider value={proposalClose.pending}>{edit && <DealProposalDrawer remainingBudget={budget.data?.remainingBudget} onResolved={() => { setEdit(null); refresh(); }} key={edit.id} campaignId={campaignId} dealId={edit.id} readOnly={terminal}
@@ -512,21 +516,21 @@ function OutreachWorkspace({ campaignId, initialIds, assessment, campaignSelecto
             setGroup('discussion');
             setWorkspaceTab('invitations');
             refresh();
-            if (!manualId) { message.success(feedback || 'Đã gửi lời mời hợp tác thành công!'); return; }
+            if (!manualId) { message.success(feedback || wf('collaborationInvitationSent')); return; }
             try {
               const { link } = await dealService.manualLink(manualId);
               if (live.current) modal.info({
-                title: 'Chia sẻ lời mời hợp tác', okText: 'Đóng',
+                title: wf('shareCollaborationInvitation'), okText: wf('close'),
                 content: <>
-                  <Input.TextArea readOnly autoSize aria-label="Liên kết lời mời" value={link} onFocus={event => event.target.select()} />
+                  <Input.TextArea readOnly autoSize aria-label={wf('invitationLink')} value={link} onFocus={event => event.target.select()} />
                   <Button style={{ marginTop: 16 }} onClick={async () => {
-                    try { await navigator.clipboard.writeText(link); message.success('Đã sao chép liên kết.'); }
-                    catch { message.warning('Hãy chọn và sao chép liên kết trong ô phía trên.'); }
-                  }}>Sao chép liên kết</Button>
+                    try { await navigator.clipboard.writeText(link); message.success(wf('linkCopied')); }
+                    catch { message.warning(wf('selectAndCopyTheLinkAbove')); }
+                  }}>{wf('copyLink')}</Button>
                 </>,
               });
             } catch {
-              if (live.current) message.warning('Đã tạo lời mời. Hãy mở lại thỏa thuận để lấy liên kết chia sẻ.');
+              if (live.current) message.warning(wf('invitationCreatedReopenTheDealForThe'));
             }
           }}
           onSaved={() => { refresh(); setWorkspaceTab('invitations'); }} />}</ProposalGuard.Provider>

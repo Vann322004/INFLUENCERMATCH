@@ -1,13 +1,15 @@
+import { wf, workflowLocale, workflowMoney } from '../../i18n/workflow.ts';
+import { useTranslation } from 'react-i18next';
 import { Tag } from 'antd';
 import type { DealProposal } from '../../services/api/dealService';
 import { compareProposals } from './quickNegotiation';
 
 const kpiLabels: Record<string, string> = {
-  VIEWS: 'Lượt xem',
-  CLICKS: 'Lượt nhấp',
-  LIKES: 'Lượt thích',
-  COMMENTS: 'Bình luận',
-  SHARES: 'Lượt chia sẻ',
+  get VIEWS() { return wf('views'); },
+  get CLICKS() { return wf('clicks'); },
+  get LIKES() { return wf('likes'); },
+  get COMMENTS() { return wf('comments'); },
+  get SHARES() { return wf('shares'); },
 };
 
 export default function ProposalComparison({
@@ -19,12 +21,13 @@ export default function ProposalComparison({
   previous?: DealProposal | null;
   brandBudgetRemaining?: number | null;
 }) {
+  useTranslation('outreach');
   if (!previous) return null;
 
   const { feeDiff, feePct, feeChanged, kpiChanged, termsChanged, unitDiffs } = compareProposals(current, previous);
 
-  const prevKpi = previous.kpiType ? `${kpiLabels[previous.kpiType] ?? previous.kpiType}: ${(previous.kpiTarget ?? 0).toLocaleString('vi-VN')}` : 'Không đặt KPI';
-  const currKpi = current.kpiType ? `${kpiLabels[current.kpiType] ?? current.kpiType}: ${(current.kpiTarget ?? 0).toLocaleString('vi-VN')}` : 'Không đặt KPI';
+  const prevKpi = previous.kpiType ? `${kpiLabels[previous.kpiType] ?? previous.kpiType}: ${(previous.kpiTarget ?? 0).toLocaleString(workflowLocale())}` : wf('noKPI');
+  const currKpi = current.kpiType ? `${kpiLabels[current.kpiType] ?? current.kpiType}: ${(current.kpiTarget ?? 0).toLocaleString(workflowLocale())}` : wf('noKPI');
 
   const changedUnits = unitDiffs.filter(u => u.kind !== 'UNCHANGED');
   if (!feeChanged && !kpiChanged && !termsChanged && !changedUnits.length) return null;
@@ -43,22 +46,22 @@ export default function ProposalComparison({
     >
       <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', flexWrap: 'wrap', gap: 8 }}>
         <strong style={{ fontSize: 13, color: 'var(--im-success)' }}>
-          So sánh thay đổi: Bản {previous.revision} → Bản {current.revision} ({current.kind === 'COUNTEROFFER' ? 'Nhà sáng tạo điều chỉnh' : 'Thương hiệu đề xuất'})
+          {wf('changesVersion')} {previous.revision} {wf('versionLabel521')} {current.revision} ({current.kind === 'COUNTEROFFER' ? wf('creatorRevision') : wf('brandProposal')})
         </strong>
       </div>
 
       {feeChanged && (
         <div style={{ display: 'flex', alignItems: 'center', flexWrap: 'wrap', gap: 8, fontSize: 12.5 }}>
-          <Tag color={feeDiff > 0 ? 'orange' : 'green'} style={{ margin: 0 }}>Thù lao</Tag>
-          <span style={{ color: 'var(--im-text-2)', textDecoration: 'line-through' }}>{previous.fee.toLocaleString('vi-VN')} ₫</span>
+          <Tag color={feeDiff > 0 ? 'orange' : 'green'} style={{ margin: 0 }}>{wf('feeLabel524')}</Tag>
+          <span style={{ color: 'var(--im-text-2)', textDecoration: 'line-through' }}>{workflowMoney(previous.fee)}</span>
           <span>→</span>
-          <strong style={{ color: 'var(--im-success)' }}>{current.fee.toLocaleString('vi-VN')} ₫</strong>
+          <strong style={{ color: 'var(--im-success)' }}>{workflowMoney(current.fee)}</strong>
           <span style={{ color: feeDiff > 0 ? 'var(--im-accent-text)' : 'var(--im-success)', fontWeight: 600 }}>
-            ({feeDiff > 0 ? '+' : ''}{feeDiff.toLocaleString('vi-VN')} ₫, {feeDiff > 0 ? '+' : ''}{feePct}%)
+            ({feeDiff > 0 ? '+' : ''}{workflowMoney(feeDiff)}, {feeDiff > 0 ? '+' : ''}{feePct}%)
           </span>
           {brandBudgetRemaining != null && (
             <span style={{ color: 'var(--im-text-2)' }}>
-              · Ngân sách khả dụng: <strong>{Math.max(0, brandBudgetRemaining).toLocaleString('vi-VN')} ₫</strong>
+              {wf('availableBudget')} <strong>{workflowMoney(Math.max(0, brandBudgetRemaining))}</strong>
             </span>
           )}
         </div>
@@ -76,7 +79,7 @@ export default function ProposalComparison({
       {changedUnits.map((u, idx) => (
         <div key={idx} style={{ display: 'flex', alignItems: 'center', flexWrap: 'wrap', gap: 8, fontSize: 12.5 }}>
           <Tag color={u.kind === 'ADDED' ? 'green' : u.kind === 'REMOVED' ? 'red' : 'purple'} style={{ margin: 0 }}>
-            {u.kind === 'ADDED' ? 'Thêm mới' : u.kind === 'REMOVED' ? 'Loại bỏ' : 'Điều chỉnh'}
+            {u.kind === 'ADDED' ? wf('added') : u.kind === 'REMOVED' ? wf('removed') : wf('changed')}
           </Tag>
           <strong>{u.label}</strong>
           {u.detail && <span style={{ color: 'var(--im-text-2)' }}>{u.detail}</span>}
@@ -85,7 +88,7 @@ export default function ProposalComparison({
 
       {termsChanged && (
         <div style={{ fontSize: 12.5 }}>
-          <Tag color="geekblue" style={{ marginRight: 8 }}>Điều khoản</Tag>
+          <Tag color="geekblue" style={{ marginRight: 8 }}>{wf('termsLabel529')}</Tag>
           <span style={{ color: 'var(--im-text-2)', overflowWrap: 'anywhere' }}>{previous.terms}</span>
           <span> → </span>
           <strong style={{ color: 'var(--im-success)', overflowWrap: 'anywhere' }}>{current.terms}</strong>

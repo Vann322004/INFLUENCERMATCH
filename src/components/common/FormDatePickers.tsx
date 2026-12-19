@@ -1,3 +1,4 @@
+import { useTranslation } from 'react-i18next';
 import { DatePicker } from 'antd';
 import dayjs, { type Dayjs } from 'dayjs';
 
@@ -115,7 +116,9 @@ export function FormDateTimePicker({
   allowClear = true,
 }: FormDateTimePickerProps) {
   const storageFormat = withSeconds ? 'YYYY-MM-DDTHH:mm:ss' : 'YYYY-MM-DDTHH:mm';
-  const displayFormat = withSeconds ? 'DD/MM/YYYY HH:mm:ss' : 'DD/MM/YYYY HH:mm';
+  const { i18n } = useTranslation();
+  const dateFormat = i18n.language === 'en' ? 'MMM D, YYYY' : 'DD/MM/YYYY';
+  const displayFormat = dateFormat + (withSeconds ? ' HH:mm:ss' : ' HH:mm');
   const parsed = value && dayjs(value).isValid() ? dayjs(value) : null;
 
   const disabledDate = (current: Dayjs): boolean => {

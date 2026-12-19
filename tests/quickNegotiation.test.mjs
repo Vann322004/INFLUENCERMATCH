@@ -1,19 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { readFileSync } from 'node:fs';
-import { stripTypeScriptTypes } from 'node:module';
-import vm from 'node:vm';
-
-const source = readFileSync(new URL('../src/pages/crm/quickNegotiation.ts', import.meta.url), 'utf8')
-  .replace(/^import type .*;\r?\n/gm, '')
-  .replace(/export /g, '');
-const context = vm.createContext({});
-vm.runInContext(
-  stripTypeScriptTypes(source) +
-    '\nglobalThis.helpers = { compareProposals, buildQuickAdjustmentFormValues, sameDeliverable };',
-  context,
-);
-const { compareProposals, buildQuickAdjustmentFormValues } = context.helpers;
+import { compareProposals, buildQuickAdjustmentFormValues } from '../src/pages/crm/quickNegotiation.ts';
 const plain = value => JSON.parse(JSON.stringify(value));
 
 const baseOffer = {

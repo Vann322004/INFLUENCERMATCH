@@ -1,3 +1,4 @@
+import { wf } from '../../i18n/workflow.ts';
 import { createContext, useContext, useEffect, useRef } from 'react';
 import { App } from 'antd';
 import type { Deal } from '../../services/api/dealService';
@@ -11,8 +12,8 @@ export function useProposalClose() {
   const close = (discard: () => void) => {
     if (!pending.current) return discard();
     modal.confirm({
-      title: 'Bạn có thay đổi chưa gửi. Bạn có muốn bỏ những thay đổi này không?',
-      okText: 'Bỏ thay đổi', cancelText: 'Tiếp tục chỉnh sửa',
+      title: wf('discardYourUnsentChanges'),
+      okText: wf('discard'), cancelText: wf('keepEditing'),
       onOk: discard,
     });
   };

@@ -532,3 +532,48 @@
   gap: 4px;
   padding-top: 6px;
 }
+
+.im-copilot-drawer--unsupported .ant-drawer-body {
+  background: #fbfaff;
+}
+
+.im-copilot-drawer--unsupported .im-copilot-context-bar {
+  border-color: #e8defd;
+  color: #5f35a8;
+  background: #f7f2ff;
+}
+
+.im-copilot-drawer--unsupported .im-copilot-context-dot {
+  background: #8b5cf6;
+  box-shadow: 0 0 0 3px rgba(139, 92, 246, 0.12);
+}
+
+.im-copilot-drawer--unsupported .ant-tabs {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  min-height: 0;
+}
+
+.im-copilot-drawer--unsupported .ant-tabs-content-holder,
+.im-copilot-drawer--unsupported .ant-tabs-content,
+.im-copilot-drawer--unsupported .ant-tabs-tabpane-active {
+  display: flex;
+  flex: 1;
+  min-height: 0;
+}
+
+.im-copilot-drawer--unsupported .im-copilot-tab-body {
+  flex: 1;
+  justify-content: center;
+  padding: 12px 4px;
+}
+
+.im-copilot-drawer--unsupported .im-copilot-welcome {
+  width: 100%;
+  padding: 20px;
+  border-color: #e8defd;
+  border-radius: 16px;
+  background: linear-gradient(145deg, #fff 0%, #fbf9ff 100%);
+  box-shadow: 0 10px 26px rgba(75, 44, 137, 0.06);
+}
