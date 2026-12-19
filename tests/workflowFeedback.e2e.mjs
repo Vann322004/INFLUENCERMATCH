@@ -34,7 +34,8 @@ const server = await createServer({
             import { App } from 'antd';
             import { AxiosError } from 'axios';
             import { BrowserRouter } from 'react-router-dom';
-            import { getErrorMessage } from '/src/services/apiClient.ts';
+            import i18n from '/src/i18n/index.ts'; window.testLanguage = lang => i18n.changeLanguage(lang);
+            import { getErrorMessage } from '/src/i18n/workflowErrors.ts';
             import DealProposalDrawer from '/src/pages/crm/DealProposalDrawer.tsx';
             import CreatorCooperationPage from '/src/pages/creator/portal/CreatorCooperationPage.tsx';
             import CreatorClaimReviewPage from '/src/pages/data-manager/claims/CreatorClaimReviewPage.tsx';
@@ -117,6 +118,13 @@ try {
     'Phiên xác minh TikTok đã hết hạn. Hãy bắt đầu xác minh lại.',
     'Kênh đang có lời mời hoặc hợp tác còn hiệu lực. Hãy xử lý hồ sơ liên quan trước khi gỡ liên kết.',
   ]);
+  await page.evaluate(() => window.testLanguage('en'));
+  const translated = await page.evaluate(() => ['DEAL_REVISION_CONFLICT', 'DEAL_BUDGET_EXCEEDED', 'IDENTITY_MISMATCH', 'TIKTOK_SESSION_EXPIRED'].map(code => window.formatWorkflowError({status:409,code})));
+  assert.match(translated[0], /newer proposal/);
+  assert.match(translated[1], /budget/);
+  assert.match(translated[2], /channel/);
+  assert.match(translated[3], /TikTok/);
+  await page.evaluate(() => window.testLanguage('vi'));
   const offer = {
     id: 'offer', brandName: 'QA', campaignId: 'campaign', status: 'NEGOTIATING', revision: 1,
     econtractInvitation: true, channels: [{ creatorId: 'channel', username: 'qa', platform: 'TIKTOK' }],

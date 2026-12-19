@@ -1,13 +1,15 @@
+import { wf, workflowMoney } from '../../i18n/workflow.ts';
+import { useTranslation } from 'react-i18next';
 import NegotiationSummary from './NegotiationSummary';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { App, Button, Tooltip } from 'antd';
 import { CheckCircleFilled, ClockCircleOutlined, EyeOutlined, MailOutlined, VideoCameraOutlined } from '@ant-design/icons';
 import CreatorAvatar from '../creator/components/discovery/CreatorAvatar';
-import { useAsyncResource } from '../../hooks/useAsyncResource';
+import { useWorkflowResource } from '../../hooks/useWorkflowResource';
 import { dealService } from '../../services/api/dealService';
 import type { Deal, Delivery } from '../../services/api/dealService';
 import { invitationDisplay, emailResendState } from './invitationDisplay';
-import { getErrorMessage } from '../../services/apiClient';
+import { getErrorMessage } from '../../i18n/workflowErrors';
 
 const deliveryCache = new Map<string, Delivery | null>();
 
@@ -15,6 +17,7 @@ export default function InvitationListItem({ deal, name, readOnly, onOpen, onOpe
   deal: Deal; name: string; readOnly: boolean; onOpen: () => void;
   onOpenContract: (id: string, readOnly: boolean) => void;
 }) {
+  useTranslation('outreach');
   const { modal, message } = App.useApp();
   const [resending, setResending] = useState(false);
   const [copyingLink, setCopyingLink] = useState(false);
@@ -30,7 +33,7 @@ export default function InvitationListItem({ deal, name, readOnly, onOpen, onOpe
     deliveryCache.set(scope, result);
     return result;
   }, [deal.campaignId, deal.id, deal.proposal, scope]);
-  const status = useAsyncResource(query);
+  const status = useWorkflowResource(query);
   const lastDelivery = useRef<{ scope: string; value: Delivery } | null>(null);
   if (status.data) {
     lastDelivery.current = { scope, value: status.data };
@@ -58,11 +61,11 @@ export default function InvitationListItem({ deal, name, readOnly, onOpen, onOpe
     window.addEventListener('focus', onFocus);
     return () => { if (timer) clearTimeout(timer); window.removeEventListener('focus', onFocus); };
   }, [loaded, delivery, deal.status, deal.acceptedRevision, deal.proposal?.revision, readOnly, status.reload]);
-  const resend = () => modal.confirm({ title: 'Gửi lại email lời mời?', content: 'Gửi lại cùng lời mời đến email người nhận. Liên kết và thời hạn giữ nguyên; không tạo thỏa thuận mới.', okText: 'Gửi lại email', cancelText: 'Hủy', onOk: async () => {
+  const resend = () => modal.confirm({ title: wf('resendInvitationEmail'), content: wf('resendTheSameLinkWithTheOriginal'), okText: wf('resendEmail'), cancelText: wf('cancel'), onOk: async () => {
     if (resendLock.current || !status.data?.canResend) return;
     resendLock.current = true; setResending(true);
-    try { await dealService.resendEmail(status.data.invitationId); message.success('Đã xếp hàng gửi lại email.'); }
-    catch (error) { message.error(getErrorMessage(error, 'Chưa gửi lại được email.')); }
+    try { await dealService.resendEmail(status.data.invitationId); message.success(wf('emailQueuedForResend')); }
+    catch (error) { message.error(getErrorMessage(error, wf('couldNotResendEmail'))); }
     finally { deliveryCache.delete(scope); await status.reload(); resendLock.current = false; setResending(false); }
   } });
   const accepted = !!deal.proposal && deal.acceptedRevision === deal.proposal.revision;
@@ -84,9 +87,9 @@ export default function InvitationListItem({ deal, name, readOnly, onOpen, onOpe
     try {
       const result = await dealService.manualLink(delivery.invitationId);
       await navigator.clipboard.writeText(result.link);
-      message.success('Đã sao chép liên kết lời mời vào bộ nhớ tạm.');
+      message.success(wf('invitationLinkCopied'));
     } catch (error) {
-      message.error(getErrorMessage(error, 'Chưa lấy được liên kết lời mời.'));
+      message.error(getErrorMessage(error, wf('couldNotRetrieveLink')));
     } finally {
       setCopyingLink(false);
     }
@@ -100,16 +103,16 @@ export default function InvitationListItem({ deal, name, readOnly, onOpen, onOpe
 
   const connectStatus = deal.connectRequest?.status ?? 'NONE';
   const deliverablesText = deal.proposal
-    ? `${deal.proposal.deliverables.length} hạng mục đề xuất`
+    ? wf('proposedItems', { v0: deal.proposal.deliverables.length })
     : connectStatus === 'SENT'
-      ? 'Lời mời kết nối · Chờ phản hồi'
+      ? wf('connectionRequestPending')
       : connectStatus === 'INTERESTED'
-        ? 'Đã quan tâm · Sẵn sàng gửi đề xuất'
+        ? wf('interestedReadyForProposal')
         : connectStatus === 'EXPIRED'
-          ? 'Lời mời kết nối đã hết hạn'
+          ? wf('connectionExpired')
           : connectStatus === 'WITHDRAWN'
-            ? 'Đã thu hồi lời mời kết nối'
-            : 'Bản nháp · Chưa có đề xuất';
+            ? wf('connectionWithdrawn')
+            : wf('draftNoProposal');
 
   const statusTone = final
     ? ['DECLINED', 'CANCELLED'].includes(deal.status) ? 'is-danger' : 'is-success'
@@ -133,12 +136,12 @@ export default function InvitationListItem({ deal, name, readOnly, onOpen, onOpe
         </div>
         <span className={`contact-inv-status-pill ${statusTone}`}>
           <i />
-          {deal.invitationExpirationReason === 'TIMEOUT' ? 'Hết hạn phản hồi' : deal.contractStatus === 'DECLINED'
-            ? 'Hợp đồng bị từ chối'
+          {deal.invitationExpirationReason === 'TIMEOUT' ? wf('responseExpired') : deal.contractStatus === 'DECLINED'
+            ? wf('contractDeclined')
             : !deal.proposal && connectStatus === 'INTERESTED'
-              ? 'Đã quan tâm · Soạn đề xuất'
+              ? wf('interestedComposeProposal')
               : !deal.proposal && connectStatus === 'SENT'
-                ? 'Chờ phản hồi kết nối'
+                ? wf('connectionPending')
                 : view.response}
         </span>
       </div>
@@ -148,50 +151,50 @@ export default function InvitationListItem({ deal, name, readOnly, onOpen, onOpe
         <div className="contact-inv-proposal-left">
           <VideoCameraOutlined style={{ color: '#6d28d9', fontSize: 15, flexShrink: 0 }} />
           <div>
-            <span>Hạng mục đề xuất</span>
+            <span>{wf('proposedItemsLabel490')}</span>
             <strong>{deliverablesText}</strong>
           </div>
         </div>
         <div className="contact-inv-proposal-fee">
-          {deal.proposalDraft && 'Có bản nháp · '}{deal.proposal ? (deal.lastSentProposal ?? deal.proposal).fee.toLocaleString('vi-VN') + ' ₫' : '—'}
+          {deal.proposalDraft && wf('draftLabel491')}{deal.proposal ? workflowMoney((deal.lastSentProposal ?? deal.proposal).fee) : '—'}
         </div>
       </div>
 
       <div className="contact-inv-steps">
         <span className={step1Done ? 'is-done' : ''}>
-          <CheckCircleFilled /> {loaded || budgetExpired ? view.dispatch : 'Đang kiểm tra'}
+          <CheckCircleFilled /> {loaded || budgetExpired ? view.dispatch : wf('checking')}
         </span>
         <span className="contact-inv-step-line" />
         <span className={step2Done ? 'is-active' : ''}>
-          <ClockCircleOutlined /> {isCounteroffer ? 'Đề xuất lại' : accepted ? 'Đã đồng ý' : 'Chờ phản hồi'}
+          <ClockCircleOutlined /> {isCounteroffer ? wf('counteroffer') : accepted ? wf('acceptedLabel494') : wf('pending')}
         </span>
         <span className="contact-inv-step-line" />
         <span className={step3Done ? 'is-done' : ''}>
-          {step3Done ? <CheckCircleFilled /> : <span className="contact-inv-dot" />} Chốt
+          {step3Done ? <CheckCircleFilled /> : <span className="contact-inv-dot" />} {wf('confirm')}
         </span>
       </div>
 
       <div className="contact-inv-footer">
         <span className="contact-inv-route-note">
-          {loaded ? view.route : status.status === 'error' ? 'Chưa tải được cách gửi' : 'Đang kiểm tra…'}
+          {loaded ? view.route : status.status === 'error' ? wf('deliveryOptionsUnavailable') : wf('checkingLabel498')}
         </span>
         <div className="contact-invitation-buttons">
           <Button size="small" icon={<EyeOutlined />} type={!readOnly && (needsBrandConfirm || isCounteroffer) ? 'primary' : 'default'} onClick={onOpen}>
-            {readOnly ? 'Xem' : loaded || budgetExpired ? view.action : 'Chi tiết'}
+            {readOnly ? 'Xem' : loaded || budgetExpired ? view.action : wf('details')}
           </Button>
           {deal.collaborationId && deal.econtractInvitation && deal.status === 'CONFIRMED' &&
             (!readOnly || deal.contractStatus === 'SIGNED') && deal.contractStatus !== 'DECLINED' && (
               <Button size="small" type="primary" onClick={() => onOpenContract(deal.collaborationId!, deal.contractStatus === 'SIGNED')}>
-                {deal.contractStatus === 'SIGNED' ? 'Xem hợp đồng' :
-                  deal.contractStatus === 'WAITING_CREATOR' ? 'Trạng thái HĐ' : 'Tạo hợp đồng'}
+                {deal.contractStatus === 'SIGNED' ? wf('viewContract') :
+                  deal.contractStatus === 'WAITING_CREATOR' ? wf('contractStatus') : wf('createContract')}
               </Button>
             )}
           {canCopyManualLink && (
-            <Button size="small" loading={copyingLink} onClick={() => void copyManualLink()}>Sao chép link</Button>
+            <Button size="small" loading={copyingLink} onClick={() => void copyManualLink()}>{wf('copyLinkLabel502')}</Button>
           )}
           {resendState.visible && (
-            <Tooltip title={!loaded ? "Đang tải trạng thái gửi" : resendState.reason}><span className="contact-resend"><Button size="small" type="primary" icon={<MailOutlined />} loading={resending} disabled={resending || !loaded || !resendState.enabled} onClick={resend}>
-              Gửi lại email
+            <Tooltip title={!loaded ? wf('loadingDeliveryStatus') : resendState.reason}><span className="contact-resend"><Button size="small" type="primary" icon={<MailOutlined />} loading={resending} disabled={resending || !loaded || !resendState.enabled} onClick={resend}>
+              {wf('resendEmail')}
             </Button></span></Tooltip>
           )}
         </div>

@@ -1,3 +1,5 @@
+import { wf, workflowLocale } from '../../i18n/workflow.ts';
+import { useTranslation } from 'react-i18next';
 import { useBookingFilters } from './BookingFilters';
 import { Alert, Avatar, Button, Card, Empty, Input, Modal, Pagination, Progress, Select, Skeleton, Space, Spin, Table, Tag } from 'antd';
 import type { TableColumnsType } from 'antd';
@@ -11,7 +13,7 @@ import { dealService, type CooperationBudget } from '../../services/api/dealServ
 import { campaignHistoryService } from '../../services/api/campaignHistoryService';
 import CollaborationCommandCenter from './CollaborationCommandCenter';
 import type { OperationalCollaborationItem } from './commandCenter';
-import { getErrorMessage } from '../../services/apiClient';
+import { getErrorMessage } from '../../i18n/workflowErrors';
 import type { CampaignResponse } from '../../types/api/campaign.types';
 import type { CollaborationStatus, CollaborationSummary, ExecutionSnapshot, PendingAssignment } from '../../types/api/collaboration.types';
 import { RetryAlert, StatusTag, statusOptions } from './CollaborationExecutionPanel';
@@ -28,12 +30,12 @@ import './CollaborationPage.css';
 const pageSize = 10;
 
 const sortOptions = [
-  { value: 'priority', label: 'Ưu tiên cần xử lý' },
-  { value: 'newest', label: 'Cập nhật mới nhất' },
-  { value: 'oldest', label: 'Cập nhật cũ nhất' },
-  { value: 'name-asc', label: 'Tên chiến dịch A–Z' },
-  { value: 'name-desc', label: 'Tên chiến dịch Z–A' },
-  { value: 'status', label: 'Trạng thái hợp tác' },
+  { value: 'priority', get label() { return wf('priority'); } },
+  { value: 'newest', get label() { return wf('latestUpdates'); } },
+  { value: 'oldest', get label() { return wf('oldestUpdates'); } },
+  { value: 'name-asc', get label() { return wf('campaignAZ'); } },
+  { value: 'name-desc', get label() { return wf('campaignZA'); } },
+  { value: 'status', get label() { return wf('collaborationStatus'); } },
 ] as const;
 type SortOrder = typeof sortOptions[number]['value'];
 type BrandCollaborationRow = CollaborationSummary & { campaignName: string };
@@ -113,7 +115,7 @@ function formatCreatorHandle(row: CollaborationSummary) {
 function formatVnd(amount?: number | null, currency?: string | null) {
   if (amount == null) return '—';
   if (!currency || currency.toUpperCase() === 'VND') {
-    return `${new Intl.NumberFormat('vi-VN').format(Math.round(amount))} đ`;
+    return wf('timesLabel1031', { v0: new Intl.NumberFormat(workflowLocale()).format(Math.round(amount)) });
   }
   return formatMoney(amount, currency);
 }
@@ -128,7 +130,8 @@ function formatPlatformVi(platform?: string | null) {
 }
 
 function CreatorName({ row }: { row: CollaborationSummary }) {
-  const name = row.creatorName ?? row.channelName ?? 'Nhà sáng tạo';
+  useTranslation('outreach');
+  const name = row.creatorName ?? row.channelName ?? wf('creatorLabel504');
   const handle = formatCreatorHandle(row);
   return <div className="collab-creator-cell">
     <Avatar size={36} src={row.avatarUrl} className="collab-creator-avatar">{name.slice(0, 1)}</Avatar>
@@ -144,17 +147,17 @@ function rowStatusMeta(row: BrandCollaborationRow, snapshot?: ExecutionSnapshot)
   tone: 'review' | 'production' | 'planned' | 'completed' | 'cancelled';
   dot?: boolean;
 } {
-  if (row.contractStatus === 'DECLINED') return { label: 'Từ chối hợp đồng', tone: 'cancelled' };
-  if (row.status === 'CANCELLED') return { label: 'Đã hủy', tone: 'cancelled' };
-  if (row.status === 'TERMINATED') return { label: 'Đã chấm dứt', tone: 'cancelled' };
-  if (row.status === 'COMPLETED') return { label: 'Đã hoàn tất', tone: 'completed' };
-  if (isAwaitingReviewRow(row, snapshot)) return { label: 'Chờ duyệt nháp', tone: 'review', dot: true };
+  if (row.contractStatus === 'DECLINED') return { label: wf('declineContract'), tone: 'cancelled' };
+  if (row.status === 'CANCELLED') return { label: wf('cancelled'), tone: 'cancelled' };
+  if (row.status === 'TERMINATED') return { label: wf('terminated'), tone: 'cancelled' };
+  if (row.status === 'COMPLETED') return { label: wf('completedLabel1034'), tone: 'completed' };
+  if (isAwaitingReviewRow(row, snapshot)) return { label: wf('draftPendingReview'), tone: 'review', dot: true };
   if (row.status === 'PLANNED') {
-    if (row.contractStatus === 'WAITING_BRAND') return { label: 'Chưa có hợp đồng', tone: 'planned' };
-    if (row.contractStatus === 'WAITING_CREATOR') return { label: 'Chờ nhà sáng tạo ký', tone: 'planned' };
-    return { label: 'Chờ triển khai', tone: 'planned' };
+    if (row.contractStatus === 'WAITING_BRAND') return { label: wf('noContract'), tone: 'planned' };
+    if (row.contractStatus === 'WAITING_CREATOR') return { label: wf('awaitingCreatorSignature'), tone: 'planned' };
+    return { label: wf('planned'), tone: 'planned' };
   }
-  return { label: 'Đang sản xuất', tone: 'production' };
+  return { label: wf('inProduction'), tone: 'production' };
 }
 
 function BrandContractStatus({ row, snapshot }: { row: BrandCollaborationRow; snapshot?: ExecutionSnapshot }) {
@@ -175,7 +178,7 @@ function progressMeta(row: BrandCollaborationRow, snapshot?: ExecutionSnapshot) 
 
   if (row.status === 'COMPLETED') {
     return {
-      text: total ? `${approved}/${total} ấn phẩm` : 'Đã nghiệm thu',
+      text: total ? wf('deliverablesLabel1039', { v0: approved, v1: total }) : wf('acceptedLabel1040'),
       deadline: formatShortDeadline(deadline || row.updatedAt),
       percent: 100,
       tone: 'green' as const,
@@ -183,7 +186,7 @@ function progressMeta(row: BrandCollaborationRow, snapshot?: ExecutionSnapshot) 
   }
   if (row.status === 'CANCELLED' || row.status === 'TERMINATED') {
     return {
-      text: total ? `${approved}/${total} ấn phẩm` : 'Đã dừng',
+      text: total ? wf('deliverablesLabel1039', { v0: approved, v1: total }) : wf('stopped'),
       deadline: formatShortDeadline(deadline || row.updatedAt),
       percent: total ? Math.round((approved / total) * 100) : 0,
       tone: 'muted' as const,
@@ -192,7 +195,7 @@ function progressMeta(row: BrandCollaborationRow, snapshot?: ExecutionSnapshot) 
   if (awaitingReview) {
     const ratio = total ? Math.max(60, Math.round(((approved + submitted * 0.65) / total) * 100)) : 65;
     return {
-      text: 'Đã nộp nháp',
+      text: wf('draftSubmitted'),
       deadline: formatShortDeadline(deadline),
       percent: Math.min(95, ratio),
       tone: 'purple' as const,
@@ -200,7 +203,7 @@ function progressMeta(row: BrandCollaborationRow, snapshot?: ExecutionSnapshot) 
   }
   if (row.status === 'PLANNED') {
     return {
-      text: row.contractStatus === 'WAITING_CREATOR' ? 'Chờ đối tác ký' : 'Chờ bắt đầu',
+      text: row.contractStatus === 'WAITING_CREATOR' ? wf('awaitingPartnerSignature') : wf('awaitingStart'),
       deadline: formatShortDeadline(deadline),
       percent: 15,
       tone: 'muted' as const,
@@ -208,7 +211,7 @@ function progressMeta(row: BrandCollaborationRow, snapshot?: ExecutionSnapshot) 
   }
   const prodPercent = total ? Math.max(25, Math.round((approved / total) * 100)) : 35;
   return {
-    text: total && approved > 0 ? `${approved}/${total} ấn phẩm` : 'Đang quay dựng',
+    text: total && approved > 0 ? wf('deliverablesLabel1039', { v0: approved, v1: total }) : wf('filming'),
     deadline: formatShortDeadline(deadline),
     percent: prodPercent,
     tone: 'green' as const,
@@ -221,17 +224,17 @@ function deliverableSubtitle(row: BrandCollaborationRow, snapshot?: ExecutionSna
   const platformLabel = formatPlatformVi(rawPlatform);
   if (units.length) {
     const types = [...new Set(units.map(unit => unit.contentType).filter(Boolean))].join(', ');
-    const base = `${units.length} ${types || 'ấn phẩm'}`;
+    const base = `${units.length} ${types || wf('deliverables')}`;
     return platformLabel ? `${base} · ${platformLabel}` : base;
   }
-  return platformLabel ? `Ấn phẩm theo hợp đồng · ${platformLabel}` : 'Chưa có dữ liệu ấn phẩm';
+  return platformLabel ? wf('contractDeliverables', { v0: platformLabel }) : wf('noDeliverables');
 }
 
 function actionMeta(row: BrandCollaborationRow, snapshot?: ExecutionSnapshot): { label: string; primary?: boolean } {
-  if (isAwaitingReviewRow(row, snapshot)) return { label: 'Duyệt bản nháp', primary: true };
-  if (row.status === 'COMPLETED') return { label: 'Xem nghiệm thu' };
-  if (row.status === 'CANCELLED' || row.status === 'TERMINATED') return { label: 'Xem chi tiết' };
-  return { label: 'Xem tiến độ' };
+  if (isAwaitingReviewRow(row, snapshot)) return { label: wf('reviewDraft'), primary: true };
+  if (row.status === 'COMPLETED') return { label: wf('viewAcceptance') };
+  if (row.status === 'CANCELLED' || row.status === 'TERMINATED') return { label: wf('viewDetails') };
+  return { label: wf('viewProgress') };
 }
 
 function ProgressTable({ rows, snapshots, returnTo, returnToState, emptyLabel }: {
@@ -241,11 +244,12 @@ function ProgressTable({ rows, snapshots, returnTo, returnToState, emptyLabel }:
   returnToState: { campaignId?: string };
   emptyLabel: string;
 }) {
+  useTranslation('outreach');
   if (!rows.length) return <div className="collab-empty-wrap"><Empty image={Empty.PRESENTED_IMAGE_SIMPLE} description={emptyLabel} /></div>;
   return <>
     <div className="collab-desktop-table">
-      <OperationsTable label="Bảng tiến độ hợp tác"
-        headers={['CHIẾN DỊCH & ẤN PHẨM', 'NHÀ SÁNG TẠO ĐỐI TÁC', 'TRẠNG THÁI', 'TIẾN TRÌNH & HẠN NỘP', 'PHÍ ĐÃ CHỐT', 'HÀNH ĐỘNG']}>
+      <OperationsTable label={wf('progressBoard')}
+        headers={[wf('campaignDELIVERABLES'), wf('creatorLabel1053'), wf('statusLabel1054'), wf('progressDEADLINE'), wf('agreedFEE'), wf('actionsLabel1057')]}>
         {rows.map(row => {
           const snapshot = snapshots[row.id];
           const progress = progressMeta(row, snapshot);
@@ -280,7 +284,7 @@ function ProgressTable({ rows, snapshots, returnTo, returnToState, emptyLabel }:
       </OperationsTable>
     </div>
 
-    <div className="collab-mobile-cards" aria-label="Danh sách tiến độ hợp tác">
+    <div className="collab-mobile-cards" aria-label={wf('progressList')}>
       {rows.map(row => {
         const snapshot = snapshots[row.id];
         const progress = progressMeta(row, snapshot);
@@ -292,22 +296,22 @@ function ProgressTable({ rows, snapshots, returnTo, returnToState, emptyLabel }:
               <BrandContractStatus row={row} snapshot={snapshot} />
             </div>
             <div className="collab-mobile-card-campaign">
-              <span className="collab-mobile-label">Chiến dịch & ấn phẩm</span>
+              <span className="collab-mobile-label">{wf('campaignDeliverables')}</span>
               <strong>{row.campaignName}</strong>
               <span className="collab-campaign-sub">{deliverableSubtitle(row, snapshot)}</span>
             </div>
             <div className="collab-mobile-card-grid">
               <div className="collab-mobile-stat">
-                <span className="collab-mobile-label">Phí đã chốt</span>
+                <span className="collab-mobile-label">{wf('agreedFee')}</span>
                 <strong style={{ color: '#6D28D9' }}>{formatVnd(row.agreedFee, row.currency)}</strong>
               </div>
               <div className="collab-mobile-stat">
-                <span className="collab-mobile-label">Hạn nộp</span>
+                <span className="collab-mobile-label">{wf('dueLabel1061')}</span>
                 <span>{progress.deadline}</span>
               </div>
               <div className="collab-mobile-stat" style={{ gridColumn: '1 / -1' }}>
                 <div className="collab-progress-meta">
-                  <span className="collab-mobile-label">Tiến trình</span>
+                  <span className="collab-mobile-label">{wf('progress')}</span>
                   <span className="collab-progress-text">{progress.text}</span>
                 </div>
                 <div className="collab-progress-track" aria-hidden>
@@ -327,6 +331,7 @@ function ProgressTable({ rows, snapshots, returnTo, returnToState, emptyLabel }:
 }
 
 function BrandCollaborations({ campaigns }: { campaigns: CampaignResponse[] }) {
+  useTranslation('outreach');
   const [params, setParams] = useSearchParams();
   const location = useLocation();
   const locationState = useMemo(() => location.state && typeof location.state === 'object'
@@ -537,7 +542,7 @@ function BrandCollaborations({ campaigns }: { campaigns: CampaignResponse[] }) {
         }
       } catch (err) {
         if (!signal.aborted) {
-          setOpError(getErrorMessage(err, 'Không tải được tóm tắt vận hành.'));
+          setOpError(getErrorMessage(err, wf('cannotLoadSummary')));
           setOpLoading(false);
         }
       }
@@ -570,45 +575,45 @@ function BrandCollaborations({ campaigns }: { campaigns: CampaignResponse[] }) {
   }, [campaigns, selectedCampaign, refresh]);
 
   const filterTabs: { key: FilterTabKey; label: string; count: number }[] = [
-    { key: 'ALL', label: 'Tất cả', count: stats.total },
-    { key: 'REVIEW', label: 'Chờ duyệt nháp', count: stats.review },
-    { key: 'PRODUCTION', label: 'Đang sản xuất', count: stats.production },
-    { key: 'COMPLETED', label: 'Đã hoàn tất', count: stats.completed },
-    { key: 'CANCELLED', label: 'Đã hủy', count: stats.cancelled },
+    { key: 'ALL', label: wf('all'), count: stats.total },
+    { key: 'REVIEW', label: wf('draftPendingReview'), count: stats.review },
+    { key: 'PRODUCTION', label: wf('inProduction'), count: stats.production },
+    { key: 'COMPLETED', label: wf('completedLabel1034'), count: stats.completed },
+    { key: 'CANCELLED', label: wf('cancelled'), count: stats.cancelled },
   ];
 
   return <div className="collab-page-stack">
     <header className="collab-hero-card">
       <div className="collab-hero-copy">
-        <h1 className="collab-main-title">Quản lý Vận hành &amp; Hợp tác Nhà sáng tạo</h1>
-        <p className="collab-description">Theo dõi tiến độ, duyệt bản nháp ấn phẩm và nghiệm thu kết quả theo từng hợp đồng hợp tác.</p>
+        <h1 className="collab-main-title">{wf('creatorOperationsCollaborations')}</h1>
+        <p className="collab-description">{wf('trackProgressReviewDraftsAndAcceptResults')}</p>
       </div>
-      <div className="collab-hero-kpis" aria-label="Tổng quan vận hành">
+      <div className="collab-hero-kpis" aria-label={wf('operationsOverview')}>
         <div className="collab-hero-kpi">
-          <span className="collab-hero-kpi-label">Chờ duyệt nháp</span>
-          <strong className="collab-hero-kpi-value is-purple">{stats.review} hợp tác</strong>
+          <span className="collab-hero-kpi-label">{wf('draftPendingReview')}</span>
+          <strong className="collab-hero-kpi-value is-purple">{stats.review} {wf('collaborations')}</strong>
         </div>
         <div className="collab-hero-kpi">
-          <span className="collab-hero-kpi-label">Đang sản xuất</span>
-          <strong className="collab-hero-kpi-value is-green">{stats.production} hợp tác</strong>
+          <span className="collab-hero-kpi-label">{wf('inProduction')}</span>
+          <strong className="collab-hero-kpi-value is-green">{stats.production} {wf('collaborations')}</strong>
         </div>
         <div className="collab-hero-kpi">
-          <span className="collab-hero-kpi-label">Đã hoàn tất</span>
-          <strong className="collab-hero-kpi-value">{stats.completed} hợp tác</strong>
+          <span className="collab-hero-kpi-label">{wf('completedLabel1034')}</span>
+          <strong className="collab-hero-kpi-value">{stats.completed} {wf('collaborations')}</strong>
         </div>
         <div className="collab-hero-kpi">
-          <span className="collab-hero-kpi-label">Ngân sách đang chạy</span>
+          <span className="collab-hero-kpi-label">{wf('activeBudget')}</span>
           <strong className="collab-hero-kpi-value">{formatVnd(stats.activeBudget, 'VND')}</strong>
         </div>
       </div>
     </header>
 
-    <section className="collab-list-section" aria-label="Danh sách tiến độ hợp tác">
+    <section className="collab-list-section" aria-label={wf('progressList')}>
       {selectedCampaign && !campaignId &&
-        <Alert showIcon type="warning" title="Chiến dịch không tồn tại hoặc bạn không có quyền truy cập." />}
+        <Alert showIcon type="warning" title={wf('campaignMissingOrInaccessible')} />}
       <div className="collab-workspace-card">
         <div className="collab-toolbar-row">
-          <div className="collab-pill-tabs" role="tablist" aria-label="Lọc nhanh trạng thái hợp tác">
+          <div className="collab-pill-tabs" role="tablist" aria-label={wf('quickStatusFilter')}>
             {filterTabs.map(item => (
               <button
                 key={item.key}
@@ -628,16 +633,16 @@ function BrandCollaborations({ campaigns }: { campaigns: CampaignResponse[] }) {
           </div>
           <div className="collab-list-controls">
             <Input allowClear prefix={<SearchOutlined />} className="collab-list-search"
-              aria-label="Tìm chiến dịch, nhà sáng tạo" placeholder="Tìm chiến dịch, nhà sáng tạo..." value={query}
+              aria-label={wf('searchCampaignsAndCreators')} placeholder={wf('searchCampaignsAndCreatorsLabel1072')} value={query}
               onChange={event => updateParams({ q: event.target.value, page: undefined })} />
-            <Select allowClear showSearch optionFilterProp="label" filterOption={filterCampaignOption} value={campaignId} placeholder="Tất cả chiến dịch"
-              aria-label="Lọc theo chiến dịch" className="collab-campaign-filter"
+            <Select allowClear showSearch optionFilterProp="label" filterOption={filterCampaignOption} value={campaignId} placeholder={wf('allCampaigns')}
+              aria-label={wf('filterCampaign')} className="collab-campaign-filter"
               options={buildCampaignSelectOptions(campaigns)}
               onChange={value => {
                 if (value) rememberCampaign(value);
                 updateParams({ campaign: value, page: undefined });
               }} />
-            <Select aria-label="Sắp xếp hợp tác" value={sort} options={[...sortOptions]} className="collab-sort-filter"
+            <Select aria-label={wf('sortCollaborations')} value={sort} options={[...sortOptions]} className="collab-sort-filter"
               onChange={value => updateParams({ campaignSort: value === 'priority' ? undefined : value, page: undefined })} />
           </div>
         </div>
@@ -654,15 +659,15 @@ function BrandCollaborations({ campaigns }: { campaigns: CampaignResponse[] }) {
         />
         {loading ? <div className="collab-loading-box"><Spin /></div> : <>
           {!!data?.failed && <div className="collab-alert-wrap"><RetryAlert
-            error={data.rows.length ? 'Chưa tải được hợp tác của một số chiến dịch.' : 'Không tải được danh sách hợp tác.'}
+            error={data.rows.length ? wf('someCampaignCollaborationsUnavailable') : wf('unableToLoadCollaborations')}
             retry={retry} /></div>}
-          {summaryFailures && <div className="collab-alert-wrap"><Alert type="warning" showIcon title="Một số tiến trình chưa tải được."
-            action={<Button size="small" onClick={retry}>Thử lại</Button>} /></div>}
+          {summaryFailures && <div className="collab-alert-wrap"><Alert type="warning" showIcon title={wf('someProgressUnavailable')}
+            action={<Button size="small" onClick={retry}>{wf('retry')}</Button>} /></div>}
           {(!data?.failed || rows.length > 0) && <ProgressTable rows={visible} snapshots={snapshots} returnTo={returnTo}
             returnToState={returnToState}
-            emptyLabel={query.trim() || status || activeTab !== 'ALL' ? 'Không tìm thấy hợp tác phù hợp' : 'Chưa có hợp tác'} />}
+            emptyLabel={query.trim() || status || activeTab !== 'ALL' ? wf('noMatchingCollaborations') : wf('noCollaborations')} />}
           {rows.length > pageSize && <div className="collab-pagination-bar">
-            <span className="collab-muted">Hiển thị {visible.length}/{rows.length} hợp tác</span>
+            <span className="collab-muted">{wf('showing')} {visible.length}/{rows.length} {wf('collaborations')}</span>
             <Pagination size="small" current={page} pageSize={pageSize}
               total={rows.length} showSizeChanger={false}
               onChange={next => updateParams({ page: next > 1 ? String(next) : undefined })} />
@@ -674,6 +679,7 @@ function BrandCollaborations({ campaigns }: { campaigns: CampaignResponse[] }) {
 }
 
 export default function CollaborationPage() {
+  useTranslation('outreach');
   const permissions = useCollaborationPermissions();
   const [campaigns, setCampaigns] = useState<CampaignResponse[] | undefined>(
     () => peekBrandCache<CampaignResponse[]>('collab:campaigns')?.value,
@@ -692,13 +698,13 @@ export default function CollaborationPage() {
     if (!peekBrandCache('collab:campaigns')) setCampaigns(undefined);
     runBrandCached('collab:campaigns', () => collaborationService.listCampaigns(), { ttl: 60_000, tags: ['campaigns', 'collaborations'] })
       .then(list => { if (active) setCampaigns(list); })
-      .catch(error => { if (active && !peekBrandCache('collab:campaigns')) setError(getErrorMessage(error, 'Không tải được danh sách chiến dịch.')); });
+      .catch(error => { if (active && !peekBrandCache('collab:campaigns')) setError(getErrorMessage(error, wf('cannotLoadCampaigns'))); });
     return () => { active = false; };
   }, [canView, canManage, refresh]);
 
   return <div className="collaboration-page-container">
-    {!canView ? <Alert type="warning" showIcon title="Bạn chưa có quyền xem chiến dịch." />
-      : !canManage ? <Alert type="warning" showIcon title="Bạn chưa có quyền quản lý hợp tác." />
+    {!canView ? <Alert type="warning" showIcon title={wf('campaignAccessDenied')} />
+      : !canManage ? <Alert type="warning" showIcon title={wf('collaborationManagementDenied')} />
         : error ? <RetryAlert error={error} retry={() => setRefresh(value => value + 1)} />
           : campaigns ? <BrandCollaborations campaigns={campaigns} /> : <div className="collab-loading-box"><Spin /></div>}
   </div>;
@@ -708,6 +714,7 @@ type CreatorWorkBundle = { rows: CollaborationSummary[]; assignments: PendingAss
 const CREATOR_WORK_CACHE_KEY = 'creator-work-bundle';
 
 export function CreatorCollaborations() {
+  useTranslation('outreach');
   const permissions = useCollaborationPermissions();
   const canView = authService.getCurrentUser()?.role === 'CREATOR' && permissions.has('RESPOND_OWN_COOPERATION');
   const navigate = useNavigate();
@@ -749,7 +756,7 @@ export function CreatorCollaborations() {
     const timeoutId = window.setTimeout(() => {
       if (active && !creatorLoadedOnce.current) {
         setLoading(false);
-        setError('Tải dữ liệu quá lâu. Vui lòng thử lại.');
+        setError(wf('loadingTimedOutRetry'));
       }
     }, 15_000);
 
@@ -775,7 +782,7 @@ export function CreatorCollaborations() {
           setAssignments(waiting);
         }
       })
-      .catch(error => { if (active && !creatorLoadedOnce.current) setError(getErrorMessage(error, 'Không tải được danh sách hợp tác.')); })
+      .catch(error => { if (active && !creatorLoadedOnce.current) setError(getErrorMessage(error, wf('unableToLoadCollaborations'))); })
       .finally(() => {
         window.clearTimeout(timeoutId);
         if (active) setLoading(false);
@@ -800,7 +807,7 @@ export function CreatorCollaborations() {
       emitRealtimeSync();
       navigate('/creator/bookings/' + result.collaborationId);
     } catch (cause) {
-      setAssignmentError(getErrorMessage(cause, 'Chưa thể xác nhận điều khoản.'));
+      setAssignmentError(getErrorMessage(cause, wf('unableToConfirmTerms')));
       setMustReload(axios.isAxiosError(cause) && [403, 404, 409].includes(cause.response?.status ?? 0));
     } finally {
       pending.current = false;
@@ -810,19 +817,19 @@ export function CreatorCollaborations() {
 
   const columns: TableColumnsType<CollaborationSummary> = [
     {
-      title: 'Chiến dịch',
+      title: wf('campaign'),
       key: 'campaign',
       render: (_, row) => (
         <div style={{ minWidth: 0 }}>
           <strong style={{ color: '#0F172A', fontSize: 13.5, display: 'block', lineHeight: 1.4 }}>
-            {row.campaignName || 'Chiến dịch'}
+            {row.campaignName || wf('campaign')}
           </strong>
           <div style={{ color: '#64748B', fontSize: 12, marginTop: 2 }}>{row.brandName}</div>
         </div>
       ),
     },
     {
-      title: 'Kênh',
+      title: wf('channel'),
       key: 'channels',
       width: 175,
       render: (_, row) => {
@@ -837,21 +844,21 @@ export function CreatorCollaborations() {
       },
     },
     {
-      title: 'Phí đã chốt',
+      title: wf('agreedFee'),
       key: 'fee',
       width: 135,
       render: (_, row) => (
         <strong style={{ color: '#7C3AED', whiteSpace: 'nowrap' }}>{formatMoney(row.agreedFee, row.currency)}</strong>
       ),
     },
-    { title: 'Trạng thái', key: 'status', width: 150, render: (_, row) => {
-      if (row.contractStatus === 'WAITING_BRAND' && row.status !== 'CANCELLED') return <Tag>Chưa có hợp đồng</Tag>;
-      if (row.contractStatus === 'WAITING_CREATOR') return <Tag color="gold">Chưa ký hợp đồng</Tag>;
-      if (row.contractStatus === 'DECLINED') return <Tag color="red">Hợp đồng bị từ chối</Tag>;
+    { title: wf('status'), key: 'status', width: 150, render: (_, row) => {
+      if (row.contractStatus === 'WAITING_BRAND' && row.status !== 'CANCELLED') return <Tag>{wf('noContract')}</Tag>;
+      if (row.contractStatus === 'WAITING_CREATOR') return <Tag color="gold">{wf('unsigned')}</Tag>;
+      if (row.contractStatus === 'DECLINED') return <Tag color="red">{wf('contractDeclined')}</Tag>;
       return <StatusTag status={row.status} />;
     } },
     {
-      title: 'Thao tác',
+      title: wf('actions'),
       key: 'actions',
       width: 125,
       align: 'right',
@@ -861,13 +868,13 @@ export function CreatorCollaborations() {
           size="small"
           onClick={() => list.open(row.id)}
         >
-          Xem hợp tác
+          {wf('viewCollaboration')}
         </Button>
       ),
     },
   ];
 
-  if (!canView) return <Alert type="warning" showIcon title="Bạn chưa có quyền xem hợp tác." />;
+  if (!canView) return <Alert type="warning" showIcon title={wf('collaborationAccessDenied')} />;
 
   const activeCount = (rows ?? []).filter(running).length;
   const completedCount = (rows ?? []).filter(r => String(r.status).toUpperCase() === 'COMPLETED').length;
@@ -875,26 +882,26 @@ export function CreatorCollaborations() {
   return <div className="creator-studio-stack">
     <div className="creator-admin-rate-stats" style={{ marginBottom: 0 }}>
       <section {...list.quick('')}>
-        <span>Tổng hợp tác</span>
-        <strong>{rows?.length ?? 0} chiến dịch</strong>
-        <small>Các thỏa thuận đã được chốt với Thương hiệu</small>
+        <span>{wf('totalCollaborations')}</span>
+        <strong>{rows?.length ?? 0} {wf('campaigns')}</strong>
+        <small>{wf('confirmedDealsWithBrands')}</small>
       </section>
       <section {...list.quick('active')}>
-        <span>Đang triển khai</span>
-        <strong>{activeCount} hợp tác</strong>
-        <small>{assignments.length > 0 ? `${assignments.length} điều khoản chờ bạn xác nhận` : 'Sẵn sàng hoặc đang thực hiện bàn giao'}</small>
+        <span>{wf('inProgressLabel1091')}</span>
+        <strong>{activeCount} {wf('collaborations')}</strong>
+        <small>{assignments.length > 0 ? wf('termsAwaitingConfirmation', { v0: assignments.length }) : wf('readyOrDelivering')}</small>
       </section>
       <section {...list.quick('COMPLETED')}>
-        <span>Đã hoàn tất</span>
-        <strong>{completedCount} hợp tác</strong>
-        <small>Đã nghiệm thu và hoàn thành KPI</small>
+        <span>{wf('completedLabel1034')}</span>
+        <strong>{completedCount} {wf('collaborations')}</strong>
+        <small>{wf('acceptedAndKPIsCompleted')}</small>
       </section>
     </div>
 
     {!error && assignments.length > 0 && <Card
       className="creator-admin-rate-table"
       styles={{ header: { background: '#FAF5FF', borderBottom: '1px solid #E9D5FF' } }}
-      title="Hợp tác chờ bạn xác nhận"
+      title={wf('awaitingYourConfirmation')}
     >
       <div className="execution-stack">
         {assignments.map(assignment => <div className="collab-assignment-row" key={assignment.collaborationId}>
@@ -904,17 +911,17 @@ export function CreatorCollaborations() {
             setAssignmentError('');
             setMustReload(false);
             setSelected(assignment);
-          }}>Xem điều khoản</Button>
+          }}>{wf('viewTerms')}</Button>
         </div>)}
       </div>
     </Card>}
     <Card
       className="creator-admin-rate-table"
       styles={{ header: { background: '#F8FAFC', borderBottom: '1px solid #E2E8F0' } }}
-      title="Hợp tác với nhãn hàng"
+      title={wf('brandCollaborations')}
       extra={
         <Button size="small" icon={<ReloadOutlined />} onClick={retry}>
-          Làm mới
+          {wf('refreshLabel754')}
         </Button>
       }
     >
@@ -928,28 +935,28 @@ export function CreatorCollaborations() {
         <Spin spinning={loading}>
           {list.toolbar}
           {rows && <Table<CollaborationSummary> rowKey="id" columns={columns} dataSource={list.rows} tableLayout="fixed" pagination={false}
-            locale={{ emptyText: <Empty image={Empty.PRESENTED_IMAGE_SIMPLE} description={rows.length ? "Không có hợp tác phù hợp với bộ lọc." : "Chưa có hợp tác"} /> }} />}
+            locale={{ emptyText: <Empty image={Empty.PRESENTED_IMAGE_SIMPLE} description={rows.length ? wf('noMatchingCollaborationsLabel1098') : wf('noCollaborations')} /> }} />}
           {list.pagination}
         </Spin>
       )}
     </Card>
-    {selected && <Modal open title="Xác nhận điều khoản hợp tác" okText="Xác nhận điều khoản" cancelText="Đóng"
+    {selected && <Modal open title={wf('confirmCollaborationTerms')} okText={wf('confirmTerms')} cancelText={wf('close')}
       confirmLoading={saving} onOk={() => void accept()} okButtonProps={{ disabled: mustReload }}
       onCancel={() => { if (!pending.current) setSelected(undefined); }}>
       <div className="execution-stack">
         {assignmentError && <Alert type="error" showIcon title={assignmentError} action={mustReload
-          ? <Button onClick={() => { setSelected(undefined); retry(); }}>Tải bản mới</Button> : undefined} />}
+          ? <Button onClick={() => { setSelected(undefined); retry(); }}>{wf('reloadLatest')}</Button> : undefined} />}
         <div><strong>{selected.campaignName}</strong><div>{selected.brandName}</div></div>
         <div>{selected.channels.map(channelLabel).join(', ')}</div>
-        <div>Phí đã chốt · {formatMoney(selected.fee, selected.currency)}</div>
-        <div>KPI cam kết · {selected.kpiType && selected.kpiTarget != null
+        <div>{wf('agreedFeeLabel1102')} {formatMoney(selected.fee, selected.currency)}</div>
+        <div>{wf('committedKPI')} {selected.kpiType && selected.kpiTarget != null
           ? `${selected.kpiType} ≥ ${formatNumber(selected.kpiTarget)}`
-          : 'Không cam kết KPI (K không áp dụng)'}</div>
+          : wf('noKPICommitmentKNotApplicable')}</div>
         <p className="collab-agreement-terms">{selected.terms}</p>
         <ul>{selected.deliverables.map((unit, index) => {
           const channel = selected.channels.find(item => item.creatorId === unit.creatorId);
-          return <li key={index}><strong>{unit.quantity} × {unit.contentType}</strong>
-            {channel && <> · {channelLabel(channel)}</>} · Hạn {formatDate(unit.dueAt)} · {unit.maxRevisionRounds} vòng sửa
+          return <li key={index}><strong>{unit.quantity} {wf('times')} {unit.contentType}</strong>
+            {channel && <> · {channelLabel(channel)}</>} {wf('dueLabel1105')} {formatDate(unit.dueAt)} · {unit.maxRevisionRounds} {wf('revisionRoundsLabel601')}
             <ul>{unit.acceptanceChecklist.map(check => <li key={check}>{check}</li>)}</ul>
           </li>;
         })}</ul>

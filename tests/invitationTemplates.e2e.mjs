@@ -37,6 +37,7 @@ const server = await createServer({
             import viVN from 'antd/locale/vi_VN';
             import { BrowserRouter } from 'react-router-dom';
             import { MailOutlined } from '@ant-design/icons';
+            import i18n from '/src/i18n/index.ts'; window.testLanguage = lang => i18n.changeLanguage(lang);
             import DealProposalDrawer from '/src/pages/crm/DealProposalDrawer.tsx';
             import { createEditorialTheme } from '/src/theme/themeConfig.ts';
             import '/src/styles/tokens.css';
@@ -45,6 +46,7 @@ const server = await createServer({
             import { ProposalGuard, useProposalClose } from '/src/pages/crm/proposalEditing.ts';
             function Composer() {
               const guard = useProposalClose();
+              const [budget, setBudget] = React.useState(2000000); window.setBudget = setBudget;
               const [open, setOpen] = React.useState(true);
               return React.createElement(ProposalGuard.Provider, {value:guard.pending}, React.createElement(Modal, {
               onCancel: () => guard.close(() => setOpen(false)),
@@ -55,7 +57,7 @@ const server = await createServer({
               classNames: { container: 'contact-compose-shell', header: 'contact-compose-header', body: 'contact-compose-body' },
               centered: true, open, width: 1080, footer: null,
             }, React.createElement(DealProposalDrawer, { campaignId: 'campaign', dealId: 'deal', readOnly: false,
-              availableToInvite: 2_000_000, budgetLoading: false, onBudgetRefresh() {}, onSaved() {}, onSent() { setOpen(false); } })));
+              availableToInvite: budget, budgetLoading: false, onBudgetRefresh() {}, onSaved() {}, onSent() { setOpen(false); } })));
             }
             const compose = React.createElement(location.search ? InvitationPage : Composer);
             createRoot(document.getElementById('root')).render(
@@ -180,7 +182,38 @@ try {
   await page.getByRole('button', { name: 'Áp dụng', exact: true }).click();
   assert.equal(await terms.inputValue(), invitationTemplates.tutorial.terms);
   assert.equal(proposals.length, 0);
-  await page.getByText('Phí đề xuất vượt ngân sách còn lại của chiến dịch.', { exact: false }).waitFor();
+  const feeItem = page.locator('.ant-form-item').filter({has:page.locator('input[id="fee"]')}).last();
+  const warning = feeItem.getByRole('alert');
+  await warning.filter({hasText:'Vượt ngân sách 500.000 ₫. Phí tối đa là 2.000.000 ₫.'}).waitFor();
+  await page.evaluate(() => window.testLanguage('en'));
+  await page.getByText('The fee exceeds the budget by ₫500,000. Maximum fee: ₫2,000,000.').waitFor();
+  assert.equal(await page.getByLabel('Collaboration Terms').inputValue(), invitationTemplates.tutorial.terms);
+  for (const [width,height] of [[390,844],[1366,768],[1920,1080]]) {
+    await page.setViewportSize({width,height});
+    await page.waitForTimeout(250);
+    assert.ok(await feeItem.evaluate(el => el.scrollWidth <= el.clientWidth + 1), 'Fee warning overflow at '+width);
+  }
+  await page.setViewportSize({width:1280,height:800});
+  await page.evaluate(() => window.testLanguage('vi'));
+  const checkFee = feeItem.getByRole('spinbutton');
+  await page.evaluate(() => window.setBudget(11000000));
+  for (const value of ['10000000','11000000']) {
+    await checkFee.fill(value);
+    await warning.waitFor({state:'hidden'});
+  }
+  await checkFee.fill('15000000');
+  await warning.filter({hasText:'Vượt ngân sách 4.000.000 ₫. Phí tối đa là 11.000.000 ₫.'}).waitFor();
+  await checkFee.fill('9000000');
+  await warning.waitFor({state:'hidden'});
+  await checkFee.fill('11000001');
+  await warning.filter({hasText:'Vượt ngân sách 1 ₫.'}).waitFor();
+  await page.evaluate(() => window.setBudget(2000000));
+  await checkFee.fill('2000001');
+  await warning.filter({hasText:'Vượt ngân sách 1 ₫.'}).waitFor();
+  await checkFee.fill('2000000');
+  await warning.waitFor({state:'hidden'});
+  await checkFee.fill('2500000');
+  await warning.waitFor();
   assert.equal(await send.isDisabled(), true);
 
   await terms.fill('Điều khoản khi lưu');
@@ -191,6 +224,9 @@ try {
   assert.equal(proposals[0].terms, 'Điều khoản khi lưu');
 
   const feeField = page.getByRole('spinbutton', { name: 'Tổng phí (VNĐ)' });
+  await feeField.fill('0');
+  await feeField.blur();
+  await page.getByText('Phí phải lớn hơn 0.', {exact:true}).first().waitFor();
   await feeField.fill('');
   await feeField.blur();
   assert.equal(await feeField.inputValue(), '');

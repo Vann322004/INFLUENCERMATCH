@@ -1,3 +1,4 @@
+import { messages as workflow } from './workflow.vi';
 export const viResources = {
   common: {
     brandName: 'InfluencerMatch',
@@ -460,6 +461,7 @@ export const viResources = {
     create: 'Tạo chiến dịch',
   },
   outreach: {
+    workflow,
     title: 'Tiếp cận & thỏa thuận',
     counterofferAdvisor: 'Phân tích đề xuất giá',
   },

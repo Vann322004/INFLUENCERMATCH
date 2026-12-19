@@ -1,3 +1,5 @@
+import { wf, workflowLocale } from '../../../i18n/workflow.ts';
+import { useTranslation } from 'react-i18next';
 import { useEffect, useRef, useState, useSyncExternalStore } from 'react';
 import { Alert, Button, Card, Empty, Modal, Pagination, Radio, Space, Spin, Tag, Typography } from 'antd';
 import { CheckCircleFilled, ExportOutlined, ReloadOutlined } from '@ant-design/icons';
@@ -17,7 +19,8 @@ import {
   channelVerificationService as verification,
   type ConnectionOption, type LinkedChannel, type OAuthFlow, type OAuthPlatform, type OAuthSession,
 } from '../../../services/api/channelVerificationService';
-import { getApiErrorCodeMessage, getAuthSessionId, getErrorMessage } from '../../../services/apiClient';
+import { getAuthSessionId } from '../../../services/apiClient';
+import { getApiErrorCodeMessage, getErrorMessage } from '../../../i18n/workflowErrors';
 import { getStoredUser, subscribeAuthSession } from '../../../services/authSession';
 import { consentUrl } from '../../../services/channelOAuthContract';
 import type { ClaimResponse, ClaimStatus } from '../../../types/api/claim.types';
@@ -32,48 +35,48 @@ const tiktokDemoEmailHash = import.meta.env.VITE_TIKTOK_SANDBOX_DEMO_EMAIL_SHA25
 const tiktokDemoMetrics = { followers: 12_500, averageViews: 8_400 };
 const metricStatus = {
   AVAILABLE: '',
-  NO_DATA: 'Chưa có dữ liệu',
-  PERMISSION_REQUIRED: 'Cần cấp quyền',
-  FAILED: 'Đồng bộ thất bại',
+  get NO_DATA() { return wf('noDataAvailable'); },
+  get PERMISSION_REQUIRED() { return wf('permissionRequired'); },
+  get FAILED() { return wf('syncFailed'); },
 };
 const claimLabels: Record<ClaimStatus, { label: string; color: string }> = {
-  PENDING: { label: 'Chờ duyệt', color: 'warning' },
-  APPROVED: { label: 'Đã duyệt', color: 'success' },
-  REJECTED: { label: 'Từ chối', color: 'error' },
-  REVOKED: { label: 'Đã thu hồi', color: 'default' },
+  PENDING: { get label() { return wf('pendingReview'); }, color: 'warning' },
+  APPROVED: { get label() { return wf('approved'); }, color: 'success' },
+  REJECTED: { get label() { return wf('decline'); }, color: 'error' },
+  REVOKED: { get label() { return wf('revoked'); }, color: 'default' },
 };
 const matchLabels = {
-  AVAILABLE: 'Có thể liên kết',
-  CAN_CREATE: 'Kênh đã cấp quyền và có thể tạo hồ sơ mới.',
-  ALREADY_LINKED: 'Đã liên kết với bạn',
-  UNMATCHED: 'Chưa khớp mã kênh trong hệ thống',
-  UNAVAILABLE: 'Không thể liên kết do quyền sở hữu hoặc điều kiện kênh',
-  INSUFFICIENT_EVIDENCE: 'Nền tảng chưa cung cấp đủ bằng chứng về quyền quản lý. Bạn có thể gửi bằng chứng xác minh thủ công.',
+  get AVAILABLE() { return wf('availableToLink'); },
+  get CAN_CREATE() { return wf('authorizedANewProfileCanBeCreated'); },
+  get ALREADY_LINKED() { return wf('linkedToYou'); },
+  get UNMATCHED() { return wf('channelIDMismatch'); },
+  get UNAVAILABLE() { return wf('ownershipOrEligibilityConflict'); },
+  get INSUFFICIENT_EVIDENCE() { return wf('insufficientProofOfAccessSubmitEvidenceManually'); },
 };
 const linkActions: Partial<Record<keyof typeof matchLabels, string>> = {
-  AVAILABLE: 'Liên kết kênh',
-  CAN_CREATE: 'Tạo và liên kết kênh',
-  ALREADY_LINKED: 'Xác minh lại',
+  get AVAILABLE() { return wf('linkChannel'); },
+  get CAN_CREATE() { return wf('createAndLink'); },
+  get ALREADY_LINKED() { return wf('verifyAgain'); },
 };
 const matchReasons = {
-  CHANNEL_PLATFORM_ALREADY_LINKED: 'Gỡ kênh đang liên kết trên nền tảng này trước khi liên kết kênh khác.',
-  CHANNEL_NOT_FOUND: 'Mã kênh chưa khớp hồ sơ trong hệ thống.',
-  UNSTABLE_CHANNEL_ID: 'Hồ sơ hiện chưa có mã kênh chính thức để đối chiếu.',
-  MISSING_PAGE_MANAGEMENT: 'Tài khoản Facebook chưa có quyền quản lý Trang cần thiết.',
-  TARGET_MISMATCH: 'Tài khoản này quản lý kênh khác với kênh được mời. Hãy chọn đúng tài khoản quản lý kênh.',
-  OWNERSHIP_CONFLICT: 'Kênh đã được liên kết hoặc quyền quản lý chưa khớp. Hãy kiểm tra lại tài khoản đang cấp quyền.',
+  get CHANNEL_PLATFORM_ALREADY_LINKED() { return wf('unlinkTheCurrentChannelOnThisPlatform'); },
+  get CHANNEL_NOT_FOUND() { return wf('channelIDDoesNotMatchTheProfile'); },
+  get UNSTABLE_CHANNEL_ID() { return wf('noOfficialChannelIDAvailableForComparison'); },
+  get MISSING_PAGE_MANAGEMENT() { return wf('facebookPageAccessRequired'); },
+  get TARGET_MISMATCH() { return wf('wrongAccountSelectTheAccountManagingThe'); },
+  get OWNERSHIP_CONFLICT() { return wf('alreadyLinkedOrAccessMismatchCheckThe'); },
 };
 
 function verificationLabel(channel: LinkedChannel) {
   const proof = channel.verification;
-  if (proof?.status === 'SIMULATED') return 'Xác minh mô phỏng';
-  if (proof?.status === 'LEGACY_UNVERIFIED') return 'Chưa đủ bằng chứng xác minh';
+  if (proof?.status === 'SIMULATED') return wf('simulatedVerification');
+  if (proof?.status === 'LEGACY_UNVERIFIED') return wf('insufficientEvidence');
   if (proof?.status !== 'VERIFIED') return channel.verifiedByInfluencerMatch
-    ? 'Đã xác minh trên InfluencerMatch' : 'Chưa xác minh';
-  if (proof.method === 'TIKTOK_OAUTH_PRODUCTION') return 'Đã xác minh · TikTok';
-  return proof.environment === 'SANDBOX' ? 'Đã xác minh · TikTok Sandbox'
-    : proof.environment === 'MANUAL' ? 'Đã xác minh · Duyệt thủ công'
-    : 'Đã xác minh · API nền tảng';
+    ? wf('verifiedOnInfluencerMatch') : wf('unverified');
+  if (proof.method === 'TIKTOK_OAUTH_PRODUCTION') return wf('verifiedTikTok');
+  return proof.environment === 'SANDBOX' ? wf('verifiedTikTokSandbox')
+    : proof.environment === 'MANUAL' ? wf('verifiedManualReview')
+    : wf('verifiedPlatformAPI');
 }
 
 interface PendingOAuth {
@@ -167,6 +170,7 @@ function PlatformGlyph({ platform }: { platform: OAuthPlatform }) {
 }
 
 function ClaimHistory() {
+  useTranslation('outreach');
   const [page, setPage] = useState(0);
   const [result, setResult] = useState<{ items: ClaimResponse[]; totalElements: number } | null>(null);
   const [error, setError] = useState('');
@@ -178,7 +182,7 @@ function ClaimHistory() {
     claimService.getMyClaims(page, controller.signal)
       .then(data => { if (!controller.signal.aborted) setResult(data); })
       .catch(cause => {
-        if (!controller.signal.aborted) setError(getErrorMessage(cause, 'Không tải được yêu cầu nhận kênh.'));
+        if (!controller.signal.aborted) setError(getErrorMessage(cause, wf('couldNotLoadClaims')));
       });
     return () => controller.abort();
   }, [page, retry]);
@@ -187,11 +191,11 @@ function ClaimHistory() {
     <section className="cv-claims-section">
       <div className="cv-section-head">
         <div className="cv-section-title-wrap">
-          <h2>Yêu cầu nhận kênh</h2>
+          <h2>{wf('channelClaims')}</h2>
           {result && <span className="cv-count-pill">{result.totalElements}</span>}
         </div>
         <button type="button" className="cv-text-refresh" onClick={() => setRetry(value => value + 1)}>
-          Tải lại danh sách
+          {wf('reloadList')}
         </button>
       </div>
       <div className="cv-claims-card">
@@ -200,7 +204,7 @@ function ClaimHistory() {
         ) : !result ? (
           <div style={{ padding: 24, textAlign: 'center' }}><Spin /></div>
         ) : result.items.length === 0 ? (
-          <div style={{ padding: 24 }}><Empty image={Empty.PRESENTED_IMAGE_SIMPLE} description="Chưa gửi yêu cầu." /></div>
+          <div style={{ padding: 24 }}><Empty image={Empty.PRESENTED_IMAGE_SIMPLE} description={wf('noClaimsSubmitted')} /></div>
         ) : (
           <>
             <div className="cv-claims-rows">
@@ -208,14 +212,14 @@ function ClaimHistory() {
                 <div key={claim.id} className="cv-claim-row">
                   <div className="cv-claim-left">
                     <strong className="cv-claim-name">
-                      {claim.creatorName || claim.creatorHandle || 'Mã kênh: ' + claim.creatorId}
+                      {claim.creatorName || claim.creatorHandle || wf('channelID') + claim.creatorId}
                     </strong>
                     {claim.submittedAt && (
                       <span className="cv-claim-time">{formatVietnamDateTime(claim.submittedAt)}</span>
                     )}
                   </div>
                   <div className="cv-claim-reason">
-                    {(claim.revokeReason || claim.reason) ? `Lý do: ${claim.revokeReason ?? claim.reason}` : '—'}
+                    {(claim.revokeReason || claim.reason) ? wf('reason', { v0: claim.revokeReason ?? claim.reason }) : '—'}
                   </div>
                   <div className="cv-claim-status">
                     <Tag color={claimLabels[claim.status].color} style={{ margin: 0, borderRadius: 999, fontWeight: 600 }}>
@@ -247,6 +251,7 @@ interface Props {
 }
 
 export default function ChannelVerification({ canVerify, canViewClaims, linked, linkedError, reloadLinked }: Props) {
+  useTranslation('outreach');
   const navigate = useNavigate();
   const [params, setParams] = useSearchParams();
   const signedInEmail = useSyncExternalStore(subscribeAuthSession, getStoredUser)?.email;
@@ -318,7 +323,7 @@ export default function ChannelVerification({ canVerify, canViewClaims, linked, 
     const returned = ['return', 'cancelled', 'conflict'].includes(params.get('oauth') ?? '');
     const openClaim = params.get('claim') === 'new';
     if (!returned && !openClaim) return;
-    if (returned && !readPendingOAuth()) setError('Không tìm thấy phiên xác minh của tài khoản này. Hãy bắt đầu lại.');
+    if (returned && !readPendingOAuth()) setError(wf('sessionNotFoundForThisAccountStart'));
     if (openClaim && canVerify && canOpenManual) setManual({});
     if (openClaim && invitationToken && !invitationContext && !invitationContextError && !returned) return;
     const nextParams = new URLSearchParams(params);
@@ -334,7 +339,7 @@ export default function ChannelVerification({ canVerify, canViewClaims, linked, 
     verification.options(controller.signal)
       .then(items => { if (!controller.signal.aborted) setOptions(items); })
       .catch(cause => {
-        if (!controller.signal.aborted) setOptionsError(getErrorMessage(cause, 'Không tải được phương thức xác minh.'));
+        if (!controller.signal.aborted) setOptionsError(getErrorMessage(cause, wf('couldNotLoadVerificationMethods')));
       });
     return () => controller.abort();
   }, [canVerify, optionsRetry]);
@@ -352,7 +357,7 @@ export default function ChannelVerification({ canVerify, canViewClaims, linked, 
       .then(result => { if (active) setInvitationContext(result); })
       .catch(cause => {
         if (active) setInvitationContextError(
-          getErrorMessage(cause, 'Không kiểm tra được kênh trong lời mời. Hãy quay lại lời mời và thử lại.'),
+          getErrorMessage(cause, wf('couldNotCheckChannelReopenInvitation')),
         );
       });
     return () => { active = false; };
@@ -381,12 +386,12 @@ export default function ChannelVerification({ canVerify, canViewClaims, linked, 
           if (!updated
               || (pending.flow === 'TIKTOK_LOGIN' && !result.creatorId)
               || (result.creatorId && !updated.some(channel => channel.id === result.creatorId))) {
-            setError('Phiên xác minh đã hoàn tất, nhưng danh sách kênh chưa tải được. Hãy tải lại để xem kênh vừa liên kết.');
+            setError(wf('verificationCompleteReloadToSeeLinkedChannels'));
             return;
           }
           clearPending();
           setError('');
-          setNotice('Kênh đã được liên kết.');
+          setNotice(wf('channelLinkedSuccessfully'));
           if (invitationToken) {
             navigate(cooperationPath(), { state: { channelOAuthResult: 'VERIFIED' } });
           }
@@ -401,7 +406,7 @@ export default function ChannelVerification({ canVerify, canViewClaims, linked, 
         if (!controller.signal.aborted && pending.authSessionId === getAuthSessionId()) {
           setSession(null);
           setSelection(null);
-          setError(getErrorMessage(cause, 'Không đọc được phiên xác minh. Hãy thử tải lại hoặc bắt đầu lại.'));
+          setError(getErrorMessage(cause, wf('unableToReadSessionReloadOrStart')));
         }
       })
       .finally(() => { if (!controller.signal.aborted) setChecking(false); });
@@ -441,7 +446,7 @@ export default function ChannelVerification({ canVerify, canViewClaims, linked, 
     try {
       if (invitationToken && (!invitationTarget || !targetChannel
           || targetChannel.platform !== option.platform)) {
-        throw new Error('Chưa xác nhận được kênh đích trong lời mời. Hãy chọn lại kênh từ trang lời mời.');
+        throw new Error(wf('selectTheTargetChannelFromTheInvitation'));
       }
       const startContext = invitationToken && targetChannel
         ? { creatorId: targetChannel.creatorId, cooperationInvitationToken: invitationToken }
@@ -450,13 +455,13 @@ export default function ChannelVerification({ canVerify, canViewClaims, linked, 
       if (getAuthSessionId() !== authSessionId) return;
       const url = consentUrl(result.authorizationUrl, flow, window.location.origin);
       if (!result.sessionId || !Number.isFinite(Date.parse(result.expiresAt))) {
-        throw new Error('Phiên xác minh mới không hợp lệ.');
+        throw new Error(wf('invalidNewSession'));
       }
       sessionStorage.setItem(storageKey, JSON.stringify({ id: result.sessionId, expiresAt: result.expiresAt,
         authSessionId, flow, targetCreatorId: startContext.creatorId ?? null }));
       window.location.assign(url);
     } catch (cause) {
-      setError(getErrorMessage(cause, 'Chưa thể bắt đầu xác minh kênh. Hãy thử lại hoặc gửi bằng chứng xác minh thủ công.'));
+      setError(getErrorMessage(cause, wf('cannotStartVerificationRetryOrSubmitEvidence')));
     } finally {
       busy.current = false;
       setWorking('');
@@ -478,15 +483,15 @@ export default function ChannelVerification({ canVerify, canViewClaims, linked, 
       if (pending.authSessionId !== getAuthSessionId()) return;
       if (!updated?.some(channel => channel.id === channelId)) {
         setSession(null);
-        setError('Phiên xác minh đã hoàn tất, nhưng danh sách kênh chưa tải được. Hãy tải lại để xem kênh vừa liên kết.');
+        setError(wf('verificationCompleteReloadToSeeLinkedChannels'));
         return;
       }
       clearPending();
-      setNotice('Kênh đã được liên kết.');
+      setNotice(wf('channelLinkedSuccessfully'));
       if (invitationToken) navigate(cooperationPath(), { state: { channelOAuthResult: 'VERIFIED' } });
     } catch (cause) {
       if (pending.authSessionId === getAuthSessionId()) {
-        setError(getErrorMessage(cause, 'Chưa xác nhận được kết quả liên kết. Hãy tải lại danh sách kênh trước khi thử lại.'));
+        setError(getErrorMessage(cause, wf('linkUnconfirmedRefreshChannelsBeforeRetrying')));
         setStatusRetry(value => value + 1);
       }
     } finally {
@@ -513,11 +518,11 @@ export default function ChannelVerification({ canVerify, canViewClaims, linked, 
       }
       setUnlinkTarget(null);
       setHistoryVersion(value => value + 1);
-      setNotice('Đã gỡ liên kết kênh.');
+      setNotice(wf('channelUnlinked'));
       await reloadLinked();
     } catch (cause) {
       if (accountSession === getAuthSessionId())
-        setUnlinkError(getErrorMessage(cause, 'Chưa xác nhận được việc gỡ liên kết. Hãy tải lại danh sách kênh trước khi thử lại.'));
+        setUnlinkError(getErrorMessage(cause, wf('unlinkingUnconfirmedRefreshChannelsBeforeRetrying')));
     } finally {
       busy.current = false;
       setWorking('');
@@ -536,13 +541,13 @@ export default function ChannelVerification({ canVerify, canViewClaims, linked, 
       if (result.status === 'COMPLETED') {
         const updated = await reloadLinked();
         if (current.authSessionId !== getAuthSessionId()) return;
-        if (!updated) throw new Error('Phiên đã hoàn tất. Chưa tải được danh sách kênh, hãy kiểm tra lại.');
-        setNotice('Phiên đã hoàn tất trước khi hủy. Liên kết kênh được giữ nguyên.');
-      } else setNotice('Đã hủy phiên xác minh.');
+        if (!updated) throw new Error(wf('sessionCompleteReloadChannels'));
+        setNotice(wf('sessionCompletedBeforeCancellationChannelRemainsLinked'));
+      } else setNotice(wf('verificationCancelled'));
       clearPending();
     } catch (cause) {
       if (current.authSessionId === getAuthSessionId())
-        setError(getErrorMessage(cause, 'Không hủy được phiên. Hãy kiểm tra lại trước khi bắt đầu phiên mới.'));
+        setError(getErrorMessage(cause, wf('cancellationFailedCheckSessionBeforeRestarting')));
     } finally {
       busy.current = false;
       setWorking('');
@@ -555,14 +560,14 @@ export default function ChannelVerification({ canVerify, canViewClaims, linked, 
     if (n == null || !Number.isFinite(n)) return '—';
     if (n >= 1_000_000) return `${(n / 1_000_000).toFixed(2)}M`;
     if (n >= 1_000) return `${(n / 1_000).toFixed(1)}K`;
-    return n.toLocaleString('vi-VN');
+    return n.toLocaleString(workflowLocale());
   };
   const renderMetric = (metric?: ChannelMetric, previous?: number | null, emptyLabel = metricStatus.NO_DATA) => {
     const fallback = previous != null && previous > 0 ? previous : null;
     const value = metric?.value ?? fallback;
     const state = !metric || metric.status === 'NO_DATA' ? emptyLabel : metricStatus[metric.status];
-    const source = metric?.source === 'CRAWLER' ? 'Hệ thống thu thập dữ liệu'
-      : metric?.source === 'PLATFORM_API' ? 'API nền tảng' : 'Dữ liệu đã lưu';
+    const source = metric?.source === 'CRAWLER' ? wf('dataCollectionService')
+      : metric?.source === 'PLATFORM_API' ? wf('platformAPI') : wf('savedData');
     const collected = metric?.updatedAt ? formatVietnamDateTime(metric.updatedAt) : '';
     return value == null ? <strong>{state || emptyLabel}</strong> : <>
       <strong>{fmtMetric(value)}</strong>
@@ -576,37 +581,37 @@ export default function ChannelVerification({ canVerify, canViewClaims, linked, 
 
   return (
     <div className="cv-page">
-      {invitationToken && <Alert type="info" title="Bạn đang xác minh kênh cho lời mời hợp tác"
-        description={invitationTarget ? `Kênh mục tiêu: ${invitationTarget.platform} · @${invitationTarget.username}` : undefined}
-        action={<Link to={cooperationPath()}><Button>Tiếp tục lời mời</Button></Link>} />}
+      {invitationToken && <Alert type="info" title={wf('verifyingAChannelForAnInvitation')}
+        description={invitationTarget ? wf('target', { v0: invitationTarget.platform, v1: invitationTarget.username }) : undefined}
+        action={<Link to={cooperationPath()}><Button>{wf('continueInvitation')}</Button></Link>} />}
 
       <section className="cv-hero-card">
         <div className="cv-hero-left">
           <div className="cv-hero-title-row">
-            <h1>Kênh liên kết &amp; Xác minh sở hữu</h1>
+            <h1>{wf('linkedChannelsOwnershipVerification')}</h1>
             <span className={`cv-ready-pill${verifiedChannels.length > 0 ? ' is-ready' : ''}`}>
-              <i /> {verifiedChannels.length > 0 ? 'Hồ sơ sẵn sàng' : 'Chờ xác minh'}
+              <i /> {verifiedChannels.length > 0 ? wf('profileReady') : wf('awaitingVerification')}
             </span>
           </div>
-          <p>Kết nối và xác minh quyền quản lý kênh mạng xã hội để đồng bộ chỉ số thật và nhận lời mời hợp tác từ Thương hiệu.</p>
+          <p>{wf('verifyChannelAccessToSyncMetricsAnd')}</p>
         </div>
 
         {canVerify && (
           <div className="cv-hero-right">
             <div className="cv-hero-stat">
-              <span>Kênh đã xác minh</span>
-              <strong>{verifiedChannels.length} kênh</strong>
+              <span>{wf('verifiedChannels')}</span>
+              <strong>{verifiedChannels.length} {wf('channels')}</strong>
             </div>
             <div className="cv-hero-stat">
-              <span>Nền tảng kích hoạt</span>
+              <span>{wf('activePlatforms')}</span>
               <strong className="is-purple">
-                {verifiedPlatforms.length ? verifiedPlatforms.map(platformDisplayName).join(', ') : 'Chưa có'}
+                {verifiedPlatforms.length ? verifiedPlatforms.map(platformDisplayName).join(', ') : wf('none')}
               </strong>
             </div>
             <div className="cv-hero-stat">
-              <span>Trạng thái hồ sơ</span>
+              <span>{wf('profileStatus')}</span>
               <strong className={verifiedChannels.length > 0 ? 'is-green' : ''}>
-                {verifiedChannels.length > 0 ? 'Đủ điều kiện' : 'Chờ xác minh'}
+                {verifiedChannels.length > 0 ? wf('eligible') : wf('awaitingVerification')}
               </strong>
             </div>
           </div>
@@ -617,15 +622,15 @@ export default function ChannelVerification({ canVerify, canViewClaims, linked, 
         <section className="cv-connect-card">
           <div className="cv-connect-head">
             <div>
-              <h2>Kết nối &amp; Xác minh thêm kênh</h2>
-              <p>Nền tảng sẽ kiểm tra quyền quản trị của tài khoản và kênh trong bước cấp quyền trực tiếp, hoặc gửi bằng chứng thủ công.</p>
+              <h2>{wf('linkVerifyAnotherChannel')}</h2>
+              <p>{wf('authorizeAccessViaThePlatformOrSubmit')}</p>
             </div>
             <div className="cv-connect-head-actions">
               <Button disabled={!!working || !canOpenManual} onClick={() => setManual({})}>
-                Xác minh thủ công
+                {wf('manualVerification')}
               </Button>
               <Button icon={<ReloadOutlined />} onClick={() => void reloadLinked()}>
-                Làm mới kênh
+                {wf('refreshChannels')}
               </Button>
             </div>
           </div>
@@ -637,32 +642,32 @@ export default function ChannelVerification({ canVerify, canViewClaims, linked, 
               title={notice}
               action={invitationToken ? (
                 <Button size="small" type="primary" onClick={() => navigate(cooperationPath())}>
-                  Quay lại lời mời hợp tác
+                  {wf('returnToInvitation')}
                 </Button>
               ) : undefined}
             />
           )}
           {error && <Alert showIcon type="error" title={error} />}
           {optionsError && <Alert showIcon type="error" title={optionsError} action={
-            <Button onClick={() => setOptionsRetry(value => value + 1)}>Thử lại</Button>
+            <Button onClick={() => setOptionsRetry(value => value + 1)}>{wf('retry')}</Button>
           } />}
           {invitationToken && targetChannel && (
             <Alert
               type="info"
               showIcon
-              title={`Đang xác minh kênh cho lời mời hợp tác: ${targetChannel.platform} · @${(targetChannel.username || targetChannel.creatorId).replace(/^@+/, '')}`}
+              title={wf('verifyingInvitedChannel', { v0: targetChannel.platform, v1: (targetChannel.username || targetChannel.creatorId).replace(/^@+/, '') })}
               action={
                 <Button size="small" onClick={() => navigate(cooperationPath())}>
-                  Quay lại lời mời
+                  {wf('backToInvitation')}
                 </Button>
               }
             />
           )}
           {invitationToken && invitationContextError && <Alert type="error" showIcon title={invitationContextError} />}
           {invitationToken && !invitationTarget && <Alert type="warning" showIcon
-            title="Chọn kênh cụ thể từ trang lời mời trước khi xác minh." />}
+            title={wf('selectAChannelOnTheInvitationFirst')} />}
           {invitationToken && invitationTarget && invitationContext && !targetChannel && <Alert type="error" showIcon
-            title="Kênh đã chọn không còn thuộc lời mời này. Quay lại lời mời để kiểm tra lại." />}
+            title={wf('channelNoLongerIncludedCheckInvitation')} />}
           {!pending && (
             options ? (
               <div className="cv-platform-grid">
@@ -675,13 +680,13 @@ export default function ChannelVerification({ canVerify, canViewClaims, linked, 
                   const subText = linkedChannel
                     ? `@${(linkedChannel.userName || linkedChannel.externalId).replace(/^@+/, '')}`
                     : alreadyVerified
-                      ? 'Đã xác minh · Liên kết thêm'
-                      : 'Chưa liên kết';
+                      ? wf('verifiedLinkMore')
+                      : wf('notLinked');
                   const btnLabel = existingChannel
-                    ? 'Xác minh lại'
+                    ? wf('verifyAgain')
                     : alreadyVerified
-                      ? 'Liên kết thêm'
-                      : 'Xác minh kênh';
+                      ? wf('linkMore')
+                      : wf('verifyPlatform', { name: label });
 
                   return (
                     <div key={option.platform} className={`cv-platform-tile${alreadyVerified ? ' is-verified' : ''}`}>
@@ -699,8 +704,8 @@ export default function ChannelVerification({ canVerify, canViewClaims, linked, 
                         loading={working === label}
                         disabled={!option.available || !!working || !canUsePlatform(option.platform)}
                         title={option.available ? undefined
-                          : option.unavailableReason === 'NOT_CONFIGURED' ? 'Phương thức này chưa được cấu hình đầy đủ'
-                          : 'Phương thức này chưa được bật trong môi trường hiện tại'}
+                          : option.unavailableReason === 'NOT_CONFIGURED' ? wf('setupIncomplete')
+                          : wf('disabledInThisEnvironment')}
                         onClick={() => void start(option, existingChannel)}
                       >
                         {btnLabel}
@@ -715,27 +720,27 @@ export default function ChannelVerification({ canVerify, canViewClaims, linked, 
           )}
 
           {!pending && options && !options.some(option => option.available) && (
-            <Typography.Text type="secondary">Xác minh qua nền tảng hiện chưa khả dụng.</Typography.Text>
+            <Typography.Text type="secondary">{wf('platformVerificationUnavailable')}</Typography.Text>
           )}
           {pending && <>
             {checking && <Spin size="small" />}
-            {(session?.status === 'NEW' || session?.status === 'EXCHANGING') && <Alert type="info" showIcon title="Đang chờ kết quả cấp quyền từ nền tảng." />}
+            {(session?.status === 'NEW' || session?.status === 'EXCHANGING') && <Alert type="info" showIcon title={wf('waitingForAuthorization')} />}
             {session?.status === 'FAILED' && (
               <Alert
                 type="warning"
                 showIcon
                 title={
                   getApiErrorCodeMessage(session.failureCode) ?? (
-                    returnHint === 'cancelled' ? 'Bạn đã hủy cấp quyền. Bạn có thể bắt đầu lại khi sẵn sàng.'
-                    : returnHint === 'conflict' ? 'Thông tin kênh hoặc phiên xác minh chưa khớp. Hãy kiểm tra tài khoản đang dùng và bắt đầu lại.'
-                    : 'Nền tảng chưa hoàn tất cấp quyền. Hãy thử lại hoặc gửi bằng chứng xác minh thủ công.'
+                    returnHint === 'cancelled' ? wf('authorizationCancelledRestartWhenReady')
+                    : returnHint === 'conflict' ? wf('channelOrSessionMismatchCheckAccountAnd')
+                    : wf('authorizationIncompleteRetryOrSubmitEvidenceManually')
                   )
                 }
                 action={canOpenManual ? (
                   <Button size="small" disabled={!!working} onClick={() => setManual({
                     platform: pending.flow === 'TIKTOK_LOGIN' ? 'TIKTOK' : session.platform,
                     query: targetChannel?.username?.replace(/^@+/, '') ?? '',
-                  })}>Xác minh thủ công</Button>
+                  })}>{wf('manualVerification')}</Button>
                 ) : undefined}
               />
             )}
@@ -743,28 +748,28 @@ export default function ChannelVerification({ canVerify, canViewClaims, linked, 
               <Alert
                 type="warning"
                 showIcon
-                title="Phiên xác minh đã hết hạn. Hãy bắt đầu xác minh lại."
+                title={wf('sessionExpiredRestartVerification')}
                 action={canOpenManual ? (
                   <Button size="small" disabled={!!working} onClick={() => setManual({
                     platform: pending.flow === 'TIKTOK_LOGIN' ? 'TIKTOK' : session.platform,
                     query: targetChannel?.username?.replace(/^@+/, '') ?? '',
-                  })}>Xác minh thủ công</Button>
+                  })}>{wf('manualVerification')}</Button>
                 ) : undefined}
               />
             )}
             {session?.status === 'READY' && pending.flow === 'TIKTOK_LOGIN' && <>
               <Alert type="warning" showIcon
                 title={invitationToken
-                  ? 'TikTok chưa xác nhận được tài khoản đã cấp quyền khớp với kênh được mời.'
-                  : 'TikTok đã cấp quyền, nhưng hệ thống chưa đối chiếu được mã kênh. Hãy hủy phiên để thử lại.'}
+                  ? wf('tiktokCouldNotMatchThisAccountTo')
+                  : wf('tiktokAuthorizedButChannelIDUnmatchedCancel')}
                 description={session.account?.username || session.account?.displayName} />
               <Button disabled={!!working || !canOpenManual} onClick={() => setManual({
                 platform: 'TIKTOK', query: session.account?.username ?? '',
-              })}>Tiếp tục xác minh thủ công</Button>
+              })}>{wf('continueManually')}</Button>
             </>}
             {session?.status === 'READY' && pending.flow !== 'TIKTOK_LOGIN' && (
               session.accounts.length ? <Space orientation="vertical" style={{ width: '100%' }}>
-                <Typography.Text strong id="oauth-channel-choice">Chọn kênh đã cấp quyền</Typography.Text>
+                <Typography.Text strong id="oauth-channel-choice">{wf('selectAuthorizedChannel')}</Typography.Text>
                 <Radio.Group name="oauth-account" aria-labelledby="oauth-channel-choice"
                   value={selectedAccount?.accountId ?? ''} disabled={checking || !!working}
                   style={{ width: '100%' }}
@@ -798,7 +803,7 @@ export default function ChannelVerification({ canVerify, canViewClaims, linked, 
                         </Radio>
                         {canSubmitEvidence && <Button disabled={checking || !!working || !canOpenManual} onClick={() => setManual({
                           platform: session.platform, query: account.username ?? account.accountId,
-                        })}>Gửi bằng chứng</Button>}
+                        })}>{wf('submitEvidence')}</Button>}
                       </div>;
                     })}
                   </Space>
@@ -807,37 +812,37 @@ export default function ChannelVerification({ canVerify, canViewClaims, linked, 
                   <Alert
                     type="info"
                     showIcon
-                    title="Chưa có kênh đủ điều kiện liên kết."
-                    description="Xem lý do ở từng kênh. Chọn Kiểm tra lại phiên để cập nhật, hủy phiên để cấp quyền lại, hoặc gửi bằng chứng thủ công."
+                    title={wf('noEligibleChannels')}
+                    description={wf('checkEachReasonRefreshSessionRestartAuthorization')}
                     action={canOpenManual ? (
                       <Button size="small" disabled={!!working} onClick={() => setManual({
                         platform: session.platform,
                         query: targetChannel?.username?.replace(/^@+/, '') || session.accounts[0]?.username || '',
-                      })}>Tiếp tục xác minh thủ công</Button>
+                      })}>{wf('continueManually')}</Button>
                     ) : undefined}
                   />
                 )}
                 <Button type="primary" disabled={!selectedAccount || checking || !!working}
                   loading={!!selectedAccount && working === selectedAccount.accountId} onClick={() => void confirm()}>
-                  {selectedAccount ? linkActions[selectedAccount.matchStatus] : 'Liên kết kênh'}
+                  {selectedAccount ? linkActions[selectedAccount.matchStatus] : wf('linkChannel')}
                 </Button>
               </Space> : (
                 <Alert
                   showIcon
                   type="warning"
                   title={pending.flow === 'INSTAGRAM_UNIFIED_LOGIN'
-                    ? 'Chưa có tài khoản Instagram được cấp quyền trong phiên này.'
-                    : session.platform === 'FACEBOOK' ? 'Facebook chưa trả về Trang nào cho phiên này.' : 'Nền tảng chưa trả về kênh đủ điều kiện.'}
+                    ? wf('noAuthorizedInstagramAccounts')
+                    : session.platform === 'FACEBOOK' ? wf('noFacebookPagesReturned') : wf('noEligibleChannelsReturned')}
                   description={pending.flow === 'INSTAGRAM_UNIFIED_LOGIN'
-                    ? 'Hủy phiên để cấp quyền lại với đúng tài khoản chuyên nghiệp và Business Portfolio, hoặc gửi bằng chứng thủ công.'
+                    ? wf('cancelAndAuthorizeTheCorrectProfessionalAccount')
                     : session.platform === 'FACEBOOK'
-                      ? 'Hủy phiên và cấp quyền lại bằng tài khoản có quyền quản lý Trang, hoặc chọn xác minh thủ công.'
+                      ? wf('restartWithPageAccessOrVerifyManually')
                       : undefined}
                   action={canOpenManual ? (
                     <Button size="small" disabled={!!working} onClick={() => setManual({
                       platform: session.platform,
                       query: targetChannel?.username?.replace(/^@+/, '') ?? '',
-                    })}>Tiếp tục xác minh thủ công</Button>
+                    })}>{wf('continueManually')}</Button>
                   ) : undefined}
                 />
               )
@@ -846,20 +851,20 @@ export default function ChannelVerification({ canVerify, canViewClaims, linked, 
               <Button disabled={checking || !!working} onClick={() => {
                 setError('');
                 setStatusRetry(value => value + 1);
-              }}>Kiểm tra lại phiên</Button>
+              }}>{wf('refreshSession')}</Button>
               <Button disabled={checking || !!working} loading={working === 'cancel'} onClick={() => void cancelSession()}>
-                Hủy phiên xác minh
+                {wf('cancelVerification')}
               </Button>
             </Space>
           </>}
         </section>
       )}
-      {!canVerify && <Alert type="info" showIcon title="Tài khoản chưa có quyền xác minh kênh." />}
+      {!canVerify && <Alert type="info" showIcon title={wf('youCannotVerifyChannelsWithThisAccount')} />}
       {canVerify && (
         <section className="cv-linked-section">
           <div className="cv-section-head">
             <div className="cv-section-title-wrap">
-              <h2>Kênh đã liên kết</h2>
+              <h2>{wf('linkedChannels')}</h2>
               {linked && <span className="cv-count-pill">{linked.length}</span>}
             </div>
             <button
@@ -870,7 +875,7 @@ export default function ChannelVerification({ canVerify, canViewClaims, linked, 
                 void reloadLinked();
               }}
             >
-              <ReloadOutlined /> Tải lại chỉ số
+              <ReloadOutlined /> {wf('reloadMetrics')}
             </button>
           </div>
 
@@ -880,12 +885,12 @@ export default function ChannelVerification({ canVerify, canViewClaims, linked, 
             <div className="cv-linked-card" style={{ justifyContent: 'center' }}><Spin /></div>
           ) : linked.length === 0 ? (
             <div className="cv-linked-card" style={{ justifyContent: 'center' }}>
-              <Empty image={Empty.PRESENTED_IMAGE_SIMPLE} description="Chưa có kênh đã liên kết." />
+              <Empty image={Empty.PRESENTED_IMAGE_SIMPLE} description={wf('noLinkedChannels')} />
             </div>
           ) : (
             <div className="cv-linked-list">
               {new Set(linked.map(channel => channel.platform.toUpperCase())).size < linked.length
-                && <Alert showIcon type="warning" title="Hãy gỡ các kênh trùng để mỗi nền tảng chỉ còn một kênh." />}
+                && <Alert showIcon type="warning" title={wf('removeDuplicatesToKeepOneChannelPer')} />}
               {linked.map(channel => {
                 const profile = httpUrl(channel.profileUrl);
                 const metrics = reachMap[channel.id];
@@ -921,33 +926,33 @@ export default function ChannelVerification({ canVerify, canViewClaims, linked, 
                         </div>
                         <div className="cv-linked-sub">
                           {channel.userName ? `@${channel.userName.replace(/^@+/, '')}` : channel.externalId}
-                          {verifiedAt && ` · Xác minh ${formatVietnamDate(verifiedAt) ?? verifiedAt}`}
+                          {verifiedAt && wf('verified', { v0: formatVietnamDate(verifiedAt) ?? verifiedAt })}
                         </div>
                       </div>
                     </div>
 
                     <div className="cv-linked-metrics">
                       <div className="cv-metric-col">
-                        <span>Followers</span>
+                        <span>{wf('followers')}</span>
                         {showDemoMetrics ? <strong>{fmtMetric(tiktokDemoMetrics.followers)}</strong>
                           : renderMetric(synced?.followers,
                             synced?.syncAvailable && channel.platform === 'TIKTOK' ? undefined : metrics?.followers)}
                       </div>
                       <div className="cv-metric-col">
-                        <span>Views TB{displayedVideoCount ? ` · ${displayedVideoCount} video` : ''}</span>
+                        <span>{wf('average')}{displayedVideoCount ? ` · ${displayedVideoCount} video` : ''}</span>
                         {showDemoMetrics ? <strong>{fmtMetric(tiktokDemoMetrics.averageViews)}</strong>
                           : hasViews ? renderMetric(views) : <strong>{metricStatus.NO_DATA}</strong>}
                       </div>
                       <div className="cv-metric-col">
-                        <span>Tỉ lệ ER</span>
+                        <span>{wf('engagementRate')}</span>
                         <strong className={erVal != null ? 'is-green' : ''}>
                           {erVal != null ? `${erVal.toFixed(2)}%` : '—'}
                         </strong>
                       </div>
-                      {showDemoMetrics && <Tag color="purple" style={{ margin: 0 }}>Dữ liệu demo</Tag>}
-                      {syncState === 'PENDING' && <Tag color="processing" style={{ margin: 0 }}>Đang cập nhật</Tag>}
+                      {showDemoMetrics && <Tag color="purple" style={{ margin: 0 }}>{wf('demoData')}</Tag>}
+                      {syncState === 'PENDING' && <Tag color="processing" style={{ margin: 0 }}>{wf('updating')}</Tag>}
                       {(syncState === 'NOT_AUTHORIZED' || syncState === 'REAUTH_REQUIRED')
-                        && <Tag color="warning" style={{ margin: 0 }}>Cần cấp lại quyền</Tag>}
+                        && <Tag color="warning" style={{ margin: 0 }}>{wf('reauthorize')}</Tag>}
                     </div>
 
                     <div className="cv-linked-actions">
@@ -962,11 +967,11 @@ export default function ChannelVerification({ canVerify, canViewClaims, linked, 
                       </Tag>
                       {profile && (
                         <Button size="small" icon={<ExportOutlined />} href={profile} target="_blank" rel="noreferrer">
-                          Mở kênh
+                          {wf('openChannel')}
                         </Button>
                       )}
                       <Button type="text" size="small" danger disabled={!!working} onClick={() => { setUnlinkError(''); setUnlinkTarget(channel); }}>
-                        Gỡ liên kết
+                        {wf('unlinkChannel')}
                       </Button>
                     </div>
                   </div>
@@ -977,13 +982,12 @@ export default function ChannelVerification({ canVerify, canViewClaims, linked, 
         </section>
       )}
       {canViewClaims && <ClaimHistory key={historyVersion} />}
-      <Modal title="Gỡ liên kết kênh" open={!!unlinkTarget && canVerify}
-        okText="Gỡ liên kết" cancelText="Giữ liên kết" okButtonProps={{ danger: true }}
+      <Modal title={wf('unlinkChannelLabel716')} open={!!unlinkTarget && canVerify}
+        okText={wf('unlinkChannel')} cancelText={wf('keepLinked')} okButtonProps={{ danger: true }}
         confirmLoading={working === 'unlink'} closable={working !== 'unlink'}
         mask={{ closable: working !== 'unlink' }} keyboard={working !== 'unlink'}
         onCancel={() => { if (!busy.current) setUnlinkTarget(null); }} onOk={() => void unlinkChannel()}>
-        <p>Gỡ liên kết với <strong>{unlinkTarget?.displayName || unlinkTarget?.userName || unlinkTarget?.externalId}</strong>?
-          Bạn sẽ cần xác minh lại nếu muốn liên kết kênh này.</p>
+        <p>{wf('unlink')} <strong>{unlinkTarget?.displayName || unlinkTarget?.userName || unlinkTarget?.externalId}</strong>{wf('verificationWillBeRequiredToLinkAgain')}</p>
         {unlinkError && <Alert showIcon type="error" title={unlinkError} />}
       </Modal>
       {manual && canVerify && canOpenManual && <ManualChannelClaim
@@ -991,7 +995,7 @@ export default function ChannelVerification({ canVerify, canViewClaims, linked, 
         initialPlatform={manual.platform} initialQuery={manual.query} invitation={manualInvitation}
         onClose={() => setManual(null)} onSubmitted={() => {
           setManual(null);
-          setNotice('Đã gửi bằng chứng. Yêu cầu đang chờ duyệt.');
+          setNotice(wf('evidenceSubmittedAwaitingReview'));
           setHistoryVersion(value => value + 1);
         }} />}
     </div>

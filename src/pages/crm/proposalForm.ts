@@ -1,3 +1,4 @@
+import { wf } from '../../i18n/workflow.ts';
 import type { Deal, ProposalUnit } from '../../services/api/dealService';
 
 interface UnitForm { creatorId: string; contentType: string; quantity: number; dueAt: string; checklist: string; maxRevisionRounds: number }
@@ -10,11 +11,11 @@ export interface ProposalForm {
 }
 
 export function proposalPayload(values: ProposalForm, deal: Deal) {
-  if (!Number.isSafeInteger(values.fee) || values.fee <= 0 || !values.terms?.trim() || values.terms.trim().length > 4000) throw new Error('Nhập phí VND hợp lệ và điều khoản hợp tác.');
+  if (!Number.isSafeInteger(values.fee) || values.fee <= 0 || !values.terms?.trim() || values.terms.trim().length > 4000) throw new Error(wf('enterAValidVNDFeeAndTerms'));
   if ((values.kpiType && (!['VIEWS', 'CLICKS', 'LIKES', 'COMMENTS', 'SHARES'].includes(values.kpiType)
       || !Number.isSafeInteger(values.kpiTarget) || (values.kpiTarget ?? 0) <= 0))
-    || (!values.kpiType && values.kpiTarget != null)) throw new Error('KPI cam kết cần có loại chỉ số và mục tiêu số nguyên dương.');
-  if (!values.units?.length || values.units.length > 100) throw new Error('Cần từ 1 đến 100 hạng mục bàn giao.');
+    || (!values.kpiType && values.kpiTarget != null)) throw new Error(wf('selectKPITypeAndAPositiveInteger'));
+  if (!values.units?.length || values.units.length > 100) throw new Error(wf('specifyToDeliverables'));
   const deliverables: ProposalUnit[] = values.units.map(unit => {
     const acceptanceChecklist = unit.checklist?.split('\n').map(line => line.trim()).filter(Boolean) ?? [];
     const due = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}$/.test(unit.dueAt ?? '') ? new Date(unit.dueAt + ':00+07:00') : new Date(NaN);
@@ -22,10 +23,10 @@ export function proposalPayload(values: ProposalForm, deal: Deal) {
       || !Number.isInteger(unit.quantity) || unit.quantity < 1 || unit.quantity > 100 || !Number.isFinite(due.getTime())
       || !Number.isInteger(unit.maxRevisionRounds) || unit.maxRevisionRounds < 0 || unit.maxRevisionRounds > 10
       || !acceptanceChecklist.length || acceptanceChecklist.length > 50 || acceptanceChecklist.some(line => line.length > 500)
-      || new Set(acceptanceChecklist).size !== acceptanceChecklist.length) throw new Error('Kiểm tra kênh, hạn bàn giao, số lượng và tiêu chí nghiệm thu của từng hạng mục.');
+      || new Set(acceptanceChecklist).size !== acceptanceChecklist.length) throw new Error(wf('checkEachChannelDeadlineQuantityAndCriteria'));
     return { creatorId: unit.creatorId, contentType: unit.contentType.trim(), quantity: unit.quantity, dueAt: due.toISOString(), acceptanceChecklist, maxRevisionRounds: unit.maxRevisionRounds };
   });
-  if (deliverables.reduce((sum, unit) => sum + unit.quantity, 0) > 1000 || deal.channels.some(channel => !deliverables.some(unit => unit.creatorId === channel.creatorId))) throw new Error('Mỗi kênh trong thỏa thuận cần có hạng mục; tổng số lượng không vượt quá 1.000.');
+  if (deliverables.reduce((sum, unit) => sum + unit.quantity, 0) > 1000 || deal.channels.some(channel => !deliverables.some(unit => unit.creatorId === channel.creatorId))) throw new Error(wf('includeEachChannelMaximumTotalQuantityIs'));
   return {
     expectedRevision: deal.revision,
     fee: values.fee,
@@ -48,28 +49,28 @@ export const localDate = (value: string) => {
 
 export const invitationTemplates = {
   review: {
-    label: 'Video đánh giá',
+    get label() { return wf('reviewVideo'); },
     fee: 2_000_000,
     views: 10_000,
     dueDays: 7,
-    terms: 'Trải nghiệm sản phẩm và trình bày nhận xét trung thực. Gửi bản nháp để Brand duyệt trước khi đăng.',
-    checklist: ['Quay rõ sản phẩm', 'Trình bày trải nghiệm sử dụng', 'Nhắc đúng tên thương hiệu'],
+    get terms() { return wf('shareAnHonestProductReviewSubmitA'); },
+    get checklist() { return [wf('showProductClearly'), wf('describeYourExperience'), wf('mentionTheCorrectBrand')]; },
   },
   unboxing: {
-    label: 'Video mở hộp',
+    get label() { return wf('unboxingVideo'); },
     fee: 1_500_000,
     views: 8_000,
     dueDays: 5,
-    terms: 'Quay quá trình mở hộp và giới thiệu sản phẩm bên trong. Gửi bản nháp để Brand duyệt trước khi đăng.',
-    checklist: ['Quay rõ bao bì', 'Thể hiện thao tác mở hộp', 'Giới thiệu các sản phẩm trong hộp'],
+    get terms() { return wf('filmTheUnboxingAndIntroduceTheProducts'); },
+    get checklist() { return [wf('showPackagingClearly'), wf('showUnboxing'), wf('introduceIncludedProducts')]; },
   },
   tutorial: {
-    label: 'Video hướng dẫn',
+    get label() { return wf('tutorialVideo'); },
     fee: 2_500_000,
     views: 15_000,
     dueDays: 7,
-    terms: 'Hướng dẫn sử dụng sản phẩm theo brief của chiến dịch. Gửi bản nháp để Brand duyệt trước khi đăng.',
-    checklist: ['Trình bày các bước theo thứ tự', 'Quay rõ thao tác', 'Dùng đúng thông tin trong brief'],
+    get terms() { return wf('followTheCampaignBriefSubmitADraft'); },
+    get checklist() { return [wf('showStepsInOrder'), wf('showActionsClearly'), wf('followBriefAccurately')]; },
   },
 } as const;
 

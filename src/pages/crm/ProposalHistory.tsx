@@ -1,35 +1,38 @@
+import { wf, workflowLocale, workflowMoney } from '../../i18n/workflow.ts';
+import { useTranslation } from 'react-i18next';
 import { useState } from 'react';
 import { HistoryOutlined } from '@ant-design/icons';
 import type { DealHistory } from '../../services/api/dealService';
 
 const labels: Record<string, string> = {
-  DEAL_CREATED: 'Chuẩn bị lời mời',
-  CONNECT_REQUEST_SENT: 'Gửi lời mời kết nối',
-  CONNECT_REQUEST_WITHDRAWN: 'Thu hồi lời mời kết nối',
-  CONNECT_INTERESTED: 'Quan tâm lời mời kết nối',
-  CONNECT_DECLINED: 'Từ chối lời mời kết nối',
-  OFFER: 'Cập nhật đề xuất',
-  COUNTEROFFER: 'Đề xuất thay đổi',
-  PROPOSAL_ACCEPTED: 'Đồng ý đề xuất',
-  DEAL_DECLINED: 'Từ chối đề xuất',
-  INVITATION_CREATED: 'Phát hành lời mời',
-  DEAL_CONFIRMED: 'Xác nhận hợp tác',
-  DEAL_CANCEL: 'Hủy thỏa thuận',
-  DEAL_START: 'Bắt đầu hợp tác',
-  DEAL_CANCELLED: 'Hủy thỏa thuận',
+  get DEAL_CREATED() { return wf('prepareInvitation'); },
+  get CONNECT_REQUEST_SENT() { return wf('sendConnectionRequest'); },
+  get CONNECT_REQUEST_WITHDRAWN() { return wf('withdrawConnectionRequest'); },
+  get CONNECT_INTERESTED() { return wf('interestedInConnecting'); },
+  get CONNECT_DECLINED() { return wf('declineConnectionRequest'); },
+  get OFFER() { return wf('updateProposal'); },
+  get COUNTEROFFER() { return wf('proposeChanges'); },
+  get PROPOSAL_ACCEPTED() { return wf('acceptProposalLabel583'); },
+  get DEAL_DECLINED() { return wf('declineProposal'); },
+  get INVITATION_CREATED() { return wf('issueInvitation'); },
+  get DEAL_CONFIRMED() { return wf('confirmCollaboration'); },
+  get DEAL_CANCEL() { return wf('cancelDeal'); },
+  get DEAL_START() { return wf('startCollaboration'); },
+  get DEAL_CANCELLED() { return wf('cancelDeal'); },
 };
 
 const kocActions = new Set(['COUNTEROFFER', 'PROPOSAL_ACCEPTED', 'DEAL_DECLINED', 'CONNECT_INTERESTED', 'CONNECT_DECLINED']);
-const kpiLabels: Record<string, string> = { VIEWS: 'Lượt xem', CLICKS: 'Lượt nhấp', LIKES: 'Lượt thích', COMMENTS: 'Bình luận', SHARES: 'Lượt chia sẻ' };
+const kpiLabels: Record<string, string> = { get VIEWS() { return wf('views'); }, get CLICKS() { return wf('clicks'); }, get LIKES() { return wf('likes'); }, get COMMENTS() { return wf('comments'); }, get SHARES() { return wf('shares'); } };
 
 const formatShortTime = (iso: string) => {
   const d = new Date(iso);
-  const dd = d.toLocaleDateString('vi-VN', { timeZone: 'Asia/Ho_Chi_Minh', day: '2-digit', month: '2-digit' });
-  const hh = d.toLocaleTimeString('vi-VN', { timeZone: 'Asia/Ho_Chi_Minh', hour: '2-digit', minute: '2-digit' });
+  const dd = d.toLocaleDateString(workflowLocale(), { timeZone: 'Asia/Ho_Chi_Minh', day: '2-digit', month: '2-digit' });
+  const hh = d.toLocaleTimeString(workflowLocale(), { timeZone: 'Asia/Ho_Chi_Minh', hour: '2-digit', minute: '2-digit' });
   return `${dd} · ${hh}`;
 };
 
 export default function ProposalHistory({ history }: { history: DealHistory }) {
+  useTranslation('outreach');
   const [expanded, setExpanded] = useState(false);
   const events = [...history.events].sort((a, b) => b.createdAt.localeCompare(a.createdAt));
   const visibleEvents = expanded ? events : events.slice(0, 3);
@@ -38,10 +41,10 @@ export default function ProposalHistory({ history }: { history: DealHistory }) {
   return (
     <section className="contact-history-card">
       <div className="contact-history-head">
-        <span className="contact-history-title"><HistoryOutlined /> Lịch sử thương lượng</span>
+        <span className="contact-history-title"><HistoryOutlined /> {wf('negotiationHistory')}</span>
         {events.length > 0 && (
           <button type="button" className="contact-history-toggle" onClick={() => setExpanded(prev => !prev)}>
-            {expanded ? 'Thu gọn' : `Xem tất cả (${events.length})`}
+            {expanded ? wf('collapse') : wf('viewAll', { v0: events.length })}
           </button>
         )}
       </div>
@@ -51,17 +54,17 @@ export default function ProposalHistory({ history }: { history: DealHistory }) {
           {visibleEvents.map((event, index) => {
             const isKoc = kocActions.has(event.action);
             const fee = proposalFeeByRevision.get(event.revision);
-            const actionText = labels[event.action] ?? 'Cập nhật thỏa thuận';
+            const actionText = labels[event.action] ?? wf('updateDeal');
             return (
               <li key={index} className="contact-history-row">
                 <div className="contact-history-row-main">
                   <span className={`contact-history-actor ${isKoc ? 'is-koc' : 'is-brand'}`}>
-                    {isKoc ? 'KOC' : 'Brand'}
+                    {isKoc ? wf('creatorLabel504') : wf('brand')}
                   </span>
                   <span className="contact-history-desc">
-                    {actionText} (Bản {event.revision})
+                    {actionText} {wf('versionLabel592')} {event.revision})
                     {fee != null && ['OFFER', 'COUNTEROFFER', 'PROPOSAL_ACCEPTED'].includes(event.action)
-                      ? ` · ${fee.toLocaleString('vi-VN')} ₫`
+                      ? ` · ${workflowMoney(fee)}`
                       : ''}
                   </span>
                   <time className="contact-history-time">{formatShortTime(event.createdAt)}</time>
@@ -70,14 +73,14 @@ export default function ProposalHistory({ history }: { history: DealHistory }) {
                   <>
                     {event.metadata?.agreementSource && (
                       <p className="contact-history-sub">
-                        {event.metadata.agreementSource === 'PORTAL' ? 'Nhà sáng tạo đồng ý trên InfluencerMatch' : 'Thỏa thuận ngoài hệ thống'}
+                        {event.metadata.agreementSource === 'PORTAL' ? wf('creatorAcceptedOnInfluencerMatchLabel593') : wf('externalAgreement')}
                         {event.metadata.evidenceSource ? ` · ${event.metadata.evidenceSource}` : ''}
                       </p>
                     )}
                     {event.metadata?.evidenceDescription && <p className="contact-history-sub">{event.metadata.evidenceDescription}</p>}
                     {event.metadata?.evidenceUrl?.startsWith('https://') && (
                       <a className="contact-history-sub" href={event.metadata.evidenceUrl} target="_blank" rel="noopener noreferrer">
-                        Xem bằng chứng thỏa thuận
+                        {wf('viewAgreementEvidence')}
                       </a>
                     )}
                   </>
@@ -87,20 +90,20 @@ export default function ProposalHistory({ history }: { history: DealHistory }) {
           })}
         </ul>
       ) : (
-        <p className="contact-history-empty">Chưa có sự kiện được lưu.</p>
+        <p className="contact-history-empty">{wf('noEventsYet')}</p>
       )}
 
       {expanded && history.proposals.length > 0 && (
         <div className="contact-history-proposals">
           {history.proposals.map(proposal => (
             <p key={proposal.revision}>
-              Bản {proposal.revision} · {proposal.sentAt ? formatShortTime(proposal.sentAt) : proposal.sentAt === null ? 'Bản nháp' : formatShortTime(proposal.createdAt)} · {proposal.kind === 'COUNTEROFFER' ? 'Nhà sáng tạo đề xuất' : 'Thương hiệu đề xuất'} · {proposal.fee.toLocaleString('vi-VN')} ₫
+              {wf('versionLabel290')} {proposal.revision} · {proposal.sentAt ? formatShortTime(proposal.sentAt) : proposal.sentAt === null ? wf('draft') : formatShortTime(proposal.createdAt)} · {proposal.kind === 'COUNTEROFFER' ? wf('creatorProposal') : wf('brandProposal')} · {workflowMoney(proposal.fee)}
               {proposal.kpiType && proposal.kpiTarget != null
-                ? ` · KPI cam kết: ${kpiLabels[proposal.kpiType] ?? proposal.kpiType} ≥ ${proposal.kpiTarget.toLocaleString('vi-VN')}`
-                : ' · Không cam kết KPI'}
+                ? wf('kpi', { v0: kpiLabels[proposal.kpiType] ?? proposal.kpiType, v1: proposal.kpiTarget.toLocaleString(workflowLocale()) })
+                : wf('noKPICommitmentLabel599')}
               <br />{proposal.terms}
               {proposal.deliverables.map((item, index) => <span key={index}>
-                <br />{item.quantity} × {item.contentType} · {formatShortTime(item.dueAt)} · {item.maxRevisionRounds} vòng sửa
+                <br />{item.quantity} {wf('times')} {item.contentType} · {formatShortTime(item.dueAt)} · {item.maxRevisionRounds} {wf('revisionRoundsLabel601')}
                 <br />{item.acceptanceChecklist?.join(' · ')}
               </span>)}
             </p>
