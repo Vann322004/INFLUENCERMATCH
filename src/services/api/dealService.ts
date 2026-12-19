@@ -99,12 +99,12 @@ export const dealService = {
   },
   async detail(campaignId: string, id: string): Promise<Deal> { return deal(dataOf(await apiClient.get(`${base(campaignId)}/deals/${id}`)), campaignId); },
   async budget(campaignId: string): Promise<CooperationBudget> { const data = dataOf(await apiClient.get(`${base(campaignId)}/cooperation-budget`)); if (!data?.status) throw new Error('Ngân sách trả về không hợp lệ.'); return data; },
-  async write(campaignId: string, id: string, action: 'proposals' | 'invitations' | 'confirm' | 'cancel' | 'accept-counteroffer', body: object, key: string) {
+  async write(campaignId: string, id: string, action: 'proposals' | 'proposals/prepare-signature' | 'invitations' | 'confirm' | 'cancel' | 'accept-counteroffer', body: object, key: string) {
     const data = dataOf(await apiClient.post(`${base(campaignId)}/deals/${id}/${action}`, body, { headers: { 'Idempotency-Key': key } }));
     if (action === 'invitations') { if (!data.invitationId || data.dealId !== id || !data.emailStatus) throw new Error('Chưa nhận được thông tin lời mời đúng thỏa thuận.'); return data as Delivery; }
     const result = deal(data, campaignId);
     if (result.id !== id) throw new Error('Máy chủ trả về sai thỏa thuận.');
-    if (action === 'proposals' && (result.status !== 'NEGOTIATING' || !result.proposal || result.proposal.revision !== result.revision)) throw new Error('Máy chủ chưa xác nhận phiên bản đề xuất mới.');
+    if (action.startsWith('proposals') && (result.status !== 'NEGOTIATING' || !result.proposal || result.proposal.revision !== result.revision)) throw new Error('Máy chủ chưa xác nhận phiên bản đề xuất mới.');
     if (action === 'cancel' && result.status !== 'CANCELLED') throw new Error('Máy chủ chưa xác nhận hồ sơ đã được hủy.');
     return result;
   },

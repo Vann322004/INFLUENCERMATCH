@@ -16,7 +16,7 @@ import { CreatorCollaborations } from '../../collaboration/CollaborationPage';
 import ProposalFields from '../../crm/ProposalFields';
 import ProposalComparison from '../../crm/ProposalComparison';
 import ProposalHistory from '../../crm/ProposalHistory';
-import QuickAdjustmentPanel from '../../crm/QuickAdjustmentPanel';
+import { ProposalGuard, useProposalClose, proposalEditState, useUnsavedProposal } from '../../crm/proposalEditing';
 import { localDate, proposalPayload } from '../../crm/proposalForm';
 import type { ProposalForm } from '../../crm/proposalForm';
 import { writeKey } from '../../crm/cooperationWriteKey';
@@ -80,6 +80,7 @@ export default function CreatorCooperationPage() {
 }
 
 function CreatorOffers() {
+  const proposalClose = useProposalClose();
   const navigate = useNavigate();
   const session = useSyncExternalStore(subscribeAuthSession, getAuthSessionId);
   const location = useLocation();
@@ -400,11 +401,11 @@ function CreatorOffers() {
         onClose={() => { setContract(undefined); void resource.reload(); }} onChange={() => void resource.reload()}
         onProfile={() => navigate('/creator/profile')}
         onDelivery={() => navigate('/creator/bookings/detail', { state: { collaborationId: contract.id } })} />
-        : <Drawer title="Chi tiết lời mời" open={!!id} onClose={closeInvitation} destroyOnHidden size="min(700px, 100vw)" rootClassName="contact-proposal-drawer">
-          {id && <CreatorOffer key={session + id} id={id} onResolved={() => {
+        : <Drawer title="Chi tiết lời mời" open={!!id} onClose={() => proposalClose.close(closeInvitation)} destroyOnHidden size="min(700px, 100vw)" rootClassName="contact-proposal-drawer">
+          <ProposalGuard.Provider value={proposalClose.pending}>{id && <CreatorOffer key={session + id} id={id} onResolved={() => {
             closeInvitation();
             void resource.reload();
-          }} onSaved={() => void resource.reload()} onOpenContract={openContract} />}
+          }} onSaved={() => void resource.reload()} onOpenContract={openContract} />}</ProposalGuard.Provider>
         </Drawer>}
     </div>
   );
@@ -431,16 +432,18 @@ function CreatorOffer({ id, onResolved, onSaved, onOpenContract }: {
         {signed ? 'Xem hợp đồng' : 'Ký hợp đồng'}
       </Button>}
     {newer && <Alert type="warning" title="Đề xuất đã thay đổi. Nội dung bạn đang nhập vẫn được giữ lại." description={<><NegotiationSummary deal={newer} />{newer.proposal && <ProposalComparison current={newer.proposal} previous={deal.proposal} />}</>} action={<Button onClick={() => setEditing(undefined)}>Bỏ chỉnh sửa và tải bản mới</Button>} />}
-    <CreatorResponse onEditing={active => setEditing(active ? deal : undefined)} onResolved={onResolved} key={[deal.id, deal.revision, deal.proposal?.revision, deal.acceptedRevision].join(':')} deal={deal}
+    <CreatorResponse stale={!!newer} onEditing={active => setEditing(active ? deal : undefined)} onResolved={onResolved} key={[deal.id, deal.revision, deal.proposal?.revision, deal.acceptedRevision].join(':')} deal={deal}
       onSaved={() => { setEditing(undefined); onSaved(); void resource.reload(); }} />
   </>;
 }
-function CreatorResponse({ deal, onSaved, onResolved, onEditing }: { onEditing: (active: boolean) => void; deal: Deal; onResolved: () => void; onSaved: () => void }) {
+function CreatorResponse({ deal, onSaved, onResolved, onEditing, stale }: { stale: boolean; onEditing: (active: boolean) => void; deal: Deal; onResolved: () => void; onSaved: () => void }) {
   const { message } = App.useApp();
   const [form] = Form.useForm<ProposalForm>();
   const [counter, setCounterState] = useState(false);
   const setCounter = (active: boolean) => { setCounterState(active); onEditing(active); };
-  const [fullEdit, setFullEdit] = useState(false);
+  const values = Form.useWatch([], form) as ProposalForm | undefined;
+  const changes = proposalEditState(deal, values);
+  useUnsavedProposal(counter && changes.changed);
   const [handSignedFlow, setHandSignedFlow] = useState<boolean>();
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
@@ -453,14 +456,14 @@ function CreatorResponse({ deal, onSaved, onResolved, onEditing }: { onEditing: 
   const mutable = !deal.proposalDraft && !deal.invitationExpirationReason && ['CONTACTED', 'NEGOTIATING'].includes(deal.status) && deal.proposal?.kind === 'OFFER' && !['COMPLETED', 'ARCHIVED', 'CLOSED'].includes(deal.campaignStatus ?? '');
   const accepted = !budgetExpired && deal.proposal != null && deal.acceptedRevision === deal.proposal.revision;
   const perform = async (action: 'accept' | 'decline' | 'counteroffers', values?: ProposalForm) => {
-    if (lock.current || !mutable) return;
+    if (lock.current || !mutable || stale || (action === 'counteroffers' && (!counter || !changes.changed))) return;
     lock.current = true;
     setBusy(true); setError('');
     try {
       const body = action === 'counteroffers' && values ? proposalPayload(values, deal) : { expectedRevision: deal.revision };
       await dealService.portalRespond(deal.id, action, body, action === 'counteroffers' ? await writeKey(deal.id + ':counteroffers', body) : undefined);
       if (getAuthSessionId() !== session) return;
-      message.success(action === 'accept' ? (deal.econtractInvitation ? 'Đã xác nhận hợp tác. Hai bên có thể bổ sung thông tin hợp đồng.' : 'Đã ghi nhận đồng ý. Chờ thương hiệu xác nhận hợp tác.') : action === 'decline' ? 'Đã từ chối lời mời.' : 'Đã gửi đề xuất thay đổi.');
+      message.success(action === 'accept' ? (deal.econtractInvitation ? 'Đã xác nhận hợp tác. Hai bên có thể bổ sung thông tin hợp đồng.' : 'Đã ghi nhận đồng ý. Chờ thương hiệu xác nhận hợp tác.') : action === 'decline' ? 'Đã từ chối lời mời.' : 'Đã gửi đề xuất mới. Vui lòng chờ Thương hiệu phản hồi.');
       if (action === 'counteroffers') onSaved();
       else onResolved();
     } catch (error) {
@@ -512,9 +515,9 @@ function CreatorResponse({ deal, onSaved, onResolved, onEditing }: { onEditing: 
       <div className="contact-proposal">
         <div style={{
           display: 'flex', alignItems: 'center', justifyContent: 'space-between', flexWrap: 'wrap', gap: 10,
-          padding: '12px 14px', borderRadius: 10, background: '#F8FAFC', border: '1px solid #E2E8F0',
+          padding: '12px 14px', borderRadius: 10, background: 'var(--im-surface)', border: '1px solid #E2E8F0',
         }}>
-          <strong style={{ fontSize: 15, color: '#0F172A' }}>
+          <strong style={{ fontSize: 15, color: 'var(--im-text)' }}>
             {deal.brandName ?? 'Thương hiệu'}{deal.campaignName ? ' · ' + deal.campaignName : ''}
           </strong>
           <Tag color="blue" style={{ margin: 0, fontWeight: 600 }}>Lời mời kết nối</Tag>
@@ -600,8 +603,13 @@ function CreatorResponse({ deal, onSaved, onResolved, onEditing }: { onEditing: 
       </strong>
       <div style={{ display: 'flex', alignItems: 'center', gap: 6, flexWrap: 'wrap' }}>
         <Tag color="purple" style={{ margin: 0, fontWeight: 600 }}>Bản đề xuất {deal.proposal.revision}</Tag>
-        {deal.status === 'NEGOTIATING' && !accepted && !deal.proposalDraft && !deal.invitationExpirationReason && (
-          <Tag color={deal.proposal.kind === 'COUNTEROFFER' ? 'blue' : 'gold'} style={{ margin: 0, fontWeight: 600 }}>
+        {counter && <Tag color="purple">Đang chỉnh sửa</Tag>}
+        {deal.invitationExpirationReason && <Tag>Hết hạn</Tag>}
+        {deal.proposalDraft && <Tag>Đang cập nhật đề xuất</Tag>}
+        {deal.status === 'DECLINED' && <Tag color="red">Đã từ chối</Tag>}
+        {deal.status === 'CONFIRMED' ? <Tag color="green">Đã xác nhận</Tag> : accepted && <Tag color="cyan">Đã đồng ý</Tag>}
+        {!counter && deal.status === 'NEGOTIATING' && !accepted && !deal.proposalDraft && !deal.invitationExpirationReason && (
+          <Tag color="gold" style={{ margin: 0, fontWeight: 600 }}>
             {deal.proposal.kind === 'COUNTEROFFER' ? 'Chờ Thương hiệu phản hồi' : 'Chờ bạn phản hồi'}
           </Tag>
         )}
@@ -609,34 +617,23 @@ function CreatorResponse({ deal, onSaved, onResolved, onEditing }: { onEditing: 
     </div>
     <NegotiationSummary deal={deal} />
     {deal.invitationExpirationReason === 'TIMEOUT' && <Alert type="warning" title="Đã hết hạn phản hồi. Hãy liên hệ thương hiệu để nhận lời mời mới." />}
-    {deal.proposalDraft && <Alert type="info" title="Thương hiệu đang cập nhật đề xuất. Bạn đang xem bản đã gửi gần nhất." />}
     {budgetExpired && <Alert type="warning" showIcon title={budgetExpirationMessage} description="Hãy liên hệ nhãn hàng nếu bạn vẫn muốn hợp tác." />}
-    {deal.status === 'CONFIRMED' ? <Alert type="success" showIcon title="Hợp tác đã được xác nhận." />
-      : accepted && <Alert type="success" showIcon title="Bạn đã đồng ý. Hợp tác chỉ được tạo sau khi thương hiệu xác nhận." />}
-    {mutable && counter && !accepted && <Alert type="info" showIcon title="Chế độ đề xuất thay đổi" description="Chỉnh sửa ngân sách, KPI, điều khoản hoặc ấn phẩm bên dưới rồi bấm Gửi đề xuất thay đổi." />}
-    {deal.proposal.kind === 'COUNTEROFFER' && <Alert type="info" showIcon title="Đang chờ thương hiệu phản hồi đề xuất thay đổi của bạn." description={<>Phí bạn đã đề xuất <strong>{deal.proposal.fee.toLocaleString('vi-VN')} ₫</strong></>} />}
     {history.data && (() => {
       const prior = history.data.proposals.filter(p => p.revision < deal.proposal!.revision);
       const prev = deal.previousSentProposal ?? (prior.length ? prior[prior.length - 1] : null);
       return prev ? <ProposalComparison current={deal.proposal!} previous={prev} /> : null;
     })()}
     {error && <div ref={errorRef}><Alert type="error" showIcon title={error} action={<Button onClick={onSaved}>Tải lại</Button>} /></div>}
-    {mutable && counter && !accepted && !fullEdit ? (
-      <QuickAdjustmentPanel
-        proposal={deal.proposal}
-        busy={busy}
-        submitLabel="Gửi điều chỉnh"
-        onCancel={() => { setCounter(false); setFullEdit(false); }}
-        onOpenFullEditor={() => setFullEdit(true)}
-        onSubmit={values => void perform('counteroffers', values)}
-      />
-    ) : (
-      <ProposalFields form={form} deal={deal} initialValues={{ fee: deal.proposal.fee, terms: deal.proposal.terms, kpiType: deal.proposal.kpiType ?? undefined, kpiTarget: deal.proposal.kpiTarget ?? null, units: deal.proposal.deliverables.map(unit => ({ ...unit, dueAt: localDate(unit.dueAt), checklist: unit.acceptanceChecklist.join('\n') })) }} mutable={counter && fullEdit && !!mutable && !accepted} busy={busy} onDirty={() => { }} onFinish={values => void perform('counteroffers', values)} />
-    )}
+      <ProposalFields form={form} deal={deal} initialValues={{ fee: deal.proposal.fee, terms: deal.proposal.terms, kpiType: deal.proposal.kpiType ?? undefined, kpiTarget: deal.proposal.kpiTarget ?? null, units: deal.proposal.deliverables.map(unit => ({ ...unit, dueAt: localDate(unit.dueAt), checklist: unit.acceptanceChecklist.join('\n') })) }} mutable={counter && !!mutable && !accepted} busy={busy} onDirty={() => { }} onFinish={values => void perform('counteroffers', values)} />
     <ContractPolicyNotice />
     {history.data && <ProposalHistory history={history.data} />}
-    {mutable && !accepted && (!counter || fullEdit) && <div className="contact-proposal-footer">{counter ? <><Button disabled={busy} onClick={() => { form.resetFields(); setFullEdit(false); }}>Điều chỉnh nhanh</Button><Button disabled={busy} onClick={() => { form.resetFields(); setCounter(false); setFullEdit(false); }}>Quay lại</Button><Button type="primary" loading={busy} onClick={() => form.submit()}>Gửi đề xuất thay đổi</Button></> : <>
-      <Button disabled={busy} onClick={() => Modal.confirm({ title: 'Từ chối lời mời này?', okText: 'Từ chối', cancelText: 'Để sau', onOk: () => perform('decline') })}>Từ chối</Button><Button disabled={busy} onClick={() => setCounter(true)}>Đề xuất thay đổi</Button>
+    {mutable && !accepted && <div className="contact-proposal-footer">{counter ? <>
+      {!changes.changed && <small>Bạn chưa thay đổi nội dung đề xuất.</small>}
+      {changes.changed && !changes.valid && <small role="status">Hãy kiểm tra phí, KPI, điều khoản và ấn phẩm trước khi gửi.</small>}
+      <Button disabled={busy} onClick={() => { form.resetFields(); setCounter(false); setError(''); message.info('Đã khôi phục nội dung đề xuất trước đó.'); }}>Hủy chỉnh sửa</Button>
+      <Button type="primary" loading={busy} disabled={stale || !changes.changed || !changes.valid} onClick={() => form.submit()}>Gửi đề xuất mới</Button>
+    </> : <>
+      <Button disabled={busy} onClick={() => Modal.confirm({ title: 'Từ chối lời mời này?', okText: 'Từ chối', cancelText: 'Để sau', onOk: () => perform('decline') })}>Từ chối</Button><Button disabled={busy} onClick={() => setCounter(true)}>Chỉnh sửa đề xuất</Button>
       {(deal.econtractInvitation || handSignedFlow === false) && !deal.handSignatureRequired && <Button type="primary" disabled={busy} onClick={() => Modal.confirm({ title: 'Đồng ý với bản đề xuất ' + deal.proposal!.revision + '?', content: deal.econtractInvitation ? 'Bạn đồng ý phí, công việc, hạn bàn giao và điều khoản của bản đang xem để mở bước ký hợp đồng điện tử.' : 'Bạn đồng ý phí, công việc, hạn bàn giao và điều khoản của bản đang xem.', okText: 'Đồng ý đề xuất', cancelText: 'Kiểm tra lại', onOk: () => perform('accept') })}>Đồng ý đề xuất</Button>}
     </>}</div>}
   </div>;

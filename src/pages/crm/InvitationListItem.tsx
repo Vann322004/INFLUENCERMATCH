@@ -1,6 +1,6 @@
 import NegotiationSummary from './NegotiationSummary';
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { App, Button } from 'antd';
+import { App, Button, Tooltip } from 'antd';
 import { CheckCircleFilled, ClockCircleOutlined, EyeOutlined, MailOutlined, VideoCameraOutlined } from '@ant-design/icons';
 import CreatorAvatar from '../creator/components/discovery/CreatorAvatar';
 import { useAsyncResource } from '../../hooks/useAsyncResource';
@@ -190,9 +190,9 @@ export default function InvitationListItem({ deal, name, readOnly, onOpen, onOpe
             <Button size="small" loading={copyingLink} onClick={() => void copyManualLink()}>Sao chép link</Button>
           )}
           {resendState.visible && (
-            <Button size="small" type="primary" icon={<MailOutlined />} loading={resending} disabled={resending || !loaded || !resendState.enabled} onClick={resend}>
+            <Tooltip title={!loaded ? "Đang tải trạng thái gửi" : resendState.reason}><span className="contact-resend"><Button size="small" type="primary" icon={<MailOutlined />} loading={resending} disabled={resending || !loaded || !resendState.enabled} onClick={resend}>
               Gửi lại email
-            </Button>
+            </Button></span></Tooltip>
           )}
         </div>
       </div>

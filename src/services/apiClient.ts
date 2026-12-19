@@ -242,6 +242,7 @@ const KNOWN_ERROR_MESSAGES: Record<string, string> = {
 };
 
 const API_ERROR_CODE_MESSAGES: Record<string, string> = {
+  DEAL_DRAFT_NOT_ALLOWED: 'Đề xuất đã được gửi trước đó. Bạn có thể chỉnh sửa và gửi đề xuất mới để tiếp tục thương lượng.',
   DEAL_REVISION_CONFLICT: KNOWN_ERROR_MESSAGES['Deal revision changed'],
   DEAL_BUDGET_EXCEEDED: 'Ngân sách còn lại của chiến dịch không đủ cho mức phí này. Hãy kiểm tra ngân sách hoặc trao đổi lại về mức phí.',
   DEAL_BUDGET_UNAVAILABLE: 'Chưa kiểm tra được ngân sách khả dụng. Hãy tải lại chiến dịch để xem ngân sách và các khoản đã cam kết.',

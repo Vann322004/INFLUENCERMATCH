@@ -146,14 +146,14 @@ try {
     await button('Phản hồi ngay').click();
     await drawer.waitFor();
     if (action === 'counteroffers') {
-      await button('Đề xuất thay đổi').click();
+      await button('Chỉnh sửa đề xuất').click();
       await page.locator('.ant-drawer input[role="spinbutton"]').first().fill('1200000');
       reject = true;
-      await page.getByRole('button', { name: /Gửi điều chỉnh/ }).click();
+      await page.getByRole('button', { name: /Gửi đề xuất mới/ }).click();
       await page.getByText(/Đề xuất đã có phiên bản mới/).first().waitFor();
       assert.ok(await drawer.isVisible());
       reject = false;
-      await page.getByRole('button', { name: /Gửi điều chỉnh/ }).click();
+      await page.getByRole('button', { name: /Gửi đề xuất mới/ }).click();
       await page.getByText('Bản đề xuất 2', { exact: true }).first().waitFor();
       assert.ok(await drawer.isVisible());
     } else {
@@ -169,13 +169,13 @@ try {
   await drawer.waitFor();
   await page.locator('.ant-drawer').getByText('Thương hiệu · 1', { exact: true }).waitFor();
   await page.locator('.ant-drawer').getByText('Nhà sáng tạo · 2', { exact: true }).waitFor();
-  await button('Đề xuất thay đổi').click();
+  await button('Chỉnh sửa đề xuất').click();
   const edit = page.locator('.ant-drawer input[role="spinbutton"]').first();
   await edit.fill('1300000');
   current = { ...offer, revision: 3, proposal: { ...offer.proposal, revision: 3, fee: 1400000 } };
   await page.evaluate(() => window.dispatchEvent(new Event('focus')));
   await page.getByText(/Nội dung bạn đang nhập vẫn được giữ lại/).waitFor();
-  assert.equal(await edit.inputValue(), '1300000');
+  assert.equal(await edit.inputValue(), '1.300.000');
   await button('Bỏ chỉnh sửa và tải bản mới').click();
   await page.getByText('Bản đề xuất 3', {exact:true}).first().waitFor();
   current = { ...offer, status: 'CONFIRMED', collaborationStatus: 'COMPLETED', hasFinalContract: true,

@@ -1,3 +1,4 @@
+import { ProposalGuard, useProposalClose } from './proposalEditing';
 import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react';
 import { Alert, App, Button, Checkbox, Empty, Input, Modal, Select, Skeleton, Tag } from 'antd';
 import { ArrowLeftOutlined, MailOutlined, ReloadOutlined, ThunderboltOutlined } from '@ant-design/icons';
@@ -116,6 +117,7 @@ function OutreachWorkspace({ campaignId, initialIds, assessment, campaignSelecto
   const [group, setGroup] = useState('all');
   const [workspaceTab, setWorkspaceTab] = useState(initialIds.length ? 'channels' : 'invitations');
   const lock = useRef(false);
+  const proposalClose = useProposalClose();
   const live = useRef(true);
   // Ignore mutation responses after leaving this campaign/account workspace.
   const ref = useCallback((node: HTMLDivElement | null) => { live.current = !!node; }, []);
@@ -497,10 +499,10 @@ function OutreachWorkspace({ campaignId, initialIds, assessment, campaignSelecto
       onChange={refresh}
       onProfile={() => navigate('/profile')}
       onDelivery={() => navigate('/collaboration/detail', { state: { collaborationId: contract.id } })} />
-      : <Modal title={<span className="contact-compose-title"><span aria-hidden><MailOutlined /></span>Soạn lời mời hợp tác</span>}
+      : <Modal title={<span className="contact-compose-title"><span aria-hidden><MailOutlined /></span>{edit?.lastSentProposal ? 'Chi tiết đề xuất hợp tác' : 'Soạn lời mời hợp tác'}</span>}
           className="contact-compose-modal" centered width={1080}
-          classNames={{ container: 'contact-compose-shell', header: 'contact-compose-header', body: 'contact-compose-body' }} open={!!edit} onCancel={() => setEdit(null)} footer={null} destroyOnHidden maskClosable={false}>
-        {edit && <DealProposalDrawer onResolved={() => { setEdit(null); refresh(); }} key={edit.id} campaignId={campaignId} dealId={edit.id} readOnly={terminal}
+          classNames={{ container: 'contact-compose-shell', header: 'contact-compose-header', body: 'contact-compose-body' }} open={!!edit} onCancel={() => proposalClose.close(() => setEdit(null))} footer={null} destroyOnHidden maskClosable={false}>
+        <ProposalGuard.Provider value={proposalClose.pending}>{edit && <DealProposalDrawer remainingBudget={budget.data?.remainingBudget} onResolved={() => { setEdit(null); refresh(); }} key={edit.id} campaignId={campaignId} dealId={edit.id} readOnly={terminal}
           availableToInvite={availableToInvite} budgetLoading={budget.status === 'loading'} budgetExpiredRevision={budgetExpiredRevision}
           onBudgetRefresh={() => void budget.reload()}
           contactChannel={eligible?.items.find(item => edit.channels.some(channel => channel.creatorId === item.creatorId))?.contactChannel ?? undefined}
@@ -527,7 +529,7 @@ function OutreachWorkspace({ campaignId, initialIds, assessment, campaignSelecto
               if (live.current) message.warning('Đã tạo lời mời. Hãy mở lại thỏa thuận để lấy liên kết chia sẻ.');
             }
           }}
-          onSaved={() => { refresh(); setWorkspaceTab('invitations'); }} />}
+          onSaved={() => { refresh(); setWorkspaceTab('invitations'); }} />}</ProposalGuard.Provider>
       </Modal>}
   </div >;
 }

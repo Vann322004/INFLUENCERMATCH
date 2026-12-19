@@ -42,9 +42,12 @@ const server = await createServer({
             import '/src/styles/tokens.css';
             import '/src/pages/crm/CampaignOutreachPage.css';
             import InvitationPage from '/src/pages/crm/CooperationInvitationPage.tsx';
+            import { ProposalGuard, useProposalClose } from '/src/pages/crm/proposalEditing.ts';
             function Composer() {
+              const guard = useProposalClose();
               const [open, setOpen] = React.useState(true);
-              return React.createElement(Modal, {
+              return React.createElement(ProposalGuard.Provider, {value:guard.pending}, React.createElement(Modal, {
+              onCancel: () => guard.close(() => setOpen(false)),
               title: React.createElement('span', { className: 'contact-compose-title' },
                 React.createElement('span', { 'aria-hidden': true }, React.createElement(MailOutlined)),
                 'Soạn lời mời hợp tác'),
@@ -52,7 +55,7 @@ const server = await createServer({
               classNames: { container: 'contact-compose-shell', header: 'contact-compose-header', body: 'contact-compose-body' },
               centered: true, open, width: 1080, footer: null,
             }, React.createElement(DealProposalDrawer, { campaignId: 'campaign', dealId: 'deal', readOnly: false,
-              availableToInvite: 2_000_000, budgetLoading: false, onBudgetRefresh() {}, onSaved() {}, onSent() { setOpen(false); } }));
+              availableToInvite: 2_000_000, budgetLoading: false, onBudgetRefresh() {}, onSaved() {}, onSent() { setOpen(false); } })));
             }
             const compose = React.createElement(location.search ? InvitationPage : Composer);
             createRoot(document.getElementById('root')).render(
@@ -74,6 +77,9 @@ try {
   const page = await browser.newPage();
   page.setDefaultTimeout(10000);
   let connectAttempts = 0;
+  await page.addInitScript(() => !location.search && localStorage.setItem('im_browser_auth_session', JSON.stringify({
+    id:'brand-qa',accessToken:null, refreshToken:null,user:{id:'brand',role:'BRAND',permissions:['MANAGE_OWN_COLLABORATION']},
+  })));
   const proposals = [];
   const invitations = [];
   let deal = { id: 'deal', campaignId: 'campaign', status: 'CONTACTED', revision: 1, proposal: null,
@@ -97,6 +103,7 @@ try {
       invitations.push({deliveryMethod, expectedRevision: proposal.expectedRevision});
       const revision = deal.revision + 1;
       deal = { ...deal, revision, proposal: { ...proposal, revision, kind: 'OFFER' }, proposalDraft: false };
+      deal = {...deal, lastSentProposal:deal.proposal};
       data = {deal, delivery: {invitationId: 'invitation', dealId: deal.id}};
     }
     if (path.endsWith('/proposals')) {
@@ -173,7 +180,7 @@ try {
   await page.getByRole('button', { name: 'Áp dụng', exact: true }).click();
   assert.equal(await terms.inputValue(), invitationTemplates.tutorial.terms);
   assert.equal(proposals.length, 0);
-  await page.getByText('Phí đề xuất vượt ngân sách còn lại.', { exact: false }).waitFor();
+  await page.getByText('Phí đề xuất vượt ngân sách còn lại của chiến dịch.', { exact: false }).waitFor();
   assert.equal(await send.isDisabled(), true);
 
   await terms.fill('Điều khoản khi lưu');
@@ -203,6 +210,51 @@ try {
   assert.equal(proposals[1].deliverables.length, 2);
   assert.equal(invitations[0].deliveryMethod, 'PORTAL_ONLY');
   assert.equal(invitations[0].expectedRevision, 2);
+  const counter = {...deal.proposal, revision:4, fee:1500000, kind:'COUNTEROFFER'};
+  deal = {...deal, revision:4, proposal:counter, lastSentProposal:counter, previousSentProposal:deal.proposal, econtractInvitation:true};
+  await page.reload();
+  const action = name => page.getByRole('button',{name,exact:true});
+  await action('Chỉnh sửa đề xuất').waitFor();
+  assert.ok(await feeField.isDisabled());
+  assert.equal(await action('Lưu bản nháp').count(),0);
+  assert.equal(await send.count(),0);
+  assert.ok(await action('Chấp nhận đề xuất').isVisible());
+  for (const colorScheme of ['dark','light']) {
+    await page.emulateMedia({colorScheme});
+    await page.evaluate(theme => { document.documentElement.dataset.theme = theme; }, colorScheme);
+    for (const [width,height] of [[390,844],[1366,768],[1920,1080]]) {
+      await page.setViewportSize({width,height});
+      assert.ok(await footerIsVisible());
+      assert.ok(await modalBody.evaluate(body => body.scrollWidth === body.clientWidth));
+    }
+  }
+  await action('Chỉnh sửa đề xuất').click();
+  const update = action('Gửi đề xuất mới');
+  assert.equal(await action('Chấp nhận đề xuất').count(),0);
+  assert.ok(await update.isDisabled());
+  await feeField.fill('1000000000');
+  await feeField.blur();
+  assert.equal(await feeField.inputValue(),'1.000.000.000');
+  assert.ok(await update.isDisabled());
+  await action('Hủy chỉnh sửa').click();
+  assert.equal(await feeField.inputValue(),'1.500.000');
+  await action('Chỉnh sửa đề xuất').click();
+  await feeField.fill('1600000');
+  await page.locator('.contact-compose-modal .ant-modal-close').click();
+  await action('Tiếp tục chỉnh sửa').click();
+  assert.equal(await feeField.inputValue(),'1.600.000');
+  const kpi = page.getByRole('spinbutton', {name:'Mục tiêu KPI'});
+  await kpi.fill('20000');
+  await kpi.blur();
+  assert.equal(await kpi.inputValue(),'20.000');
+  await update.click();
+  await action('Xác nhận gửi').click();
+  await action('Chỉnh sửa đề xuất').waitFor();
+  assert.ok(await feeField.isDisabled());
+  assert.equal(proposals[2].fee,1600000);
+  assert.equal(proposals[2].kpiTarget,20000);
+  assert.equal(proposals[2].expectedRevision,4);
+  await page.evaluate(() => localStorage.clear());
   await page.goto(`http://127.0.0.1:${server.httpServer.address().port}/__invitation_templates?token=${'a'.repeat(64)}`);
   await page.getByText('Launch organic shampoo for Gen Z').waitFor({ timeout: 10000 });
   assert.ok(!page.url().includes('token='));
@@ -211,7 +263,7 @@ try {
     assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth));
     assert.ok(await page.getByText('Đăng nhập để xem lời mời').isVisible());
   }
-  await page.getByText('Tạo tài khoản Creator', { exact: true }).click();
+  await page.getByText('Tạo tài khoản nhà sáng tạo', { exact: true }).click();
   await page.getByLabel('Email nhận lời mời').waitFor();
   console.log('Invitation templates, confirmation, draft save and send passed');
 } finally {

@@ -1640,3 +1640,44 @@
   .contact-compose-modal .contact-proposal-footer-left { flex-basis: 100%; }
   .contact-compose-modal .contact-proposal-footer-left .ant-btn { width: 100%; }
 }
+
+.contact-resend .ant-btn.ant-btn-primary:not(:disabled) {
+  background: #6d28d9;
+  color: white;
+}
+.contact-resend .ant-btn.ant-btn-primary:disabled {
+  color: #475569 !important;
+  background: #e2e8f0 !important;
+  border-color: #cbd5e1;
+  box-shadow: none;
+  opacity: 1;
+}
+.contact-proposal .proposal-changed .ant-form-item-control-input {
+  border-radius: 9px;
+  box-shadow: 0 0 0 2px #a78bfa;
+  background: var(--compose-violet-wash, var(--im-accent-soft));
+}
+.contact-proposal .proposal-changed .ant-form-item-label label::after {
+  content: '↻';
+  visibility: visible;
+  color: var(--im-accent-text);
+  margin-inline-start: 6px;
+}
+.contact-proposal .ant-form-item-control-input :is(input,textarea):disabled,
+.contact-proposal .ant-select-disabled .ant-select-selection-item {
+  color: var(--im-text-2);
+  -webkit-text-fill-color: var(--im-text-2);
+}
+.contact-proposal-drawer .contact-proposal-footer {
+  bottom: 0;
+  background: var(--im-surface);
+  align-items: center;
+}
+.contact-proposal-drawer .ant-drawer-body {
+  padding-bottom: 0;
+  overflow-x: hidden;
+  scroll-padding-bottom: 100px;
+}
+@media (max-height: 740px) {
+  .contact-compose-modal .contact-proposal-right { position: static; }
+}
