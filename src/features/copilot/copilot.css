@@ -577,3 +577,36 @@
   background: linear-gradient(145deg, #fff 0%, #fbf9ff 100%);
   box-shadow: 0 10px 26px rgba(75, 44, 137, 0.06);
 }
+
+.im-copilot-context-text, .im-copilot-structured, .im-copilot-section {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.im-copilot-record { display: block; margin-top: 4px; }
+.im-copilot-drawer .im-copilot-table table { width: 100%; min-width: 0; table-layout: fixed; }
+.im-copilot-drawer .im-copilot-table :is(td, th) {
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  vertical-align: top;
+}
+.im-copilot-drawer :is(.im-copilot-actions, .im-copilot-suggestions) .ant-btn {
+  white-space: normal;
+  height: auto;
+  max-width: 100%;
+  padding-block: 6px;
+}
+[data-theme="dark"] .im-copilot-context-bar {
+  color: #99f6e4;
+  background: #112f31;
+  border-color: #285c59;
+}
+.im-copilot-drawer .im-copilot-table :is(th, td) {
+  padding: 8px 6px;
+  line-height: 1.5;
+  border-bottom: 1px solid var(--im-border);
+}
+.im-copilot-drawer .im-copilot-table th {
+  background: var(--im-surface-2);
+  color: var(--im-text);
+}
+.im-copilot-drawer .im-copilot-table td:last-child { font-weight: 600; }

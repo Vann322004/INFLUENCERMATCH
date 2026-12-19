@@ -13,6 +13,16 @@ interface Props {
   onCopy: () => void;
 }
 
+function displayFact(f: CopilotFact, en: boolean) {
+  if (f.value == null) return en ? 'No data available' : 'Chưa có dữ liệu';
+  if (f.id === 'budget_status') return f.value === 'AVAILABLE' ? (en ? 'Available' : 'Có dữ liệu') : (en ? 'Unavailable' : 'Chưa đủ dữ liệu');
+  if (f.unit === 'VND' && /^-?\d+$/.test(f.value)) {
+    const number = BigInt(f.value).toLocaleString(en ? 'en-US' : 'vi-VN');
+    return en ? '₫' + number : number + ' ₫';
+  }
+  return [f.value, f.unit].filter(Boolean).join(' ');
+}
+
 function renderFactsList(facts: CopilotFact[], en: boolean, title?: string | null) {
   if (!facts.length) return null;
   return (
@@ -24,11 +34,10 @@ function renderFactsList(facts: CopilotFact[], en: boolean, title?: string | nul
             <dt>{f.label}</dt>
             <dd>
               <span>
-                {f.value ?? (en ? 'Not available' : 'Chưa có dữ liệu')}
-                {f.value != null && f.unit ? ` ${f.unit}` : ''}
+                {displayFact(f, en)}
               </span>
               <small>
-                {f.sourceRef}
+                {f.sourceRef === 'cooperation.budget_summary' ? (en ? 'Campaign budget' : 'Ngân sách chiến dịch') : f.sourceRef}
                 {f.observedAt ? ` · ${f.observedAt}` : ''}
               </small>
             </dd>
@@ -126,7 +135,7 @@ export function CopilotResponseRenderer({ result, en, onNavigate, onCopy }: Prop
     <div className="im-copilot-structured">
       {result.asOf && (
         <div className="im-copilot-mode-row">
-          <small>{en ? 'Updated' : 'Cập nhật'}: {result.asOf}</small>
+          <small>{en ? 'Updated' : 'Cập nhật'}: {new Date(result.asOf).toLocaleString(en ? 'en-US' : 'vi-VN', { timeZone: 'Asia/Ho_Chi_Minh' })}</small>
         </div>
       )}
 

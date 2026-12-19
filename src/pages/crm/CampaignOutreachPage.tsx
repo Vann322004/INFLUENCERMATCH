@@ -1,3 +1,4 @@
+import { useLanguage } from '../../contexts/languageHooks';
 import { wf, workflowLocale, workflowMoney } from '../../i18n/workflow.ts';
 import { useTranslation } from 'react-i18next';
 import { ProposalGuard, useProposalClose } from './proposalEditing';
@@ -43,16 +44,6 @@ export default function CampaignOutreachPage() {
   const context = location.state?.contactContext?.sessionId === sessionId ? location.state.contactContext : null;
   const legacyId = new URLSearchParams(location.search).get('campaignId');
   const campaignId = context?.campaignId || legacyId || location.state?.campaignId || activeCampaignId();
-  useRegisterCopilotContext(
-    {
-      domain: 'COMMERCIAL',
-      workflow: 'WF-02',
-      pageKey: '/crm',
-      campaignId: uuid.test(campaignId) ? campaignId : undefined,
-      label: 'Outreach & Commercial Budget (WF-02)',
-    },
-    location.pathname + location.search,
-  );
   const permissions = getStoredUser()?.permissions ?? [];
   const campaignQuery = useMemo(
     () => createBrandQuery(
@@ -130,7 +121,7 @@ function OutreachWorkspace({ campaignId, initialIds, assessment, campaignSelecto
   const busy = checking;
   const [prepared, setPrepared] = useState<OutreachResult | null>(null);
   const [edit, setEdit] = useState<Deal | null>(null);
-  const [contract, setContract] = useState<{ id: string; readOnly: boolean }>();
+  const [contract, setContract] = useState<{ id: string; readOnly: boolean; inspectOnly?: boolean }>();
   const load = useMemo(
     () => createBrandQuery(
       `outreach:workspace:${campaignId}:${canSelect}:${canViewAI}`,
@@ -171,6 +162,62 @@ function OutreachWorkspace({ campaignId, initialIds, assessment, campaignSelecto
   }, [canManage, refresh]);
   const availableToInvite = budget.data?.availableToInvite ?? null;
   const editedOffer = resource.data?.deals.find(deal => deal.id === edit?.id) ?? edit;
+  const { language } = useLanguage();
+  const en = language === 'en';
+  const focusDeal = contract ? resource.data?.deals.find(d => d.collaborationId === contract.id) : editedOffer;
+  const channel = focusDeal?.channels.map(c => c.platform + ' · @' + (c.username ?? '').replace(/^@/, '')).join(', ');
+  const ask = <Button size="small" type="link" onClick={() => window.dispatchEvent(new Event('crm:ask-match'))}>
+    {en ? 'Ask Match' : 'Hỏi Match'}
+  </Button>;
+  const questions = contract
+    ? ['Hợp đồng đang chờ ai ký?', 'Tại sao chưa thể bàn giao?', 'Tôi cần làm gì tiếp theo?']
+    : focusDeal?.lastSentProposal
+      ? ['Creator vừa thay đổi những gì?', 'Tôi có đủ ngân sách để chốt không?', 'Xem lịch sử thương lượng', 'Tôi cần làm gì tiếp theo?']
+      : edit ? ['Ngân sách tối đa để gửi lời mời là bao nhiêu?', 'Nếu gửi lời mời 8 triệu thì còn bao nhiêu?', 'Tôi cần làm gì tiếp theo?']
+      : ['Tôi còn bao nhiêu ngân sách?', 'Bao nhiêu tiền đang chờ ký?', 'Lời mời nào có nguy cơ hết hạn?', 'Tôi cần làm gì tiếp theo?'];
+  const english = contract
+    ? ['Who needs to sign next?', 'Why is delivery unavailable?', 'What should I do next?']
+    : focusDeal?.lastSentProposal
+      ? ['What changed?', 'Can I afford this deal?', 'Show negotiation history', 'What should I do next?']
+      : edit ? ['What is the available budget to invite?', 'Can I invite for 8 million?', 'What should I do next?']
+      : ['How much budget is left?', 'How much is pending signature?', 'Which invitations may expire?', 'What should I do next?'];
+  useRegisterCopilotContext({
+    domain: 'COMMERCIAL', workflow: 'WF-02', pageKey: '/crm', campaignId,
+    entityType: contract ? 'COLLABORATION' : edit ? 'DEAL' : 'CAMPAIGN',
+    entityId: contract?.id ?? edit?.id ?? campaignId,
+    contextTitle: [resource.data?.campaign.name, channel].filter(Boolean).join(' · '),
+    label: en ? 'Outreach & negotiation' : 'Tiếp cận & thỏa thuận',
+    welcome: en ? 'Ask about this campaign, published offers or next steps.' : 'Bạn muốn kiểm tra ngân sách, đề xuất đã gửi hay bước tiếp theo?',
+    suggestedQuestions: en ? english : questions,
+    limitations: [en ? 'Read only. Unsent edits are excluded.' : 'Chỉ đọc dữ liệu. Các chỉnh sửa chưa gửi không được tính.'],
+  });
+  useEffect(() => {
+    function inspect(event: Event) {
+      const q = (event as CustomEvent<URLSearchParams>).detail;
+      if (q.get('campaignId') !== campaignId) return;
+      const view = q.get('view');
+      if (contract) return;
+      if (edit) {
+        if (q.get('dealId') !== edit.id) return;
+        if (view === 'contract' && focusDeal?.collaborationId && focusDeal.status === 'CONFIRMED' &&
+            focusDeal.econtractInvitation && focusDeal.contractStatus !== 'DECLINED') {
+          const id = focusDeal.collaborationId;
+          proposalClose.close(() => {
+            setEdit(null);
+            setContract({ id, readOnly: true, inspectOnly: true });
+          });
+        }
+        if (view === 'history') window.dispatchEvent(new Event('crm:show-history'));
+        if (view === 'deal') document.querySelector('.contact-compose-body')?.scrollTo({ top: 0 });
+        return;
+      }
+      if (view === 'channels' && canSelect) setWorkspaceTab('channels');
+      else if (view === 'invitations') { setGroup('all'); setWorkspaceTab('invitations'); }
+      else document.querySelector('.contact-campaign-budget')?.scrollIntoView({ block: 'nearest' });
+    }
+    window.addEventListener('crm:inspect', inspect);
+    return () => window.removeEventListener('crm:inspect', inspect);
+  }, [campaignId, canSelect, contract, edit, focusDeal, proposalClose]);
   const budgetExpiredRevision = editedOffer?.invitationExpirationReason === 'BUDGET_EXCEEDED'
     ? editedOffer.proposal?.revision : undefined;
   useEffect(() => {
@@ -498,14 +545,14 @@ function OutreachWorkspace({ campaignId, initialIds, assessment, campaignSelecto
         {workspaceTab === 'channels' && <Button type="primary" loading={checking} disabled={resource.status !== 'success' || busy || terminal || stale || (selected.length > 0 && !evaluated)} onClick={() => void check()}>{wf('createInvitation')}{selected.length ? wf('channelsLabel93', { v0: selected.length }) : ''}</Button>}
       </div>
     </footer>
-    {contract ? <EContractPanel key={contract.id} id={contract.id} brand readOnly={contract.readOnly}
+    {contract ? <EContractPanel key={contract.id} id={contract.id} titleAction={ask} inspectOnly={contract.inspectOnly} brand readOnly={contract.readOnly}
       onClose={() => { setContract(undefined); refresh(); }}
       onChange={refresh}
       onProfile={() => navigate('/profile')}
       onDelivery={() => navigate('/collaboration/detail', { state: { collaborationId: contract.id } })} />
-      : <Modal title={<span className="contact-compose-title"><span aria-hidden><MailOutlined /></span>{edit?.lastSentProposal ? wf('proposalDetails') : wf('createCollaborationInvitation')}</span>}
+      : <Modal title={<span className="contact-compose-title"><span aria-hidden><MailOutlined /></span>{edit?.lastSentProposal ? wf('proposalDetails') : wf('createCollaborationInvitation')}{ask}</span>}
           className="contact-compose-modal" centered width={1080}
-          classNames={{ container: 'contact-compose-shell', header: 'contact-compose-header', body: 'contact-compose-body' }} open={!!edit} onCancel={() => proposalClose.close(() => setEdit(null))} footer={null} destroyOnHidden maskClosable={false}>
+          classNames={{ container: 'contact-compose-shell', header: 'contact-compose-header', body: 'contact-compose-body' }} open={!!edit} onCancel={() => proposalClose.close(() => setEdit(null))} footer={null} destroyOnHidden mask={{ closable: false }}>
         <ProposalGuard.Provider value={proposalClose.pending}>{edit && <DealProposalDrawer remainingBudget={budget.data?.remainingBudget} onResolved={() => { setEdit(null); refresh(); }} key={edit.id} campaignId={campaignId} dealId={edit.id} readOnly={terminal}
           availableToInvite={availableToInvite} budgetLoading={budget.status === 'loading'} budgetExpiredRevision={budgetExpiredRevision}
           onBudgetRefresh={() => void budget.reload()}

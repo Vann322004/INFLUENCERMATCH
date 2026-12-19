@@ -17,6 +17,7 @@ export interface CopilotPageContext {
   entityType?: string;
   entityId?: string;
   recommendationRunId?: string;
+  contextTitle?: string;
   label?: string;
   welcome?: string;
   suggestedQuestions?: string[];
@@ -155,7 +156,7 @@ export function parseCopilotResponse(value: unknown, requestId: string, domain: 
         f &&
         typeof f.id === 'string' &&
         typeof f.label === 'string' &&
-        (f.value === null || typeof f.value === 'string') &&
+        (f.value == null || typeof f.value === 'string') &&
         (f.unit == null || typeof f.unit === 'string') &&
         typeof f.sourceRef === 'string',
     ) ||
@@ -169,7 +170,7 @@ export function parseCopilotResponse(value: unknown, requestId: string, domain: 
   ) {
     throw new Error('INVALID_COPILOT_RESPONSE');
   }
-  return r;
+  return { ...r, facts: r.facts.map(f => ({ ...f, value: f.value ?? null })) };
 }
 
 // Helper for strict row matrix validation

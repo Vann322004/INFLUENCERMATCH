@@ -1,6 +1,6 @@
 import { wf, workflowLocale, workflowMoney } from '../../i18n/workflow.ts';
 import { useTranslation } from 'react-i18next';
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { HistoryOutlined } from '@ant-design/icons';
 import type { DealHistory } from '../../services/api/dealService';
 
@@ -34,6 +34,14 @@ const formatShortTime = (iso: string) => {
 export default function ProposalHistory({ history }: { history: DealHistory }) {
   useTranslation('outreach');
   const [expanded, setExpanded] = useState(false);
+  useEffect(() => {
+    const show = () => {
+      setExpanded(true);
+      requestAnimationFrame(() => document.querySelector('.contact-compose-body .contact-history-card')?.scrollIntoView({block:'nearest'}));
+    };
+    window.addEventListener('crm:show-history', show);
+    return () => window.removeEventListener('crm:show-history', show);
+  }, []);
   const events = [...history.events].sort((a, b) => b.createdAt.localeCompare(a.createdAt));
   const visibleEvents = expanded ? events : events.slice(0, 3);
   const proposalFeeByRevision = new Map(history.proposals.map(p => [p.revision, p.fee]));

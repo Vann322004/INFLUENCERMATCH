@@ -132,6 +132,10 @@ function CopilotDrawerSession({
     const text = rawQuestion.trim();
     if (!text || text.length > 2000 || busy) return;
 
+    if (context.domain === 'COMMERCIAL' && !context.campaignId) {
+      setError(en ? 'Select a campaign to ask about outreach.' : 'Hãy chọn chiến dịch trước khi hỏi về tiếp cận và thỏa thuận.');
+      return;
+    }
     const reqSeq = ++sequenceRef.current;
     const abort = new AbortController();
     controllerRef.current = abort;
@@ -270,6 +274,7 @@ function CopilotDrawerSession({
 
   return (
     <Drawer
+      zIndex={1600}
       title={
         <div className="im-copilot-title">
           <span className="im-copilot-title-icon">
@@ -287,7 +292,7 @@ function CopilotDrawerSession({
       }
       open={open}
       onClose={onClose}
-      width={isMobile ? '100%' : expanded ? 720 : 440}
+      size={isMobile ? '100%' : expanded ? 720 : 440}
       className={`im-copilot-drawer${isUnsupported && !messages.length ? ' im-copilot-drawer--unsupported' : ''}`}
       extra={
         <div className="im-copilot-header-actions">
@@ -353,7 +358,7 @@ function CopilotDrawerSession({
         <span className="im-copilot-context-dot" />
         <span className="im-copilot-context-text">
           {en ? 'Context:' : 'Ngữ cảnh:'} <strong>{domainLabel}</strong>
-          {context.campaignId ? ` · ${en ? 'Campaign selected' : 'Đã chọn chiến dịch'}` : ''}
+          {context.contextTitle ? <strong className="im-copilot-record">{context.contextTitle}</strong> : context.campaignId ? ` · ${en ? 'Campaign selected' : 'Đã chọn chiến dịch'}` : ''}
         </span>
       </div>
 
@@ -411,6 +416,9 @@ function CopilotDrawerSession({
                                 f =>
                                   `${f.label}: ${f.value ?? (en ? 'Not available' : 'Chưa có dữ liệu')} ${f.unit ?? ''} (${f.sourceRef})`,
                               ),
+                              ...m.result!.sections.flatMap(section => section.type === 'TABLE'
+                                ? [section.title, section.columns?.join(' | '), ...(section.rows ?? []).map(row => row.join(' | '))]
+                                : []),
                               ...m.result!.limitations,
                             ].join('\n');
                             void navigator.clipboard
@@ -444,7 +452,7 @@ function CopilotDrawerSession({
                 {!busy && suggestions.length > 0 && (
                   <div className="im-copilot-suggestions">
                     <strong>{en ? 'Suggested questions' : 'Câu hỏi gợi ý'}</strong>
-                    {suggestions.slice(0, 3).map((q: string) => (
+                    {suggestions.slice(0, 4).map((q: string) => (
                       <Button key={q} size="small" icon={<CommentOutlined />} onClick={() => void sendQuestion(q)}>
                         {q}
                       </Button>
@@ -571,6 +579,12 @@ function CopilotDrawer() {
   const [open, setOpen] = useState(false);
   const [expanded, setExpanded] = useState(false);
 
+  useEffect(() => {
+    const launch = () => setOpen(true);
+    window.addEventListener('crm:ask-match', launch);
+    return () => window.removeEventListener('crm:ask-match', launch);
+  }, []);
+
   const route = location.pathname + location.search;
   const matchingRegistrations = host?.registrations.filter(r => r.route === route) ?? [];
   const registration =
@@ -630,7 +644,15 @@ function CopilotDrawer() {
           window.setTimeout(() => launchBtnRef.current?.focus(), 0);
         }}
         onToggleExpand={() => setExpanded(v => !v)}
-        onNavigate={path => navigate(path)}
+        onNavigate={path => {
+          const url = new URL(path, window.location.origin);
+          if (context.domain === 'COMMERCIAL' && url.pathname === '/crm' &&
+              url.searchParams.get('campaignId') === context.campaignId) {
+            window.dispatchEvent(new CustomEvent('crm:inspect', { detail: url.searchParams }));
+            return;
+          }
+          navigate(path);
+        }}
       />
     </>
   );
