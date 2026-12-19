@@ -1,3 +1,4 @@
+import type { WorkSheet, utils } from 'xlsx-js-style';
 import type {
   Acceptance,
   CollaborationDetail,
@@ -77,7 +78,8 @@ const TABLE_HEADER_STYLE = {
 };
 
 function styleSummarySheet(
-  ws: XLSX.WorkSheet,
+  encodeCell: typeof utils.encode_cell,
+  ws: WorkSheet,
   rows: (string | number)[][],
   decimalRows: Set<number>,
 ) {
@@ -93,7 +95,7 @@ function styleSummarySheet(
     const isTitle = r === 0;
     const isSection = typeof row[0] === 'string' && /^\d+\.\s/.test(row[0]);
     for (let c = 0; c < 2; c++) {
-      const addr = XLSX.utils.encode_cell({ r, c });
+      const addr = encodeCell({ r, c });
       const cell = ws[addr] ?? (ws[addr] = { t: 's', v: '' });
       if (isTitle) {
         cell.s = TITLE_STYLE;
@@ -123,7 +125,7 @@ function styleSummarySheet(
   });
 }
 
-function stylePostsSheet(ws: XLSX.WorkSheet, rows: (string | number)[][]) {
+function stylePostsSheet(encodeCell: typeof utils.encode_cell, ws: WorkSheet, rows: (string | number)[][]) {
   ws['!rows'] = rows.map((row, idx) => {
     if (idx === 0) return { hpt: 28 };
     if (row[1] === 'Tổng cộng') return { hpt: 24 };
@@ -134,7 +136,7 @@ function stylePostsSheet(ws: XLSX.WorkSheet, rows: (string | number)[][]) {
     const isHeader = r === 0;
     const isTotal = row[1] === 'Tổng cộng';
     for (let c = 0; c < (rows[0]?.length ?? 13); c++) {
-      const addr = XLSX.utils.encode_cell({ r, c });
+      const addr = encodeCell({ r, c });
       const cell = ws[addr] ?? (ws[addr] = { t: 's', v: '' });
       const isNum = cell.t === 'n';
       if (isNum) cell.z = '#,##0';
@@ -312,12 +314,12 @@ export async function exportCollaborationXlsx(params: ExportCollaborationXlsxPar
   const wsSummary = XLSX.utils.aoa_to_sheet(summaryRows);
   wsSummary['!cols'] = fitColumnWidths(summaryRows, 22);
   wsSummary['!merges'] = [{ s: { r: 0, c: 0 }, e: { r: 0, c: 1 } }];
-  styleSummarySheet(wsSummary, summaryRows, decimalRowIndices);
+  styleSummarySheet(XLSX.utils.encode_cell, wsSummary, summaryRows, decimalRowIndices);
   XLSX.utils.book_append_sheet(wb, wsSummary, 'Tong quan & Tai chinh');
 
   const wsPosts = XLSX.utils.aoa_to_sheet(postRows);
   wsPosts['!cols'] = fitColumnWidths(postRows, 13);
-  stylePostsSheet(wsPosts, postRows);
+  stylePostsSheet(XLSX.utils.encode_cell, wsPosts, postRows);
   XLSX.utils.book_append_sheet(wb, wsPosts, 'Ket qua bai dang');
 
   XLSX.writeFile(wb, filename);

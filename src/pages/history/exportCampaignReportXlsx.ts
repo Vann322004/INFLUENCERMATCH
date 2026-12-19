@@ -1,3 +1,4 @@
+import type { WorkSheet, utils } from 'xlsx-js-style';
 import type { CampaignFinancialSummary, HistoryDetail, HistoryMetric } from '../../types/api/campaignHistory.types';
 import { historyDate } from './historyView';
 
@@ -83,8 +84,8 @@ function groupBadgeStyle(group: string) {
   };
 }
 
-function setCellStyle(ws: XLSX.WorkSheet, row: number, col: number, style: Record<string, unknown>, numFmt?: string) {
-  const ref = XLSX.utils.encode_cell({ r: row, c: col });
+function setCellStyle(encodeCell: typeof utils.encode_cell, ws: WorkSheet, row: number, col: number, style: Record<string, unknown>, numFmt?: string) {
+  const ref = encodeCell({ r: row, c: col });
   const cell = ws[ref];
   if (!cell) return;
   cell.s = style;
@@ -130,7 +131,8 @@ export function buildCampaignMetricRows(
 }
 
 function styleRange(
-  ws: XLSX.WorkSheet,
+  encodeCell: typeof utils.encode_cell,
+  ws: WorkSheet,
   startRow: number,
   startCol: number,
   endRow: number,
@@ -139,7 +141,7 @@ function styleRange(
 ) {
   for (let r = startRow; r <= endRow; r += 1) {
     for (let c = startCol; c <= endCol; c += 1) {
-      const ref = XLSX.utils.encode_cell({ r, c });
+      const ref = encodeCell({ r, c });
       if (!ws[ref]) {
         ws[ref] = { t: 's', v: '' };
       }
@@ -161,7 +163,8 @@ function fitStyledColumnWidths(rows: (string | number | null | undefined)[][], s
 }
 
 function styleKeyValueBannerSheet(
-  ws: XLSX.WorkSheet,
+  encodeCell: typeof utils.encode_cell,
+  ws: WorkSheet,
   rows: (string | number)[][],
   totalCols: number,
   metaRowCount: number,
@@ -174,10 +177,10 @@ function styleKeyValueBannerSheet(
     })),
   ];
 
-  styleRange(ws, 0, 0, 0, totalCols - 1, TITLE_STYLE);
+  styleRange(encodeCell, ws, 0, 0, 0, totalCols - 1, TITLE_STYLE);
   for (let r = 1; r <= metaRowCount; r += 1) {
-    setCellStyle(ws, r, 0, META_LABEL_STYLE);
-    styleRange(ws, r, 1, r, totalCols - 1, META_VALUE_STYLE);
+    setCellStyle(encodeCell, ws, r, 0, META_LABEL_STYLE);
+    styleRange(encodeCell, ws, r, 1, r, totalCols - 1, META_VALUE_STYLE);
   }
 
   ws['!rows'] = rows.map((row, idx) => {
@@ -213,11 +216,11 @@ export async function exportCampaignReportXlsx(
 
   const wsMetrics = XLSX.utils.aoa_to_sheet(sheet1Rows);
   wsMetrics['!cols'] = fitStyledColumnWidths(sheet1Rows);
-  styleKeyValueBannerSheet(wsMetrics, sheet1Rows, 6, 4);
+  styleKeyValueBannerSheet(XLSX.utils.encode_cell, wsMetrics, sheet1Rows, 6, 4);
 
   const headerRow = 6;
   for (let c = 0; c < 6; c += 1) {
-    setCellStyle(wsMetrics, headerRow, c, TABLE_HEADER_STYLE);
+    setCellStyle(XLSX.utils.encode_cell, wsMetrics, headerRow, c, TABLE_HEADER_STYLE);
   }
 
   for (let r = headerRow + 1; r < sheet1Rows.length; r += 1) {
@@ -228,14 +231,14 @@ export async function exportCampaignReportXlsx(
     const rawVal = sheet1Rows[r][3];
     const missingVal = String(sheet1Rows[r][5] ?? '');
 
-    setCellStyle(wsMetrics, r, 0, groupBadgeStyle(groupVal));
-    setCellStyle(wsMetrics, r, 1, {
+    setCellStyle(XLSX.utils.encode_cell, wsMetrics, r, 0, groupBadgeStyle(groupVal));
+    setCellStyle(XLSX.utils.encode_cell, wsMetrics, r, 1, {
       font: { name: 'Calibri', sz: 10.5, bold: true, color: { rgb: '0F172A' } },
       fill: { fgColor: { rgb: rowBg } },
       border: BORDER_THIN,
       alignment: { horizontal: 'left', vertical: 'center', wrapText: true },
     });
-    setCellStyle(wsMetrics, r, 2, {
+    setCellStyle(XLSX.utils.encode_cell, wsMetrics, r, 2, {
       font: {
         name: 'Calibri',
         sz: 10.5,
@@ -247,6 +250,7 @@ export async function exportCampaignReportXlsx(
       alignment: { horizontal: 'right', vertical: 'center' },
     });
     setCellStyle(
+      XLSX.utils.encode_cell,
       wsMetrics,
       r,
       3,
@@ -262,13 +266,13 @@ export async function exportCampaignReportXlsx(
       },
       typeof rawVal === 'number' && !Number.isInteger(rawVal) ? '#,##0.##' : '#,##0',
     );
-    setCellStyle(wsMetrics, r, 4, {
+    setCellStyle(XLSX.utils.encode_cell, wsMetrics, r, 4, {
       font: { name: 'Calibri', sz: 10, color: { rgb: '334155' } },
       fill: { fgColor: { rgb: rowBg } },
       border: BORDER_THIN,
       alignment: { horizontal: 'center', vertical: 'center', wrapText: true },
     });
-    setCellStyle(wsMetrics, r, 5, {
+    setCellStyle(XLSX.utils.encode_cell, wsMetrics, r, 5, {
       font: {
         name: 'Calibri',
         sz: 10,
@@ -299,13 +303,14 @@ export async function exportCampaignReportXlsx(
     const wsFinance = XLSX.utils.aoa_to_sheet(sheet2Rows);
     wsFinance['!cols'] = fitStyledColumnWidths(sheet2Rows);
     wsFinance['!merges'] = [{ s: { r: 0, c: 0 }, e: { r: 0, c: 1 } }];
-    styleRange(wsFinance, 0, 0, 0, 1, TITLE_STYLE);
+    styleRange(XLSX.utils.encode_cell, wsFinance, 0, 0, 0, 1, TITLE_STYLE);
     wsFinance['!rows'] = sheet2Rows.map((_, idx) => ({ hpt: idx === 0 ? 32 : 22 }));
     for (let r = 1; r < sheet2Rows.length; r += 1) {
       const isAlt = r % 2 === 0;
       const val = sheet2Rows[r][1];
-      setCellStyle(wsFinance, r, 0, META_LABEL_STYLE);
+      setCellStyle(XLSX.utils.encode_cell, wsFinance, r, 0, META_LABEL_STYLE);
       setCellStyle(
+        XLSX.utils.encode_cell,
         wsFinance,
         r,
         1,
@@ -376,9 +381,9 @@ export async function exportAllCampaignsReportXlsx(
 
   const wsSummary = XLSX.utils.aoa_to_sheet(sheet1Rows);
   wsSummary['!cols'] = fitStyledColumnWidths(sheet1Rows);
-  styleKeyValueBannerSheet(wsSummary, sheet1Rows, 4, 2);
+  styleKeyValueBannerSheet(XLSX.utils.encode_cell, wsSummary, sheet1Rows, 4, 2);
   for (let c = 0; c < 4; c += 1) {
-    setCellStyle(wsSummary, 4, c, TABLE_HEADER_STYLE);
+    setCellStyle(XLSX.utils.encode_cell, wsSummary, 4, c, TABLE_HEADER_STYLE);
   }
   for (let r = 5; r < sheet1Rows.length; r += 1) {
     const isAlt = (r - 4) % 2 === 0;
@@ -386,14 +391,14 @@ export async function exportAllCampaignsReportXlsx(
     const groupVal = String(sheet1Rows[r][0] ?? '');
     const formattedVal = String(sheet1Rows[r][2] ?? '');
 
-    setCellStyle(wsSummary, r, 0, groupBadgeStyle(groupVal));
-    setCellStyle(wsSummary, r, 1, {
+    setCellStyle(XLSX.utils.encode_cell, wsSummary, r, 0, groupBadgeStyle(groupVal));
+    setCellStyle(XLSX.utils.encode_cell, wsSummary, r, 1, {
       font: { name: 'Calibri', sz: 10.5, bold: true, color: { rgb: '0F172A' } },
       fill: { fgColor: { rgb: rowBg } },
       border: BORDER_THIN,
       alignment: { horizontal: 'left', vertical: 'center', wrapText: true },
     });
-    setCellStyle(wsSummary, r, 2, {
+    setCellStyle(XLSX.utils.encode_cell, wsSummary, r, 2, {
       font: {
         name: 'Calibri',
         sz: 10.5,
@@ -404,7 +409,7 @@ export async function exportAllCampaignsReportXlsx(
       border: BORDER_THIN,
       alignment: { horizontal: 'right', vertical: 'center' },
     });
-    setCellStyle(wsSummary, r, 3, {
+    setCellStyle(XLSX.utils.encode_cell, wsSummary, r, 3, {
       font: { name: 'Calibri', sz: 10, color: { rgb: '334155' } },
       fill: { fgColor: { rgb: rowBg } },
       border: BORDER_THIN,
@@ -452,7 +457,7 @@ export async function exportAllCampaignsReportXlsx(
   wsCampaigns['!cols'] = fitStyledColumnWidths(sheet2Rows, false);
   wsCampaigns['!rows'] = sheet2Rows.map((_, idx) => ({ hpt: idx === 0 ? 28 : 22 }));
   for (let c = 0; c < 14; c += 1) {
-    setCellStyle(wsCampaigns, 0, c, TABLE_HEADER_STYLE);
+    setCellStyle(XLSX.utils.encode_cell, wsCampaigns, 0, c, TABLE_HEADER_STYLE);
   }
   for (let r = 1; r < sheet2Rows.length; r += 1) {
     const isAlt = r % 2 === 0;
@@ -462,6 +467,7 @@ export async function exportAllCampaignsReportXlsx(
       const isNumericCol = [4, 5, 6, 7, 8, 9, 10, 11, 12, 13].includes(c);
       const isHighlightCol = c === 10 || c === 11 || c === 12 || c === 13;
       setCellStyle(
+        XLSX.utils.encode_cell,
         wsCampaigns,
         r,
         c,
