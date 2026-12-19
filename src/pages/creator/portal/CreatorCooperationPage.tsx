@@ -283,7 +283,7 @@ function CreatorOffers() {
             placeholder={wf('searchBrandOrCampaign')}
             value={search}
             onChange={e => { setSearch(e.target.value); setPage(1); }}
-            style={{ width: 220 }}
+            aria-label={wf('searchBrandOrCampaign')}
           />
           <Button icon={<ReloadOutlined />} onClick={() => void resource.reload()}>{wf('refreshLabel754')}</Button>
         </div>
@@ -376,12 +376,14 @@ function CreatorOffers() {
                     <strong className="cp-booking-fee">
                       {deal.proposal ? `${workflowMoney(deal.proposal.fee)}` : '—'}
                     </strong>
-                    {canDeliver && <Button type="primary" onClick={() => navigate('/creator/bookings/detail', { state: { collaborationId: deal.collaborationId } })}>
-                      {deal.collaborationStatus === 'COMPLETED' ? wf('collaborationDetails') : wf('deliverableManagement')}
-                    </Button>}
-                    <Button type={actionLabel === wf('signContract') || actionLabel === wf('respondNow') ? 'primary' : 'default'} onClick={() => openDealAction(deal)}>
-                      {actionLabel}
-                    </Button>
+                    <div className="cp-booking-actions">
+                      {canDeliver && <Button type="primary" onClick={() => navigate('/creator/bookings/detail', { state: { collaborationId: deal.collaborationId } })}>
+                        {deal.collaborationStatus === 'COMPLETED' ? wf('collaborationDetails') : wf('deliverableManagement')}
+                      </Button>}
+                      <Button type={actionLabel === wf('signContract') || actionLabel === wf('respondNow') ? 'primary' : 'default'} onClick={() => openDealAction(deal)}>
+                        {actionLabel}
+                      </Button>
+                    </div>
                   </div>
                 </div>
               );

@@ -1307,7 +1307,7 @@
 
 .cp-bookings-breakdown {
   display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
+  grid-template-columns: repeat(auto-fit, minmax(min(128px, 100%), 1fr));
   gap: 10px;
   margin-top: 2px;
 }
@@ -1451,10 +1451,29 @@
   color: #ffffff;
 }
 
+.cp-bookings-toolbar,
+.cp-bookings-list-card {
+  container-type: inline-size;
+}
+
 .cp-bookings-search-wrap {
+  flex: 1 1 400px;
+  min-width: 0;
+  justify-content: flex-end;
+  flex-wrap: wrap;
   display: flex;
   align-items: center;
   gap: 8px;
+}
+
+.cp-bookings-search-wrap .ant-input-affix-wrapper {
+  flex: 1 1 265px;
+  min-width: 0;
+  max-width: 420px;
+}
+
+.cp-bookings-search-wrap .ant-btn {
+  flex: none;
 }
 
 .cp-bookings-list-card {
@@ -1471,7 +1490,7 @@
 
 .cp-booking-row {
   display: grid;
-  grid-template-columns: minmax(240px, 1.3fr) minmax(200px, 1fr) auto;
+  grid-template-columns: minmax(0, 1fr) max-content max-content;
   align-items: center;
   gap: 16px;
   padding: 14px 18px;
@@ -1532,7 +1551,9 @@
 .cp-booking-row-right {
   display: flex;
   align-items: center;
-  gap: 14px;
+  gap: 16px;
+  flex-wrap: wrap;
+  justify-content: flex-end;
 }
 
 .cp-booking-fee {
@@ -1567,13 +1588,6 @@
   .cp-bookings-hero-grid {
     grid-template-columns: minmax(0, 1fr);
   }
-  .cp-booking-row {
-    grid-template-columns: minmax(0, 1fr);
-    gap: 10px;
-  }
-  .cp-booking-row-right {
-    justify-content: space-between;
-  }
 }
 
 /* Refined font scale matching Brand CRM density */
@@ -1589,7 +1603,7 @@
 
 .cp-bookings-breakdown span {
   font-size: 11.5px;
-  white-space: nowrap;
+  overflow-wrap: anywhere;
 }
 
 .cp-bookings-breakdown strong {
@@ -1619,10 +1633,6 @@
 /* Clean compact row & equal top hero cards */
 .cp-bookings-hero-grid {
   align-items: stretch;
-}
-
-.cp-booking-row {
-  grid-template-columns: minmax(0, 1fr) 108px 380px;
 }
 
 .cp-booking-row-left {
@@ -1729,32 +1739,60 @@
   color: #64748b;
 }
 
-.cp-booking-row-right {
-  justify-content: flex-end;
-  gap: 10px;
-  flex-wrap: nowrap;
-}
-
 .cp-booking-fee {
   font-variant-numeric: tabular-nums;
   text-align: right;
-  min-width: 96px;
+  flex: none;
 }
 
-.cp-booking-row-right .ant-btn {
-  min-width: 126px;
+.cp-booking-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+  justify-content: flex-end;
+  max-width: 100%;
 }
 
-@media (max-width: 1200px) {
+.cp-booking-actions .ant-btn {
+  flex: none;
+  min-width: min(126px, 100%);
+  max-width: 100%;
+  white-space: normal;
+  overflow-wrap: anywhere;
+  height: auto;
+  min-height: 32px;
+}
+
+@container (max-width: 920px) {
+  .cp-booking-row {
+    grid-template-columns: minmax(0, 1fr) max-content;
+    gap: 12px;
+  }
+  .cp-booking-row-right {
+    grid-column: 1 / -1;
+    justify-content: space-between;
+  }
+}
+
+@container (max-width: 520px) {
   .cp-booking-row {
     grid-template-columns: minmax(0, 1fr);
   }
-  .cp-booking-row-right {
-    justify-content: space-between;
+  .cp-booking-row-mid {
+    flex-direction: row;
     flex-wrap: wrap;
+    gap: 4px 12px;
+  }
+  .cp-booking-actions {
+    width: 100%;
+  }
+  .cp-booking-actions .ant-btn {
+    flex: 1 0 max-content;
+  }
+  .cp-bookings-search-wrap .ant-input-affix-wrapper {
+    max-width: none;
   }
 }
-
 
 /* ========================================================================= */
 /* Channel Verification (/creator/social-accounts)                           */
@@ -1908,6 +1946,7 @@
 
 .cv-platform-tile {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
   gap: 12px;
   padding: 12px 14px;
@@ -1915,6 +1954,16 @@
   border: 1px solid #dadce0;
   background: #ffffff;
   transition: border-color 0.16s ease, box-shadow 0.16s ease, background-color 0.16s ease;
+}
+
+.cv-platform-tile .ant-btn,
+.cv-linked-actions .ant-btn,
+.cv-section-head .ant-btn {
+  max-width: 100%;
+  height: auto;
+  min-height: 32px;
+  white-space: normal;
+  overflow-wrap: anywhere;
 }
 
 .cv-platform-tile:hover {
@@ -1948,7 +1997,7 @@
 
 .cv-platform-meta {
   min-width: 0;
-  flex: 1;
+  flex: 1 1 96px;
 }
 
 .cv-platform-name {
@@ -1974,6 +2023,7 @@
 
 .cv-section-head {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
   justify-content: space-between;
   gap: 12px;
