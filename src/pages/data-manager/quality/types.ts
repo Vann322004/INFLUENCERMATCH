@@ -11,7 +11,10 @@ export interface QualityItem {
   profileUrl: string;
   niche: string;
   contentSummary: string;
-  dataConfidence: number; // 0.0 -> 1.0
+  dataConfidence?: number | null; // composite data-quality score, not completeness
+  dataCompleteness?: DataCompleteness;
+  followers?: number | null;
+  bio?: string;
   collectedAt: string;
   qualityReviewedAt?: string | null;
   qualityReviewedBy?: string | null;
@@ -23,6 +26,20 @@ export interface QualityItem {
       beforeType: string; beforeNiche: string; beforeEligible: boolean | null; afterEligible: boolean | null;
     } | null;
   };
+}
+
+export interface CompletenessField {
+  key: string;
+  label: string;
+  present: boolean;
+  detail: string;
+}
+
+export interface DataCompleteness {
+  presentCount: number;
+  totalCount: number;
+  percent: number;
+  fields: CompletenessField[];
 }
 
 export interface ConflictProfile {

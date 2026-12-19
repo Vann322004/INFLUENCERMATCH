@@ -1,6 +1,6 @@
 import React, { useState } from 'react';
 import { Button, Checkbox, Input, Popover, Tooltip } from 'antd';
-import { ArrowRightOutlined, SearchOutlined, UnorderedListOutlined } from '@ant-design/icons';
+import { ArrowRightOutlined, PlusOutlined, SearchOutlined, UnorderedListOutlined } from '@ant-design/icons';
 import type { Creator, BrandCampaignItem } from './types';
 
 interface DiscoveryResultsToolbarProps {
@@ -14,6 +14,7 @@ interface DiscoveryResultsToolbarProps {
   selectedCreatorIds: Set<string>;
   onBulkAddToShortlist: () => void;
   onViewShortlist?: () => void;
+  onRequestCollection?: () => void;
   onQuickSelect: (ids: string[], selected: boolean) => void;
 }
 
@@ -28,6 +29,7 @@ export const DiscoveryResultsToolbar: React.FC<DiscoveryResultsToolbarProps> = (
   selectedCreatorIds,
   onBulkAddToShortlist,
   onViewShortlist,
+  onRequestCollection,
   onQuickSelect,
 }) => {
   const [quickOpen, setQuickOpen] = useState(false);
@@ -135,6 +137,11 @@ export const DiscoveryResultsToolbar: React.FC<DiscoveryResultsToolbarProps> = (
       </div>
 
       <div className="cdiscovery-results-right">
+        {matchedCampaign && onRequestCollection && (
+          <Button icon={<PlusOutlined />} disabled={busy} onClick={onRequestCollection}>
+            Thêm creator ngoài hệ thống
+          </Button>
+        )}
         {selectedCreatorIds.size > 0 && (
           <Button
             type="primary"

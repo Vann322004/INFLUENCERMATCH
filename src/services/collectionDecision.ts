@@ -2,6 +2,27 @@ export type CollectionOutcome = 'accepted' | 'rejected' | 'review' | 'pending';
 export type CollectionDatabaseStatus = 'DISCOVERED' | 'QUEUED' | 'INGESTED' | 'REJECTED'
   | 'FAILED' | 'UNCONFIRMED' | 'COLLECTION_FAILED';
 
+export function collectionWriteReceipt(result: {
+  status?: string; ingestion?: { status: string; creator_id?: string | null; metric_id?: string | null;
+    operation?: string | null; freshness_status?: string | null };
+}) {
+  const receipt = result.ingestion;
+  if (result.status !== 'success' || !receipt || !receipt.creator_id || !receipt.metric_id
+    || !['SAVED', 'REJECTED'].includes(receipt.status)) return null;
+  const operation = receipt.operation;
+  if (!['CREATED', 'UPDATED', 'UNCHANGED'].includes(operation || '')) return null;
+  const title = operation === 'UPDATED' ? 'Creator đã có trong hệ thống — đã cập nhật dữ liệu'
+    : operation === 'UNCHANGED' ? 'Lần cào này đã được lưu trước đó'
+    : 'Đã lưu creator mới';
+  return { title, operation, creatorId: receipt.creator_id, metricId: receipt.metric_id,
+    fresh: receipt.freshness_status === 'FRESH', freshness: receipt.freshness_status,
+    description: operation === 'UPDATED'
+      ? 'Đã khớp nền tảng và ID tài khoản. Dữ liệu thu thập mới cập nhật vào hồ sơ hiện có, giữ nguyên ID và không tạo bản trùng.'
+      : operation === 'UNCHANGED'
+        ? 'Yêu cầu lặp lại cùng mã lần cào được xác nhận từ bản ghi đã lưu; không ghi thêm dữ liệu.'
+        : 'Tài khoản chưa có trong hệ thống; đã tạo hồ sơ mới.' };
+}
+
 export function collectionDatabaseStatus(result: {
   status?: string; decision?: string; primary_type?: string; database_synced?: boolean;
   sync_error?: string | null; ingestion_status?: string;
@@ -17,7 +38,7 @@ export function collectionDatabaseStatus(result: {
 
 export function collectionDatabaseLabel(status: CollectionDatabaseStatus): string {
   return { DISCOVERED: 'Chưa lưu vào DB', QUEUED: 'Đã vào hàng đợi đồng bộ',
-    INGESTED: 'Đã lưu vào DB', REJECTED: 'Không lưu (đã từ chối)', FAILED: 'Lưu dữ liệu thất bại',
+    INGESTED: 'Đã lưu vào DB', REJECTED: 'Đã từ chối', FAILED: 'Lưu dữ liệu thất bại',
     UNCONFIRMED: 'Chưa xác nhận lưu dữ liệu', COLLECTION_FAILED: 'Chưa thu thập được dữ liệu' }[status];
 }
 

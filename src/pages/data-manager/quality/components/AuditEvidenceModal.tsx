@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
-import { Alert, Avatar, Button, Card, Descriptions, Modal, Skeleton, Space, Tag, Typography } from 'antd';
+import { Alert, Avatar, Button, Card, Modal, Progress, Skeleton, Space, Tag, Typography } from 'antd';
 import { GlobalOutlined } from '@ant-design/icons';
 import LiveCrawlVideoGrid from '../../jobs/components/live/LiveCrawlVideoGrid';
 import { crawlerService } from '../../../../services/api/crawlerService';
@@ -42,6 +42,35 @@ const REASON_LABELS: Record<string, string> = {
 
 export function formatReason(code: string): string {
   return REASON_LABELS[code] || code;
+}
+
+function formatMatchedSignal(signal: string): string {
+  const labels: Record<string, string> = {
+    BIO_HAS_COMMERCIAL_SELLER: 'Thông tin kênh có dấu hiệu bán hàng',
+    BIO_HAS_STATE_MEDIA: 'Thông tin kênh có dấu hiệu cơ quan hoặc báo chí',
+    HAS_OWN_SHOP_OR_SELLING: 'Có hoạt động bán hàng',
+    CREATOR_PERSONA_DETECTED: 'Có dấu hiệu tài khoản cá nhân',
+    BIO_HAS_KOC_REVIEW_KEYWORDS: 'Tiểu sử có nội dung đánh giá sản phẩm',
+    HAS_AFFILIATE_LINK: 'Có liên kết tiếp thị',
+    BIO_HAS_KOL_EXPERTISE_TITLE: 'Có chức danh hoặc chuyên môn trong tiểu sử',
+    BIO_HAS_INFLUENCE_SIGNAL: 'Có dấu hiệu hoạt động chuyên môn hoặc ảnh hưởng',
+    HAS_WORK_CONTACT: 'Có thông tin liên hệ công việc',
+    TIER0_KOL_MET: 'Đạt điều kiện nhận diện KOL',
+    TIER0_KOC_MET: 'Đạt điều kiện nhận diện KOC',
+  };
+  if (labels[signal]) return labels[signal];
+  const counted = signal.match(/^(POSTS_HAS_COMMERCIAL|POSTS_HAS_STATE_MEDIA|POSTS_HAS_SPAM_CATALOG|KOC_REVIEW_POSTS|KOC_OPINION_POSTS|KOL_EXPERTISE_POSTS)_(\d+)$/);
+  if (!counted) return signal;
+  const count = counted[2];
+  const descriptions: Record<string, string> = {
+    POSTS_HAS_COMMERCIAL: 'bài có dấu hiệu bán hàng',
+    POSTS_HAS_STATE_MEDIA: 'bài có dấu hiệu cơ quan hoặc báo chí',
+    POSTS_HAS_SPAM_CATALOG: 'bài có dấu hiệu quảng cáo hàng loạt',
+    KOC_REVIEW_POSTS: 'bài có nội dung đánh giá',
+    KOC_OPINION_POSTS: 'bài có nhận xét cụ thể',
+    KOL_EXPERTISE_POSTS: 'bài có nội dung chuyên môn',
+  };
+  return `${count} ${descriptions[counted[1]]}`;
 }
 
 export default function AuditEvidenceModal({
@@ -102,6 +131,8 @@ export default function AuditEvidenceModal({
   const recommendation = auditRecommendation(item);
   const isJunk = recommendation === 'excluded';
   const isValid = recommendation === 'valid';
+  const ruleTrace = evidence?.ruleTrace || item.ruleTrace;
+  const confidenceBreakdown = evidence?.dataConfidenceBreakdown || item.dataConfidenceBreakdown;
 
   return (
     <Modal
@@ -137,7 +168,7 @@ export default function AuditEvidenceModal({
         </Space>
       }
       onCancel={onClose}
-      width={850}
+      width={980}
       footer={
         <Space wrap>
           {profileUrl && (
@@ -205,64 +236,77 @@ export default function AuditEvidenceModal({
           />
         )}
 
-        <Descriptions
-          bordered
-          size="small"
-          column={{ xs: 1, sm: 2, md: 3 }}
-          items={[
-            { key: 'creator-id', label: 'Mã hồ sơ', children: <Text copyable>{item.creatorId}</Text> },
-            { key: 'external-id', label: 'External ID', children: <Text copyable>{evidence?.externalId || item.externalId || 'Chưa có'}</Text> },
-            {
-              key: 'platform',
-              label: 'Nền tảng',
-              children: <Tag color={PLATFORM_COLOR_MAP[item.platform?.toLowerCase() || '']}>{item.platform}</Tag>,
-            },
-            {
-              key: 'followers',
-              label: 'Người theo dõi',
-              children: <Text strong>{Number(item.followers || 0).toLocaleString('vi-VN')}</Text>,
-            },
-            {
-              key: 'postsChecked',
-              label: 'Mẫu bài kiểm tra',
-              children: `${item.postsChecked || 0} bài đăng`,
-            },
-            {
-              key: 'confidence',
-              label: 'Điểm dữ liệu ước tính',
-              children: (
-                <Text
-                  style={{
-                    color: item.newConfidence >= 0.7 ? '#16a34a' : item.newConfidence >= 0.4 ? '#ca8a04' : '#dc2626',
-                    fontWeight: 600,
-                  }}
-                >
-                  {Math.round((item.newConfidence || 0) * 100)}%
-                </Text>
-              ),
-            },
-            {
-              key: 'action',
-              label: 'Trạng thái xử lý',
-              children: (
-                <Tag color={isJunk ? 'red' : isValid ? 'green' : 'orange'}>
-                  {auditActionLabel(item, dryRun)}
-                </Tag>
-              ),
-            },
-            {
-              key: 'runId',
-              label: 'Mã đợt quét',
-              children: <Text type="secondary" copyable style={{ fontSize: 11 }}>{runId || 'N/A'}</Text>,
-            },
-          ]}
-        />
+        <div className="audit-profile-summary">
+          <div className="audit-profile-status">
+            <span className="audit-profile-status-label">Đánh giá hiện tại</span>
+            <Tag color={isJunk ? 'red' : isValid ? 'green' : 'orange'}>
+              {auditActionLabel(item, dryRun)}
+            </Tag>
+          </div>
+          <div className="audit-profile-facts">
+            <div className="audit-profile-fact">
+              <span>Nền tảng</span>
+              <Tag color={PLATFORM_COLOR_MAP[item.platform?.toLowerCase() || ''] || 'blue'}>{item.platform}</Tag>
+            </div>
+            <div className="audit-profile-fact">
+              <span>Người theo dõi</span>
+              <strong>{Number(item.followers || 0).toLocaleString('vi-VN')}</strong>
+            </div>
+            <div className="audit-profile-fact">
+              <span>Bài đăng đã xem</span>
+              <strong>{item.postsChecked || 0}</strong>
+            </div>
+            <div className="audit-profile-fact">
+              <span>Điểm chất lượng dữ liệu</span>
+              <strong style={{ color: item.newConfidence >= 0.7 ? '#15803d' : item.newConfidence >= 0.4 ? '#b45309' : '#b91c1c' }}>
+                {Math.round((item.newConfidence || 0) * 100)}%
+              </strong>
+            </div>
+          </div>
+        </div>
+
+        {(ruleTrace || confidenceBreakdown) && (
+          <Card className="audit-explanation-card" size="small" title="Vì sao hệ thống đưa ra gợi ý này?">
+            {ruleTrace && <div className="audit-rule-explanation">
+              <div className="audit-explanation-heading">
+                <Text strong>Căn cứ kiểm tra</Text>
+                <Tag color="purple">Bộ quy tắc {ruleTrace.version}</Tag>
+              </div>
+              <div className="audit-rule-facts">
+                <div><span>Bài có nội dung đánh giá</span><strong>{Number(ruleTrace.observed.review_post_count || 0)} / {Number(ruleTrace.observed.posts_count || 0)}</strong></div>
+                <div><span>Bài có nhận xét cụ thể</span><strong>{Number(ruleTrace.observed.opinion_post_count || 0)}</strong></div>
+                <div><span>Bài có nội dung chuyên môn</span><strong>{Number(ruleTrace.observed.expertise_post_count || 0)}</strong></div>
+                <div><span>Bài có dấu hiệu bán hàng</span><strong>{Number(ruleTrace.observed.commercial_post_count || 0)}</strong></div>
+              </div>
+              <Text type="secondary" className="audit-threshold-note">
+                Với nhánh đánh giá KOC/KOL, hệ thống cần tối thiểu {ruleTrace.thresholds.minimumPostsForKocKol} bài để xét tỷ lệ nội dung; tỷ lệ bài đánh giá KOC tham khảo từ {Math.round(ruleTrace.thresholds.minimumKocReviewRatio * 100)}%.
+              </Text>
+              {!!ruleTrace.matchedSignals?.length && <div className="audit-matched-signals">
+                <span>Dấu hiệu tìm thấy</span>
+                <div>{ruleTrace.matchedSignals.map(signal => <Tag key={signal}>{formatMatchedSignal(signal)}</Tag>)}</div>
+              </div>}
+            </div>}
+            {confidenceBreakdown && <div className="audit-confidence-explanation">
+              <div className="audit-explanation-heading">
+                <Text strong>Điểm chất lượng dữ liệu: {confidenceBreakdown.scorePercent}%</Text>
+                <Text type="secondary">Không phải xác suất phân loại đúng</Text>
+              </div>
+              <div className="audit-confidence-components">
+                {confidenceBreakdown.components.map(component => <div className="audit-confidence-component" key={component.key}>
+                  <div><span>{component.label} <Text type="secondary">({Math.round(component.weight * 100)}%)</Text></span><strong>{Math.round(component.score * 100)}%</strong></div>
+                  <Progress percent={Math.round(component.score * 100)} showInfo={false} size="small" />
+                </div>)}
+              </div>
+            </div>}
+          </Card>
+        )}
 
         {(
           <Card
             size="small"
             title="Tiểu sử kênh"
-            style={{ marginTop: 16, backgroundColor: '#f8fafc', borderRadius: 8 }}
+            className="audit-profile-bio"
+            style={{ marginTop: 16 }}
           >
             <Typography.Paragraph style={{ margin: 0, whiteSpace: 'pre-wrap', fontSize: 13 }}>
               {evidence?.bio || item.bio || <Text type="secondary">Chưa có tiểu sử kênh trong dữ liệu đã lưu.</Text>}
@@ -270,7 +314,7 @@ export default function AuditEvidenceModal({
           </Card>
         )}
 
-        <div style={{ marginTop: 20 }}>
+        <div className="audit-post-evidence" style={{ marginTop: 20 }}>
           {loading ? (
             <Skeleton active paragraph={{ rows: 3 }} />
           ) : error ? (

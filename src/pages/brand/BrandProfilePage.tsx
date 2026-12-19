@@ -47,6 +47,12 @@ import CampaignImage from '../../components/common/CampaignImage';
 const { Title, Paragraph } = Typography;
 const { TextArea } = Input;
 
+const BRAND_PLATFORM_OPTIONS = [
+  { value: 'TIKTOK', label: 'TikTok (Video ngắn / Livestream)' },
+  { value: 'INSTAGRAM', label: 'Instagram (Reels / Story / Post)' },
+  { value: 'FACEBOOK', label: 'Facebook (Reels / Story / Post / Livestream)' },
+];
+
 interface BrandProfileState {
   brandName: string;
   description: string;
@@ -103,7 +109,8 @@ function toForm(brand: BrandResponse | null): BrandProfileState {
     targetLocations: brand?.targetMarkets ?? [],
     targetAgeRange: brand?.targetAudiences ?? [],
     brandTone: brand?.brandTone ?? '',
-    preferredPlatforms: brand?.preferredPlatforms ?? [],
+    preferredPlatforms: (brand?.preferredPlatforms ?? []).filter((platform) =>
+      BRAND_PLATFORM_OPTIONS.some((option) => option.value === platform)),
     phoneNumber: brand?.phoneNumber ?? '',
   };
 }
@@ -237,7 +244,7 @@ export default function BrandProfilePage({ onboardingUserId }: { onboardingUserI
     if (payload.phoneNumber && !/^(?:0[0-9]{9,10}|\+[1-9][0-9]{7,14})$/.test(payload.phoneNumber.replace(/[\s().-]/g, ''))) {
       errors.phoneNumber = 'Nhập số điện thoại Việt Nam hoặc số quốc tế bắt đầu bằng +.';
     }
-    if (profile.preferredPlatforms.length > 3) errors.preferredPlatforms = 'Chọn tối đa ba nền tảng.';
+    if (profile.preferredPlatforms.length > BRAND_PLATFORM_OPTIONS.length) errors.preferredPlatforms = 'Chọn tối đa ba nền tảng.';
     showFieldErrors(errors);
     if (Object.keys(errors).length) return;
 
@@ -797,22 +804,18 @@ export default function BrandProfilePage({ onboardingUserId }: { onboardingUserI
                         <Form.Item
                           label={<strong>Nền tảng mạng xã hội muốn ưu tiên hợp tác</strong>}
                           {...feedback('preferredPlatforms')}
-                          extra="Chọn tối đa ba nền tảng."
+                          extra="Chọn từ một đến ba nền tảng."
                           tooltip="Chọn các nền tảng bạn muốn Creator đăng tải video / bài viết quảng bá"
                         >
                           <Checkbox.Group
                             value={profile.preferredPlatforms}
                             onChange={(vals) =>
-                              vals.length <= 3 && setProfile({ ...profile, preferredPlatforms: vals })
+                              vals.length <= BRAND_PLATFORM_OPTIONS.length && setProfile({ ...profile, preferredPlatforms: vals })
                             }
                             style={{ width: '100%' }}
                           >
                             <Row gutter={[16, 12]}>
-                              {[
-                                { value: 'TIKTOK', label: 'TikTok (Video ngắn / Livestream)' },
-                                { value: 'INSTAGRAM', label: 'Instagram (Reels / Story / Post)' },
-                                { value: 'YOUTUBE', label: 'YouTube (Shorts / Video dài)' },
-                              ].map((item) => (
+                              {BRAND_PLATFORM_OPTIONS.map((item) => (
                                 <Col xs={24} sm={12} key={item.value}>
                                   <div
                                     style={{
@@ -828,7 +831,7 @@ export default function BrandProfilePage({ onboardingUserId }: { onboardingUserI
                                     }}
                                   >
                                     <Checkbox value={item.value}
-                                      disabled={profile.preferredPlatforms.length >= 3 && !profile.preferredPlatforms.includes(item.value)}
+                                      disabled={profile.preferredPlatforms.length >= BRAND_PLATFORM_OPTIONS.length && !profile.preferredPlatforms.includes(item.value)}
                                       style={{ width: '100%', fontWeight: 600 }}>
                                       {item.label}
                                     </Checkbox>

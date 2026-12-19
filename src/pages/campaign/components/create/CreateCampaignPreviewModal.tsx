@@ -37,7 +37,7 @@ const TIER_MAP: Record<string, string> = {
 const PLATFORM_MAP: Record<string, string> = {
   tiktok: 'TikTok',
   instagram: 'Instagram',
-  youtube: 'YouTube',
+  facebook: 'Facebook',
 };
 
 export const CreateCampaignPreviewModal = ({

@@ -1,9 +1,9 @@
-import { collectionOutcome, collectionOutcomeLabel } from '../../../../services/collectionDecision';
+import { collectionOutcome, collectionOutcomeLabel, collectionWriteReceipt } from '../../../../services/collectionDecision';
 import { saveCollectionResults } from '../../../../services/collectionResults';
 import { mergeCrawledAvatar } from '../../../../services/crawledMedia';
 import { useCollectionState } from '../../../../hooks/useCollectionState';
 import React, { useRef, useState, useEffect } from 'react';
-import { Card, Button, Input, Modal, Space, Tag, Typography, Spin, message, Empty, Select, Tooltip } from 'antd';
+import { Alert, Card, Button, Input, Modal, Space, Tag, Typography, Spin, message, Empty, Select, Tooltip } from 'antd';
 import { ReloadOutlined, CheckCircleOutlined } from '@ant-design/icons';
 import { crawlerService } from '../../../../services/api/crawlerService';
 import type { CrawlPlatform, LiveCrawlResult } from '../../../../types/api/crawler.types';
@@ -56,6 +56,7 @@ export default function LiveCrawlTab({ onImportSuccess, onDismiss, defaultInput 
     (result.followers != null ||
       (result.recent_posts && result.recent_posts.length > 0))
   );
+  const writeReceipt = result ? collectionWriteReceipt(result) : null;
 
   const handleInputChange = (val: string) => {
     setInputUrl(val);
@@ -85,7 +86,10 @@ export default function LiveCrawlTab({ onImportSuccess, onDismiss, defaultInput 
       setResult(previous => mergeCrawledAvatar(res, previous));
       saveCollectionResults([res], 'manual');
       const latencySec = res.latency_ms ? (res.latency_ms / 1000).toFixed(1) : '0.5';
-      message.success(`Cào thành công @${res.username}! (${latencySec} giây)`);
+      const receipt = collectionWriteReceipt(res);
+      if (res.status === 'error') message.error(res.error || 'Không thu thập được dữ liệu');
+      else message.success(receipt ? `${receipt.title}${receipt.fresh ? ' · Fresh' : ''}`
+        : `Cào thành công @${res.username}! (${latencySec} giây)`);
     } catch (err: any) {
       message.error(err.message || 'Lỗi khi cào dữ liệu từ máy chủ');
     } finally {
@@ -271,6 +275,12 @@ export default function LiveCrawlTab({ onImportSuccess, onDismiss, defaultInput 
       {/* 4. Hiển thị kết quả cào khi đã có dữ liệu */}
       {result && !loading && hasDetailedData && (
         <div style={{ width: '100%', overflowX: 'hidden' }}>
+          {writeReceipt && <Alert type="success" showIcon style={{ marginBottom: 16 }}
+              title={<Space wrap>{writeReceipt.title}{writeReceipt.fresh && <Tag color="success">Fresh</Tag>}</Space>}
+              description={<div>{writeReceipt.description}<div>ID hồ sơ: <code>{writeReceipt.creatorId}</code></div>
+                {writeReceipt.fresh && <div>Dữ liệu mới nhất đã được đánh dấu Fresh. Phân loại kiểm định được giữ riêng.</div>}
+              </div>} />
+          }
           {/* Thanh công cụ quyết định thẩm định */}
           <div
             style={{

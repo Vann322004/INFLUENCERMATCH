@@ -16,6 +16,7 @@ import DiscoveryResultsToolbar from './components/discovery/DiscoveryResultsTool
 import CreatorGridList from './components/discovery/CreatorGridList';
 import AddToShortlistModal from '../../components/discovery/AddToShortlistModal';
 import ShortlistBatchAdd from './components/ShortlistBatchAdd';
+import CreatorCollectionRequestModal from './components/CreatorCollectionRequestModal';
 import { activeCampaignId, rememberCampaign } from '../../services/campaignContext';
 
 import { useDiscoveryCampaigns } from './hooks/useDiscoveryCampaigns';
@@ -83,6 +84,7 @@ export default function CreatorDiscoveryPage() {
   const prefersReducedMotion = useReducedMotion();
   const [selectedCreatorIds, setSelectedCreatorIds] = useState<Set<string>>(new Set());
   const [shortlistModalCreator, setShortlistModalCreator] = useState<Creator | null>(null);
+  const [creatorCollectionOpen, setCreatorCollectionOpen] = useState(false);
   const [batchSelection, setBatchSelection] = useState<{ campaignId: string; creators: { id: string; name: string }[] } | null>(null);
   const [systemWideExpanded, setSystemWideExpanded] = useState(false);
   const [activeRelaxation, setActiveRelaxation] = useState<'FOLLOWERS' | 'NICHE' | 'PLATFORM' | null>(null);
@@ -527,6 +529,7 @@ export default function CreatorDiscoveryPage() {
             return next;
           })}
           onBulkAddToShortlist={handleBulkAddToShortlist}
+          onRequestCollection={() => setCreatorCollectionOpen(true)}
           onViewShortlist={() => navigate('/creators/shortlist', { state: { campaignId: selectedCampaignId } })}
         />
 
@@ -713,6 +716,7 @@ export default function CreatorDiscoveryPage() {
             onShare={handleShareCreator}
             onMessage={() => navigate(matchedCampaign ? `/creators/shortlist?campaignId=${matchedCampaign.id}` : '/creators/shortlist')}
             onResetFilters={handleResetFilters}
+            onRequestCollection={() => setCreatorCollectionOpen(true)}
             onPageChange={setCurrentPage}
             onPageSizeChange={(size) => {
               setPageSize(size);
@@ -723,6 +727,18 @@ export default function CreatorDiscoveryPage() {
         </div>
         </div>
       </div>
+
+      <CreatorCollectionRequestModal
+        open={creatorCollectionOpen}
+        campaignId={matchedCampaign?.id || selectedCampaignId || undefined}
+        defaultPlatform={effectiveSelectedPlatform}
+        onClose={() => setCreatorCollectionOpen(false)}
+        onFound={() => {
+          setCreatorCollectionOpen(false);
+          const campaignId = matchedCampaign?.id || selectedCampaignId;
+          if (campaignId) navigate(`/creators/shortlist?campaignId=${encodeURIComponent(campaignId)}`, { state: { campaignId } });
+        }}
+      />
 
       {/* Floating Selection Bar */}
       <AnimatePresence>

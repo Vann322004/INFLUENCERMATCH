@@ -4,7 +4,8 @@ import { Card, Table, Tag, Button, Space, message, Tooltip } from 'antd';
 import type { TableColumnsType } from 'antd';
 import './DiscoveredFeedCard.css';
 import { formatViNumber, formatFullNumber } from '../../../../../utils/formatters';
-import { collectionDatabaseLabel, type CollectionDatabaseStatus } from '../../../../../services/collectionDecision';
+import { collectionDatabaseLabel, collectionWriteReceipt, type CollectionDatabaseStatus } from '../../../../../services/collectionDecision';
+import type { LiveCrawlResult } from '../../../../../types/api/crawler.types';
 
 export interface DiscoveredKocItem {
   id: string;
@@ -23,6 +24,7 @@ export interface DiscoveredKocItem {
   bio?: string;
   latencyMs?: number;
   status: CollectionDatabaseStatus;
+  ingestion?: LiveCrawlResult['ingestion'];
 }
 
 interface DiscoveredFeedCardProps {
@@ -224,11 +226,19 @@ export default function DiscoveredFeedCard({
       },
     },
     {
-      title: 'Trạng thái Database',
+      title: 'Trạng thái',
       dataIndex: 'status',
       key: 'status',
       width: 140,
-      render: (st: string) => {
+      render: (st: string, r) => {
+        const receipt = collectionWriteReceipt({ status: st === 'INGESTED' ? 'success' : '', ingestion: r.ingestion });
+        if (receipt) return <Tooltip title={`${receipt.description} ID hồ sơ: ${receipt.creatorId}`}>
+          <Space direction="vertical" size={4}>
+            <Tag color="success">{receipt.operation === 'UPDATED' ? 'Đã cập nhật · Không tạo trùng'
+              : receipt.operation === 'CREATED' ? 'Đã tạo hồ sơ mới' : 'Đã lưu lần cào này'}</Tag>
+            {receipt.fresh && <Tag color="success">Fresh</Tag>}
+          </Space>
+        </Tooltip>;
         if (st === 'REJECTED') {
           return (
             <Tag color="error" style={{ borderRadius: 6, fontWeight: 600 }}>

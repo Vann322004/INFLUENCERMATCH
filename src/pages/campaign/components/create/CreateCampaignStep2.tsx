@@ -3,6 +3,7 @@ import { Row, Col, Select, InputNumber, Input, Segmented } from 'antd';
 import {
   TikTokBrandIcon,
   InstagramBrandIcon,
+  FacebookBrandIcon,
   AGE_GROUPS,
   GENDERS,
 } from './createCampaignConstants';
@@ -82,9 +83,9 @@ export const CreateCampaignStep2: React.FC<CreateCampaignStep2Props> = ({
               icon: <InstagramBrandIcon size={16} color={selectedPlatforms.includes('instagram') ? '#E1306C' : '#64748B'} />,
             },
             {
-              key: 'youtube',
-              name: 'YouTube',
-              icon: null,
+              key: 'facebook',
+              name: 'Facebook',
+              icon: <FacebookBrandIcon size={16} color={selectedPlatforms.includes('facebook') ? '#1877F2' : '#64748B'} />,
             },
           ].map((p) => {
             const isSelected = selectedPlatforms.includes(p.key);

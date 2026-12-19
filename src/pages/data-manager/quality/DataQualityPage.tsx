@@ -16,6 +16,7 @@ import {
   Pagination,
   Radio,
   Select,
+  Segmented,
   Skeleton,
   Space,
   Table,
@@ -29,8 +30,9 @@ import { Link } from 'react-router-dom';
 import { DATA_MANAGER_ROUTES } from '../../../constants/adminRoutes';
 import { dataQualityService } from '../../../services/api/dataQualityService';
 import { nicheService } from '../../../services/api/nicheService';
-import type { QualityItem } from './types';
+import type { DataCompleteness, QualityItem } from './types';
 import { PLATFORM_COLOR_MAP } from './types';
+import { calculateDataCompleteness } from '../../../services/dataCompleteness';
 import type { CrawlPlatform } from '../../../types/api/crawler.types';
 import './DataQualityPage.css';
 
@@ -46,13 +48,21 @@ function errorText(error: any) {
 function confidence(item: QualityItem) {
   return typeof item.dataConfidence === 'number' && Number.isFinite(item.dataConfidence)
     ? `${Math.round(item.dataConfidence * 100)}%`
-    : 'Chưa có';
+    : 'Chưa được tính';
 }
 
-function confidenceNumber(item: QualityItem) {
-  return typeof item.dataConfidence === 'number' && Number.isFinite(item.dataConfidence)
-    ? Math.round(item.dataConfidence * 100)
-    : null;
+function dataCompleteness(item: QualityItem): DataCompleteness {
+  return item.dataCompleteness || calculateDataCompleteness({
+    avatarUrl: item.avatarUrl,
+    bio: item.bio,
+    followers: item.followers,
+    niche: item.niche,
+  });
+}
+
+function missingCompletenessText(value: DataCompleteness) {
+  const missing = value.fields.filter((field) => !field.present).map((field) => field.label);
+  return missing.length ? `Còn thiếu: ${missing.join(' · ')}` : 'Đã có đủ 7 mục dữ liệu';
 }
 
 /** Trả về string ngành hàng sạch (bỏ UNKNOWN), hỗ trợ cả chuỗi CSV */
@@ -132,6 +142,7 @@ export default function DataQualityPage() {
   const [page, setPage] = useState(1);
   const [pageSize] = useState(10);
   const [platformFilter, setPlatformFilter] = useState('ALL');
+  const [workFilter, setWorkFilter] = useState<'all' | 'review' | 'data'>('all');
   const [searchQuery, setSearchQuery] = useState('');
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
@@ -140,7 +151,6 @@ export default function DataQualityPage() {
   const [selected, setSelected] = useState<QualityItem | null>(null);
   const [decision, setDecision] = useState<'approve' | 'reject'>('approve');
   const [saving, setSaving] = useState(false);
-  const [collectionRequests, setCollectionRequests] = useState<Record<string, string>>({});
   const [niches, setNiches] = useState<string[]>([]);
   const [nichesError, setNichesError] = useState('');
   const [nichesLoading, setNichesLoading] = useState(false);
@@ -200,7 +210,7 @@ export default function DataQualityPage() {
   }, [pageSize, refreshKey, decisionRefreshKey]);
 
   const normalizedQuery = searchQuery.trim().toLowerCase().replace(/^@+/, '');
-  const filteredItems = useMemo(
+  const searchMatchedItems = useMemo(
     () =>
       items.filter((item) => {
         if (platformFilter !== 'ALL' && (item.platform || '').toUpperCase() !== platformFilter) {
@@ -216,9 +226,13 @@ export default function DataQualityPage() {
       }),
     [items, platformFilter, normalizedQuery]
   );
+  const filteredItems = useMemo(
+    () => searchMatchedItems.filter(item => workFilter === 'all'
+      || (workFilter === 'data' ? Boolean(item.staging) : !item.staging)),
+    [searchMatchedItems, workFilter]
+  );
   const visibleItems = useMemo(() => filteredItems.slice((page - 1) * pageSize, page * pageSize),
     [filteredItems, page, pageSize]);
-
   useEffect(() => {
     if (loading) return;
     if (!visibleItems.length) {
@@ -287,7 +301,6 @@ export default function DataQualityPage() {
     if (!selected || savingRef.current) return;
     // Staging profiles must collect evidence before a quality approval is possible.
     if (selected.staging && decision === 'approve') {
-      if (collectionRequests[selected.metricId]) return;
       savingRef.current = true;
       setSaving(true);
       try {
@@ -296,8 +309,10 @@ export default function DataQualityPage() {
         if (result?.status !== 'success' || !result?.task_id) {
           throw new Error('Chưa xác nhận được yêu cầu thu thập. Vui lòng làm mới dữ liệu trước khi thử lại.');
         }
-        setCollectionRequests(current => ({ ...current, [selected.metricId]: String(result.task_id) }));
-        message.success(`Đã gửi @${selected.userName} vào hàng chờ thu thập bổ sung.`);
+        message.success(`Đã xếp @${selected.userName} vào hàng chờ thu thập. Hồ sơ được chuyển khỏi danh sách chờ kiểm định; theo dõi tiến trình tại mục Thu thập dữ liệu.`);
+        setItems(current => current.filter(item => item.metricId !== selected.metricId));
+        setSelected(null);
+        setDecisionRefreshKey(current => current + 1);
       } catch (err) {
         message.error(errorText(err));
       } finally {
@@ -350,12 +365,12 @@ export default function DataQualityPage() {
       render: (_, item) => <CreatorIdentity item={item} />,
     },
     {
-      title: 'Ngành & Tin cậy',
+      title: 'Ngành hàng & dữ liệu',
       dataIndex: 'niche',
-      width: 155,
+      width: 220,
       render: (value, item) => {
         const parts = parseNiches(value);
-        const score = confidenceNumber(item);
+        const completeness = dataCompleteness(item);
         return (
           <div style={{ display: 'flex', flexDirection: 'column', gap: 5, alignItems: 'flex-start' }}>
             {parts.length > 0 ? (
@@ -367,9 +382,12 @@ export default function DataQualityPage() {
             ) : (
               <span className="quality-niche-pill is-empty">Chưa phân loại</span>
             )}
-            <span className={`quality-confidence-badge ${score !== null && score < 70 ? 'is-low' : ''}`}>
-              {score !== null ? `Tin cậy ${score}%` : 'Chưa có'}
+            <span className={`quality-confidence-badge ${completeness.presentCount < completeness.totalCount ? 'is-low' : ''}`}>
+              Thông tin hồ sơ {completeness.presentCount}/{completeness.totalCount}
             </span>
+            <Typography.Text type="secondary" className="quality-completeness-missing">
+              {missingCompletenessText(completeness)}
+            </Typography.Text>
           </div>
         );
       },
@@ -390,6 +408,7 @@ export default function DataQualityPage() {
 
   const selectedUrl = selected ? channelUrl(selected) : undefined;
   const selectedNiches = selected ? parseNiches(selected.niche) : [];
+  const selectedCompleteness = selected ? dataCompleteness(selected) : null;
 
   return (
     <div className="data-quality-page">
@@ -444,19 +463,47 @@ export default function DataQualityPage() {
           items={[
             {
               key: 'pending',
-              label: <span style={{ fontWeight: 700, fontSize: 14 }}>Hồ sơ chờ duyệt</span>,
+              label: <span style={{ fontWeight: 700, fontSize: 14 }}>Hồ sơ cần xử lý</span>,
               children: (
-                <div style={{ padding: '24px 24px 32px' }}>
-                  <section className="quality-workspace" style={{ marginTop: 24 }}>
+                <div className="quality-tab-content">
+                  <section className="quality-workspace">
                     {/* Left Main Column */}
                     <div className="quality-config-main">
                       <header className="quality-config-title">
-                        <h2>Hồ sơ chờ phân loại & duyệt ngành</h2>
+                        <h2>Hồ sơ cần xử lý</h2>
                         <p>
-                          Thu thập bổ sung cho hồ sơ thiếu dữ liệu. Với hồ sơ đã thu thập, kiểm tra và duyệt ngành hàng
-                          để đưa nhà sáng tạo lên sàn tìm kiếm.
+                          Chọn nhóm công việc bên dưới. Dùng “AI kiểm tra hàng loạt” để xem gợi ý và bằng chứng cho nhiều hồ sơ cùng lúc.
                         </p>
                       </header>
+
+                      <div className="quality-queue-overview" aria-live="polite">
+                        <div className="quality-queue-count">
+                          <strong>{loading ? '…' : filteredItems.length}</strong>
+                          <span>{searchQuery || platformFilter !== 'ALL' ? 'hồ sơ khớp bộ lọc' : 'hồ sơ đang chờ'}</span>
+                        </div>
+                        <div className="quality-queue-needs-data">
+                          <strong>{loading ? '…' : searchMatchedItems.filter((item) => item.staging).length}</strong>
+                          <span>thiếu dữ liệu cần thu thập</span>
+                        </div>
+                        <div className="quality-queue-guide">
+                          <span className="quality-queue-step"><b>1</b> Chọn hồ sơ trong danh sách</span>
+                          <span className="quality-queue-step"><b>2</b> Xem kênh và nội dung</span>
+                          <span className="quality-queue-step"><b>3</b> Duyệt hoặc yêu cầu bổ sung</span>
+                        </div>
+                      </div>
+
+                      <div style={{ margin: '0 0 16px' }}>
+                        <Segmented
+                          aria-label="Nhóm hồ sơ cần xử lý"
+                          value={workFilter}
+                          onChange={(value) => { setWorkFilter(value as typeof workFilter); setPage(1); }}
+                          options={[
+                            { value: 'all', label: `Tất cả (${searchMatchedItems.length})` },
+                            { value: 'review', label: `Cần kiểm định (${searchMatchedItems.length - searchMatchedItems.filter(item => item.staging).length})` },
+                            { value: 'data', label: `Thiếu dữ liệu (${searchMatchedItems.filter(item => item.staging).length})` },
+                          ]}
+                        />
+                      </div>
 
                       <div className="quality-filter-box">
                         <Select
@@ -532,7 +579,7 @@ export default function DataQualityPage() {
                           <div className="quality-profile-cards">
                             {visibleItems.map((item) => {
                               const nicheParts = parseNiches(item.niche);
-                              const score = confidenceNumber(item);
+                              const completeness = dataCompleteness(item);
                               const isSelected = selected?.metricId === item.metricId;
                               return (
                                 <article
@@ -551,10 +598,11 @@ export default function DataQualityPage() {
                                           ))
                                         : <span className="quality-niche-pill is-empty">Chưa phân loại</span>}
                                     </span>
-                                    <span className={`quality-confidence-badge ${score !== null && score < 70 ? 'is-low' : ''}`}>
-                                      Tin cậy AI: {score !== null ? `${score}%` : 'Chưa có'}
+                                    <span className={`quality-confidence-badge ${completeness.presentCount < completeness.totalCount ? 'is-low' : ''}`}>
+                                      Thông tin hồ sơ {completeness.presentCount}/{completeness.totalCount}
                                     </span>
                                   </div>
+                                  <div className="quality-completeness-missing">{missingCompletenessText(completeness)}</div>
                                   <p>{item.contentSummary || 'Chưa có nội dung thu thập.'}</p>
                                   <div className="quality-card-footer">
                                     <Typography.Text type="secondary">{collectedAt(item.collectedAt)}</Typography.Text>
@@ -624,11 +672,11 @@ export default function DataQualityPage() {
 
                             <div className="quality-summary-list">
                               <div className="quality-summary-row">
-                                <span>Phân loại hệ thống đề xuất</span>
+                              <span>Phân loại gợi ý</span>
                                 <strong>{selected.creatorType || 'Chưa xác định'}</strong>
                               </div>
                               <div className="quality-summary-row">
-                                <span>Ngành hàng AI gợi ý</span>
+                                <span>Ngành hàng gợi ý</span>
                                 <strong className={selectedNiches.length ? '' : 'is-muted'} style={{ display: 'flex', flexWrap: 'wrap', gap: 4 }}>
                                   {selectedNiches.length
                                     ? selectedNiches.map((n) => <span key={n} className="quality-niche-pill" style={{ fontSize: 12 }}>{n}</span>)
@@ -636,13 +684,35 @@ export default function DataQualityPage() {
                                 </strong>
                               </div>
                               <div className="quality-summary-row">
-                                <span>Độ tin cậy AI</span>
+                                <span>Điểm chất lượng tổng hợp</span>
                                 <strong>{confidence(selected)}</strong>
                               </div>
                               <div className="quality-summary-row">
                                 <span>Thời gian thu thập</span>
                                 <strong>{collectedAt(selected.collectedAt)}</strong>
                               </div>
+                            </div>
+
+                            <div className="quality-completeness-card">
+                              <div className="quality-completeness-heading">
+                                <strong>Thông tin hồ sơ</strong>
+                                <span>{selectedCompleteness?.presentCount}/{selectedCompleteness?.totalCount} mục có dữ liệu</span>
+                              </div>
+                              <p>Đếm ảnh, tiểu sử, chỉ số kênh, ngành hàng và liên hệ. Không tính nội dung bài viết; điểm này cũng khác điểm chất lượng tổng hợp.</p>
+                              <div className={`quality-content-evidence ${selected.contentSummary ? 'has-content' : ''}`}>
+                                {selected.contentSummary
+                                  ? 'Đã có nội dung bài viết để đối chiếu.'
+                                  : 'Chưa có nội dung bài viết để đối chiếu.'}
+                              </div>
+                              <ul>
+                                {selectedCompleteness?.fields.map((field) => (
+                                  <li key={field.key} className={field.present ? 'is-present' : 'is-missing'}>
+                                    <span className="quality-completeness-mark" aria-hidden="true">{field.present ? '✓' : '!'}</span>
+                                    <span>{field.label}</span>
+                                    <small>{field.detail}</small>
+                                  </li>
+                                ))}
+                              </ul>
                             </div>
 
                             <div className="quality-decision-card">
@@ -662,17 +732,12 @@ export default function DataQualityPage() {
                               <Form form={form} layout="vertical" disabled={saving} key={selected.metricId}>
                                 {decision === 'approve' && selected.staging ? (
                                   <Alert
-                                    type={collectionRequests[selected.metricId] ? 'info' : 'warning'}
+                                    type="warning"
                                     showIcon
-                                    title={collectionRequests[selected.metricId]
-                                      ? 'Đã gửi yêu cầu thu thập bổ sung'
-                                      : 'Hồ sơ chưa đủ dữ liệu để kiểm định'}
+                                    title="Hồ sơ chưa đủ dữ liệu để kiểm định"
                                     description={
                                       <>
-                                        <p>{collectionRequests[selected.metricId]
-                                          ? 'Yêu cầu đã vào hàng chờ. Xem tiến trình và làm mới danh sách khi thu thập hoàn tất.'
-                                          : 'Thu thập thêm nội dung và chỉ số của kênh trước khi phân loại. Bạn chưa cần chọn ngành hàng hoặc xác nhận duyệt.'}</p>
-                                        <Link to={DATA_MANAGER_ROUTES.JOBS}>Xem tiến trình thu thập</Link>
+                                        <p>Gửi yêu cầu để hệ thống thu thập thêm nội dung và chỉ số. Hồ sơ sẽ rời danh sách kiểm định trong lúc chờ; chưa cần chọn ngành hàng hoặc duyệt.</p>
                                       </>
                                     }
                                   />
@@ -807,7 +872,7 @@ export default function DataQualityPage() {
                           size="large"
                           block
                           loading={saving}
-                          disabled={!selected || loading || Boolean(selected.staging && decision === 'approve' && collectionRequests[selected.metricId])}
+                          disabled={!selected || loading}
                           onClick={submitDecision}
                         >
                           {saving
@@ -815,7 +880,7 @@ export default function DataQualityPage() {
                             : decision === 'reject'
                               ? 'Xác nhận từ chối'
                               : selected?.staging
-                                ? collectionRequests[selected.metricId] ? 'Đã gửi yêu cầu thu thập' : 'Thu thập bổ sung'
+                                ? 'Gửi yêu cầu thu thập'
                                 : 'Xác nhận duyệt hồ sơ'}
                         </Button>
                         <p className={selected ? 'quality-ready-hint' : 'quality-start-hint'} aria-live="polite">
@@ -824,7 +889,7 @@ export default function DataQualityPage() {
                             : decision === 'reject'
                               ? 'Hồ sơ sẽ rời danh sách chờ kiểm định.'
                               : selected.staging
-                                ? 'Sau khi có dữ liệu kiểm định, bạn mới phân loại và duyệt hồ sơ.'
+                                ? 'Yêu cầu chỉ được gửi khi bạn bấm nút này. Sau khi có dữ liệu kiểm định, bạn mới phân loại và duyệt hồ sơ.'
                                 : 'Lưu ngành hàng và duyệt hồ sơ vào hệ thống.'}
                         </p>
                       </div>
@@ -835,9 +900,9 @@ export default function DataQualityPage() {
             },
             {
               key: 'batch-audit',
-              label: <span style={{ fontWeight: 700, fontSize: 14 }}>Thanh lọc dữ liệu</span>,
+              label: <span style={{ fontWeight: 700, fontSize: 14 }}>AI kiểm tra hàng loạt</span>,
               children: (
-                <div style={{ padding: '24px 24px 32px' }}>
+                <div className="quality-tab-content">
                   <BatchAuditTab refreshKey={refreshKey} onDecisionSaved={() => setDecisionRefreshKey(value => value + 1)} />
                 </div>
               ),

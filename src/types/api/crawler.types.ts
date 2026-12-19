@@ -36,7 +36,8 @@ export interface LiveCrawlResult {
   crawl_run_id?: string;
   ingestion_status?: 'SAVED' | 'FAILED' | 'UNCONFIRMED' | 'REJECTED' | 'NOT_REQUESTED';
   ingestion?: { status: string; error_code?: string | null; http_status?: number | null;
-    creator_id?: string | null; metric_id?: string | null };
+    creator_id?: string | null; metric_id?: string | null;
+    operation?: 'CREATED' | 'UPDATED' | 'UNCHANGED' | null; freshness_status?: string | null };
   reason_codes?: string[];
   latency_ms?: number;
   recent_posts?: CrawledRecentPost[];

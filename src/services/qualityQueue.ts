@@ -1,5 +1,6 @@
 import type { QualityItem } from '../pages/data-manager/quality/types';
 import type { LiveCrawlResult } from '../types/api/crawler.types';
+import { calculateDataCompleteness } from './dataCompleteness';
 
 const identity = (platform: string, username: string) =>
   `${platform.trim().toUpperCase()}:${username.trim().replace(/^@+/, '').toLowerCase()}`;
@@ -14,11 +15,19 @@ export function mergeQualityQueue(stored: QualityItem[], queued: LiveCrawlResult
       manual.set(key, Date.parse(row.collected_at || '') || 0);
     }
     if (rows.has(key)) continue;
+    const recentPosts = row.recent_posts || [];
     rows.set(key, {
       metricId: `staging:${key}`, creatorId: '', staging: true, candidateId: row.candidate_id,
       platform: row.platform, userName: row.username, displayName: row.display_name || row.username,
-      profileUrl: row.profile_url || '', avatarUrl: row.avatar_url, niche: '', dataConfidence: 0,
-      contentSummary: row.bio || row.recent_posts?.map(post => post.caption).filter(Boolean).join(' | ') || '',
+      profileUrl: row.profile_url || '', avatarUrl: row.avatar_url || row.avatarUrl, niche: '', dataConfidence: null,
+      followers: row.followers ?? null, bio: row.bio || '',
+      dataCompleteness: calculateDataCompleteness({
+        avatarUrl: row.avatar_url || row.avatarUrl,
+        bio: row.bio,
+        followers: row.followers,
+        recentPosts,
+      }),
+      contentSummary: row.bio || recentPosts.map(post => post.caption).filter(Boolean).join(' | '),
       collectedAt: row.collected_at || '', creatorType: row.primary_type,
     });
   }

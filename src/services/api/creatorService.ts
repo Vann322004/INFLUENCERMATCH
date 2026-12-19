@@ -50,6 +50,22 @@ const getCreators: CachedQuery<CreatorItem[]> = Object.assign(
 );
 
 export const creatorService = {
+  async requestCreatorCollection(campaignId: string, platform: string, profileUrl: string, requestId: string) {
+    const response = await apiClient.post(`/campaigns/${campaignId}/creator-collection-requests`,
+      { platform: platform.toUpperCase(), profileUrl: profileUrl.trim() },
+      { headers: { 'Idempotency-Key': requestId } });
+    const result = response.data?.data;
+    if (!result?.requestId || !['QUEUED', 'COLLECTING', 'FOUND'].includes(result.status)) {
+      throw new Error('Máy chủ chưa xác nhận yêu cầu thu thập creator.');
+    }
+    return result as CreatorCollectionRequest;
+  },
+  async listCreatorCollectionRequests(campaignId: string): Promise<CreatorCollectionRequest[]> {
+    const response = await apiClient.get(`/campaigns/${campaignId}/creator-collection-requests`);
+    const result = response.data?.data;
+    if (!Array.isArray(result)) throw new Error('Không tải được danh sách yêu cầu thu thập.');
+    return result as CreatorCollectionRequest[];
+  },
   async requestDataRefresh(campaignId: string, creatorId: string, requestId: string): Promise<{ requestId: string; creatorId: string; status: string; message: string }> {
     const response = await apiClient.post(`/campaigns/${campaignId}/creators/${creatorId}/refresh`, undefined,
       { headers: { 'Idempotency-Key': requestId } });
@@ -192,3 +208,18 @@ export const creatorService = {
     return data;
   },
 };
+
+export interface CreatorCollectionRequest {
+  requestId: string;
+  campaignId: string;
+  creatorId?: string | null;
+  platform: string;
+  username: string;
+  status: 'QUEUED' | 'COLLECTING' | 'FOUND' | 'FAILED' | string;
+  taskId?: string | null;
+  addedToCampaign: boolean;
+  campaignLimit: number;
+  campaignUsed: number;
+  requestedAt: string;
+  message: string;
+}

@@ -190,7 +190,8 @@ export function useCreateCampaignForm({
         const applyCampaignData = (camp: any) => {
           if (!camp) return;
           if (camp.status) setCampaignStatus(camp.status);
-          setDeliverables(camp.deliverables ?? []);
+          setDeliverables((camp.deliverables ?? []).filter((item: any) =>
+            ['TIKTOK', 'INSTAGRAM', 'FACEBOOK'].includes(String(item.platform).toUpperCase())));
           setCreatorFeeMin(camp.creatorFeeMin ?? undefined); setCreatorFeeMax(camp.creatorFeeMax ?? undefined);
           setSavedEndDate(camp.endDate ?? '');
           if (camp.campaignRevision != null) setCampaignRevision(Number(camp.campaignRevision));
@@ -227,7 +228,7 @@ export function useCreateCampaignForm({
           if (camp.platforms && Array.isArray(camp.platforms) && camp.platforms.length > 0) {
             const cleanP = camp.platforms
               .map((p: string) => String(p).toLowerCase())
-              .filter((p: string) => ['tiktok', 'instagram', 'youtube'].includes(p));
+              .filter((p: string) => ['tiktok', 'instagram', 'facebook'].includes(p));
             if (cleanP.length > 0) setSelectedPlatforms(cleanP);
           }
 
@@ -432,7 +433,7 @@ export function useCreateCampaignForm({
       if (result.name != null) { setCampaignName(result.name); filled.push('Tên chiến dịch'); }
       if (result.productService != null) { setProduct(result.productService); filled.push('Sản phẩm'); }
       if (result.objective) { setSelectedObjectives([({ CONVERSION: 'sales', ENGAGEMENT: 'engagement', TRAFFIC: 'traffic', AWARENESS: 'awareness' } as Record<string, string>)[result.objective]]); filled.push('Mục tiêu'); }
-      if (result.platforms) { setSelectedPlatforms(result.platforms.map(value => value.toLowerCase()).filter(value => ['tiktok', 'instagram', 'youtube'].includes(value))); filled.push('Nền tảng'); }
+      if (result.platforms) { setSelectedPlatforms(result.platforms.map(value => value.toLowerCase()).filter(value => ['tiktok', 'instagram', 'facebook'].includes(value))); filled.push('Nền tảng'); }
       if (result.targetAudiences) { applyTargetAudiences(result.targetAudiences); filled.push('Khán giả'); }
       if (result.niches) { setInterests(result.niches.join(', ')); filled.push('Ngành hàng'); }
       if (result.locations) { setFormLocation(result.locations[0] ?? ''); filled.push('Khu vực'); }
@@ -453,7 +454,11 @@ export function useCreateCampaignForm({
       if (result.startDate) { setSavedStartDate(result.startDate); filled.push('Ngày bắt đầu'); }
       if (result.endDate) { setSavedEndDate(result.endDate); setCampaignDuration(''); filled.push('Ngày kết thúc'); }
       if (result.brief != null) { setCreatorBrief(result.brief); filled.push('Brief chi tiết'); }
-      if (result.deliverables) { setDeliverables(result.deliverables); filled.push('Ấn phẩm bàn giao'); }
+      if (result.deliverables) {
+        setDeliverables(result.deliverables.filter(item =>
+          ['TIKTOK', 'INSTAGRAM', 'FACEBOOK'].includes(String(item.platform).toUpperCase())));
+        filled.push('Ấn phẩm bàn giao');
+      }
       if (result.creatorFeeMin != null) setCreatorFeeMin(result.creatorFeeMin);
       if (result.creatorFeeMax != null) setCreatorFeeMax(result.creatorFeeMax);
       setAiFilledFields(filled);
@@ -496,7 +501,7 @@ export function useCreateCampaignForm({
     const platformMap: Record<string, CampaignPlatform> = {
       tiktok: 'TIKTOK',
       instagram: 'INSTAGRAM',
-      youtube: 'YOUTUBE',
+      facebook: 'FACEBOOK',
     };
     const mappedPlatforms = selectedPlatforms
       .map((p) => platformMap[p.toLowerCase()])
@@ -670,7 +675,7 @@ export function useCreateCampaignForm({
       message.success('Đã chuyển sang Bước 2: Yêu cầu creator!');
     } else if (currentStep === 2) {
       if (selectedPlatforms.length === 0) {
-        message.warning('Vui lòng chọn ít nhất 1 nền tảng quảng bá (TikTok, Instagram hoặc YouTube)!');
+        message.warning('Vui lòng chọn ít nhất 1 nền tảng quảng bá (TikTok, Instagram hoặc Facebook)!');
         return;
       }
       if (!creatorQuantity || creatorQuantity < 1) {

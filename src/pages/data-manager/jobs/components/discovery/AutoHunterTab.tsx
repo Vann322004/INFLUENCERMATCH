@@ -243,6 +243,7 @@ export default function AutoHunterTab({ mode = 'category' }: { mode?: 'category'
             bio: r.bio || r.error,
             latencyMs: r.latency_ms,
             status: itemStatus,
+            ingestion: r.ingestion,
           };
         });
 

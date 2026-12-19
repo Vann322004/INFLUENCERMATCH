@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { Alert, Avatar, Button, Card, Col, Empty, Row, Select, Skeleton, Space, Statistic, Steps, Table, Tag, Typography, message } from 'antd';
+import { Alert, Avatar, Button, Card, Col, Empty, Popconfirm, Row, Select, Skeleton, Space, Statistic, Steps, Table, Tag, Typography, message } from 'antd';
 import { crawlerService } from '../../../../services/api/crawlerService';
 import { PLATFORM_COLOR_MAP } from '../types';
 import AuditEvidenceModal, { formatReason } from './AuditEvidenceModal';
@@ -34,6 +34,21 @@ export interface AuditItem {
   posts?: any[];
   bio?: string;
   contentSummary?: string;
+  ruleTrace?: {
+    version: string;
+    decision: string;
+    reasonCodes: string[];
+    matchedSignals: string[];
+    observed: Record<string, number | boolean>;
+    thresholds: Record<string, number>;
+  };
+  dataConfidenceBreakdown?: {
+    version: string;
+    score: number;
+    scorePercent: number;
+    formula: string;
+    components: { key: string; label: string; weight: number; score: number; contribution: number }[];
+  };
 }
 
 interface AuditReport {
@@ -50,11 +65,14 @@ const recommendationLabels = {
   valid: 'Đề xuất giữ lại', excluded: 'Đề xuất loại', review: 'Chưa đủ cơ sở kết luận',
 };
 const recommendationColors = { valid: 'success', excluded: 'error', review: 'warning' };
+const suggestedCreatorType = (item: AuditItem) =>
+  ['KOC', 'KOL'].includes(item.verdict || '') ? item.verdict
+    : ['KOC', 'KOL'].includes(item.creatorType || '') ? item.creatorType : undefined;
 
 export default function BatchAuditTab({ refreshKey = 0, onDecisionSaved }: { refreshKey?: number; onDecisionSaved?: () => void }) {
   const [loading, setLoading] = useState(false);
   const [initialLoading, setInitialLoading] = useState(true);
-  const [limit, setLimit] = useState(50);
+  const [limit, setLimit] = useState(100);
   const [platform, setPlatform] = useState('ALL');
   const [category, setCategory] = useState('ALL');
   const [report, setReport] = useState<AuditReport | null>(null);
@@ -66,6 +84,8 @@ export default function BatchAuditTab({ refreshKey = 0, onDecisionSaved }: { ref
   const [reviewStatuses, setReviewStatuses] = useState<Record<string, QualityItem>>({});
   const [statusError, setStatusError] = useState('');
   const [statusesVersion, setStatusesVersion] = useState(0);
+  const [selectedAuditKeys, setSelectedAuditKeys] = useState<React.Key[]>([]);
+  const [bulkSaving, setBulkSaving] = useState(false);
 
   useEffect(() => {
     let active = true;
@@ -85,6 +105,7 @@ export default function BatchAuditTab({ refreshKey = 0, onDecisionSaved }: { ref
       if (requestVersion.current !== version) return;
       setReport(Array.isArray(res?.items) ? res : null);
       setSelected(null);
+      setSelectedAuditKeys([]);
       setTableFilter('all');
       setError('');
     }).catch((err) => {
@@ -132,6 +153,46 @@ export default function BatchAuditTab({ refreshKey = 0, onDecisionSaved }: { ref
   }, [report]);
   const displayedItems = items.filter(item => tableFilter === 'all' || (tableFilter === 'pending'
     ? !reviewStatuses[item.creatorId]?.qualityReviewedAt : auditRecommendation(item) === tableFilter));
+  const auditKey = (item: AuditItem) => `${item.platform}:${item.creatorId}:${item.username}`;
+  const selectedAuditItems = items.filter(item => selectedAuditKeys.includes(auditKey(item)));
+  const bulkKeepItems = selectedAuditItems.filter(item => auditRecommendation(item) === 'valid'
+    && Boolean(suggestedCreatorType(item))
+    && Boolean(reviewStatuses[item.creatorId]?.metricId && reviewStatuses[item.creatorId]?.collectedAt
+      && reviewStatuses[item.creatorId]?.niche && !reviewStatuses[item.creatorId]?.qualityReviewedAt));
+  const bulkExcludeItems = selectedAuditItems.filter(item => auditRecommendation(item) === 'excluded'
+    && Boolean(reviewStatuses[item.creatorId]?.metricId && reviewStatuses[item.creatorId]?.collectedAt
+      && !reviewStatuses[item.creatorId]?.qualityReviewedAt));
+  const applyBulkDecision = async (action: 'KEEP' | 'EXCLUDE') => {
+    const targets = action === 'KEEP' ? bulkKeepItems : bulkExcludeItems;
+    if (!targets.length || bulkSaving) return;
+    setBulkSaving(true);
+    let saved = 0;
+    let failed = 0;
+    for (const item of targets) {
+      const current = reviewStatuses[item.creatorId];
+      if (!current?.metricId || !current.collectedAt || current.qualityReviewedAt) { failed++; continue; }
+      const creatorType = action === 'KEEP' ? suggestedCreatorType(item)! : 'REJECTED';
+      try {
+        const result = await dataQualityService.reviewAuditedCreator(item.creatorId, {
+          expectedMetricId: current.metricId,
+          expectedCollectedAt: current.collectedAt,
+          expectedQualityReviewedAt: current.qualityReviewedAt || null,
+          action,
+          creatorType,
+          niche: action === 'KEEP' ? current.niche : undefined,
+          reason: `Người quản lý xác nhận hàng loạt đề xuất ${action === 'KEEP' ? 'giữ lại' : 'loại'} sau khi xem báo cáo ${report?.runId || 'kiểm tra hàng loạt'}.`,
+        });
+        setReviewStatuses(values => ({ ...values, [item.creatorId]: result }));
+        saved++;
+      } catch { failed++; }
+    }
+    setBulkSaving(false);
+    setSelectedAuditKeys([]);
+    setStatusesVersion(value => value + 1);
+    onDecisionSaved?.();
+    if (failed) message.warning(`Đã lưu ${saved} hồ sơ; ${failed} hồ sơ chưa lưu được và cần tải lại để kiểm tra.`);
+    else message.success(`Đã lưu quyết định cho ${saved} hồ sơ.`);
+  };
   const checkedWithPosts = items.filter(item => item.postsChecked > 0).length;
   const reviewedItems = items.map(item => reviewStatuses[item.creatorId]).filter(item => item?.qualityReviewedAt);
   const keptCount = reviewedItems.filter(item => ['KOC', 'KOL'].includes(item.creatorType || '')).length;
@@ -212,8 +273,8 @@ export default function BatchAuditTab({ refreshKey = 0, onDecisionSaved }: { ref
       <AuditEvidenceModal item={selected} runId={report?.runId || ''} dryRun={report?.dryRun} onClose={() => setSelected(null)}
         onReviewed={value => { setReviewStatuses(current => ({ ...current, [value.creatorId]: value })); onDecisionSaved?.(); }} />
       <header className="quality-config-title">
-        <h2>Thanh lọc dữ liệu</h2>
-        <p>Đối chiếu nội dung đã lưu để phát hiện hồ sơ phù hợp, kênh bán hàng hoặc hồ sơ thiếu bằng chứng.</p>
+        <h2>Gợi ý AI cho nhiều hồ sơ</h2>
+        <p>AI sắp xếp hồ sơ theo gợi ý giữ lại, loại hoặc cần người xem thêm. Gợi ý không tự duyệt hồ sơ; bạn xác nhận sau khi xem bằng chứng.</p>
       </header>
       <Steps size="small" current={!report ? 0 : reviewedItems.length ? 2 : 1} style={{ marginBottom: 20 }} items={[
         { title: 'Phát hiện vấn đề', description: report ? `${items.length} hồ sơ đã kiểm tra` : 'Chọn phạm vi kiểm tra' },
@@ -292,7 +353,32 @@ export default function BatchAuditTab({ refreshKey = 0, onDecisionSaved }: { ref
               ...(['valid', 'excluded', 'review'] as const).map(value => ({ value, label: `${recommendationLabels[value]} (${counts[value]})` })),
             ]} />
           </div>
-          <Table dataSource={displayedItems} columns={columns} rowKey={item => `${item.platform}:${item.creatorId}:${item.username}`}
+          {selectedAuditKeys.length > 0 && <Space wrap style={{ marginBottom: 14 }}>
+            <Text>{selectedAuditKeys.length} hồ sơ đã chọn</Text>
+            <Popconfirm title={`Xác nhận giữ lại ${bulkKeepItems.length} hồ sơ có gợi ý phù hợp?`}
+              description="Quyết định sẽ được lưu ngay bằng loại KOC/KOL và ngành hàng hiện có."
+              okText="Xác nhận giữ lại" cancelText="Quay lại" onConfirm={() => applyBulkDecision('KEEP')}>
+              <Button type="primary" disabled={!bulkKeepItems.length || bulkSaving} loading={bulkSaving}>Giữ lại {bulkKeepItems.length} hồ sơ đã chọn</Button>
+            </Popconfirm>
+            <Popconfirm title={`Xác nhận loại ${bulkExcludeItems.length} hồ sơ theo gợi ý?`}
+              description="Quyết định sẽ được lưu ngay. Các hồ sơ không có trạng thái mới nhất sẽ bị bỏ qua."
+              okText="Xác nhận loại" cancelText="Quay lại" onConfirm={() => applyBulkDecision('EXCLUDE')}>
+              <Button danger disabled={!bulkExcludeItems.length || bulkSaving} loading={bulkSaving}>Loại {bulkExcludeItems.length} hồ sơ đã chọn</Button>
+            </Popconfirm>
+          </Space>}
+          <Table dataSource={displayedItems} columns={columns} rowKey={auditKey}
+            rowSelection={{
+              selectedRowKeys: selectedAuditKeys,
+              onChange: keys => setSelectedAuditKeys(keys),
+              getCheckboxProps: item => {
+                const outcome = auditRecommendation(item);
+                const current = reviewStatuses[item.creatorId];
+                const canKeep = outcome === 'valid' && Boolean(suggestedCreatorType(item))
+                  && Boolean(current?.niche);
+                const canExclude = outcome === 'excluded';
+                return { disabled: !current?.metricId || !current?.collectedAt || Boolean(current?.qualityReviewedAt) || (!canKeep && !canExclude) || bulkSaving };
+              },
+            }}
             scroll={{ x: 1000 }} size="middle" pagination={{ pageSize: 10, showSizeChanger: false, showTotal: total => `${total} hồ sơ` }}
             locale={{ emptyText: <Empty image={Empty.PRESENTED_IMAGE_SIMPLE} description="Không có hồ sơ trong nhóm này" /> }} />
           {canContinue && <div style={{ display: 'flex', justifyContent: 'flex-end', marginTop: 16 }}>

@@ -25,6 +25,7 @@ interface CreatorGridListProps {
   onShare: (creator: Creator) => void;
   onMessage: () => void;
   onResetFilters: () => void;
+  onRequestCollection: () => void;
   onPageChange: (page: number) => void;
   onPageSizeChange: (size: number) => void;
 }
@@ -46,6 +47,7 @@ export const CreatorGridList: React.FC<CreatorGridListProps> = ({
   onShare,
   onMessage,
   onResetFilters,
+  onRequestCollection,
   onPageChange,
   onPageSizeChange,
 }) => {
@@ -85,16 +87,16 @@ export const CreatorGridList: React.FC<CreatorGridListProps> = ({
         <Title level={4} style={{ color: '#0F172A', marginBottom: 6 }}>
           {matchedCampaign ? 'Chưa tìm thấy kênh phù hợp đã được xác minh' : 'Chọn chiến dịch để tìm Creator phù hợp'}
         </Title>
-        <Paragraph style={{ color: '#64748B', maxWidth: 440, margin: '0 auto 16px auto', fontSize: 13.5 }}>
-          Bạn có thể kiểm tra từ khóa hoặc điều chỉnh bộ lọc. Không cần đổi ngành hàng sang lĩnh vực không phù hợp chỉ để có kết quả.
+        <Paragraph style={{ color: '#64748B', maxWidth: 500, margin: '0 auto 16px auto', fontSize: 13.5 }}>
+          Kiểm tra lại từ khóa hoặc bộ lọc. Nếu bạn biết chính xác kênh cần thêm, hãy nhập link hoặc username để cào và thêm vào chiến dịch.
         </Paragraph>
-        <Button
-          type="primary"
-          onClick={onResetFilters}
-          style={{ background: '#6D28D9', borderRadius: 10, height: 40, fontWeight: 500 }}
-        >
-          Đặt lại bộ lọc
-        </Button>
+        <div style={{ display: 'flex', justifyContent: 'center', gap: 10, flexWrap: 'wrap' }}>
+          <Button onClick={onResetFilters}>Đặt lại bộ lọc</Button>
+          {matchedCampaign && <Button type="primary" onClick={onRequestCollection}
+            style={{ background: '#6D28D9', borderRadius: 10, height: 40, fontWeight: 500 }}>
+            Thêm creator ngoài hệ thống
+          </Button>}
+        </div>
       </Card>
     );
   }
