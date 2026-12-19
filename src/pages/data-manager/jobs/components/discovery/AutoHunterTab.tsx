@@ -160,13 +160,13 @@ export default function AutoHunterTab({ mode = 'category' }: { mode?: 'category'
 
     if (mode === 'custom') {
       setLogLines([
-        `[${now()}] Bắt đầu cào ${usernamesToCrawl.length} tài khoản từ danh sách chỉ định...`,
+        `[${now()}] Bắt đầu thu thập dữ liệu từ ${usernamesToCrawl.length} tài khoản trong danh sách...`,
         `[${now()}] Danh sách mục tiêu: ${usernamesToCrawl.slice(0, 5).join(', ')}${usernamesToCrawl.length > 5 ? '...' : ''}`,
       ]);
       setCurrentKeyword(usernamesToCrawl[0] || 'custom');
     } else {
       setLogLines([
-        `[${now()}] Bắt đầu cào ${maxKocs} kênh thuộc lĩnh vực ${topicObj?.name}...`,
+        `[${now()}] Bắt đầu thu thập dữ liệu từ ${maxKocs} kênh thuộc lĩnh vực ${topicObj?.name}...`,
         `[${now()}] Nền tảng: ${platform === 'ALL' ? 'Tất cả nền tảng (TikTok, Facebook, Instagram)' : platform} | Từ khóa: ${activeKeywords.join(', ')}`,
       ]);
       setCurrentKeyword(activeKeywords[0] || categoryCode || '');
@@ -261,7 +261,7 @@ export default function AutoHunterTab({ mode = 'category' }: { mode?: 'category'
         setDiscoveredList(mappedList);
 
         const newLogs = [
-          `[${now()}] Đã cào và thẩm định ${mappedList.length}/${totalReq} kênh mục tiêu: ${acceptedCount} đạt chuẩn KOC/KOL, ${rejectedCount} bị từ chối/không đạt${reviewCount > 0 ? `, ${reviewCount} chờ kiểm định` : ''}.`,
+          `[${now()}] Đã thu thập và kiểm định ${mappedList.length}/${totalReq} kênh mục tiêu: ${acceptedCount} đạt chuẩn KOC/KOL, ${rejectedCount} bị từ chối/không đạt${reviewCount > 0 ? `, ${reviewCount} chờ kiểm định` : ''}.`,
         ];
         newLogs.push(`[${now()}] Đã xác nhận lưu DB ${savedCount}/${mappedList.length} kênh${saveProblemCount ? `; ${saveProblemCount} kênh lưu lỗi hoặc chưa có xác nhận` : ''}.`);
         if (rejectedCount > 0) {
@@ -279,7 +279,7 @@ export default function AutoHunterTab({ mode = 'category' }: { mode?: 'category'
         } else if (reviewCount > 0) {
           message.warning(`Đã thu thập ${mappedList.length} kênh; ${reviewCount} kênh cần kiểm định. Đã xác nhận lưu DB ${savedCount} kênh.`);
         } else {
-          message.warning(`Đã cào ${mappedList.length} kênh; tất cả đều bị từ chối do không đủ tiêu chuẩn KOC.`);
+          message.warning(`Đã thu thập dữ liệu ${mappedList.length} kênh; tất cả đều bị từ chối do không đủ tiêu chuẩn KOC.`);
         }
 
         // Tự động cuộn xuống bảng kết quả
@@ -295,9 +295,9 @@ export default function AutoHunterTab({ mode = 'category' }: { mode?: 'category'
         message.warning('Không tìm thấy kênh nào trên nguồn tìm kiếm với từ khóa đã chọn.');
       }
     } catch (err: any) {
-      setHuntError(err.message || 'Crawler request failed');
+      setHuntError(err.message || 'Không gửi được yêu cầu thu thập dữ liệu.');
       setLogLines((prev) => [`[${now()}] Chưa nhận được kết quả thu thập: ${err.message || 'Không thể lấy dữ liệu'}`, ...prev]);
-      message.error(err.message || 'Lỗi khi gọi API cào dữ liệu');
+      message.error(err.message || 'Lỗi khi thu thập dữ liệu');
     } finally {
       setLoading(false);
       setPendingReviewCount(null);
@@ -388,7 +388,7 @@ export default function AutoHunterTab({ mode = 'category' }: { mode?: 'category'
 
       {rawResults.length > 0 && (
         <div style={{ marginBottom: 24 }}>
-          <h3>Danh sách kênh vừa thử cào ({rawResults.length})</h3>
+          <h3>Danh sách kênh vừa thu thập ({rawResults.length})</h3>
           <Table<LiveCrawlResult> dataSource={rawResults}
             rowKey={(row) => `${row.platform}:${row.username}`}
             pagination={{ pageSize: 10 }} scroll={{ x: 900 }}
@@ -414,7 +414,7 @@ export default function AutoHunterTab({ mode = 'category' }: { mode?: 'category'
               } },
               { title: 'Lý do / chi tiết', key: 'reason', render: (_, row) =>
                 <div>{row.error || row.sync_error || (row.reason_codes?.length ? row.reason_codes.join(', ') :
-                  row.decision === 'SKIP_INSUFFICIENT' ? 'Chưa đủ dữ liệu xác minh' : row.decision || 'Chưa có lý do từ crawler')}
+                  row.decision === 'SKIP_INSUFFICIENT' ? 'Chưa đủ dữ liệu xác minh' : row.decision || 'Chưa có lý do từ dịch vụ thu thập dữ liệu')}
                   {row.crawl_run_id && <div>Mã lượt thu thập: {row.crawl_run_id}</div>}</div> },
               { title: 'Thao tác', key: 'details', width: 120, render: (_, row) => <Button size="small"
                 disabled={row.status === 'error'} onClick={() => { setInspectUsername(row.username); setInspectModalOpen(true); }}>Xem chi tiết</Button> },

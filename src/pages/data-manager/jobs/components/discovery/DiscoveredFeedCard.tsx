@@ -235,7 +235,7 @@ export default function DiscoveredFeedCard({
         if (receipt) return <Tooltip title={`${receipt.description} ID hồ sơ: ${receipt.creatorId}`}>
           <Space direction="vertical" size={4}>
             <Tag color="success">{receipt.operation === 'UPDATED' ? 'Đã cập nhật · Không tạo trùng'
-              : receipt.operation === 'CREATED' ? 'Đã tạo hồ sơ mới' : 'Đã lưu lần cào này'}</Tag>
+              : receipt.operation === 'CREATED' ? 'Đã tạo hồ sơ mới' : 'Đã lưu lần thu thập này'}</Tag>
             {receipt.fresh && <Tag color="success">Fresh</Tag>}
           </Space>
         </Tooltip>;
@@ -334,7 +334,7 @@ export default function DiscoveredFeedCard({
             Kết quả thu thập nhà sáng tạo ({discoveredList.length} kênh)
           </div>
           <div style={{ fontSize: 12, color: '#15803D', marginTop: 2 }}>
-            Hiển thị toàn bộ các kênh đã cào, kèm kết quả phân loại đạt chuẩn hoặc bị từ chối.
+            Hiển thị toàn bộ các kênh đã thu thập dữ liệu, kèm kết quả phân loại đạt chuẩn hoặc bị từ chối.
           </div>
         </div>
 

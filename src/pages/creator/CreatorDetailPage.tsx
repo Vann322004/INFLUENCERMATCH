@@ -182,7 +182,7 @@ export default function CreatorDetailPage() {
       }
       if (attempts >= maxAttempts && !cancelled) {
         setPollingRefresh(false);
-        setRefreshNotice('Crawler vẫn đang xử lý nền; bạn có thể tải lại trang sau ít phút để xem số liệu mới nhất.');
+        setRefreshNotice('Hệ thống vẫn đang thu thập dữ liệu; bạn có thể tải lại trang sau ít phút để xem số liệu mới nhất.');
       }
     }, 4000);
 
@@ -200,7 +200,7 @@ export default function CreatorDetailPage() {
     }
     setRefreshingData(true);
     setRefreshNotice('');
-    message.loading({ content: `Đang gửi yêu cầu cào lại dữ liệu cho ${username ? `@${username}` : 'kênh này'}...`, key: 'refresh_detail_creator' });
+    message.loading({ content: `Đang gửi yêu cầu cập nhật dữ liệu cho ${username ? `@${username}` : 'kênh này'}...`, key: 'refresh_detail_creator' });
     try {
       const result = await creatorService.requestDataRefresh(campaignId, creatorId, crypto.randomUUID());
       message.success({ content: result.message || 'Đã ghi nhận yêu cầu. Hệ thống đang tự động kiểm tra dữ liệu mới...', key: 'refresh_detail_creator', duration: 5 });
@@ -477,7 +477,7 @@ export default function CreatorDetailPage() {
           )}
 
           {rateCards.length > 0 && (
-            <Card title="Bảng giá dịch vụ (Rate Card) do Creator công bố" className="cd-dm-ratecard-panel">
+            <Card title="Bảng giá dịch vụ do nhà sáng tạo công bố" className="cd-dm-ratecard-panel">
               <div style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
                 {rateCards.map((pkg) => (
                   <div key={pkg.id} style={{ padding: '12px 14px', border: '1px solid #E1E7F0', borderRadius: 10, background: '#FAFBFD' }}>

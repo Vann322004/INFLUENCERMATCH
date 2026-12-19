@@ -109,7 +109,7 @@ export default function CooperationInvitationPage() {
         {preview && <section className="invite-guide">
           <h2>Các bước hợp tác</h2>
           <ol>
-            <li><strong>Đăng nhập</strong>Dùng tài khoản Creator của bạn.</li>
+            <li><strong>Đăng nhập</strong>Dùng tài khoản nhà sáng tạo của bạn.</li>
             <li><strong>Kiểm tra kênh</strong>Xác minh kênh được mời nếu chưa liên kết.</li>
             {preview?.kind === 'CONNECT_REQUEST' ? <li><strong>Phản hồi kết nối</strong>Quan tâm hoặc từ chối. Bạn chưa cam kết hợp tác.</li> : <li><strong>Xem đề xuất</strong>Xem phí, KPI và ấn phẩm trước khi phản hồi.</li>}
           </ol>
@@ -123,8 +123,8 @@ export default function CooperationInvitationPage() {
         {preview && Number.isFinite(Date.parse(preview.expiresAt)) && <p>Hạn phản hồi · {new Date(preview.expiresAt).toLocaleString('vi-VN', { timeZone: 'Asia/Ho_Chi_Minh', dateStyle: 'short', timeStyle: 'short' })} (giờ Việt Nam)</p>}
         {error && <Alert showIcon type="error" title={error} />}
         {!creator ? <>
-          <p>Đăng nhập tài khoản Creator để xem và phản hồi lời mời.</p>
-          <div className="invite-login"><Button size="large" type="primary" onClick={() => void login()}>{user ? 'Đăng nhập tài khoản Creator' : 'Đăng nhập để xem lời mời'}</Button>{!user && <Button onClick={() => setRegister(value => !value)}>Tạo tài khoản Creator</Button>}</div>
+          <p>Đăng nhập tài khoản nhà sáng tạo để xem và phản hồi lời mời.</p>
+          <div className="invite-login"><Button size="large" type="primary" onClick={() => void login()}>{user ? 'Đăng nhập tài khoản nhà sáng tạo' : 'Đăng nhập để xem lời mời'}</Button>{!user && <Button onClick={() => setRegister(value => !value)}>Tạo tài khoản nhà sáng tạo</Button>}</div>
           {register && !user && <Form layout="vertical" onFinish={requestRegistration}>
             <Form.Item name="email" label="Email nhận lời mời" rules={[{ required: true, type: 'email', message: 'Nhập email hợp lệ.' }]}><Input autoComplete="email" maxLength={255} /></Form.Item>
             {sent && <Alert type="info" title={sent === 'EMAIL_SUBMITTED' ? 'Đã gửi email hướng dẫn' : 'Đã tiếp nhận yêu cầu, chưa xác nhận gửi email'} description={sent === 'EMAIL_SUBMITTED'
@@ -171,7 +171,7 @@ export default function CooperationInvitationPage() {
             );
           })}
           <Button className="invite-recheck" icon={<ReloadOutlined />} onClick={() => void context.reload()}>Tôi đã xác minh kênh</Button>
-        </> : <Alert type="warning" title={context.data?.status === 'ACCOUNT_MISMATCH' ? 'Tài khoản chưa khớp người nhận lời mời' : 'Kênh đang thuộc hồ sơ khác'} description="Dùng đúng tài khoản Creator quản lý kênh hoặc liên hệ thương hiệu để kiểm tra." action={<Button onClick={() => void login()}>Đổi tài khoản</Button>} />}
+        </> : <Alert type="warning" title={context.data?.status === 'ACCOUNT_MISMATCH' ? 'Tài khoản chưa khớp người nhận lời mời' : 'Kênh đang thuộc hồ sơ khác'} description="Dùng đúng tài khoản nhà sáng tạo đang quản lý kênh hoặc liên hệ thương hiệu để kiểm tra." action={<Button onClick={() => void login()}>Đổi tài khoản</Button>} />}
         <small><SafetyCertificateOutlined /> Mở lời mời và tạo tài khoản không tự liên kết kênh hoặc xác nhận hợp tác.</small>
       </>}
       <Button type="link" className="invite-later" onClick={() => { forgetCooperation(); navigate(creator ? '/creator/dashboard' : '/'); }}>Để sau</Button>

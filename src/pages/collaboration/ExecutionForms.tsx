@@ -286,7 +286,7 @@ export function FinanceFields({ editing }: { editing: boolean }) {
     <div className="finance-privacy-banner">
       <LockOutlined className="finance-privacy-icon" />
       <span>
-        <strong>Bảo mật nội bộ:</strong> Số liệu doanh thu &amp; GMV chỉ hiển thị riêng cho Brand (Creator không xem được) và dùng để tính ROAS/ROI khi xuất báo cáo Excel.
+        <strong>Bảo mật nội bộ:</strong> Số liệu doanh thu &amp; GMV chỉ hiển thị riêng cho thương hiệu (nhà sáng tạo không xem được) và dùng để tính ROAS/ROI khi xuất báo cáo Excel.
       </span>
     </div>
     {editing && <EditReason />}
@@ -509,7 +509,7 @@ const suggestedReviewTags = [
 export function ReviewFields() {
   return <div className="review-fields-stack">
     <div className="review-recommend-banner">
-      <strong>Khuyến nghị hoàn tất kèm đánh giá:</strong> Chỉ mất ~15 giây để chấm điểm trải nghiệm thực tế, giúp hệ thống cập nhật uy tín Creator và gợi ý AI chính xác hơn cho chiến dịch sau.
+      <strong>Khuyến nghị hoàn tất kèm đánh giá:</strong> Chỉ mất khoảng 15 giây để chấm điểm trải nghiệm thực tế, giúp hệ thống cập nhật uy tín nhà sáng tạo và gợi ý AI chính xác hơn cho chiến dịch sau.
     </div>
     <div className="review-ratings-grid">
       <Form.Item name="overallRating" label="Đánh giá tổng thể (1–5)" rules={[required]} style={{ marginBottom: 0 }}>

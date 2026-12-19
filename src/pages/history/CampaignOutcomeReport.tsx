@@ -294,6 +294,7 @@ export default function CampaignOutcomeReport({ detail, canRecordCampaignSummary
   const { message } = App.useApp();
   const [summaries, setSummaries] = useState(detail.campaignFinancialSummaries ?? []);
   const [previewOpen, setPreviewOpen] = useState(false);
+  const [exportingXlsx, setExportingXlsx] = useState(false);
   const { report, snapshotAvailability } = detail;
 
   const exportRows = buildCampaignMetricRows(
@@ -304,8 +305,16 @@ export default function CampaignOutcomeReport({ detail, canRecordCampaignSummary
     metricReasons,
   );
 
-  const handleDownloadXlsx = () => {
-    exportCampaignReportXlsx(detail, exportRows, summaries[0]);
+  const handleDownloadXlsx = async () => {
+    setExportingXlsx(true);
+    try {
+      await exportCampaignReportXlsx(detail, exportRows, summaries[0]);
+    } catch {
+      message.error('Không thể xuất báo cáo Excel. Vui lòng thử lại.');
+      return;
+    } finally {
+      setExportingXlsx(false);
+    }
     setPreviewOpen(false);
     message.success('Đã xuất báo cáo chiến dịch (.xlsx)');
   };
@@ -436,7 +445,7 @@ export default function CampaignOutcomeReport({ detail, canRecordCampaignSummary
       footer={
         <Space>
           <Button onClick={() => setPreviewOpen(false)}>Đóng</Button>
-          <Button type="primary" icon={<DownloadOutlined />} onClick={handleDownloadXlsx}>
+          <Button type="primary" icon={<DownloadOutlined />} loading={exportingXlsx} onClick={handleDownloadXlsx}>
             Tải xuống .xlsx
           </Button>
         </Space>

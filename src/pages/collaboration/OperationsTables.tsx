@@ -7,8 +7,8 @@ import { currentPublication, formatDate, formatMoney, measurementFor, measuremen
 
 const payments: Record<PaymentStatus, string> = {
   PENDING: 'Chờ thanh toán', BRAND_REPORTED: 'Thương hiệu báo đã chuyển',
-  PARTIALLY_PAID: 'Đã thanh toán một phần', PAID: 'Creator xác nhận đã nhận',
-  DISPUTED: 'Creator báo chưa nhận', FAILED: 'Thanh toán thất bại', REFUNDED: 'Đã hoàn tiền',
+  PARTIALLY_PAID: 'Đã thanh toán một phần', PAID: 'Nhà sáng tạo xác nhận đã nhận',
+  DISPUTED: 'Nhà sáng tạo báo chưa nhận', FAILED: 'Thanh toán thất bại', REFUNDED: 'Đã hoàn tiền',
 };
 
 export function HttpsLink({ url, children }: { url: string; children: string }) {
@@ -113,7 +113,7 @@ export function OutcomeTable({ snapshot, latest, label }: {
                   {measurement?.[metric] != null && (
                     <span className="collab-outcome-metric-source">
                       {measurement.metricSources?.[metric] === 'PUBLIC_POST_CRAWL'
-                        ? 'Crawl tự động'
+                        ? 'Tự động thu thập dữ liệu'
                         : outcomeSourceLabel(measurement.metricSources?.[metric])}
                     </span>
                   )}

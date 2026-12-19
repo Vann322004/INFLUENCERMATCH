@@ -25,7 +25,7 @@ const editableFields = ['name', 'startDate', 'endDate', 'totalBudget', 'creatorF
 const readOnlyFields: (keyof HistoryBrief)[] = ['productService', 'objective', 'brief', 'targetAudiences',
   'contentType', 'platforms', 'niches', 'locations', 'followerMin', 'followerMax'];
 const warnings: Record<string, string> = {
-  LEGACY_BUDGET_NOT_CONVERTED: 'Khoảng ngân sách cũ chưa xác định là tổng ngân sách hay phí mỗi Creator. Hãy nhập lại nếu cần.',
+  LEGACY_BUDGET_NOT_CONVERTED: 'Khoảng ngân sách cũ chưa xác định là tổng ngân sách hay phí mỗi nhà sáng tạo. Hãy nhập lại nếu cần.',
   SOURCE_FIELDS_MISSING: 'Brief nguồn còn thiếu một số dữ liệu. Bạn có thể bổ sung sau khi tạo bản nháp.',
   HISTORICAL_CONTEXT_MISSING_CURRENT_RECORD_ONLY: 'Chiến dịch chưa có bản lưu brief. Bản xem trước dùng thông tin hiện tại.',
   CURRENT_DRAFT_NOT_A_HISTORICAL_SNAPSHOT: 'Nguồn là bản nháp hiện tại.',
@@ -238,24 +238,24 @@ function Editor({ initial, campaignId, contextId, contextVersion, onClose }: {
               validator: (_, value: number | null) => value == null || value > 0
                 ? Promise.resolve() : Promise.reject(new Error('Tổng ngân sách phải lớn hơn 0.')),
             }]}><InputNumber min={0} precision={2} controls={false} /></Form.Item>
-            <Form.Item name="creatorFeeMin" label="Phí tối thiểu mỗi Creator (VND)" rules={[{ type: 'number', min: 0 }]}>
+            <Form.Item name="creatorFeeMin" label="Phí tối thiểu mỗi nhà sáng tạo (VND)" rules={[{ type: 'number', min: 0 }]}>
               <InputNumber min={0} precision={2} controls={false} />
             </Form.Item>
-            <Form.Item name="creatorFeeMax" label="Phí tối đa mỗi Creator (VND)" dependencies={['creatorFeeMin']} rules={[
+            <Form.Item name="creatorFeeMax" label="Phí tối đa mỗi nhà sáng tạo (VND)" dependencies={['creatorFeeMin']} rules={[
               { type: 'number', min: 0 }, ({ getFieldValue }) => ({
                 validator: (_, value: number | null) => value == null || getFieldValue('creatorFeeMin') == null || value >= getFieldValue('creatorFeeMin')
                   ? Promise.resolve() : Promise.reject(new Error('Phí tối đa phải từ phí tối thiểu trở lên.')),
               }),
             ]}><InputNumber min={0} precision={2} controls={false} /></Form.Item>
             <Form.Item name="creatorMode" label="Chế độ hợp tác">
-              <Select allowClear options={[{ value: 'SINGLE', label: 'Một Creator' }, { value: 'MULTI', label: 'Nhiều Creator' }]} />
+              <Select allowClear options={[{ value: 'SINGLE', label: 'Một nhà sáng tạo' }, { value: 'MULTI', label: 'Nhiều nhà sáng tạo' }]} />
             </Form.Item>
-            <Form.Item name="targetCreatorCount" label="Số Creator dự kiến" dependencies={['creatorMode']} rules={[
+            <Form.Item name="targetCreatorCount" label="Số nhà sáng tạo dự kiến" dependencies={['creatorMode']} rules={[
               { type: 'integer', min: 1, max: maxCount }, ({ getFieldValue }) => ({
                 validator: (_, value: number | null) => {
                   const mode = getFieldValue('creatorMode');
                   if (value != null && ((mode === 'SINGLE' && value !== 1) || (mode === 'MULTI' && value < 2))) {
-                    return Promise.reject(new Error(mode === 'SINGLE' ? 'Chế độ này yêu cầu một Creator.' : 'Nhập ít nhất hai Creator.'));
+                    return Promise.reject(new Error(mode === 'SINGLE' ? 'Chế độ này yêu cầu một nhà sáng tạo.' : 'Nhập ít nhất hai nhà sáng tạo.'));
                   }
                   return Promise.resolve();
                 },

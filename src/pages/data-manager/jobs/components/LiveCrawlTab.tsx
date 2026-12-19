@@ -71,12 +71,12 @@ export default function LiveCrawlTab({ onImportSuccess, onDismiss, defaultInput 
     if (loading) return;
     const target = (crawlTarget || inputUrl || defaultInput || initialResult?.username || '').trim();
     if (!target) {
-      message.warning('Vui lòng nhập đường dẫn kênh hoặc tên nhà sáng tạo để cào');
+      message.warning('Vui lòng nhập đường dẫn kênh hoặc tên nhà sáng tạo để thu thập dữ liệu.');
       return;
     }
 
     setLoading(true);
-    setCurrentStep('Đang kết nối tới máy chủ cào dữ liệu...');
+    setCurrentStep('Đang kết nối tới dịch vụ thu thập dữ liệu...');
 
     try {
       setTimeout(() => setCurrentStep('Đang bóc tách thông tin hồ sơ nhà sáng tạo...'), 400);
@@ -89,9 +89,9 @@ export default function LiveCrawlTab({ onImportSuccess, onDismiss, defaultInput 
       const receipt = collectionWriteReceipt(res);
       if (res.status === 'error') message.error(res.error || 'Không thu thập được dữ liệu');
       else message.success(receipt ? `${receipt.title}${receipt.fresh ? ' · Fresh' : ''}`
-        : `Cào thành công @${res.username}! (${latencySec} giây)`);
+        : `Thu thập thành công @${res.username}! (${latencySec} giây)`);
     } catch (err: any) {
-      message.error(err.message || 'Lỗi khi cào dữ liệu từ máy chủ');
+      message.error(err.message || 'Lỗi khi thu thập dữ liệu từ máy chủ');
     } finally {
       setLoading(false);
       setCurrentStep('');
@@ -216,7 +216,7 @@ export default function LiveCrawlTab({ onImportSuccess, onDismiss, defaultInput 
         </div>
       </Modal>
 
-      {/* 1. Thanh tìm kiếm và chọn nền tảng (chỉ hiển thị khi mở chế độ cào tự do, không có initialResult) */}
+      {/* 1. Thanh tìm kiếm và chọn nền tảng (chỉ hiển thị khi mở chế độ thu thập thủ công, không có initialResult) */}
       {!initialResult && (
         <div style={{ marginBottom: 16 }}>
           <LiveCrawlInputBar
@@ -264,7 +264,7 @@ export default function LiveCrawlTab({ onImportSuccess, onDismiss, defaultInput 
                 onClick={() => handleCrawl()}
                 style={{ background: '#7C3AED', borderColor: '#7C3AED', fontWeight: 600 }}
               >
-                Cào dữ liệu kênh ngay
+                Thu thập dữ liệu kênh
               </Button>
               {onDismiss && result && <DismissButton />}
             </Space>
@@ -272,7 +272,7 @@ export default function LiveCrawlTab({ onImportSuccess, onDismiss, defaultInput 
         </Card>
       )}
 
-      {/* 4. Hiển thị kết quả cào khi đã có dữ liệu */}
+      {/* 4. Hiển thị kết quả thu thập khi đã có dữ liệu */}
       {result && !loading && hasDetailedData && (
         <div style={{ width: '100%', overflowX: 'hidden' }}>
           {writeReceipt && <Alert type="success" showIcon style={{ marginBottom: 16 }}
@@ -314,14 +314,14 @@ export default function LiveCrawlTab({ onImportSuccess, onDismiss, defaultInput 
             </Space>
 
             <Space size={8} wrap>
-              <Tooltip title="Cào lại dữ liệu kênh nếu thông tin chưa đầy đủ">
+              <Tooltip title="Thu thập lại dữ liệu kênh nếu thông tin chưa đầy đủ">
                 <Button
                   icon={<ReloadOutlined />}
                   onClick={() => handleCrawl()}
                   loading={loading}
                   disabled={approving}
                 >
-                  Cào lại
+                  Thu thập lại
                 </Button>
               </Tooltip>
 

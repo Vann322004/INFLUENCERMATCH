@@ -11,7 +11,7 @@ interface CreatorAvatarProps {
 }
 
 export const CreatorAvatar: React.FC<CreatorAvatarProps> = ({ src, fallbackSrc, name, size = 48, style }) => {
-  const cleanName = name || 'Creator';
+  const cleanName = name || 'Nhà sáng tạo';
   const primaryUrl = creatorProfileImage(src);
   const fallbackUrl = creatorProfileImage(fallbackSrc);
   const [failedUrls, setFailedUrls] = useState<string[]>([]);

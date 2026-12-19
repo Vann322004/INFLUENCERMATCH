@@ -238,7 +238,7 @@ export default function SubscriptionPage() {
             total: totalReco,
             unit: 'lượt',
             color: '#8B5CF6',
-            description: 'Mỗi lượt chạy AI đề xuất trong chiến dịch dùng 1 lượt; tìm/lọc Creator không tính lượt',
+            description: 'Mỗi lượt chạy AI đề xuất trong chiến dịch dùng 1 lượt; tìm/lọc nhà sáng tạo không tính lượt',
           },
           {
             id: 'q-refresh',
@@ -247,7 +247,7 @@ export default function SubscriptionPage() {
             total: totalRef,
             unit: 'lượt',
             color: '#10B981',
-            description: 'Lượt cập nhật trực tiếp tương tác, follower Creator từ MXH',
+            description: 'Lượt cập nhật trực tiếp tương tác, người theo dõi của nhà sáng tạo từ mạng xã hội',
           },
         ]);
       } else {
@@ -292,7 +292,7 @@ export default function SubscriptionPage() {
             total: 0,
             unit: 'lượt',
             color: '#10B981',
-            description: 'Đăng ký gói dịch vụ để cập nhật số liệu Creator',
+            description: 'Đăng ký gói dịch vụ để cập nhật số liệu nhà sáng tạo',
           },
         ]);
       }

@@ -108,7 +108,7 @@ export default function RerankingTab({ config }: { config: RecommendationConfigR
                   <p>
                     {lambdaPct == null
                       ? 'Hệ số λ chưa được backend cung cấp.'
-                      : `Điểm phù hợp TOPSIS giữa Creator dᵢ và brief q (hệ số ${lambdaPct}%).`}
+                      : `Điểm phù hợp TOPSIS giữa nhà sáng tạo dᵢ và yêu cầu chiến dịch q (hệ số ${lambdaPct}%).`}
                   </p>
                 </div>
               </Col>
@@ -118,7 +118,7 @@ export default function RerankingTab({ config }: { config: RecommendationConfigR
                   <p>
                     {penaltyPct == null
                       ? 'Hệ số phạt tương đồng chưa được backend cung cấp.'
-                      : `Độ tương đồng với các Creator dⱼ đã chọn trước đó (hệ số phạt ${penaltyPct}%).`}
+                      : `Độ tương đồng với các nhà sáng tạo dⱼ đã chọn trước đó (hệ số phạt ${penaltyPct}%).`}
                   </p>
                 </div>
               </Col>

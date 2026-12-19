@@ -85,7 +85,7 @@ export const CreatorGridList: React.FC<CreatorGridListProps> = ({
       >
         <div style={{ fontSize: 44, marginBottom: 12 }}>🔍</div>
         <Title level={4} style={{ color: '#0F172A', marginBottom: 6 }}>
-          {matchedCampaign ? 'Chưa tìm thấy kênh phù hợp đã được xác minh' : 'Chọn chiến dịch để tìm Creator phù hợp'}
+          {matchedCampaign ? 'Chưa tìm thấy kênh phù hợp đã được xác minh' : 'Chọn chiến dịch để tìm nhà sáng tạo phù hợp'}
         </Title>
         <Paragraph style={{ color: '#64748B', maxWidth: 500, margin: '0 auto 16px auto', fontSize: 13.5 }}>
           Kiểm tra lại từ khóa hoặc bộ lọc. Nếu bạn biết chính xác kênh cần thêm, hãy nhập link hoặc username để cào và thêm vào chiến dịch.
@@ -94,7 +94,7 @@ export const CreatorGridList: React.FC<CreatorGridListProps> = ({
           <Button onClick={onResetFilters}>Đặt lại bộ lọc</Button>
           {matchedCampaign && <Button type="primary" onClick={onRequestCollection}
             style={{ background: '#6D28D9', borderRadius: 10, height: 40, fontWeight: 500 }}>
-            Thêm creator ngoài hệ thống
+            Thêm nhà sáng tạo ngoài hệ thống
           </Button>}
         </div>
       </Card>

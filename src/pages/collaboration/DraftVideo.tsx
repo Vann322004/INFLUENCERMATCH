@@ -409,7 +409,7 @@ export function DraftVideoPlayer({
                 }}
                 onError={event => {
                   if (!isPlaybackFresh(playback.expiresAt)) void open(event.currentTarget);
-                  else setError('Không phát được video. Hãy thử lại hoặc đề nghị Creator gửi video MP4 với H.264/AAC.');
+                  else setError('Không phát được video. Hãy thử lại hoặc đề nghị nhà sáng tạo gửi video MP4 với H.264/AAC.');
                 }}
               />
             </div>
@@ -544,7 +544,7 @@ export function DraftVideoPlayer({
                 {([
                   ['ALL', 'Tất cả'],
                   ['BRAND', 'Brand'],
-                  ['CREATOR', 'Creator'],
+                  ['CREATOR', 'Nhà sáng tạo'],
                 ] as const).map(([val, text]) => (
                   <button
                     key={val}
@@ -682,7 +682,7 @@ export function DraftVideoPlayer({
                       </div>
                       <div className="video-feedback-meta">
                         <span className={'video-feedback-role-pill ' + (item.actorRole === 'BRAND' ? 'is-brand' : 'is-creator')}>
-                          {item.actorRole === 'BRAND' ? 'Thương hiệu' : 'Creator'}
+                          {item.actorRole === 'BRAND' ? 'Thương hiệu' : 'Nhà sáng tạo'}
                         </span>
                         {item.authorName && <span>{item.authorName}</span>}
                         {item.createdAt && <span>{formatCommentTime(item.createdAt)}</span>}
@@ -695,7 +695,7 @@ export function DraftVideoPlayer({
           ) : (
             <p className="video-feedback-empty">
               {playback
-                ? <>Chưa có góp ý theo giây. Dừng tại cảnh cần sửa và bấm <strong>Gắn góp ý tại giây hiện tại</strong> (hoặc phím <strong>M</strong>) để đánh dấu cho Creator.</>
+                ? <>Chưa có góp ý theo giây. Dừng tại cảnh cần sửa và bấm <strong>Gắn góp ý tại giây hiện tại</strong> (hoặc phím <strong>M</strong>) để đánh dấu cho nhà sáng tạo.</>
                 : <>Bấm <strong>Xem video bản nháp</strong> ở khung bên trái để kiểm tra từng cảnh và gắn mốc góp ý theo giây.</>}
             </p>
           )}

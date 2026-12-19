@@ -188,7 +188,7 @@ export function FlexibleLifecycleControls({ snapshot, brand, permissions, onChan
       </div>
     )}
     {pending && <Alert type="warning" showIcon title="Đang chờ bên còn lại phản hồi đề nghị dừng"
-      description={(pending.requestedByRole === 'BRAND' ? 'Brand đề nghị · ' : 'Creator đề nghị · ') + pending.reason}
+      description={(pending.requestedByRole === 'BRAND' ? 'Thương hiệu đề nghị · ' : 'Nhà sáng tạo đề nghị · ') + pending.reason}
       action={canResolve ? <Space wrap>
         <Button danger onClick={() => open('terminate')}>Đồng ý kết thúc</Button>
         <Button onClick={() => open('termination-requests/decline')}>Từ chối yêu cầu</Button>
@@ -205,10 +205,10 @@ export function FlexibleLifecycleControls({ snapshot, brand, permissions, onChan
         {snapshot.terminationEvidence && <HttpsLink url={snapshot.terminationEvidence}>Xem bằng chứng</HttpsLink>}
         <Typography.Text type="secondary">Công việc và chi phí đã ghi nhận được giữ lại; không xác nhận đã thanh toán.</Typography.Text>
       </Space>} />}
-    {snapshot.completionMethod === 'WITHOUT_REVIEW' && <Alert type="success" title="Đã hoàn tất không có đánh giá Creator" />}
+    {snapshot.completionMethod === 'WITHOUT_REVIEW' && <Alert type="success" title="Đã hoàn tất, không có đánh giá nhà sáng tạo" />}
     {!!snapshot.exitRequests?.length && <Collapse size="small" items={[{ key: 'exit-history', label: 'Lịch sử yêu cầu dừng',
       children: snapshot.exitRequests.map(row => <p key={row.id}>{formatDate(row.createdAt)} · {row.requestedByRole === 'BRAND'
-        ? 'Brand đề nghị' : 'Creator đề nghị'}: {row.reason} · {row.resolution
+        ? 'Thương hiệu đề nghị' : 'Nhà sáng tạo đề nghị'}: {row.reason} · {row.resolution
         ? resolutionLabels[row.resolution] ?? exitLabels[row.resolution] ?? 'Đã xử lý; trạng thái chưa được hỗ trợ'
         : row.resolvedAt ? 'Đã xử lý; chưa có kết quả chi tiết' : 'Chờ bên còn lại phản hồi'}
         {row.resolvedAt ? ` · Xử lý lúc ${formatDate(row.resolvedAt)}` : ''}
@@ -228,7 +228,7 @@ export function FlexibleLifecycleControls({ snapshot, brand, permissions, onChan
               type="info"
               showIcon
               title="Khuyến nghị nên đánh giá trước khi hoàn tất"
-              description="Đánh giá chỉ mất ~15 giây nhưng giúp hệ thống cập nhật độ uy tín Creator và cải thiện gợi ý AI cho các chiến dịch tiếp theo của bạn."
+              description="Đánh giá chỉ mất khoảng 15 giây nhưng giúp hệ thống cập nhật độ uy tín nhà sáng tạo và cải thiện gợi ý AI cho các chiến dịch tiếp theo của bạn."
             />
             <Typography.Text>Hoàn tất theo kết quả đã nghiệm thu, phiên bản {target.outcomeRevision}.</Typography.Text>
           </Space>
@@ -256,7 +256,7 @@ export function FlexibleLifecycleControls({ snapshot, brand, permissions, onChan
                 rules={external ? [requiredText, httpsRule] : [httpsRule]}><Input placeholder="https://…" maxLength={2000} /></Form.Item>
               <Typography.Paragraph type="secondary">
                 {external
-                  ? 'Brand ghi nhận đồng thuận dựa trên bằng chứng bên ngoài. Đây không phải xác nhận trực tiếp của Creator trên Portal; chưa phản hồi không được xem là đồng ý.'
+                  ? 'Thương hiệu ghi nhận đồng thuận dựa trên bằng chứng bên ngoài. Đây không phải xác nhận trực tiếp của nhà sáng tạo trên cổng thông tin; chưa phản hồi không được xem là đồng ý.'
                   : action === 'termination-requests'
                     ? 'Đề nghị chỉ có hiệu lực khi bên còn lại đồng ý. Không có phản hồi không được xem là đồng ý.'
                     : 'Kết thúc chỉ được ghi nhận sau khi bên còn lại đồng ý; công việc, chi phí và trạng thái thanh toán đã lưu được giữ nguyên.'}

@@ -36,7 +36,7 @@ export default function LiveCrawlInputBar({
     >
       <div style={{ marginBottom: 14 }}>
         <Text style={{ fontSize: 15, fontWeight: 700, color: '#0F172A', display: 'block' }}>
-          Cào dữ liệu trực tiếp nhà sáng tạo theo thời gian thực
+          Thu thập dữ liệu nhà sáng tạo trực tiếp
         </Text>
         <div style={{ fontSize: 12.5, color: '#64748B', marginTop: 3 }}>
           Nhập đường dẫn kênh hoặc tên người dùng (TikTok, Facebook, Instagram). Hệ thống sẽ trích xuất tức thì thông tin hồ sơ và số liệu bài đăng mới nhất.
@@ -87,7 +87,7 @@ export default function LiveCrawlInputBar({
               boxShadow: '0 2px 8px rgba(109, 40, 217, 0.25)',
             }}
           >
-            Cào trực tiếp ngay
+            Bắt đầu thu thập
           </Button>
         </Col>
       </Row>

@@ -561,7 +561,7 @@ export default function ChannelVerification({ canVerify, canViewClaims, linked, 
     const fallback = previous != null && previous > 0 ? previous : null;
     const value = metric?.value ?? fallback;
     const state = !metric || metric.status === 'NO_DATA' ? emptyLabel : metricStatus[metric.status];
-    const source = metric?.source === 'CRAWLER' ? 'Crawler'
+    const source = metric?.source === 'CRAWLER' ? 'Hệ thống thu thập dữ liệu'
       : metric?.source === 'PLATFORM_API' ? 'API nền tảng' : 'Dữ liệu đã lưu';
     const collected = metric?.updatedAt ? formatVietnamDateTime(metric.updatedAt) : '';
     return value == null ? <strong>{state || emptyLabel}</strong> : <>

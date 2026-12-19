@@ -446,8 +446,8 @@ const PAYMENT_STATUS_META: Record<PaymentStatus, { label: string; color: string 
   PENDING: { label: 'Chờ thanh toán', color: 'default' },
   BRAND_REPORTED: { label: 'Thương hiệu đã báo chuyển khoản', color: 'processing' },
   PARTIALLY_PAID: { label: 'Đã thanh toán một phần', color: 'warning' },
-  PAID: { label: 'Creator xác nhận đã nhận', color: 'success' },
-  DISPUTED: { label: 'Creator báo chưa nhận được tiền', color: 'error' },
+  PAID: { label: 'Nhà sáng tạo xác nhận đã nhận', color: 'success' },
+  DISPUTED: { label: 'Nhà sáng tạo báo chưa nhận được tiền', color: 'error' },
   FAILED: { label: 'Thanh toán thất bại', color: 'error' },
   REFUNDED: { label: 'Đã hoàn tiền', color: 'default' },
 };
@@ -976,6 +976,7 @@ export default function CollaborationExecutionPanel({ summary, brand, permission
   const openFinance = () => startAction({ kind: 'finance', outcomeRevision: latest?.revision, editing: hasFinance(latest?.payload) });
   const [excelPreviewOpen, setExcelPreviewOpen] = useState(false);
   const [excelPreviewTab, setExcelPreviewTab] = useState<'summary' | 'posts'>('summary');
+  const [exportingXlsx, setExportingXlsx] = useState(false);
 
   const excelParams = snapshot ? {
     summary,
@@ -997,9 +998,17 @@ export default function CollaborationExecutionPanel({ summary, brand, permission
     setExcelPreviewOpen(true);
   };
 
-  const confirmDownloadXlsx = () => {
+  const confirmDownloadXlsx = async () => {
     if (!excelParams) return;
-    exportCollaborationXlsx(excelParams);
+    setExportingXlsx(true);
+    try {
+      await exportCollaborationXlsx(excelParams);
+    } catch {
+      message.error('Không thể xuất file Excel. Vui lòng thử lại.');
+      return;
+    } finally {
+      setExportingXlsx(false);
+    }
     setExcelPreviewOpen(false);
     message.success('Đã tải file Excel (.xlsx)');
   };
@@ -1027,9 +1036,9 @@ export default function CollaborationExecutionPanel({ summary, brand, permission
       title = 'Hợp tác chưa bắt đầu';
       if (contractPending) { title = 'Chờ hợp đồng'; description = 'Cần lưu hợp đồng đã ký đủ hai bên trước khi bắt đầu.'; }
       else if (!brand) description = 'Thương hiệu sẽ bắt đầu hợp tác sau khi chiến dịch và người thực hiện đủ điều kiện.';
-      else if (!brandManaged && snapshot.assignmentStatus !== 'READY') { description = snapshot.assignmentStatus === 'WAITING_FOR_ACCEPTANCE' ? 'Đang chờ Creator xác nhận nhận việc theo điều khoản đã chốt.' : 'Cần kiểm tra xác minh và quyền của Creator trước khi bắt đầu.'; control = <Button onClick={() => setTab('progress')}>Xem điều kiện bắt đầu</Button>; }
+      else if (!brandManaged && snapshot.assignmentStatus !== 'READY') { description = snapshot.assignmentStatus === 'WAITING_FOR_ACCEPTANCE' ? 'Đang chờ nhà sáng tạo xác nhận nhận việc theo điều khoản đã chốt.' : 'Cần kiểm tra xác minh và quyền của nhà sáng tạo trước khi bắt đầu.'; control = <Button onClick={() => setTab('progress')}>Xem điều kiện bắt đầu</Button>; }
       else if (snapshot.campaignStatus !== 'ACTIVE') { description = 'Chiến dịch cần được kích hoạt trước khi bắt đầu thực hiện.'; control = <Button onClick={() => navigate('/campaigns/detail', { state: { campaignId: snapshot.campaignId } })}>Xem chiến dịch</Button>; }
-      else if (canStart) { title = 'Đã sẵn sàng thực hiện'; description = brandManaged ? 'Bắt đầu để Brand ghi nhận nội dung nhận bên ngoài.' : 'Bắt đầu để Creator có thể nộp bản nháp.'; control = <Button type="primary" disabled={busy || loading} onClick={() => startAction({ kind: 'start' })}>Bắt đầu hợp tác</Button>; }
+      else if (canStart) { title = 'Đã sẵn sàng thực hiện'; description = brandManaged ? 'Bắt đầu để thương hiệu ghi nhận nội dung nhận bên ngoài.' : 'Bắt đầu để nhà sáng tạo có thể nộp bản nháp.'; control = <Button type="primary" disabled={busy || loading} onClick={() => startAction({ kind: 'start' })}>Bắt đầu hợp tác</Button>; }
     } else if (awaitingReview) {
       title = 'Kết quả đã được nghiệm thu'; description = brand ? 'Bạn có thể đánh giá Nhà sáng tạo hoặc hoàn tất không đánh giá.' : 'Đang chờ thương hiệu hoàn tất hợp tác.';
     } else if (inProgress && brand) {
@@ -1261,8 +1270,8 @@ export default function CollaborationExecutionPanel({ summary, brand, permission
                     {planned && canReadDeal && !loading && (
                       <>
                         {!snapshot.dealId && <Alert type="info" showIcon title="Chưa có Deal liên kết để bắt đầu hợp tác." />}
-                        {!brandManaged && snapshot.assignmentStatus === 'WAITING_FOR_VERIFICATION' && <Alert type="info" showIcon title="Chờ Creator xác minh kênh." />}
-                        {!brandManaged && snapshot.assignmentStatus === 'WAITING_FOR_ACCEPTANCE' && <Alert type="info" showIcon title="Chờ Creator xác nhận điều khoản." />}
+                        {!brandManaged && snapshot.assignmentStatus === 'WAITING_FOR_VERIFICATION' && <Alert type="info" showIcon title="Chờ nhà sáng tạo xác minh kênh." />}
+                        {!brandManaged && snapshot.assignmentStatus === 'WAITING_FOR_ACCEPTANCE' && <Alert type="info" showIcon title="Chờ nhà sáng tạo xác nhận điều khoản." />}
                         {snapshot.assignmentStatus === 'NO_CONFIRMED_PROPOSAL' && <Alert type="warning" showIcon title="Hợp tác chưa có proposal đã chốt." />}
                         {(brandManaged || snapshot.assignmentStatus === 'READY') && snapshot.campaignStatus !== 'ACTIVE' && <Alert type="info" showIcon title="Chờ chiến dịch hoạt động." />}
                       </>
@@ -1768,7 +1777,7 @@ export default function CollaborationExecutionPanel({ summary, brand, permission
             <span className="collab-muted" style={{ fontSize: 12 }}>{excelPreviewData.filename}</span>
             <Space>
               <Button onClick={() => setExcelPreviewOpen(false)}>Đóng</Button>
-              <Button type="primary" icon={<DownloadOutlined />} onClick={confirmDownloadXlsx}>
+              <Button type="primary" icon={<DownloadOutlined />} loading={exportingXlsx} onClick={confirmDownloadXlsx}>
                 Tải xuống (.xlsx)
               </Button>
             </Space>

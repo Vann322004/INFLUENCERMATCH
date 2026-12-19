@@ -563,7 +563,7 @@ export default function DashboardPage() {
     sortedShortlist.slice(0, 4).forEach((item, idx) => {
       acts.push({
         id: `sl_${item.id || item.creatorId || idx}`,
-        title: t('brand:dashboard.actions.activitySaved', { name: item.creatorName || 'Creator' }),
+        title: t('brand:dashboard.actions.activitySaved', { name: item.creatorName || (isEn ? 'Creator' : 'Nhà sáng tạo') }),
         time: formatRelativeTime(item.addedAt, isEn),
         ts: item.addedAt ? new Date(item.addedAt).getTime() : 0,
       });
@@ -619,7 +619,7 @@ export default function DashboardPage() {
       return {
         id: cr.id || cr.creatorId || `cr-${idx}`,
         rank: idx + 1,
-        name: cr.displayName || cr.userName || `Creator #${idx + 1}`,
+        name: cr.displayName || cr.userName || (isEn ? `Creator #${idx + 1}` : `Nhà sáng tạo #${idx + 1}`),
         category: cr.niche || cr.category || cr.platform || '',
         followers: fmtNum(cr.followers || 0),
         er,

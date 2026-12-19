@@ -42,7 +42,7 @@ export default function CreatorHeader({ title }: CreatorHeaderProps) {
     if (p.includes('/social')) return 'Kênh liên kết & Claim Tích Xanh';
     if (p.includes('/booking')) return 'Quản lý Hợp tác & Booking';
     if (p.includes('/verification')) return 'Định danh Pháp lý (eKYC)';
-    return 'Tổng quan Creator Studio';
+    return 'Không gian nhà sáng tạo';
   };
 
   return (

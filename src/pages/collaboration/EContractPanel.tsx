@@ -232,7 +232,7 @@ export default function EContractPanel({ id, brand, readOnly, onClose, onChange,
     {!state && !error && !syncError && <Spin />}
     {pending && !error && !syncError && <div role="status"><Spin size="small" /> Đang cập nhật hợp đồng</div>}
     {brandWaiting && !finalizing && <Alert showIcon type="success" title="Nhãn hàng đã ký · Chờ nhà sáng tạo ký"
-      description="Bản xem trước là PDF đã gửi ký. PDF đủ chữ ký sẽ xuất hiện tại đây sau khi Creator ký." />}
+      description="Bản xem trước là PDF đã gửi ký. PDF đủ chữ ký sẽ xuất hiện tại đây sau khi nhà sáng tạo ký." />}
     {finalizing && <Alert type="info" title="Đang cập nhật bản đã ký" />}
     {!brand && signing && state.released && !finalizing && <p>Nhãn hàng đã ký</p>}
     {previewKey && preview?.key !== previewKey && !error && <div role="status"><Spin size="small" /> Đang tải PDF</div>}

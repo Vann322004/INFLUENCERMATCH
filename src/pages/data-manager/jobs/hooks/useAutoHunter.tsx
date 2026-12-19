@@ -129,13 +129,13 @@ export function useAutoHunter() {
 
     if (mode === 'custom') {
       setLogLines([
-        `[${now()}] Bắt đầu cào ${usernamesToCrawl.length} tài khoản Nhà sáng tạo từ danh sách chỉ định...`,
+        `[${now()}] Bắt đầu thu thập dữ liệu ${usernamesToCrawl.length} tài khoản Nhà sáng tạo từ danh sách chỉ định...`,
         `[${now()}] Danh sách mục tiêu: ${usernamesToCrawl.slice(0, 5).join(', ')}${usernamesToCrawl.length > 5 ? '...' : ''}`,
       ]);
       setCurrentKeyword(usernamesToCrawl[0] || 'custom');
     } else {
       setLogLines([
-        `[${now()}] Bắt đầu cào ${maxKocs} kênh thuộc lĩnh vực ${topicObj?.name}...`,
+        `[${now()}] Bắt đầu thu thập dữ liệu ${maxKocs} kênh thuộc lĩnh vực ${topicObj?.name}...`,
         `[${now()}] Nền tảng: ${platform === 'ALL' ? 'Tất cả nền tảng (TikTok, Facebook, Instagram)' : platform} | Từ khóa: ${activeKeywords.join(', ')}`,
       ]);
       setCurrentKeyword(activeKeywords[0] || categoryCode || '');
@@ -235,7 +235,7 @@ export function useAutoHunter() {
           newLogs.push(`[${now()}] Đã loại bỏ ${lowFollowersCount} tài khoản có lượng theo dõi dưới 7.000.`);
         }
         if (totalExcluded > 0) {
-          newLogs.push(`[${now()}] Có ${totalExcluded} kênh cào lỗi hoặc bị lọc Tier-0. Chưa xác nhận có hồ sơ chờ kiểm định trên hệ thống.`);
+          newLogs.push(`[${now()}] Có ${totalExcluded} kênh thu thập thất bại hoặc bị lọc Tier-0. Chưa xác nhận có hồ sơ chờ kiểm định trên hệ thống.`);
         }
         setLogLines(newLogs);
         message.success(`Đã thu thập ${mappedList.length} Nhà sáng tạo; ${queuedCount} hồ sơ đã vào hàng đợi đồng bộ.`);
@@ -269,13 +269,13 @@ export function useAutoHunter() {
         setLogLines([
           `[${now()}] ${reason}`,
           totalExcluded > 0
-            ? `[${now()}] Có ${totalExcluded} kênh cào lỗi hoặc bị lọc Tier-0; số này không phải số hồ sơ chờ kiểm định.`
-            : `[${now()}] Gợi ý: Hãy thử chọn danh mục khác hoặc tăng số lượng mục tiêu cào.`,
+            ? `[${now()}] Có ${totalExcluded} kênh thu thập thất bại hoặc bị lọc Tier-0; số này không phải số hồ sơ chờ kiểm định.`
+            : `[${now()}] Gợi ý: Hãy thử chọn danh mục khác hoặc tăng số lượng mục tiêu thu thập.`,
         ]);
         message.warning({
           content: (
             <span>
-              Không có Nhà sáng tạo nào đạt chuẩn tự động (cào lỗi hoặc bị lọc {totalExcluded} kênh).{' '}
+              Không có Nhà sáng tạo nào đạt chuẩn tự động (thu thập thất bại hoặc bị lọc {totalExcluded} kênh).{' '}
               <a
                 onClick={handleNavigateQuality}
                 style={{ color: '#6D28D9', fontWeight: 700, textDecoration: 'underline', cursor: 'pointer' }}
@@ -289,8 +289,8 @@ export function useAutoHunter() {
       }
     } catch (err: any) {
       setProgressPercent(0);
-      setLogLines([`[${now()}] Lỗi kết nối máy chủ cào: ${err.message || 'Không thể lấy dữ liệu'}`]);
-      message.error(err.message || 'Lỗi khi gọi API cào dữ liệu');
+      setLogLines([`[${now()}] Lỗi kết nối dịch vụ thu thập dữ liệu: ${err.message || 'Không thể lấy dữ liệu'}`]);
+      message.error(err.message || 'Lỗi khi gọi dịch vụ thu thập dữ liệu');
     } finally {
       setLoading(false);
       setPendingReviewCount(null);

@@ -234,7 +234,7 @@ export const QualityTable: React.FC<QualityTableProps> = ({
               title="Quét lại tài khoản này?"
               description="Hệ thống sẽ lấy lại thông tin mới nhất từ kênh."
               onConfirm={() => onRecrawl(r)}
-              okText="Cào lại"
+              okText="Thu thập lại dữ liệu"
               cancelText="Hủy"
             >
               <Button
@@ -244,7 +244,7 @@ export const QualityTable: React.FC<QualityTableProps> = ({
                 disabled={isBusy && !isRecrawling}
                 style={{ color: '#64748B', borderRadius: 7, fontSize: 12.5 }}
               >
-                Cào lại
+                Thu thập lại
               </Button>
             </Popconfirm>
 
@@ -303,7 +303,7 @@ export const QualityTable: React.FC<QualityTableProps> = ({
           Không có hồ sơ nào cần kiểm duyệt
         </div>
         <div style={{ fontSize: 13, color: '#64748B', marginTop: 4, maxWidth: 460, margin: '6px auto 18px', lineHeight: 1.5 }}>
-          Dữ liệu thu thập từ các kênh đã được xử lý xong. Khi có đợt cào mới hoặc phát hiện Nhà sáng tạo cần xác nhận, danh sách sẽ hiển thị tại đây.
+          Dữ liệu thu thập từ các kênh đã được xử lý xong. Khi có đợt thu thập mới hoặc phát hiện nhà sáng tạo cần xác nhận, danh sách sẽ hiển thị tại đây.
         </div>
         <Button
           type="primary"
@@ -316,7 +316,7 @@ export const QualityTable: React.FC<QualityTableProps> = ({
             padding: '0 20px',
           }}
         >
-          Mở trang Thu thập & Cào dữ liệu
+          Mở trang thu thập dữ liệu
         </Button>
       </div>
     );

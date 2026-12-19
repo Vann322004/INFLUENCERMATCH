@@ -169,7 +169,7 @@ function RouteShell() {
           <Route path="/landing" element={<LandingPage />} />
           <Route path="/terms-of-service" element={<LegalDocumentRedirect href="/terms-of-service.html" />} />
           <Route path="/privacy-policy" element={<LegalDocumentRedirect href="/privacy-policy.html" />} />
-          <Route path="/contracts/sign" element={<p>Link ký bằng OTP đã đóng. Hãy đăng nhập Creator Portal để kiểm tra hợp đồng ký tay.</p>} />
+          <Route path="/contracts/sign" element={<p>Liên kết ký bằng OTP đã đóng. Hãy đăng nhập cổng thông tin nhà sáng tạo để kiểm tra hợp đồng ký tay.</p>} />
           <Route path="/cooperation-invitations" element={<CooperationInvitationPage />} />
           <Route path="/auth/creator/register" element={<AuthLayout><CreatorRegisterPage /></AuthLayout>} />
 

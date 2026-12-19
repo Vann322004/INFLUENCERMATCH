@@ -258,7 +258,7 @@ export default function BudgetOptimizerPanel({
   return (
     <section
       className={`rec-budget-optimizer rec-workspace-card${open ? ' is-open' : ''}`}
-      aria-label="Tối ưu tổ hợp Creator theo ngân sách"
+      aria-label="Tối ưu danh sách nhà sáng tạo theo ngân sách"
     >
       {open ? (
         <div className="rec-budget-header">
@@ -498,7 +498,7 @@ export default function BudgetOptimizerPanel({
                             style={{ width: 124 }}
                           />
                         ) : cand.priceSource === 'RATE_CARD' ? (
-                          <Tooltip title={cand.feeBasis || (cand.packageName ? `Bảng giá niêm yết: ${cand.packageName}` : 'Bảng giá niêm yết Creator')}>
+                          <Tooltip title={cand.feeBasis || (cand.packageName ? `Bảng giá niêm yết: ${cand.packageName}` : 'Bảng giá niêm yết của nhà sáng tạo')}>
                             <span className="rec-opt-fee-pill is-ratecard">
                               {formatVnd(cand.costVnd ?? 0)}
                             </span>

@@ -48,7 +48,7 @@ const SAMPLE_PROMPTS = [
   },
   {
     label: '📱 Công nghệ & Game Hà Nội',
-    text: 'Tìm Creator chuyên unbox đồ công nghệ, sạc dự phòng, điện thoại tại Hà Nội, nội dung uy tín, tương tác tốt.',
+    text: 'Tìm nhà sáng tạo chuyên mở hộp đồ công nghệ, sạc dự phòng, điện thoại tại Hà Nội, nội dung uy tín, tương tác tốt.',
     brief: {
       category: 'Công nghệ & Game',
       categoryLabel: 'Công nghệ & Game',
@@ -64,7 +64,7 @@ const SAMPLE_PROMPTS = [
   },
   {
     label: '🥗 Lifestyle & Eat Clean',
-    text: 'Creator chuyên về phong cách sống lành mạnh, ăn sạch Eat Clean, tương tác cực cao trên 8%.',
+    text: 'Nhà sáng tạo chuyên về phong cách sống lành mạnh, ăn sạch Eat Clean, tương tác trên 8%.',
     brief: {
       category: 'Thể hình & Sức khỏe',
       categoryLabel: 'Thể hình & Sức khỏe',
@@ -349,7 +349,7 @@ export default function AiBriefAssistant({ onApplyBrief, onReset }: AiBriefAssis
                 rows={3}
                 value={promptText}
                 onChange={(e) => setPromptText(e.target.value)}
-                placeholder="Ví dụ: Cần tìm 3 Creator nữ tại TP.HCM review son môi & serum, tương tác > 5%..."
+                placeholder="Ví dụ: Cần tìm 3 nhà sáng tạo nữ tại TP.HCM đánh giá son môi và serum, tương tác > 5%..."
                 style={{
                   borderRadius: 10,
                   background: '#FFFFFF',

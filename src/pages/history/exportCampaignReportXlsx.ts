@@ -1,4 +1,3 @@
-import XLSX from 'xlsx-js-style';
 import type { CampaignFinancialSummary, HistoryDetail, HistoryMetric } from '../../types/api/campaignHistory.types';
 import { historyDate } from './historyView';
 
@@ -191,11 +190,12 @@ function styleKeyValueBannerSheet(
 }
 
 /** Export campaign-level outcome metrics and Brand-reconciled campaign finance summary to .xlsx. */
-export function exportCampaignReportXlsx(
+export async function exportCampaignReportXlsx(
   detail: HistoryDetail,
   rows: CampaignMetricRowExport[],
   latestSummary?: CampaignFinancialSummary,
 ) {
+  const { default: XLSX } = await import('xlsx-js-style');
   const wb = XLSX.utils.book_new();
   const { currentCampaign, report } = detail;
 
@@ -356,11 +356,12 @@ export interface PortfolioSummaryRowExport {
 }
 
 /** Export portfolio-wide aggregated metrics and per-campaign comparison table to .xlsx. */
-export function exportAllCampaignsReportXlsx(
+export async function exportAllCampaignsReportXlsx(
   summaryRows: PortfolioSummaryRowExport[],
   campaignRows: AllCampaignComparisonRowExport[],
   campaignCount: number,
 ) {
+  const { default: XLSX } = await import('xlsx-js-style');
   const wb = XLSX.utils.book_new();
   const nowText = historyDate(new Date().toISOString(), true);
 

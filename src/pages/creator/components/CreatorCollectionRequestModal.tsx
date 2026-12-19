@@ -55,7 +55,7 @@ export default function CreatorCollectionRequestModal({
 
   const submit = async () => {
     if (!campaignId) {
-      message.info('Chọn chiến dịch trước khi yêu cầu thu thập creator.');
+      message.info('Chọn chiến dịch trước khi yêu cầu thu thập nhà sáng tạo.');
       return;
     }
     const values = await form.validateFields();
@@ -70,7 +70,7 @@ export default function CreatorCollectionRequestModal({
         message.warning(`Đã tìm thấy @${result.username}, nhưng chưa thêm được vào chiến dịch. Thử lại từ yêu cầu gần đây.`);
         await loadRequests();
       } else {
-        message.success(`Đã bắt đầu thu thập @${result.username}. Khi hoàn tất, creator sẽ tự được thêm vào chiến dịch nếu đủ điều kiện.`);
+        message.success(`Đã bắt đầu thu thập dữ liệu @${result.username}. Khi hoàn tất, nhà sáng tạo sẽ tự được thêm vào chiến dịch nếu đủ điều kiện.`);
         form.setFieldValue('profileUrl', '');
         await loadRequests();
       }
@@ -82,13 +82,13 @@ export default function CreatorCollectionRequestModal({
   };
 
   return (
-    <Modal open={open} onCancel={onClose} title="Thêm creator ngoài hệ thống" footer={null} width={620} destroyOnClose>
+    <Modal open={open} onCancel={onClose} title="Thêm nhà sáng tạo ngoài hệ thống" footer={null} width={620} destroyOnClose>
       <Typography.Paragraph type="secondary">
-        Nhập username hoặc link kênh bạn muốn thêm. Nếu chưa có trong hệ thống, chúng tôi sẽ thu thập và tự thêm vào danh sách của chiến dịch khi kênh đủ điều kiện.
+        Nhập tên tài khoản hoặc đường dẫn kênh bạn muốn thêm. Nếu chưa có trong hệ thống, chúng tôi sẽ thu thập dữ liệu và tự thêm vào danh sách chiến dịch khi kênh đủ điều kiện.
       </Typography.Paragraph>
       <Alert type="info" showIcon style={{ marginBottom: 16 }}
-        message={`Đã dùng ${campaignUsed}/${campaignLimit} creator ngoài hệ thống cho chiến dịch này`}
-          description="Mỗi chiến dịch thêm tối đa 5 creator ngoài hệ thống. Kênh đang thu thập cũng được tính; khi crawl xong, creator đủ điều kiện sẽ tự vào danh sách chiến dịch." />
+        message={`Đã dùng ${campaignUsed}/${campaignLimit} nhà sáng tạo ngoài hệ thống cho chiến dịch này`}
+          description="Mỗi chiến dịch có thể thêm tối đa 5 nhà sáng tạo ngoài hệ thống. Kênh đang được thu thập cũng được tính; khi hoàn tất, nhà sáng tạo đủ điều kiện sẽ tự xuất hiện trong danh sách chiến dịch." />
       <Form form={form} layout="vertical" initialValues={{ platform: 'TIKTOK' }} onFinish={submit}>
         <Form.Item name="platform" label="Nền tảng" rules={[{ required: true }]}>
           <Select options={[
@@ -97,22 +97,22 @@ export default function CreatorCollectionRequestModal({
             { value: 'FACEBOOK', label: 'Facebook' },
           ]} />
         </Form.Item>
-        <Form.Item name="profileUrl" label="Username hoặc link kênh" rules={[
-          { required: true, whitespace: true, message: 'Nhập username hoặc link kênh.' },
+        <Form.Item name="profileUrl" label="Tên tài khoản hoặc đường dẫn kênh" rules={[
+          { required: true, whitespace: true, message: 'Nhập tên tài khoản hoặc đường dẫn kênh.' },
           { max: 2048, message: 'Link quá dài.' },
         ]}>
-          <Input placeholder="Ví dụ: @username hoặc https://www.tiktok.com/@username" onPressEnter={(event) => event.preventDefault()} />
+          <Input placeholder="Ví dụ: @ten_tai_khoan hoặc đường dẫn trang cá nhân" onPressEnter={(event) => event.preventDefault()} />
         </Form.Item>
         <Space style={{ display: 'flex', justifyContent: 'flex-end', marginBottom: 18 }}>
           <Button onClick={onClose}>Đóng</Button>
           <Button type="primary" loading={saving} disabled={campaignUsed >= campaignLimit} onClick={submit}>
-            {campaignUsed >= campaignLimit ? 'Đã đạt giới hạn 5 creator' : 'Cào & thêm vào chiến dịch'}
+            {campaignUsed >= campaignLimit ? 'Đã đạt giới hạn 5 nhà sáng tạo' : 'Thu thập và thêm vào chiến dịch'}
           </Button>
         </Space>
       </Form>
 
       <div style={{ borderTop: '1px solid #eef0f4', paddingTop: 14 }}>
-        <Typography.Title level={5} style={{ marginTop: 0 }}>Creator đang thêm vào chiến dịch</Typography.Title>
+        <Typography.Title level={5} style={{ marginTop: 0 }}>Nhà sáng tạo đang được thêm vào chiến dịch</Typography.Title>
         <List
           loading={loadingRequests}
           locale={{ emptyText: 'Chưa có yêu cầu thu thập nào cho chiến dịch này.' }}

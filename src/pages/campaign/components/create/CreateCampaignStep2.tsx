@@ -121,8 +121,8 @@ export const CreateCampaignStep2: React.FC<CreateCampaignStep2Props> = ({
             }
           }}
           options={[
-            { label: 'Đơn Creator (1 Creator đại sứ)', value: 'SINGLE' },
-            { label: 'Đa Creator (Tuyển từ 2 Creator trở lên)', value: 'MULTI' },
+            { label: 'Một nhà sáng tạo (1 đại sứ)', value: 'SINGLE' },
+            { label: 'Nhiều nhà sáng tạo (từ 2 người trở lên)', value: 'MULTI' },
           ]}
           block
           style={{ borderRadius: 10, padding: 4 }}
@@ -141,7 +141,7 @@ export const CreateCampaignStep2: React.FC<CreateCampaignStep2Props> = ({
             value={creatorMode === 'SINGLE' ? 1 : Math.max(2, creatorQuantity)}
             onChange={(val) => setCreatorQuantity(val || (creatorMode === 'SINGLE' ? 1 : 2))}
             style={{ width: '100%', borderRadius: 10, height: 40, lineHeight: '38px' }}
-            suffix={<span style={{ color: '#94A3B8', fontSize: 12 }}>Creator</span>}
+          suffix={<span style={{ color: '#94A3B8', fontSize: 12 }}>nhà sáng tạo</span>}
           />
           {creatorMode === 'SINGLE' && (
             <div style={{ fontSize: 11, color: '#64748B', marginTop: 4 }}>
@@ -152,7 +152,7 @@ export const CreateCampaignStep2: React.FC<CreateCampaignStep2Props> = ({
 
         <Col xs={24} sm={12}>
           <div className="ccreate-field-label">
-            <span>Mức độ Creator & Lượng Follower (tùy chọn)</span>
+          <span>Chất lượng nội dung và số người theo dõi (tùy chọn)</span>
           </div>
           <Select
             mode="multiple"
@@ -248,7 +248,7 @@ export const CreateCampaignStep2: React.FC<CreateCampaignStep2Props> = ({
           rows={3}
           value={creatorBrief}
           onChange={(e) => setCreatorBrief(e.target.value)}
-          placeholder="Mô tả thông điệp sản phẩm, key visual, hashtag bắt buộc, thời lượng video và quyền lợi dành cho Creator..."
+          placeholder="Mô tả thông điệp sản phẩm, hình ảnh chủ đạo, hashtag bắt buộc, thời lượng video và quyền lợi dành cho nhà sáng tạo..."
           style={{ borderRadius: 10, fontSize: 13, lineHeight: 1.5 }}
         />
       </div>

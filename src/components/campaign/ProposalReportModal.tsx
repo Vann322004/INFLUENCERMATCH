@@ -1,8 +1,6 @@
 import { useMemo, useRef, useState } from 'react';
 import { Button, Modal } from 'antd';
 import { DownloadOutlined, FilePdfOutlined, PrinterOutlined } from '@ant-design/icons';
-import html2canvas from 'html2canvas';
-import { jsPDF } from 'jspdf';
 import type { CampaignResponse } from '../../types/api/campaign.types';
 import type { BudgetOptimizationResult, OptimizerCandidate, OptimizationStrategy } from '../../utils/budgetOptimizer';
 
@@ -196,6 +194,10 @@ export default function ProposalReportModal({
     if (!container) return;
     setExporting(true);
     try {
+      const [{ default: html2canvas }, { jsPDF }] = await Promise.all([
+        import('html2canvas'),
+        import('jspdf'),
+      ]);
       const canvas = await html2canvas(container, {
         scale: 2,
         backgroundColor: '#FFFFFF',

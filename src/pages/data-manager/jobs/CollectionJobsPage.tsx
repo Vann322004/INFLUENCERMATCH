@@ -44,11 +44,11 @@ export default function CollectionJobsPage() {
       >
         <div>
           <div style={{ color: '#0F172A', fontWeight: 800, fontSize: 22, display: 'flex', alignItems: 'center', gap: 10 }}>
-            <span>Trung tâm Thu thập & Cào Dữ liệu</span>
+            <span>Trung tâm thu thập dữ liệu</span>
 
           </div>
           <div style={{ color: '#64748B', fontSize: 13, marginTop: 4 }}>
-            Tự động săn lùng & phát hiện nhà sáng tạo mới theo chủ đề/hashtag, cào dữ liệu trực tiếp và giám sát các tác vụ nền.
+            Tự động tìm nhà sáng tạo mới theo chủ đề hoặc hashtag, thu thập dữ liệu trực tiếp và theo dõi các tác vụ nền.
           </div>
         </div>
 

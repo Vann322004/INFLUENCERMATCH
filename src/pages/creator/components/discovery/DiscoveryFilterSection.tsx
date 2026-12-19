@@ -95,7 +95,7 @@ export const DiscoveryFilterSection: React.FC<DiscoveryFilterSectionProps> = ({
             builtinPlacements={DOWNWARD_SELECT_PLACEMENTS}
             className="cdiscovery-sort-select"
             options={[
-              { value: 'crawledAt', label: 'Ngày crawl mới nhất' },
+              { value: 'crawledAt', label: 'Ngày thu thập gần nhất' },
               { value: 'match', label: 'Độ liên quan' },
               { value: 'followers', label: 'Lượt theo dõi' },
               { value: 'engagement', label: 'Tỷ lệ tương tác' },

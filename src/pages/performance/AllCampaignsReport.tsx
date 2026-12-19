@@ -266,6 +266,7 @@ export default function AllCampaignsReport({
   const [activeTab, setActiveTab] = useState<'overview' | 'comparison'>('overview');
   const [detailPage, setDetailPage] = useState(1);
   const [previewOpen, setPreviewOpen] = useState(false);
+  const [exportingXlsx, setExportingXlsx] = useState(false);
 
   useRealtimePageSync(() => setAttempt(a => a + 1), true, { syncOnFocus: false });
 
@@ -572,7 +573,7 @@ export default function AllCampaignsReport({
     },
     {
       group: 'Quy mô',
-      label: 'Tổng hợp tác Creator',
+      label: 'Tổng số hợp tác với nhà sáng tạo',
       formattedValue: `${totalCollaborations} hợp tác (Hoàn tất: ${portfolio.completedCount}, Đủ ĐK: ${portfolio.eligibleCount})`,
       coverageText: `${portfolio.eligibleCount}/${portfolio.completedCount} hợp tác hoàn tất`,
     },
@@ -661,8 +662,16 @@ export default function AllCampaignsReport({
     roiText: historyPercent(r.roi, 1, true),
   })), [rows]);
 
-  const handleExportAll = () => {
-    exportAllCampaignsReportXlsx(summaryExportRows, campaignExportRows, rows.length);
+  const handleExportAll = async () => {
+    setExportingXlsx(true);
+    try {
+      await exportAllCampaignsReportXlsx(summaryExportRows, campaignExportRows, rows.length);
+    } catch {
+      message.error('Không thể xuất báo cáo Excel. Vui lòng thử lại.');
+      return;
+    } finally {
+      setExportingXlsx(false);
+    }
     setPreviewOpen(false);
     message.success('Đã xuất báo cáo tổng hợp toàn bộ chiến dịch (.xlsx)');
   };
@@ -1217,7 +1226,7 @@ export default function AllCampaignsReport({
         footer={
           <Space>
             <Button onClick={() => setPreviewOpen(false)}>Đóng</Button>
-            <Button type="primary" icon={<DownloadOutlined />} onClick={handleExportAll}>
+            <Button type="primary" icon={<DownloadOutlined />} loading={exportingXlsx} onClick={handleExportAll}>
               Tải xuống .xlsx
             </Button>
           </Space>

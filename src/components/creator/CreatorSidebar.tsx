@@ -79,7 +79,7 @@ export default function CreatorSidebar() {
 
   const userDropdown: MenuProps['items'] = [
     { key: 'user-profile', icon: <IdcardOutlined />, label: 'Thông tin cá nhân', onClick: () => navigate('/creator/profile') },
-    { key: 'profile', icon: <UserOutlined />, label: 'Tổng quan Creator', onClick: () => navigate('/creator/dashboard') },
+    { key: 'profile', icon: <UserOutlined />, label: 'Tổng quan nhà sáng tạo', onClick: () => navigate('/creator/dashboard') },
     { key: 'settings', icon: <SettingOutlined />, label: 'Kênh liên kết', onClick: () => navigate('/creator/social-accounts') },
     { type: 'divider' },
     { key: 'logout', icon: <LogoutOutlined />, danger: true, label: 'Đăng xuất', onClick: handleLogout },

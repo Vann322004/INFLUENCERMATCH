@@ -25,8 +25,8 @@ interface ActivityRecord {
 
 const STATUS_COLOR_MAP: Record<string, { color: string; label: string }> = {
   INGESTED:          { color: 'default',    label: 'Đã thu thập dữ liệu' },
-  DEEP_CRAWLING:     { color: 'processing', label: 'Đang cào dữ liệu' },
-  DEEP_CRAWL_QUEUED: { color: 'warning',    label: 'Chờ cào sâu' },
+  DEEP_CRAWLING:     { color: 'processing', label: 'Đang thu thập dữ liệu chuyên sâu' },
+  DEEP_CRAWL_QUEUED: { color: 'warning',    label: 'Chờ thu thập dữ liệu chuyên sâu' },
   PREFLIGHT_DONE:    { color: 'purple',     label: 'Đã sàng lọc sơ bộ' },
   DISCOVERED:        { color: 'blue',       label: 'Vừa phát hiện' },
   FAILED:            { color: 'error',      label: 'Thất bại' },
@@ -250,7 +250,7 @@ export default function JobsMonitorTab() {
             <div style={{ fontSize: 24, fontWeight: 800, color: '#8B5CF6', marginTop: 4 }}>
               {activeCount}
             </div>
-            <div style={{ fontSize: 11, color: '#8B5CF6', marginTop: 2 }}>Đang cào dữ liệu / trong hàng đợi</div>
+            <div style={{ fontSize: 11, color: '#8B5CF6', marginTop: 2 }}>Đang thu thập dữ liệu / trong hàng đợi</div>
           </Card>
         </Col>
 
@@ -292,8 +292,8 @@ export default function JobsMonitorTab() {
             <Select.Option value="accepted">Đã chấp nhận</Select.Option>
             <Select.Option value="review">Chờ kiểm định</Select.Option>
             <Select.Option value="rejected">Từ chối</Select.Option>
-            <Select.Option value="DEEP_CRAWLING">Đang cào dữ liệu</Select.Option>
-            <Select.Option value="DEEP_CRAWL_QUEUED">Chờ cào sâu</Select.Option>
+            <Select.Option value="DEEP_CRAWLING">Đang thu thập dữ liệu chuyên sâu</Select.Option>
+            <Select.Option value="DEEP_CRAWL_QUEUED">Chờ thu thập dữ liệu chuyên sâu</Select.Option>
             <Select.Option value="PREFLIGHT_DONE">Đã sàng lọc sơ bộ</Select.Option>
             <Select.Option value="FAILED">Thất bại</Select.Option>
           </Select>

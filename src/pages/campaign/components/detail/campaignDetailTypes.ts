@@ -1,5 +1,5 @@
 import type { CampaignResponse } from '../../../../types/api/campaign.types';
-import type { Campaign } from '../../../../data/mockData';
+import type { Campaign } from '../../../../data/campaignTypes';
 
 export type CampaignStatusType = 'running' | 'draft' | 'completed' | 'cancelled';
 export type CampaignDetailTabKey = 'overview' | 'creators' | 'budget' | 'timeline' | 'guidelines';

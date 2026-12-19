@@ -25,7 +25,7 @@ export default function CounterofferAdvisor({ campaignId, channels, proposal, pr
       {packages.length > 1 && <Select aria-label="Chọn gói đối chiếu" placeholder="Chọn gói đối chiếu"
         style={{ width: '100%' }} value={card?.id} onChange={setSelected}
         options={packages.map(item => ({ value: item.id, label: item.name }))} />}
-      <div><strong>Bảng giá Creator:</strong> {packages.length > 1 && !card ? 'Chờ chọn gói đối chiếu' : analysis.rate}</div>
+  <div><strong>Bảng giá nhà sáng tạo:</strong> {packages.length > 1 && !card ? 'Chờ chọn gói đối chiếu' : analysis.rate}</div>
       <div><strong>Ngân sách chiến dịch:</strong> {analysis.balance}</div>
       <div><strong>CPE dự kiến:</strong> {analysis.cpe}</div>
       <div><strong>CPM dự kiến:</strong> {analysis.cpm}</div>

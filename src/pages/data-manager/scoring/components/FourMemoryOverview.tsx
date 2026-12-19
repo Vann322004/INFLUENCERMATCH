@@ -22,7 +22,7 @@ const dimensions = [
     tone: 'm3',
     name: 'Phù hợp nội dung',
     tech: 'Cosine Embedding',
-    description: 'So khớp ngữ nghĩa giữa brief chiến dịch và lịch sử nội dung Creator bằng Vector Embedding.',
+    description: 'So khớp ngữ nghĩa giữa yêu cầu chiến dịch và lịch sử nội dung nhà sáng tạo.',
   },
   {
     code: 'M4',

@@ -173,9 +173,9 @@ export default function HandSignedContract({ deal, brand, disabled, legacy, canS
             const response = await apiClient.post(root + '/send-legacy', { revision: deal.revision, documentId: signed });
             applyStatus(response.data.data);
           } else await send?.(signed);
-        })}>{legacy ? 'Gửi hợp đồng cho Creator' : 'Gửi lời mời kèm hợp đồng'}</Button>
+        })}>{legacy ? 'Gửi hợp đồng cho nhà sáng tạo' : 'Gửi lời mời kèm hợp đồng'}</Button>
       </>}
-      {brand && state?.sent && <div>Đã gửi bản Brand ký cho Creator.</div>}
+      {brand && state?.sent && <div>Đã gửi bản hợp đồng thương hiệu ký cho nhà sáng tạo.</div>}
       {previous.length > 0 && <Select<string> placeholder="Xem lịch sử hợp đồng"
         aria-label="Xem lịch sử hợp đồng" style={{ minWidth: 220 }} disabled={busy}
         onChange={id => void show(id)} options={previous.map(item => ({

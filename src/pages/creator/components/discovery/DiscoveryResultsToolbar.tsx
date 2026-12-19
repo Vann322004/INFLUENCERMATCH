@@ -139,7 +139,7 @@ export const DiscoveryResultsToolbar: React.FC<DiscoveryResultsToolbarProps> = (
       <div className="cdiscovery-results-right">
         {matchedCampaign && onRequestCollection && (
           <Button icon={<PlusOutlined />} disabled={busy} onClick={onRequestCollection}>
-            Thêm creator ngoài hệ thống
+            Thêm nhà sáng tạo ngoài hệ thống
           </Button>
         )}
         {selectedCreatorIds.size > 0 && (

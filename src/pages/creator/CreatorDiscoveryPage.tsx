@@ -672,7 +672,7 @@ export default function CreatorDiscoveryPage() {
           <Alert
             type="error"
             showIcon
-            title="Không tải được danh sách creator"
+            title="Không tải được danh sách nhà sáng tạo"
             description={loadError}
             action={
               <Button

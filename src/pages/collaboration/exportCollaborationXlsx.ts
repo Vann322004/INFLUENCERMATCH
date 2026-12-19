@@ -1,4 +1,3 @@
-import XLSX from 'xlsx-js-style';
 import type {
   Acceptance,
   CollaborationDetail,
@@ -305,7 +304,8 @@ export function buildCollaborationReportData({
 }
 
 /** Export collaboration summary, finance metrics (Brand only), and post metrics to an .xlsx workbook. */
-export function exportCollaborationXlsx(params: ExportCollaborationXlsxParams) {
+export async function exportCollaborationXlsx(params: ExportCollaborationXlsxParams) {
+  const { default: XLSX } = await import('xlsx-js-style');
   const { summaryRows, postRows, filename, decimalRowIndices } = buildCollaborationReportData(params);
   const wb = XLSX.utils.book_new();
 

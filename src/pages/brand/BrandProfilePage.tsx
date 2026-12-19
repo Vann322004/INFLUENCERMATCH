@@ -609,7 +609,7 @@ export default function BrandProfilePage({ onboardingUserId }: { onboardingUserI
                               label={<strong>Tên thương hiệu hiển thị</strong>}
                           {...feedback('businessName')}
                               required
-                              tooltip="Tên cửa hàng / nhãn hàng của bạn sẽ xuất hiện trên chiến dịch và khi gửi lời mời tới Creator"
+                              tooltip="Tên cửa hàng / nhãn hàng của bạn sẽ xuất hiện trên chiến dịch và khi gửi lời mời tới nhà sáng tạo"
                             >
                               <Input
                                 value={profile.brandName}
@@ -657,7 +657,7 @@ export default function BrandProfilePage({ onboardingUserId }: { onboardingUserI
                             <Form.Item
                               label={<strong>Giọng điệu thương hiệu</strong>}
                           {...feedback('brandTone')}
-                              tooltip="Phong cách giao tiếp và truyền thông mong muốn khi Creator sáng tạo nội dung"
+                              tooltip="Phong cách giao tiếp và truyền thông mong muốn khi nhà sáng tạo thực hiện nội dung"
                             >
                               <Select
                                 value={profile.brandTone}
@@ -686,14 +686,14 @@ export default function BrandProfilePage({ onboardingUserId }: { onboardingUserI
                         </Row>
                         <Form.Item
                           label={<strong>Mô tả thương hiệu & định hướng</strong>}
-                          tooltip="Giới thiệu câu chuyện thương hiệu, sản phẩm chính và thông điệp bạn muốn Creator hiểu rõ"
+                          tooltip="Giới thiệu câu chuyện thương hiệu, sản phẩm chính và thông điệp bạn muốn nhà sáng tạo hiểu rõ"
                         >
                           <TextArea
                             rows={4}
                             value={profile.description}
                             onChange={(e) => setProfile({ ...profile, description: e.target.value })}
                             style={{ borderRadius: 10 }}
-                            placeholder="Mô tả ngắn gọn về thương hiệu, điểm mạnh của sản phẩm hoặc định hướng hợp tác cùng Creator..."
+                            placeholder="Mô tả ngắn gọn về thương hiệu, điểm mạnh của sản phẩm hoặc định hướng hợp tác cùng nhà sáng tạo..."
                           />
                         </Form.Item>
                       </Form>
@@ -714,7 +714,7 @@ export default function BrandProfilePage({ onboardingUserId }: { onboardingUserI
                           label={<strong>Ngành hàng kinh doanh chính</strong>}
                           {...feedback('industry')}
                           required
-                          tooltip="Lĩnh vực cốt lõi để AI lọc ra các Creator chuyên nghiệp trong ngành"
+                          tooltip="Lĩnh vực cốt lõi để AI lọc ra các nhà sáng tạo phù hợp trong ngành"
                         >
                           <Select
                             value={profile.industry}
@@ -736,7 +736,7 @@ export default function BrandProfilePage({ onboardingUserId }: { onboardingUserI
                         <Form.Item
                           label={<strong>Danh mục sản phẩm / Dòng sản phẩm thế mạnh</strong>}
                           {...feedback('productCategories')}
-                          tooltip="Các sản phẩm cụ thể bạn thường xuyên triển khai chiến dịch với Creator"
+                          tooltip="Các sản phẩm cụ thể bạn thường xuyên triển khai chiến dịch cùng nhà sáng tạo"
                         >
                           <div style={{ display: 'flex', flexWrap: 'wrap', gap: 8, alignItems: 'center' }}>
                             {profile.subCategories.map((cat) => (
@@ -805,7 +805,7 @@ export default function BrandProfilePage({ onboardingUserId }: { onboardingUserI
                           label={<strong>Nền tảng mạng xã hội muốn ưu tiên hợp tác</strong>}
                           {...feedback('preferredPlatforms')}
                           extra="Chọn từ một đến ba nền tảng."
-                          tooltip="Chọn các nền tảng bạn muốn Creator đăng tải video / bài viết quảng bá"
+                          tooltip="Chọn các nền tảng bạn muốn nhà sáng tạo đăng tải video / bài viết quảng bá"
                         >
                           <Checkbox.Group
                             value={profile.preferredPlatforms}
@@ -873,7 +873,7 @@ export default function BrandProfilePage({ onboardingUserId }: { onboardingUserI
                             <Form.Item
                               label={<strong>Độ tuổi khách hàng mục tiêu</strong>}
                           {...feedback('targetAudiences')}
-                              tooltip="AI sẽ ưu tiên Creator có tệp khán giả người theo dõi trong các độ tuổi này"
+                              tooltip="AI sẽ ưu tiên nhà sáng tạo có người theo dõi trong các độ tuổi này"
                             >
                               <Select
                                 mode="multiple"

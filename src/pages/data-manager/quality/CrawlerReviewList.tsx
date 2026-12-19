@@ -207,7 +207,7 @@ export default function CrawlerReviewList({ refreshKey }: { refreshKey: number }
     message.success(`Đã loại bỏ ${ids.length} hồ sơ khỏi danh sách cần đối chiếu.`);
   };
 
-  // Hành động hàng loạt: Cào sâu tất cả hồ sơ đã chọn
+  // Hành động hàng loạt: Thu thập chuyên sâu tất cả hồ sơ đã chọn
   const handleBatchEnqueueDeep = async () => {
     if (!selectedRowKeys.length) return;
     setBatchEnqueuing(true);
@@ -222,7 +222,7 @@ export default function CrawlerReviewList({ refreshKey }: { refreshKey: number }
           row.result.username,
           true
         );
-        dismissCollectionResult(id, 'Đã đưa vào cào sâu');
+        dismissCollectionResult(id, 'Đã đưa vào thu thập chuyên sâu');
         successCount++;
       } catch {}
     }
@@ -230,7 +230,7 @@ export default function CrawlerReviewList({ refreshKey }: { refreshKey: number }
     setDismissedReasons(readDismissedReasons());
     setSelectedRowKeys([]);
     setBatchEnqueuing(false);
-    message.success(`Đã gửi yêu cầu cào sâu cho ${successCount}/${ids.length} hồ sơ đã chọn.`);
+    message.success(`Đã gửi yêu cầu thu thập chuyên sâu cho ${successCount}/${ids.length} hồ sơ đã chọn.`);
   };
 
   return (
@@ -239,7 +239,7 @@ export default function CrawlerReviewList({ refreshKey }: { refreshKey: number }
         <h2>Đối chiếu dữ liệu hồ sơ</h2>
         <p>
           Kiểm tra các nhà sáng tạo được quét từ tiến trình thu thập. Người thẩm định có thể đối chiếu bài viết,
-          chọn <strong>Cào sâu</strong> để chuyển sang bước kiểm định hoặc <strong>Loại bỏ</strong> các tài khoản không phù hợp.
+          chọn <strong>Thu thập chuyên sâu</strong> để chuyển sang bước kiểm định hoặc <strong>Loại bỏ</strong> các tài khoản không phù hợp.
         </p>
       </header>
 
@@ -320,7 +320,7 @@ export default function CrawlerReviewList({ refreshKey }: { refreshKey: number }
                   style={{ background: '#10B981', borderColor: '#10B981', fontWeight: 600 }}
                   onClick={handleBatchEnqueueDeep}
                 >
-                  Cào sâu đã chọn
+                  Thu thập chuyên sâu đã chọn
                 </Button>
                 <Popconfirm
                   title={`Loại bỏ ${selectedRowKeys.length} hồ sơ đã chọn?`}
@@ -578,7 +578,7 @@ export default function CrawlerReviewList({ refreshKey }: { refreshKey: number }
                 }
 
                 return (
-                  <Tooltip title="Mở chi tiết để đối chiếu thông tin, cào sâu hoặc loại bỏ hồ sơ">
+                  <Tooltip title="Mở chi tiết để đối chiếu thông tin, thu thập chuyên sâu hoặc loại bỏ hồ sơ">
                     <Button
                       size="small"
                       icon={<EyeOutlined />}
@@ -615,7 +615,7 @@ export default function CrawlerReviewList({ refreshKey }: { refreshKey: number }
           }}
           onImportSuccess={(res) => {
             const id = collectionIdentity(res.platform, res.username);
-            dismissCollectionResult(id, 'Đã yêu cầu cào sâu');
+            dismissCollectionResult(id, 'Đã yêu cầu thu thập chuyên sâu');
             setDismissedIds(readDismissedIds());
             setDismissedReasons(readDismissedReasons());
           }}

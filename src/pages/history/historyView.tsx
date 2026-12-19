@@ -18,7 +18,7 @@ export async function readHistoryUser(signal: AbortSignal): Promise<UserProfileR
 }
 
 export const campaignStates: Record<CampaignStatus, [string, string]> = {
-  DRAFT: ['Bản nháp', 'default'], READY_FOR_DISCOVERY: ['Sẵn sàng tìm Creator', 'cyan'],
+  DRAFT: ['Bản nháp', 'default'], READY_FOR_DISCOVERY: ['Sẵn sàng tìm nhà sáng tạo', 'cyan'],
   ACTIVE: ['Đang hoạt động', 'blue'], COMPLETED: ['Đã hoàn tất', 'green'], ARCHIVED: ['Đã lưu trữ', 'default'],
   CLOSED: ['Đã đóng', 'default'],
 };
@@ -77,7 +77,7 @@ export function provenanceLabel(source?: string | null) {
     case 'LEGACY_SNAPSHOT':
     case 'LEGACY_UNVERIFIED':
     case 'LEGACY': return 'Dữ liệu lịch sử chưa kiểm chứng';
-    case 'CREATOR_PORTAL': return 'Creator nộp qua Portal';
+    case 'CREATOR_PORTAL': return 'Nhà sáng tạo gửi qua cổng thông tin';
     case 'BRAND_EXTERNAL': return 'Brand ghi nhận từ bên ngoài';
     case 'CURRENT_PROFILE': return 'Thông tin kênh hiện tại';
     case 'CURRENT_CAMPAIGN_RECORD': return 'Thông tin chiến dịch hiện tại';
@@ -86,7 +86,7 @@ export function provenanceLabel(source?: string | null) {
     case 'BRIEF_SNAPSHOT':
     case 'CONTEXT_SNAPSHOT': return 'Bản lưu brief';
     case 'CONFIRMED_PROPOSAL': return 'Đề xuất đã chốt';
-    case 'VERIFIED_CRAWL': return 'Số liệu được crawler kiểm chứng';
+    case 'VERIFIED_CRAWL': return 'Số liệu đã được hệ thống thu thập kiểm chứng';
     default: return source || 'Chưa rõ nguồn';
   }
 }

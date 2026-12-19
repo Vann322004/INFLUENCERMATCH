@@ -23,7 +23,7 @@ function Agreement({ agreement, channels }: { agreement: HistoryAgreement; chann
         { label: 'Phí theo điều khoản', value: historyMoney(agreement.fee, agreement.currency) },
         { label: 'Thời điểm chốt', value: historyDate(proof?.agreedAt, true) },
         { label: 'Bằng chứng đồng thuận', value: <div className="history-stack">
-          {proof?.evidenceDescription || proof?.evidenceSource || (proof?.agreementSource === 'PORTAL' ? 'Creator đồng ý qua Portal' : '—')}
+          {proof?.evidenceDescription || proof?.evidenceSource || (proof?.agreementSource === 'PORTAL' ? 'Nhà sáng tạo xác nhận qua cổng thông tin' : '—')}
           <EvidenceLink url={proof?.evidenceUrl} label="Mở bằng chứng đồng thuận" />
         </div> },
         { label: 'Điều khoản', value: agreement.terms, wide: true },
