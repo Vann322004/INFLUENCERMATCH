@@ -3,6 +3,7 @@ import type { PaymentInvoice } from '../../types/api/subscription.types';
 export interface ReceiptCustomer {
   currentBrand?: { businessName?: string; location?: string } | null;
   storedUser?: { fullName?: string; email?: string } | null;
+  language?: 'vi' | 'en';
 }
 
 // In-memory cache for fonts and logo to speed up repeated downloads and prevent redundant fetches
@@ -92,6 +93,7 @@ async function loadLogoBytes(): Promise<Uint8Array | null> {
 }
 
 export async function downloadReceipt(invoice: PaymentInvoice, customer: ReceiptCustomer = {}) {
+  const en = customer.language === 'en';
   // Parallel fetch fonts and logo if not already cached
   const [{ jsPDF }, regularFont, boldFont, logoBytes] = await Promise.all([
     import('jspdf'),
@@ -167,7 +169,7 @@ export async function downloadReceipt(invoice: PaymentInvoice, customer: Receipt
     pdf.line(20, y, 190, y);
   };
 
-  const amount = new Intl.NumberFormat('vi-VN', {
+  const amount = new Intl.NumberFormat(en ? 'en-US' : 'vi-VN', {
     style: 'currency',
     currency: invoice.currency || 'VND',
   }).format(invoice.amount || 0);
@@ -188,9 +190,9 @@ export async function downloadReceipt(invoice: PaymentInvoice, customer: Receipt
   }
 
   text('InfluencerMatch', brandTitleX, 24, 90, 18, true, '#0F172A');
-  text('BIÊN LAI THANH TOÁN', 20, 36, 170, 10, true, '#64748B');
+  text(en ? 'PAYMENT RECEIPT' : 'BIÊN LAI THANH TOÁN', 20, 36, 170, 10, true, '#64748B');
   let y = text(
-    invoice.statusText || 'Đã thanh toán',
+    invoice.statusText || (en ? 'Paid' : 'Đã thanh toán'),
     190,
     24,
     65,
@@ -203,8 +205,8 @@ export async function downloadReceipt(invoice: PaymentInvoice, customer: Receipt
   rule(y);
   y += 8;
 
-  text('KHÁCH HÀNG', 20, y, 82, 8, true, '#64748B');
-  text('THÔNG TIN GIAO DỊCH', 116, y, 74, 8, true, '#64748B');
+  text(en ? 'CUSTOMER' : 'KHÁCH HÀNG', 20, y, 82, 8, true, '#64748B');
+  text(en ? 'TRANSACTION DETAILS' : 'THÔNG TIN GIAO DỊCH', 116, y, 74, 8, true, '#64748B');
   y += 7;
   let customerY = y;
   const name = customer.currentBrand?.businessName || customer.storedUser?.fullName;
@@ -212,13 +214,13 @@ export async function downloadReceipt(invoice: PaymentInvoice, customer: Receipt
   if (customer.currentBrand?.location) customerY = text(customer.currentBrand.location, 20, customerY + 2, 82);
   if (customer.storedUser?.email) customerY = text(customer.storedUser.email, 20, customerY + 2, 82);
   if (!name && !customer.currentBrand?.location && !customer.storedUser?.email) {
-    customerY = text('Chưa có thông tin', 20, customerY, 82, 10, false, '#64748B');
+    customerY = text(en ? 'No customer information' : 'Chưa có thông tin', 20, customerY, 82, 10, false, '#64748B');
   }
-  let detailsY = text('Mã giao dịch', 116, y, 74, 8, false, '#64748B');
+  let detailsY = text(en ? 'Transaction ID' : 'Mã giao dịch', 116, y, 74, 8, false, '#64748B');
   detailsY = text(invoice.code || '—', 116, detailsY, 74, 10, true, '#0F172A');
-  detailsY = text('Ngày giao dịch', 116, detailsY + 2, 74, 8, false, '#64748B');
+  detailsY = text(en ? 'Transaction date' : 'Ngày giao dịch', 116, detailsY + 2, 74, 8, false, '#64748B');
   detailsY = text(invoice.date || '—', 116, detailsY, 74);
-  detailsY = text('Phương thức thanh toán', 116, detailsY + 2, 74, 8, false, '#64748B');
+  detailsY = text(en ? 'Payment method' : 'Phương thức thanh toán', 116, detailsY + 2, 74, 8, false, '#64748B');
   detailsY = text(invoice.method || '—', 116, detailsY, 74);
   y = Math.max(customerY, detailsY) + 7;
   if (y > 135) {
@@ -228,8 +230,8 @@ export async function downloadReceipt(invoice: PaymentInvoice, customer: Receipt
 
   pdf.setFillColor('#F1F5F9');
   pdf.roundedRect(20, y, 170, 10, 2, 2, 'F');
-  text('DỊCH VỤ / CHU KỲ', 25, y + 6.5, 103, 8, true, '#475569');
-  text('THÀNH TIỀN', 185, y + 6.5, 52, 8, true, '#475569', 'right');
+  text(en ? 'PLAN / BILLING CYCLE' : 'DỊCH VỤ / CHU KỲ', 25, y + 6.5, 103, 8, true, '#475569');
+  text(en ? 'AMOUNT' : 'THÀNH TIỀN', 185, y + 6.5, 52, 8, true, '#475569', 'right');
   y += 18;
   const planY = text(invoice.planName || 'Gói dịch vụ', 25, y, 100, 12, true, '#0F172A');
   const amountY = text(amount, 185, y, 52, 11, true, '#0F172A', 'right');
@@ -243,25 +245,27 @@ export async function downloadReceipt(invoice: PaymentInvoice, customer: Receipt
 
   pdf.setFillColor('#F3E8FF');
   pdf.roundedRect(20, y, 170, 22, 3, 3, 'F');
-  const totalLabel = invoice.status === 'success' ? 'TỔNG ĐÃ THANH TOÁN' : 'TỔNG SỐ TIỀN GIAO DỊCH';
+  const totalLabel = invoice.status === 'success'
+    ? (en ? 'TOTAL PAID' : 'TỔNG ĐÃ THANH TOÁN')
+    : (en ? 'TRANSACTION TOTAL' : 'TỔNG SỐ TIỀN GIAO DỊCH');
   text(totalLabel, 26, y + 9, 78, 9, true, '#5B21B6');
   text(invoice.currency || 'VND', 26, y + 16, 78, 8, false, '#64748B');
   text(amount, 184, y + 14, 75, 18, true, '#7C3AED', 'right');
   y += 31;
-  text('Biên lai ghi nhận thông tin giao dịch dịch vụ trên InfluencerMatch.', 20, y, 170, 9, false, '#64748B');
-  text('Chứng từ này không thay thế hóa đơn giá trị gia tăng.', 20, y + 7, 170, 9, false, '#64748B');
+  text(en ? 'This receipt records a service transaction on InfluencerMatch.' : 'Biên lai ghi nhận thông tin giao dịch dịch vụ trên InfluencerMatch.', 20, y, 170, 9, false, '#64748B');
+  text(en ? 'This document is not a VAT invoice.' : 'Chứng từ này không thay thế hóa đơn giá trị gia tăng.', 20, y + 7, 170, 9, false, '#64748B');
 
   const pages = pdf.getNumberOfPages();
   for (let page = 1; page <= pages; page++) {
     pdf.setPage(page);
     rule(194);
-    text('InfluencerMatch • Biên lai giao dịch', 20, 201, 140, 8, false, '#94A3B8');
+    text(en ? 'InfluencerMatch • Payment receipt' : 'InfluencerMatch • Biên lai giao dịch', 20, 201, 140, 8, false, '#94A3B8');
     text(`${page} / ${pages}`, 190, 201, 20, 8, false, '#94A3B8', 'right');
   }
 
-  const rawCode = invoice.code || 'giao-dich';
+  const rawCode = invoice.code || (en ? 'transaction' : 'giao-dich');
   const code = rawCode.replace(/[^a-zA-Z0-9_-]/g, '_').slice(0, 100) || 'giao-dich';
-  const filename = `bien-lai-${code}.pdf`;
+  const filename = `${en ? 'receipt' : 'bien-lai'}-${code}.pdf`;
 
   try {
     await pdf.save(filename, { returnPromise: true });

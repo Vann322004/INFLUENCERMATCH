@@ -6,6 +6,7 @@ import './DiscoveredFeedCard.css';
 import { formatViNumber, formatFullNumber } from '../../../../../utils/formatters';
 import { collectionDatabaseLabel, collectionWriteReceipt, type CollectionDatabaseStatus } from '../../../../../services/collectionDecision';
 import type { LiveCrawlResult } from '../../../../../types/api/crawler.types';
+import { useLanguage } from '../../../../../contexts/languageHooks';
 
 export interface DiscoveredKocItem {
   id: string;
@@ -45,6 +46,8 @@ export default function DiscoveredFeedCard({
   onInspectDetail,
   onInspect,
 }: DiscoveredFeedCardProps) {
+  const { language } = useLanguage();
+  const en = language === 'en';
   const discoveredList = propList || items || [];
   const handleInspect = onInspectDetail || onInspect || (() => {});
   const handleImport = onImportSingle || (() => {});
@@ -78,7 +81,7 @@ export default function DiscoveredFeedCard({
       `"${r.topicKeyword}"`,
       r.primaryType || 'KOC',
       r.decision || 'Đạt chuẩn',
-      collectionDatabaseLabel(r.status),
+      collectionDatabaseLabel(r.status, en),
     ]);
 
     const csvContent =
@@ -91,12 +94,12 @@ export default function DiscoveredFeedCard({
     document.body.appendChild(link);
     link.click();
     document.body.removeChild(link);
-    message.success('Đã xuất danh sách nhà sáng tạo đạt chuẩn ra file CSV!');
+    message.success(en ? 'Creator list exported to CSV.' : 'Đã xuất danh sách nhà sáng tạo đạt chuẩn ra file CSV!');
   };
 
   const columns: TableColumnsType<DiscoveredKocItem> = [
     {
-      title: 'Nhà sáng tạo',
+      title: en ? 'Creator' : 'Nhà sáng tạo',
       key: 'creator',
       width: 240,
       render: (_, r) => (
@@ -123,7 +126,7 @@ export default function DiscoveredFeedCard({
                 rel="noreferrer"
                 style={{ fontSize: 11, color: '#64748B', display: 'inline-block', marginTop: 1 }}
               >
-                Mở kênh ↗
+                {en ? 'Open profile ↗' : 'Mở kênh ↗'}
               </a>
             )}
           </div>
@@ -131,7 +134,7 @@ export default function DiscoveredFeedCard({
       ),
     },
     {
-      title: 'Nền tảng',
+      title: en ? 'Platform' : 'Nền tảng',
       dataIndex: 'platform',
       key: 'platform',
       width: 100,
@@ -145,7 +148,7 @@ export default function DiscoveredFeedCard({
       },
     },
     {
-      title: 'Người theo dõi',
+      title: en ? 'Followers' : 'Người theo dõi',
       dataIndex: 'followers',
       key: 'followers',
       width: 130,
@@ -156,26 +159,26 @@ export default function DiscoveredFeedCard({
       ),
     },
     {
-      title: 'Tương tác & Nội dung',
+      title: en ? 'Engagement & content' : 'Tương tác & Nội dung',
       key: 'stats',
       width: 160,
       render: (_, r) => (
         <div style={{ fontSize: 12, color: '#475569' }}>
           <div>
-            Lượt thích: <strong>{r.heartCount ? formatViNumber(r.heartCount) : '—'}</strong>
+            {en ? 'Likes:' : 'Lượt thích:'} <strong>{r.heartCount ? formatViNumber(r.heartCount) : '—'}</strong>
           </div>
           <div style={{ marginTop: 2 }}>
-            Số bài: <strong>{r.videoCount ? formatFullNumber(r.videoCount) : 0} video</strong>
+            {en ? 'Posts:' : 'Số bài:'} <strong>{r.videoCount ? formatFullNumber(r.videoCount) : 0} {en ? 'posts' : 'video'}</strong>
           </div>
         </div>
       ),
     },
     {
-      title: 'Tiểu sử kênh',
+      title: en ? 'Bio' : 'Tiểu sử kênh',
       key: 'bio',
       render: (_, r) => (
         <div style={{ maxWidth: 220, fontSize: 12, color: '#334155' }}>
-          <Tooltip title={r.bio || 'Chưa cập nhật tiểu sử'}>
+          <Tooltip title={r.bio || (en ? 'No bio available' : 'Chưa cập nhật tiểu sử')}>
             <div
               style={{
                 display: '-webkit-box',
@@ -185,32 +188,32 @@ export default function DiscoveredFeedCard({
                 lineHeight: 1.4,
               }}
             >
-              {r.bio && r.bio !== 'No bio yet' ? r.bio : 'Chưa cập nhật tiểu sử'}
+              {r.bio && r.bio !== 'No bio yet' ? r.bio : (en ? 'No bio available' : 'Chưa cập nhật tiểu sử')}
             </div>
           </Tooltip>
         </div>
       ),
     },
     {
-      title: 'Đánh giá Tier-0',
+      title: en ? 'Initial assessment' : 'Đánh giá sơ bộ',
       key: 'decision',
       width: 170,
       render: (_, r) => {
-        if (r.status === 'COLLECTION_FAILED') return <Tag>Chưa có dữ liệu phân loại</Tag>;
+        if (r.status === 'COLLECTION_FAILED') return <Tag>{en ? 'No classification data' : 'Chưa có dữ liệu phân loại'}</Tag>;
         if (r.status === 'REJECTED' || r.decision === 'AUTO_REJECT' || r.primaryType === 'BRAND' || r.primaryType === 'SPAM') {
           const reason = r.primaryType === 'BRAND' ? 'Thương hiệu/Brand'
             : r.primaryType === 'SPAM' ? 'Spam bán hàng'
             : 'Không đạt tiêu chí';
           return (
             <Tag color="error" style={{ borderRadius: 6, fontWeight: 700, padding: '2px 8px' }}>
-              Từ chối: {reason}
+              {en ? 'Rejected' : 'Từ chối'}: {en ? (r.primaryType === 'BRAND' ? 'Brand account' : r.primaryType === 'SPAM' ? 'Spam account' : 'Does not meet criteria') : reason}
             </Tag>
           );
         }
         if (['NEEDS_MANAGER_REVIEW', 'SKIP_INSUFFICIENT', 'RETRY_PREFLIGHT', 'REVIEW'].includes(r.decision || '')) {
           return (
             <Tag color="warning" style={{ borderRadius: 6, fontWeight: 700, padding: '2px 8px' }}>
-              Chờ kiểm định
+              {en ? 'Needs review' : 'Chờ kiểm định'}
             </Tag>
           );
         }
@@ -220,21 +223,22 @@ export default function DiscoveredFeedCard({
             color={isKol ? 'purple' : 'success'}
             style={{ borderRadius: 6, fontWeight: 700, padding: '2px 8px' }}
           >
-            {isKol ? 'Đạt chuẩn KOL' : 'Đạt chuẩn KOC'}
+            {en ? (isKol ? 'Meets KOL criteria' : 'Meets KOC criteria') : (isKol ? 'Đạt chuẩn KOL' : 'Đạt chuẩn KOC')}
           </Tag>
         );
       },
     },
     {
-      title: 'Trạng thái',
+      title: en ? 'Status' : 'Trạng thái',
       dataIndex: 'status',
       key: 'status',
       width: 140,
       render: (st: string, r) => {
-        const receipt = collectionWriteReceipt({ status: st === 'INGESTED' ? 'success' : '', ingestion: r.ingestion });
-        if (receipt) return <Tooltip title={`${receipt.description} ID hồ sơ: ${receipt.creatorId}`}>
+        const receipt = collectionWriteReceipt({ status: st === 'INGESTED' ? 'success' : '', ingestion: r.ingestion }, en);
+        if (receipt) return <Tooltip title={`${receipt.description} ${en ? 'Profile ID:' : 'ID hồ sơ:'} ${receipt.creatorId}`}>
           <Space direction="vertical" size={4}>
-            <Tag color="success">{receipt.operation === 'UPDATED' ? 'Đã cập nhật · Không tạo trùng'
+            <Tag color="success">{en ? (receipt.operation === 'UPDATED' ? 'Updated · No duplicate created'
+              : receipt.operation === 'CREATED' ? 'New profile created' : 'Collection saved') : receipt.operation === 'UPDATED' ? 'Đã cập nhật · Không tạo trùng'
               : receipt.operation === 'CREATED' ? 'Đã tạo hồ sơ mới' : 'Đã lưu lần thu thập này'}</Tag>
             {receipt.fresh && <Tag color="success">Fresh</Tag>}
           </Space>
@@ -242,7 +246,7 @@ export default function DiscoveredFeedCard({
         if (st === 'REJECTED') {
           return (
             <Tag color="error" style={{ borderRadius: 6, fontWeight: 600 }}>
-              {collectionDatabaseLabel('REJECTED')}
+              {collectionDatabaseLabel('REJECTED', en)}
             </Tag>
           );
         }
@@ -251,13 +255,13 @@ export default function DiscoveredFeedCard({
             color={st === 'INGESTED' ? 'success' : st === 'FAILED' ? 'error' : 'warning'}
             style={{ borderRadius: 6, fontWeight: 600 }}
           >
-            {collectionDatabaseLabel(st as CollectionDatabaseStatus)}
+            {collectionDatabaseLabel(st as CollectionDatabaseStatus, en)}
           </Tag>
         );
       },
     },
     {
-      title: 'Thao tác',
+      title: en ? 'Actions' : 'Thao tác',
       key: 'actions',
       width: 120,
       render: (_, r) => {
@@ -268,7 +272,7 @@ export default function DiscoveredFeedCard({
               onClick={() => handleInspect(r)}
               style={{ borderRadius: 6, color: '#64748B' }}
             >
-              Xem chi tiết
+              {en ? 'View details' : 'Xem chi tiết'}
             </Button>
           );
         }
@@ -286,7 +290,7 @@ export default function DiscoveredFeedCard({
                   fontWeight: 600,
                 }}
               >
-                Lưu vào DB
+                {en ? 'Save creator' : 'Lưu vào hệ thống'}
               </Button>
             ) : (
               <Button
@@ -294,7 +298,7 @@ export default function DiscoveredFeedCard({
                 onClick={() => handleInspect(r)}
                 style={{ borderRadius: 6 }}
               >
-                Xem chi tiết
+                {en ? 'View details' : 'Xem chi tiết'}
               </Button>
             )}
           </Space>
@@ -331,16 +335,16 @@ export default function DiscoveredFeedCard({
       >
         <div>
           <div style={{ fontSize: 15, fontWeight: 700, color: '#166534' }}>
-            Kết quả thu thập nhà sáng tạo ({discoveredList.length} kênh)
+            {en ? `Collection results (${discoveredList.length} channels)` : `Kết quả thu thập nhà sáng tạo (${discoveredList.length} kênh)`}
           </div>
           <div style={{ fontSize: 12, color: '#15803D', marginTop: 2 }}>
-            Hiển thị toàn bộ các kênh đã thu thập dữ liệu, kèm kết quả phân loại đạt chuẩn hoặc bị từ chối.
+            {en ? 'All discovered channels and their preliminary classification results.' : 'Hiển thị toàn bộ các kênh đã thu thập dữ liệu, kèm kết quả phân loại đạt chuẩn hoặc bị từ chối.'}
           </div>
         </div>
 
         <Space wrap>
           <Button onClick={handleExportCsv}>
-            Xuất file CSV
+            {en ? 'Export CSV' : 'Xuất file CSV'}
           </Button>
           <Button
             type="primary"
@@ -352,7 +356,7 @@ export default function DiscoveredFeedCard({
               borderRadius: 6,
             }}
           >
-            Đồng bộ tất cả vào DB
+            {en ? 'Save all creators' : 'Lưu tất cả vào hệ thống'}
           </Button>
         </Space>
       </div>

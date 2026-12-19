@@ -1,6 +1,7 @@
 import React from 'react';
 import { Card, Input, Select, Button, Row, Col, Typography } from 'antd';
 import type { CrawlPlatform } from '../../../../../types/api/crawler.types';
+import { useLanguage } from '../../../../../contexts/languageHooks';
 
 const { Text } = Typography;
 const { Option } = Select;
@@ -24,6 +25,8 @@ export default function LiveCrawlInputBar({
   onPlatformChange,
   onCrawl,
 }: LiveCrawlInputBarProps) {
+  const { language } = useLanguage();
+  const en = language === 'en';
   return (
     <Card
       style={{
@@ -36,10 +39,10 @@ export default function LiveCrawlInputBar({
     >
       <div style={{ marginBottom: 14 }}>
         <Text style={{ fontSize: 15, fontWeight: 700, color: '#0F172A', display: 'block' }}>
-          Thu thập dữ liệu nhà sáng tạo trực tiếp
+          {en ? 'Collect creator data' : 'Thu thập dữ liệu nhà sáng tạo trực tiếp'}
         </Text>
         <div style={{ fontSize: 12.5, color: '#64748B', marginTop: 3 }}>
-          Nhập đường dẫn kênh hoặc tên người dùng (TikTok, Facebook, Instagram). Hệ thống sẽ trích xuất tức thì thông tin hồ sơ và số liệu bài đăng mới nhất.
+          {en ? 'Enter a channel link or username (TikTok, Facebook, Instagram) to collect profile details and recent post metrics.' : 'Nhập đường dẫn kênh hoặc tên người dùng (TikTok, Facebook, Instagram). Hệ thống sẽ trích xuất tức thì thông tin hồ sơ và số liệu bài đăng mới nhất.'}
         </div>
       </div>
 
@@ -60,7 +63,7 @@ export default function LiveCrawlInputBar({
         <Col xs={24} sm={12} md={14}>
           <Input
             size="large"
-            placeholder="VD: https://www.tiktok.com/@schannelvn hoặc schannelvn"
+            placeholder={en ? 'e.g. https://www.tiktok.com/@username or username' : 'VD: https://www.tiktok.com/@schannelvn hoặc schannelvn'}
             value={inputUrl}
             onChange={(e) => onInputChange(e.target.value)}
             onPressEnter={onCrawl}
@@ -86,14 +89,14 @@ export default function LiveCrawlInputBar({
               boxShadow: '0 2px 8px rgba(109, 40, 217, 0.25)',
             }}
           >
-            Bắt đầu thu thập
+            {en ? 'Start collection' : 'Bắt đầu thu thập'}
           </Button>
         </Col>
       </Row>
 
-      {/* Gợi ý KOC nhanh */}
+      {/* Quick account suggestions */}
       <div style={{ marginTop: 12, display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
-        <Text style={{ fontSize: 12, color: '#64748B' }}>Gợi ý kênh thử nghiệm:</Text>
+        <Text style={{ fontSize: 12, color: '#64748B' }}>{en ? 'Suggested accounts:' : 'Gợi ý kênh thử nghiệm:'}</Text>
         {SAMPLE_CREATORS.map((sample) => (
           <span
             key={sample}

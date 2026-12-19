@@ -9,6 +9,7 @@ import {
   CalendarOutlined,
 } from '@ant-design/icons';
 import type { LiveCrawlResult } from '../../../../../types/api/crawler.types';
+import { useLanguage } from '../../../../../contexts/languageHooks';
 
 const { Text, Paragraph } = Typography;
 
@@ -17,12 +18,12 @@ interface LiveCrawlVideoGridProps {
   context?: 'crawl' | 'audit';
 }
 
-function formatPostDate(iso?: string): string | null {
+function formatPostDate(iso?: string, en = false): string | null {
   if (!iso) return null;
   try {
     const d = new Date(iso);
     if (isNaN(d.getTime())) return null;
-    return d.toLocaleDateString('vi-VN', { day: '2-digit', month: '2-digit', year: 'numeric' });
+    return d.toLocaleDateString(en ? 'en-US' : 'vi-VN', { day: '2-digit', month: '2-digit', year: 'numeric' });
   } catch {
     return null;
   }
@@ -32,10 +33,12 @@ function VideoCover({
   coverUrl,
   caption,
   views,
+  en,
 }: {
   coverUrl?: string;
   caption?: string;
   views?: number;
+  en: boolean;
 }) {
   const [imgError, setImgError] = useState(false);
   const hasValidCover = Boolean(coverUrl && coverUrl.trim() && !imgError);
@@ -55,7 +58,7 @@ function VideoCover({
       {hasValidCover ? (
         <img
           src={coverUrl}
-          alt={caption || 'Ảnh bài đăng'}
+          alt={caption || (en ? 'Post cover' : 'Ảnh bài đăng')}
           referrerPolicy="no-referrer"
           onError={() => setImgError(true)}
           style={{ width: '100%', height: '100%', objectFit: 'cover' }}
@@ -72,7 +75,7 @@ function VideoCover({
           }}
         >
           <PlayCircleOutlined style={{ fontSize: 36, color: '#475569' }} />
-          <span style={{ fontSize: 11, color: '#94A3B8', fontWeight: 500 }}>Không có ảnh bìa</span>
+          <span style={{ fontSize: 11, color: '#94A3B8', fontWeight: 500 }}>{en ? 'No cover image' : 'Không có ảnh bìa'}</span>
         </div>
       )}
 
@@ -94,7 +97,7 @@ function VideoCover({
             gap: 4,
           }}
         >
-          <EyeOutlined /> {views.toLocaleString('vi-VN')} lượt xem
+          <EyeOutlined /> {views.toLocaleString(en ? 'en-US' : 'vi-VN')} {en ? 'views' : 'lượt xem'}
         </div>
       )}
     </div>
@@ -102,6 +105,8 @@ function VideoCover({
 }
 
 export default function LiveCrawlVideoGrid({ result, context = 'crawl' }: LiveCrawlVideoGridProps) {
+  const { language } = useLanguage();
+  const en = language === 'en';
   // Sắp xếp bài đăng mới nhất lên đầu nếu có trường ngày đăng (postedAt)
   const posts = useMemo(() => {
     const list = [...(result.recent_posts || [])];
@@ -115,10 +120,10 @@ export default function LiveCrawlVideoGrid({ result, context = 'crawl' }: LiveCr
     <div>
       <div style={{ marginBottom: 12, display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: 6 }}>
         <div style={{ fontSize: 15, fontWeight: 800, color: '#0F172A' }}>
-          {context === 'audit' ? 'Bài đăng đã lưu dùng để kiểm định' : 'Danh sách nội dung trích xuất'}: {posts.length} bài đăng
+          {context === 'audit' ? (en ? 'Saved posts for review' : 'Bài đăng đã lưu dùng để kiểm định') : (en ? 'Collected posts' : 'Danh sách nội dung trích xuất')}: {posts.length} {en ? 'posts' : 'bài đăng'}
         </div>
         <Text type="secondary" style={{ fontSize: 12 }}>
-          {context === 'audit' ? 'Bằng chứng của đợt kiểm định; ảnh hiển thị khi đã được lưu' : 'Trích xuất từ trang cá nhân - bao gồm video ghim và bài mới'}
+          {context === 'audit' ? (en ? 'Review evidence; images appear when saved' : 'Bằng chứng của đợt kiểm định; ảnh hiển thị khi đã được lưu') : (en ? 'Collected from the profile, including pinned and recent posts' : 'Trích xuất từ trang cá nhân - bao gồm video ghim và bài mới')}
         </Text>
       </div>
 
@@ -127,13 +132,13 @@ export default function LiveCrawlVideoGrid({ result, context = 'crawl' }: LiveCr
           type="warning"
           showIcon
           style={{ borderRadius: 8, marginBottom: 16 }}
-          message={context === 'audit' ? 'Chưa có bài đăng trong bằng chứng kiểm định' : 'Chưa trích xuất được bài viết từ kênh này'}
-          description={context === 'audit' ? 'Cần thu thập bổ sung để có nội dung đối chiếu.' : 'Kênh này có thể chưa có video công khai hoặc nền tảng tạm thời giới hạn đọc bài viết. Bạn vẫn có thể đối chiếu thông tin tiểu sử và lượt theo dõi ở trên để đưa ra quyết định Duyệt hoặc Loại bỏ.'}
+          message={context === 'audit' ? (en ? 'No posts in the review evidence' : 'Chưa có bài đăng trong bằng chứng kiểm định') : (en ? 'No posts were collected from this channel' : 'Chưa trích xuất được bài viết từ kênh này')}
+          description={context === 'audit' ? (en ? 'Collect more data to review the channel content.' : 'Cần thu thập bổ sung để có nội dung đối chiếu.') : (en ? 'The channel may have no public videos, or the platform may temporarily limit access. You can still review the bio and follower count above before accepting or rejecting the profile.' : 'Kênh này có thể chưa có video công khai hoặc nền tảng tạm thời giới hạn đọc bài viết. Bạn vẫn có thể đối chiếu thông tin tiểu sử và lượt theo dõi ở trên để đưa ra quyết định Duyệt hoặc Loại bỏ.')}
         />
       )}
       <Row gutter={[12, 12]} style={{ marginLeft: 0, marginRight: 0 }}>
         {posts.map((post, idx) => {
-          const postDate = formatPostDate(post.postedAt);
+          const postDate = formatPostDate(post.postedAt, en);
 
           return (
             <Col xs={24} sm={12} md={8} lg={6} key={post.platformPostId || idx}>
@@ -153,17 +158,18 @@ export default function LiveCrawlVideoGrid({ result, context = 'crawl' }: LiveCr
                     coverUrl={post.coverUrl}
                     caption={post.caption}
                     views={post.views}
+                    en={en}
                   />
                 }
               >
                 {postDate && (
                   <div style={{ marginBottom: 6, display: 'flex', alignItems: 'center', justifyContent: 'space-between', flexWrap: 'wrap', gap: 4 }}>
                     <span style={{ fontSize: 11, color: '#94A3B8', display: 'inline-flex', alignItems: 'center', gap: 4 }}>
-                      <CalendarOutlined style={{ fontSize: 11 }} /> Ngày đăng: {postDate}
+                      <CalendarOutlined style={{ fontSize: 11 }} /> {en ? 'Posted:' : 'Ngày đăng:'} {postDate}
                     </span>
                     {(post as any).isPinned && (
                       <Tag color="purple" style={{ fontSize: 10, padding: '0 4px', margin: 0, fontWeight: 600 }}>
-                        Đã ghim
+                        {en ? 'Pinned' : 'Đã ghim'}
                       </Tag>
                     )}
                   </div>
@@ -173,7 +179,7 @@ export default function LiveCrawlVideoGrid({ result, context = 'crawl' }: LiveCr
                   ellipsis={{ rows: 2, tooltip: post.caption }}
                   style={{ fontSize: 12.5, fontWeight: 600, color: '#1E293B', marginBottom: 10, flex: 1 }}
                 >
-                  {post.caption || `Nội dung bài đăng #${idx + 1}`}
+                  {post.caption || (en ? `Post #${idx + 1}` : `Nội dung bài đăng #${idx + 1}`)}
                 </Paragraph>
 
                 <div
@@ -215,7 +221,7 @@ export default function LiveCrawlVideoGrid({ result, context = 'crawl' }: LiveCr
                       background: '#F3E8FF',
                     }}
                   >
-                    Xem bài đăng trên {result.platform} ↗
+                    {en ? `View post on ${result.platform} ↗` : `Xem bài đăng trên ${result.platform} ↗`}
                   </a>
                 )}
               </Card>
