@@ -1040,7 +1040,14 @@ export default function CollaborationExecutionPanel({ summary, brand, permission
       else if (externalDraft && manage) { title = 'Ghi nhận nội dung nhận từ Nhà sáng tạo'; description = label(externalDraft); control = <Button type="primary" onClick={() => startAction({ kind: 'submit', unit: externalDraft })}>Ghi nhận nội dung</Button>; }
       else if (externalResult && manage) { title = 'Ghi nhận bài đăng và kết quả'; description = label(externalResult); control = <Button type="primary" disabled={!!currentPublication(externalResult) && !canRecord} onClick={() => startAction({ kind: currentPublication(externalResult) ? 'outcome' : 'publish', unit: externalResult, editing: false })}>{currentPublication(externalResult) ? 'Ghi nhận kết quả' : 'Ghi nhận bài đăng'}</Button>; }
       else if (canAccept && canRecord && latest) { title = 'Đã đủ điều kiện nghiệm thu'; control = <Button type="primary" disabled={busy || loading} onClick={() => startAction({ kind: 'accept', outcomeRevision: latest.revision })}>Nghiệm thu kết quả</Button>; }
-      else { title = 'Theo dõi công việc còn lại'; description = 'Xem ấn phẩm, kết quả đã ghi nhận và điều kiện nghiệm thu.'; control = <Button onClick={() => setTab('finance')}>Xem điều kiện nghiệm thu</Button>; }
+      else {
+        const firstIssue = readiness?.issues?.[0];
+        title = firstIssue?.unit ? 'Đang chờ hoàn tất ấn phẩm' : 'Theo dõi công việc còn lại';
+        description = firstIssue
+          ? (firstIssue.unit ? `${label(firstIssue.unit)}: ${firstIssue.message}` : firstIssue.message)
+          : 'Xem ấn phẩm, kết quả đã ghi nhận và điều kiện nghiệm thu.';
+        control = <Button onClick={() => setTab('finance')}>Xem điều kiện nghiệm thu</Button>;
+      }
     } else if (canPost) {
       const draft = ordered.find(unit => ['PENDING', 'CHANGES_REQUESTED'].includes(unit.status));
       const result = ordered.find(unit => unit.status === 'APPROVED' && !measurementFor(latest?.payload, unit));

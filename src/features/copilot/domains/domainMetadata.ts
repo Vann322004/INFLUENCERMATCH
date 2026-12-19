@@ -1,0 +1,148 @@
+import type { CopilotDomain, CopilotPageContext } from '../types/contracts';
+
+export interface CopilotDomainDescriptor {
+  domain: CopilotDomain;
+  workflow: string;
+  owner: string;
+  implemented: boolean;
+  labelVi: string;
+  labelEn: string;
+  welcomeVi: string;
+  welcomeEn: string;
+  suggestedQuestionsVi: string[];
+  suggestedQuestionsEn: string[];
+  limitationsVi: string[];
+  limitationsEn: string[];
+}
+
+export const COPILOT_DOMAIN_METADATA: Record<CopilotDomain, CopilotDomainDescriptor> = {
+  COMMERCIAL: {
+    domain: 'COMMERCIAL',
+    workflow: 'WF-02',
+    owner: 'Khải',
+    implemented: true,
+    labelVi: 'Thương mại & Ngân sách',
+    labelEn: 'Commercial & Budget',
+    welcomeVi: 'Hỏi về tổng ngân sách chiến dịch, phần đã cam kết, chờ ký hợp đồng và số dư khả dụng.',
+    welcomeEn: 'Ask about campaign total budget, committed fees, pending signatures, and available invite balance.',
+    suggestedQuestionsVi: [
+      'Ngân sách còn lại của chiến dịch là bao nhiêu?',
+      'Có bao nhiêu ngân sách đang chờ ký hợp đồng?',
+      'Số dư khả dụng để gửi lời mời mới là bao nhiêu?',
+    ],
+    suggestedQuestionsEn: [
+      'What is the remaining campaign budget?',
+      'How much budget is pending contract signature?',
+      'How much balance is available to send new invitations?',
+    ],
+    limitationsVi: ['Chỉ đọc: không tự động gửi lời mời hoặc chỉnh sửa ngân sách.'],
+    limitationsEn: ['Read-only: cannot send invitations or modify budgets.'],
+  },
+  MARKETING_RECOMMENDATION: {
+    domain: 'MARKETING_RECOMMENDATION',
+    workflow: 'WF-01',
+    owner: 'Vy',
+    implemented: true,
+    labelVi: 'Chiến dịch & Gợi ý AI',
+    labelEn: 'Campaign & AI Discovery',
+    welcomeVi: 'Hỏi về mức độ sẵn sàng của chiến dịch, trạng thái embedding và lịch sử chạy gợi ý AI.',
+    welcomeEn: 'Ask about campaign readiness, embedding status, and AI recommendation run history.',
+    suggestedQuestionsVi: [
+      'Chiến dịch này đã sẵn sàng chạy AI Recommendation chưa?',
+      'Trạng thái embedding hiện tại của chiến dịch là gì?',
+      'Chiến dịch đã có bao nhiêu lượt chạy AI Recommendation?',
+    ],
+    suggestedQuestionsEn: [
+      'Is this campaign ready to run AI Recommendation?',
+      'What is the current campaign embedding status?',
+      'How many AI Recommendation runs have been completed for this campaign?',
+    ],
+    limitationsVi: ['Chỉ đọc: không tự động chạy AI Recommendation hoặc chỉnh sửa shortlist/chiến dịch.'],
+    limitationsEn: ['Read-only: cannot trigger AI Recommendation or modify shortlist/campaign fields.'],
+  },
+  COLLABORATION_PERFORMANCE: {
+    domain: 'COLLABORATION_PERFORMANCE',
+    workflow: 'WF-03',
+    owner: 'Văn',
+    implemented: false,
+    labelVi: 'Hợp tác & Hiệu quả ROI',
+    labelEn: 'Collaboration & ROI',
+    welcomeVi: 'Phân hệ Hợp tác & Báo cáo ROI (WF-03) đang chờ adapter chuyên biệt.',
+    welcomeEn: 'Collaboration & ROI (WF-03) adapter is registered as an extension point and not yet implemented.',
+    suggestedQuestionsVi: [],
+    suggestedQuestionsEn: [],
+    limitationsVi: ['Adapter WF-03 chưa được kích hoạt.'],
+    limitationsEn: ['WF-03 domain adapter is not yet implemented.'],
+  },
+  DATA_OPERATIONS: {
+    domain: 'DATA_OPERATIONS',
+    workflow: 'WF-05',
+    owner: 'Ngọc',
+    implemented: false,
+    labelVi: 'Vận hành & Chất lượng dữ liệu',
+    labelEn: 'Data Ops & Quality',
+    welcomeVi: 'Phân hệ Vận hành Dữ liệu (WF-05) đang chờ adapter chuyên biệt.',
+    welcomeEn: 'Data Ops & Quality (WF-05) adapter is registered as an extension point and not yet implemented.',
+    suggestedQuestionsVi: [],
+    suggestedQuestionsEn: [],
+    limitationsVi: ['Adapter WF-05 chưa được kích hoạt.'],
+    limitationsEn: ['WF-05 domain adapter is not yet implemented.'],
+  },
+  ACCOUNT_SUBSCRIPTION: {
+    domain: 'ACCOUNT_SUBSCRIPTION',
+    workflow: 'WF-06',
+    owner: 'Ngọc',
+    implemented: false,
+    labelVi: 'Tài khoản & Gói dịch vụ',
+    labelEn: 'Account & Subscription',
+    welcomeVi: 'Phân hệ Tài khoản & Gói dịch vụ (WF-06) đang chờ adapter chuyên biệt.',
+    welcomeEn: 'Account & Subscription (WF-06) adapter is registered as an extension point and not yet implemented.',
+    suggestedQuestionsVi: [],
+    suggestedQuestionsEn: [],
+    limitationsVi: ['Adapter WF-06 chưa được kích hoạt.'],
+    limitationsEn: ['WF-06 domain adapter is not yet implemented.'],
+  },
+  UNSUPPORTED: {
+    domain: 'UNSUPPORTED',
+    workflow: 'UNSUPPORTED',
+    owner: 'Core',
+    implemented: false,
+    labelVi: 'Ngữ cảnh chưa hỗ trợ',
+    labelEn: 'Unsupported Context',
+    welcomeVi: 'Trang hiện tại chưa đăng ký ngữ cảnh Copilot chuyên biệt.',
+    welcomeEn: 'This page has not registered a specialized Copilot context yet.',
+    suggestedQuestionsVi: [],
+    suggestedQuestionsEn: [],
+    limitationsVi: ['Ngữ cảnh chưa được hỗ trợ; hệ thống sẽ trả về thông báo rõ ràng.'],
+    limitationsEn: ['Context is unsupported; responses will explicitly state this limitation.'],
+  },
+};
+
+export function inferDomainFromRoute(pathname: string): CopilotDomain {
+  if (/^\/(outreach|crm|outreach-crm)(\/|$)/.test(pathname)) return 'COMMERCIAL';
+  if (/^\/(campaigns|campaign-management|discovery|creators|recommendations|ai-recommendations)(\/|$)/.test(pathname)) {
+    return 'MARKETING_RECOMMENDATION';
+  }
+  if (/^\/(collaboration|collab|operations|performance|reports|analytics|campaign-history|history)(\/|$)/.test(pathname)) {
+    return 'COLLABORATION_PERFORMANCE';
+  }
+  if (/^\/(data-manager|admin)(\/|$)/.test(pathname)) return 'DATA_OPERATIONS';
+  if (/^\/(subscription|billing|plans|brand-profile|profile|creator)(\/|$)/.test(pathname)) {
+    return 'ACCOUNT_SUBSCRIPTION';
+  }
+  return 'UNSUPPORTED';
+}
+
+export function resolveFallbackPageContext(
+  pathname: string,
+  campaignId?: string,
+): CopilotPageContext {
+  const domain = inferDomainFromRoute(pathname);
+  const descriptor = COPILOT_DOMAIN_METADATA[domain];
+  return {
+    domain: descriptor.domain,
+    workflow: descriptor.workflow,
+    pageKey: pathname,
+    campaignId: campaignId || undefined,
+  };
+}

@@ -29,6 +29,11 @@ function readFilters(params: URLSearchParams): HistoryFilters {
   };
 }
 
+function performanceReturnPath(search: string) {
+  const campaignId = new URLSearchParams(search).get('campaign');
+  return campaignId ? `/performance?campaign=${encodeURIComponent(campaignId)}` : '/performance';
+}
+
 function CampaignHistoryList() {
   const { search } = useLocation();
   const [params, setParams] = useSearchParams();
@@ -52,7 +57,7 @@ function CampaignHistoryList() {
   return <>
     <div className="history-heading">
       <div><h1>Lịch sử chiến dịch</h1><p>Xem brief, quá trình hợp tác và kết quả đã ghi nhận.</p></div>
-      <Link to="/performance">Về Báo cáo &amp; Hiệu suất</Link>
+      <Link className="history-nav-btn" to={performanceReturnPath(search)}>Về Báo cáo &amp; Hiệu suất</Link>
     </div>
     <Card>
       <div className="history-filters">
@@ -90,18 +95,19 @@ function HistoryTable({ load, search, filtered, changePage }: {
   const { result, retry } = useHistoryRead(load);
   if (result.status !== 'ready') return <HistoryReadState result={result} retry={retry} />;
   const { items, page, size, totalElements } = result.data;
-  return <Table rowKey="id" dataSource={items} scroll={{ x: 'max-content' }}
+  return <Table rowKey="id" dataSource={items} tableLayout="fixed"
     locale={{ emptyText: <Empty image={Empty.PRESENTED_IMAGE_SIMPLE} description={filtered
       ? 'Không có chiến dịch phù hợp với bộ lọc.' : 'Bạn chưa có chiến dịch nào.'} /> }}
     pagination={{ current: page + 1, pageSize: size, total: totalElements, showSizeChanger: false, onChange: value => changePage(value - 1) }}
     columns={[
       { title: 'Chiến dịch', dataIndex: 'name', render: (name: string) => <strong>{name}</strong> },
-      { title: 'Trạng thái', render: (_, row) => <StatusTag state={row.status} labels={campaignStates} /> },
-      { title: 'Nền tảng', render: (_, row) => row.platforms?.join(', ') || '—' },
-      { title: 'Ngày tạo', render: (_, row) => historyDate(row.createdAt) },
-      { title: 'Hợp tác hoàn tất', render: (_, row) => `${row.completedCount} / ${row.collaborationCount}` },
-      { title: 'Thao tác', render: (_, row) => <Link to={{ pathname: '/campaign-history/detail', search }}
-        state={{ campaignId: row.id }} aria-label={`Xem lịch sử ${row.name}`}>Xem lịch sử</Link> },
+      { title: 'Trạng thái', width: 155, render: (_, row) => <StatusTag state={row.status} labels={campaignStates} /> },
+      { title: 'Nền tảng', width: 135, render: (_, row) => row.platforms?.join(', ') || '—' },
+      { title: 'Ngày tạo', width: 125, render: (_, row) => <span className="history-nowrap">{historyDate(row.createdAt)}</span> },
+      { title: 'Hợp tác hoàn tất', width: 135, align: 'center', render: (_, row) => `${row.completedCount} / ${row.collaborationCount}` },
+      { title: 'Thao tác', width: 120, align: 'right', render: (_, row) => <Link className="history-table-action"
+        to={{ pathname: '/campaign-history/detail', search }} state={{ campaignId: row.id }}
+        aria-label={`Xem lịch sử ${row.name}`}>Xem lịch sử</Link> },
     ]} />;
 }
 
@@ -134,7 +140,7 @@ function HistoryAccess() {
     {result.status !== 'ready' ? <HistoryReadState result={result} retry={retry} />
       : !canReadHistory(result.data) ? <Space orientation="vertical">
         <Alert showIcon type="warning" title="Bạn không có quyền xem lịch sử chiến dịch." />
-        <Link to="/performance">Về Báo cáo &amp; Hiệu suất</Link>
+        <Link className="history-nav-btn" to={performanceReturnPath(location.search)}>Về Báo cáo &amp; Hiệu suất</Link>
       </Space>
         : resolvedCampaignId ? <CampaignHistoryDetail key={resolvedCampaignId} campaignId={resolvedCampaignId}
         canDuplicate={result.data.permissions?.includes('CREATE_CAMPAIGN') === true}

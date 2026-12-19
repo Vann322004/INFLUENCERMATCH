@@ -73,7 +73,7 @@ export function provenanceLabel(source?: string | null) {
     case 'PUBLIC_POST_CRAWL': return 'Dữ liệu công khai';
     case 'SELF_REPORTED': return 'Số liệu tự khai';
     case 'BRAND_EXTERNAL_REPORTED': return 'Brand ghi nhận bên ngoài';
-    case 'ACCEPTED_REPORTED': return 'Kết quả được Brand nghiệm thu; nguồn khai báo/thu thập được ghi riêng';
+    case 'ACCEPTED_REPORTED': return 'Kết quả đã được Thương hiệu nghiệm thu (nguồn khai báo/thu thập ghi riêng)';
     case 'LEGACY_SNAPSHOT':
     case 'LEGACY_UNVERIFIED':
     case 'LEGACY': return 'Dữ liệu lịch sử chưa kiểm chứng';

@@ -6,6 +6,9 @@ import { ThemeProvider } from './contexts/ThemeContext';
 import { RouteErrorBoundary, RouteSkeleton } from './components/common/RouteFallback';
 
 const AntdShell = lazy(() => import('./components/common/AntdShell'));
+const CopilotWorkspace = lazy(() =>
+  import('./features/copilot').then(m => ({ default: m.CopilotWorkspace })),
+);
 const MainLayout = lazy(() => import('./components/layout/MainLayout'));
 const DashboardPage = lazy(() => import('./pages/dashboard/DashboardPage'));
 const CampaignPage = lazy(() => import('./pages/campaign/CampaignPage'));
@@ -685,7 +688,13 @@ function RouteShell() {
         </Routes>
   );
 
-  return isLightweightPublic ? routes : <AntdShell>{routes}</AntdShell>;
+  return isLightweightPublic ? (
+    routes
+  ) : (
+    <AntdShell>
+      <CopilotWorkspace>{routes}</CopilotWorkspace>
+    </AntdShell>
+  );
 }
 
 function AppShell() {

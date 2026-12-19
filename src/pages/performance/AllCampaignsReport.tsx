@@ -42,6 +42,7 @@ import {
   StatusTag,
 } from '../history/historyView';
 import { RetryAlert } from '../collaboration/CollaborationExecutionPanel';
+import { useRealtimePageSync } from '../../hooks/useRealtimePageSync';
 import { buildCampaignSelectOptions, filterCampaignOption } from '../../utils/campaignSelect';
 
 const PLATFORM_LABELS: Record<string, string> = {
@@ -266,6 +267,8 @@ export default function AllCampaignsReport({
   const [detailPage, setDetailPage] = useState(1);
   const [previewOpen, setPreviewOpen] = useState(false);
 
+  useRealtimePageSync(() => setAttempt(a => a + 1), true, { syncOnFocus: false });
+
   useEffect(() => {
     const controller = new AbortController();
     const { signal } = controller;
@@ -280,13 +283,19 @@ export default function AllCampaignsReport({
       setFailedAll(false);
 
       let okCount = 0;
+      const prioritized = [...campaigns].sort((a, b) => {
+        const rank = (s?: string) => (s === 'ACTIVE' ? 0 : s === 'COMPLETED' ? 1 : 2);
+        return rank(a.status) - rank(b.status);
+      });
+
       const map = await runBrandCached('perf:all-details', async () => {
         const nextMap: Record<string, HistoryDetail> = {};
         let done = 0;
-        for (let i = 0; i < campaigns.length; i += 10) {
-          const chunk = campaigns.slice(i, i + 10);
+        for (let i = 0; i < prioritized.length; i += 12) {
+          if (signal.aborted) break;
+          const chunk = prioritized.slice(i, i + 12);
           const settled = await Promise.allSettled(
-            chunk.map(item => campaignHistoryService.detail(item.id, undefined as unknown as AbortSignal)),
+            chunk.map(item => campaignHistoryService.detail(item.id, signal)),
           );
           settled.forEach((res, idx) => {
             done += 1;
@@ -295,7 +304,12 @@ export default function AllCampaignsReport({
               okCount += 1;
             }
           });
-          if (!signal.aborted) setLoadedCount(done);
+          if (!signal.aborted) {
+            setLoadedCount(done);
+            if (Object.keys(nextMap).length > 0) {
+              setDetails({ ...nextMap });
+            }
+          }
         }
         return nextMap;
       }, { ttl: 120_000, tags: ['campaigns', 'performance'] });

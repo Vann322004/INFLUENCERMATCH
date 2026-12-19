@@ -19,7 +19,7 @@ const { Sider } = Layout;
 
 export const CREATOR_MENU_ITEMS = [
   { key: 'dashboard', icon: <LineChartOutlined style={{ fontSize: 18 }} />, label: 'Tổng quan' },
-  { key: 'rate-card', icon: <DollarOutlined style={{ fontSize: 18 }} />, label: 'Bảng giá Rate Card' },
+  { key: 'rate-card', icon: <DollarOutlined style={{ fontSize: 18 }} />, label: 'Bảng giá dịch vụ' },
   { key: 'social-accounts', icon: <ApiOutlined style={{ fontSize: 18 }} />, label: 'Kênh liên kết' },
   { key: 'bookings', icon: <CalendarOutlined style={{ fontSize: 18 }} />, label: 'Hợp tác' },
 ];
@@ -210,7 +210,7 @@ export default function CreatorSidebar() {
                 <div className="sidebar-user-avatar">{initials}</div>
                 <div className="sidebar-user-details" style={{ flex: 1, minWidth: 0 }}>
                   <div className="sidebar-user-name">{userName}</div>
-                  <div className="sidebar-user-role">Nhà sáng tạo (Creator)</div>
+                  <div className="sidebar-user-role">Nhà sáng tạo</div>
                 </div>
                 <SettingOutlined style={{ fontSize: 14, color: '#94A3B8', marginLeft: 'auto', flexShrink: 0 }} />
               </div>

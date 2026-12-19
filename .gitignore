@@ -43,3 +43,7 @@ __pycache__/
 /swagger_latest.json
 # Local responsive QA screenshots and reports
 /artifacts/admin-responsive/
+
+# Isolated Copilot backend verification (no credentials copied)
+/.copilot-verification/
+/copilot-backend-staging/

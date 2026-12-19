@@ -230,11 +230,15 @@ export function PerformanceOverviewSection({
                 <span>Tổng giá trị đơn (GMV)</span>
                 <strong className="is-purple">{formatDisplayMoney(gmv)}</strong>
               </div>
-              <div className="perf-finance-track is-tall">
-                <div className="perf-finance-fill is-gradient" style={{ width: barWidth(gmv) }}>
-                  {roi != null && <span>{historyPercent(roi, 1, true)} ROI · {report.eligibleCount}/{report.completedCount} đạt chuẩn</span>}
-                </div>
+              <div className="perf-finance-track">
+                <div className="perf-finance-fill is-gradient" style={{ width: barWidth(gmv) }} />
               </div>
+              {roi != null && (
+                <div className="perf-finance-subnote">
+                  <span>{historyPercent(roi, 1, true)} ROI</span>
+                  <span>{report.eligibleCount}/{report.completedCount} đạt chuẩn</span>
+                </div>
+              )}
             </div>
           </div>
 

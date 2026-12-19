@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useState, useSyncExternalStore } from 'react';
 import { useLocation, useNavigate, useNavigationType, useParams, useSearchParams } from 'react-router-dom';
+import { useRegisterCopilotContext } from '../../features/copilot';
 import AiRecommendationTab from '../../components/campaign/AiRecommendationTab';
 import { campaignService } from '../../services/api/campaignService';
 import { getAuthSessionId, subscribeAuthSession } from '../../services/authSession';
@@ -28,6 +29,17 @@ export default function CampaignManagementPage() {
   const selectedIdsParam: string = searchParams.get('creatorIds') ?? (contextIdsValid ? routeContext?.creatorIds?.join(',') : '') ?? '';
   const selectedIdsForRun = useMemo(() => (selectedIdsParam ? selectedIdsParam.split(',') : []), [selectedIdsParam]);
   const invalidSelection = !contextIdsValid || selectedIdsForRun.length > 100 || new Set(selectedIdsForRun).size !== selectedIdsForRun.length || selectedIdsForRun.some(value => !/^[\da-f]{8}-[\da-f]{4}-[\da-f]{4}-[\da-f]{4}-[\da-f]{12}$/i.test(value));
+
+  useRegisterCopilotContext(
+    {
+      domain: 'MARKETING_RECOMMENDATION',
+      workflow: 'WF-01',
+      pageKey: '/recommendations',
+      campaignId: campaign?.id || campaignIdParam || activeCampaignId() || undefined,
+      label: 'AI Recommendation & Runs (WF-01)',
+    },
+    location.pathname + location.search,
+  );
 
   // Chỉ lượt bấm từ Danh sách chọn lọc mới tự chạy AI; tải lại hoặc mở link trực tiếp chỉ xem kết quả.
   const runIntent = location.state?.recommendationRunIntent;

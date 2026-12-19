@@ -154,7 +154,10 @@ function Editor({ initial, campaignId, contextId, contextVersion, onClose }: {
     });
   }
 
-  return <Modal open title="Dùng lại brief" width="min(760px, calc(100vw - 24px))" onCancel={busy ? undefined : onClose}
+  return <Modal open centered title="Dùng lại brief" width="min(760px, calc(100vw - 24px))" onCancel={busy ? undefined : onClose}
+    styles={{
+      body: { maxHeight: 'calc(100dvh - 150px)', overflowY: 'auto', overflowX: 'hidden', paddingRight: 4 },
+    }}
     closable={!busy} mask={{ closable: false }} keyboard={!busy} footer={[
       <Button key="close" onClick={onClose} disabled={busy}>Đóng</Button>,
       <Button key="create" type="primary" loading={busy} onClick={() => {
@@ -297,7 +300,7 @@ export default function DuplicateBriefModal({ campaignId, contextId, contextVers
   const load = useCallback((signal: AbortSignal) => campaignHistoryService.preview(campaignId, contextId, signal),
     [campaignId, contextId]);
   const { result, retry } = useHistoryRead(load);
-  if (result.status !== 'ready') return <Modal open title="Dùng lại brief" onCancel={onClose} footer={null}>
+  if (result.status !== 'ready') return <Modal open centered title="Dùng lại brief" onCancel={onClose} footer={null}>
     <HistoryReadState result={result} retry={retry} missing="Không tìm thấy brief nguồn." />
   </Modal>;
   return <Editor initial={result.data} campaignId={campaignId} contextId={contextId} contextVersion={contextVersion} onClose={onClose} />;

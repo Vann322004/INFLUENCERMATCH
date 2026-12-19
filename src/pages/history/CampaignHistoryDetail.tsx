@@ -63,18 +63,25 @@ function Collaborations({ campaignId }: { campaignId: string }) {
         onChange={value => { setStatus(value); setPage(0); }} />
     </div>
     {result.status !== 'ready' ? <HistoryReadState result={result} retry={retry} />
-      : <Table rowKey="id" dataSource={result.data.items} scroll={{ x: 'max-content' }}
+      : <Table className="history-collaborations-table" rowKey="id" dataSource={result.data.items}
+        tableLayout="fixed"
         locale={{ emptyText: <Empty image={Empty.PRESENTED_IMAGE_SIMPLE}
           description={status ? 'Không có hợp tác phù hợp với trạng thái.' : 'Chiến dịch chưa có hợp tác.'} /> }}
         pagination={{ current: page + 1, total: result.data.totalElements, pageSize: result.data.size,
           showSizeChanger: false, onChange: value => setPage(value - 1) }}
         columns={[
-          { title: 'Kênh hiện tại', render: (_, row) => <ChannelNames channels={row.currentChannels} /> },
-          { title: 'Trạng thái', render: (_, row) => <StatusTag state={row.status} labels={collaborationStates} /> },
-          { title: 'Phí đã chốt', render: (_, row) => historyMoney(row.agreedFee, row.currency) },
-          { title: 'Ngày hoàn tất', render: (_, row) => historyDate(row.completedAt, true) },
-          { title: 'Nguồn', render: (_, row) => provenanceLabel(row.provenance) },
-          { title: 'Thao tác', render: (_, row) => <Button onClick={() => setSelected(row.id)}>Xem chi tiết</Button> },
+          { title: 'Kênh hiện tại', width: '25%', render: (_, row) => <ChannelNames channels={row.currentChannels} /> },
+          { title: 'Trạng thái', width: '15%', render: (_, row) => <StatusTag state={row.status} labels={collaborationStates} /> },
+          { title: 'Phí đã chốt', width: '14%', render: (_, row) => historyMoney(row.agreedFee, row.currency) },
+          { title: 'Ngày hoàn tất', width: '14%', render: (_, row) => historyDate(row.completedAt, true) },
+          { title: 'Nguồn', width: '15%', render: (_, row) => provenanceLabel(row.provenance) },
+          {
+            title: 'Thao tác',
+            width: '17%',
+            render: (_, row) => <Button className="history-collaboration-action" size="small" onClick={() => setSelected(row.id)}>
+              Xem chi tiết
+            </Button>,
+          },
         ]} />}
     {selected && <HistoryCollaboration key={selected} campaignId={campaignId} collaborationId={selected}
       onClose={() => setSelected(undefined)} />}

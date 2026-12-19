@@ -38,7 +38,7 @@ export default function CreatorHeader({ title }: CreatorHeaderProps) {
   const getCurrentBreadcrumb = () => {
     if (title) return title;
     const p = location.pathname;
-    if (p.includes('/rate-card')) return 'Bảng giá Rate Card';
+    if (p.includes('/rate-card')) return 'Bảng giá dịch vụ';
     if (p.includes('/social')) return 'Kênh liên kết & Claim Tích Xanh';
     if (p.includes('/booking')) return 'Quản lý Hợp tác & Booking';
     if (p.includes('/verification')) return 'Định danh Pháp lý (eKYC)';
@@ -133,7 +133,7 @@ export default function CreatorHeader({ title }: CreatorHeaderProps) {
         <div style={{ padding: '14px 12px', flex: 1, display: 'flex', flexDirection: 'column', gap: 6 }}>
           {[
             { key: 'dashboard', label: 'Tổng quan', path: '/creator/dashboard', icon: <LineChartOutlined /> },
-            { key: 'rate-card', label: 'Bảng giá Rate Card', path: '/creator/rate-card', icon: <DollarOutlined /> },
+            { key: 'rate-card', label: 'Bảng giá dịch vụ', path: '/creator/rate-card', icon: <DollarOutlined /> },
             { key: 'social-accounts', label: 'Kênh liên kết', path: '/creator/social-accounts', icon: <ApiOutlined /> },
             { key: 'bookings', label: 'Hợp tác', path: '/creator/bookings', icon: <CalendarOutlined /> },
             { key: 'profile', label: 'Thông tin cá nhân', path: '/creator/profile', icon: <UserOutlined /> },
@@ -182,7 +182,7 @@ export default function CreatorHeader({ title }: CreatorHeaderProps) {
                 {currentUser?.fullName || currentUser?.email || 'Nhà sáng tạo'}
               </div>
               <div style={{ fontSize: 11, color: '#C4B5FD', fontWeight: 600 }}>
-                Nhà sáng tạo (Creator)
+                Nhà sáng tạo
               </div>
             </div>
           </div>

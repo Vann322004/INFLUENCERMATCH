@@ -1,5 +1,5 @@
 import { useBookingFilters } from './BookingFilters';
-import { Alert, Avatar, Button, Card, Empty, Input, Modal, Pagination, Progress, Select, Space, Spin, Table, Tag } from 'antd';
+import { Alert, Avatar, Button, Card, Empty, Input, Modal, Pagination, Progress, Select, Skeleton, Space, Spin, Table, Tag } from 'antd';
 import type { TableColumnsType } from 'antd';
 import { ReloadOutlined, SearchOutlined } from '@ant-design/icons';
 import { useEffect, useMemo, useRef, useState } from 'react';
@@ -7,12 +7,17 @@ import { Link, useLocation, useNavigate, useSearchParams } from 'react-router-do
 import axios from 'axios';
 import { authService } from '../../services/api/authService';
 import { collaborationService } from '../../services/api/collaborationService';
+import { dealService, type CooperationBudget } from '../../services/api/dealService';
+import { campaignHistoryService } from '../../services/api/campaignHistoryService';
+import CollaborationCommandCenter from './CollaborationCommandCenter';
+import type { OperationalCollaborationItem } from './commandCenter';
 import { getErrorMessage } from '../../services/apiClient';
 import type { CampaignResponse } from '../../types/api/campaign.types';
 import type { CollaborationStatus, CollaborationSummary, ExecutionSnapshot, PendingAssignment } from '../../types/api/collaboration.types';
 import { RetryAlert, StatusTag, statusOptions } from './CollaborationExecutionPanel';
 import { emitRealtimeSync, useRealtimePageSync } from '../../hooks/useRealtimePageSync';
 import { invalidateBrandKey, peekBrandCache, runBrandCached } from '../../services/brandCache';
+import { invalidateCreatorKey, peekCreatorCache, runCreatorCached } from '../../services/creatorCache';
 import { useCollaborationPermissions } from './useCollaborationPermissions';
 import { channelLabel, formatDate, formatMoney, formatNumber } from './ExecutionForms';
 import { OperationsTable } from './OperationsTables';
@@ -345,6 +350,11 @@ function BrandCollaborations({ campaigns }: { campaigns: CampaignResponse[] }) {
   );
   const [summaryFailures, setSummaryFailures] = useState(false);
   const [loading, setLoading] = useState(() => !peekBrandCache(listCacheKey));
+  const [opItems, setOpItems] = useState<OperationalCollaborationItem[]>([]);
+  const [opLoading, setOpLoading] = useState(false);
+  const [opError, setOpError] = useState('');
+  const [campaignBudget, setCampaignBudget] = useState<CooperationBudget | null>(null);
+  const [campaignActualCost, setCampaignActualCost] = useState<number | null>(null);
   const retry = () => setRefresh(value => value + 1);
 
   function updateParams(changes: Record<string, string | undefined>) {
@@ -491,6 +501,75 @@ function BrandCollaborations({ campaigns }: { campaigns: CampaignResponse[] }) {
     return () => controller.abort();
   }, [visible]);
 
+  useEffect(() => {
+    const controller = new AbortController();
+    const { signal } = controller;
+    const scope = selectedCampaign ? campaigns.filter(campaign => campaign.id === selectedCampaign) : campaigns;
+    if (!scope.length) {
+      setOpItems([]);
+      setCampaignBudget(null);
+      setCampaignActualCost(null);
+      return;
+    }
+    const opCacheKey = `collab:op-summary:${selectedCampaign || 'all'}`;
+    const cachedOp = peekBrandCache<OperationalCollaborationItem[]>(opCacheKey)?.value;
+    if (cachedOp) setOpItems(cachedOp);
+    setOpLoading(!cachedOp);
+    setOpError('');
+
+    async function loadCommandCenter() {
+      try {
+        if (refresh > 0) invalidateBrandKey(opCacheKey);
+        const allOp = await runBrandCached(opCacheKey, async () => {
+          const collected: OperationalCollaborationItem[] = [];
+          for (let i = 0; i < scope.length; i += 10) {
+            const settled = await Promise.allSettled(
+              scope.slice(i, i + 10).map(c => collaborationService.operationalSummary(c.id)),
+            );
+            for (const r of settled) {
+              if (r.status === 'fulfilled') collected.push(...r.value);
+            }
+          }
+          return collected;
+        }, { ttl: 60_000, tags: ['collaborations', 'campaigns'] });
+        if (!signal.aborted) {
+          setOpItems(allOp);
+          setOpLoading(false);
+        }
+      } catch (err) {
+        if (!signal.aborted) {
+          setOpError(getErrorMessage(err, 'Không tải được tóm tắt vận hành.'));
+          setOpLoading(false);
+        }
+      }
+
+      if (selectedCampaign) {
+        try {
+          const [b, hist] = await Promise.all([
+            runBrandCached(`collab:budget:${selectedCampaign}`, () => dealService.budget(selectedCampaign), { ttl: 60_000, tags: ['brand-deals', 'campaigns'] }),
+            runBrandCached(`collab:hist:${selectedCampaign}`, () => campaignHistoryService.detail(selectedCampaign, signal), { ttl: 60_000, tags: ['performance', 'campaigns'] }).catch(() => null),
+          ]);
+          if (!signal.aborted) {
+            setCampaignBudget(b);
+            const costMetric = hist?.report?.metrics?.actualCost;
+            setCampaignActualCost(costMetric?.availability === 'AVAILABLE' ? costMetric.value : null);
+          }
+        } catch {
+          if (!signal.aborted) {
+            setCampaignBudget(null);
+            setCampaignActualCost(null);
+          }
+        }
+      } else if (!signal.aborted) {
+        setCampaignBudget(null);
+        setCampaignActualCost(null);
+      }
+    }
+
+    void loadCommandCenter();
+    return () => controller.abort();
+  }, [campaigns, selectedCampaign, refresh]);
+
   const filterTabs: { key: FilterTabKey; label: string; count: number }[] = [
     { key: 'ALL', label: 'Tất cả', count: stats.total },
     { key: 'REVIEW', label: 'Chờ duyệt nháp', count: stats.review },
@@ -563,6 +642,17 @@ function BrandCollaborations({ campaigns }: { campaigns: CampaignResponse[] }) {
               onChange={value => updateParams({ campaignSort: value === 'priority' ? undefined : value, page: undefined })} />
           </div>
         </div>
+        <CollaborationCommandCenter
+          items={opItems}
+          loading={opLoading}
+          error={opError}
+          onRetry={retry}
+          selectedCampaignId={selectedCampaign}
+          budget={campaignBudget}
+          actualCost={campaignActualCost}
+          returnTo={returnTo}
+          returnToState={returnToState}
+        />
         {loading ? <div className="collab-loading-box"><Spin /></div> : <>
           {!!data?.failed && <div className="collab-alert-wrap"><RetryAlert
             error={data.rows.length ? 'Chưa tải được hợp tác của một số chiến dịch.' : 'Không tải được danh sách hợp tác.'}
@@ -615,11 +705,15 @@ export default function CollaborationPage() {
   </div>;
 }
 
+type CreatorWorkBundle = { rows: CollaborationSummary[]; assignments: PendingAssignment[] };
+const CREATOR_WORK_CACHE_KEY = 'creator-work-bundle';
+
 export function CreatorCollaborations() {
   const permissions = useCollaborationPermissions();
   const canView = authService.getCurrentUser()?.role === 'CREATOR' && permissions.has('RESPOND_OWN_COOPERATION');
   const navigate = useNavigate();
-  const [rows, setRows] = useState<CollaborationSummary[]>();
+  const initialBundle = peekCreatorCache<CreatorWorkBundle>(CREATOR_WORK_CACHE_KEY)?.value;
+  const [rows, setRows] = useState<CollaborationSummary[] | undefined>(initialBundle?.rows);
   const running = (row: CollaborationSummary) => (!row.contractStatus || row.contractStatus === 'SIGNED') &&
     ['PLANNED', 'IN_PROGRESS', 'ACTIVE'].includes(row.status);
   const list = useBookingFilters('work', rows ?? [], row => ({
@@ -627,7 +721,7 @@ export function CreatorCollaborations() {
     platforms: [row.platform, ...(row.channels ?? []).map(c => c.platform)],
     status: row.status, quick: running(row) ? 'active' : undefined, date: row.updatedAt, fee: row.agreedFee,
   }));
-  const [assignments, setAssignments] = useState<PendingAssignment[]>([]);
+  const [assignments, setAssignments] = useState<PendingAssignment[]>(initialBundle?.assignments ?? []);
   const [selected, setSelected] = useState<PendingAssignment>();
   const [assignmentError, setAssignmentError] = useState('');
   const [mustReload, setMustReload] = useState(false);
@@ -636,19 +730,46 @@ export function CreatorCollaborations() {
   const pending = useRef(false);
   const [error, setError] = useState('');
   const [refresh, setRefresh] = useState(0);
-  const [loading, setLoading] = useState(true);
-  const retry = () => setRefresh(value => value + 1);
+  const [loading, setLoading] = useState(!initialBundle);
+  const retry = () => {
+    invalidateCreatorKey(CREATOR_WORK_CACHE_KEY);
+    setRefresh(value => value + 1);
+  };
 
-  const creatorLoadedOnce = useRef(false);
-  useRealtimePageSync(retry, canView && !saving, { pollIntervalMs: 6000, syncOnFocus: true });
+  const creatorLoadedOnce = useRef(Boolean(initialBundle));
+  useRealtimePageSync(retry, canView && !saving, { pollIntervalMs: 30000, syncOnFocus: true });
 
   useEffect(() => {
-    if (!canView) return;
+    if (!canView) {
+      setLoading(false);
+      return;
+    }
     let active = true;
     if (!creatorLoadedOnce.current) setLoading(true);
     setError('');
-    Promise.all([collaborationService.listCreator(), collaborationService.pendingAssignments()])
-      .then(([result, waiting]) => {
+    const timeoutId = window.setTimeout(() => {
+      if (active && !creatorLoadedOnce.current) {
+        setLoading(false);
+        setError('Tải dữ liệu quá lâu. Vui lòng thử lại.');
+      }
+    }, 15_000);
+
+    runCreatorCached<CreatorWorkBundle>(
+      CREATOR_WORK_CACHE_KEY,
+      async () => {
+        const [collabRes, assignRes] = await Promise.allSettled([
+          collaborationService.listCreator(),
+          collaborationService.pendingAssignments(),
+        ]);
+        if (collabRes.status === 'rejected') throw collabRes.reason;
+        return {
+          rows: collabRes.value,
+          assignments: assignRes.status === 'fulfilled' ? assignRes.value : [],
+        };
+      },
+      { ttl: 120_000, tags: ['creator-collaborations', 'collaboration'] },
+    )
+      .then(({ rows: result, assignments: waiting }) => {
         if (active) {
           creatorLoadedOnce.current = true;
           setRows(result);
@@ -656,8 +777,14 @@ export function CreatorCollaborations() {
         }
       })
       .catch(error => { if (active && !creatorLoadedOnce.current) setError(getErrorMessage(error, 'Không tải được danh sách hợp tác.')); })
-      .finally(() => { if (active) setLoading(false); });
-    return () => { active = false; };
+      .finally(() => {
+        window.clearTimeout(timeoutId);
+        if (active) setLoading(false);
+      });
+    return () => {
+      active = false;
+      window.clearTimeout(timeoutId);
+    };
   }, [canView, refresh]);
 
   async function accept() {
@@ -687,15 +814,18 @@ export function CreatorCollaborations() {
       title: 'Chiến dịch',
       key: 'campaign',
       render: (_, row) => (
-        <div>
-          <strong style={{ color: '#0F172A', fontSize: 14 }}>{row.campaignName || 'Chiến dịch'}</strong>
-          <div style={{ color: '#64748B', fontSize: 12.5, marginTop: 2 }}>{row.brandName}</div>
+        <div style={{ minWidth: 0 }}>
+          <strong style={{ color: '#0F172A', fontSize: 13.5, display: 'block', lineHeight: 1.4 }}>
+            {row.campaignName || 'Chiến dịch'}
+          </strong>
+          <div style={{ color: '#64748B', fontSize: 12, marginTop: 2 }}>{row.brandName}</div>
         </div>
       ),
     },
     {
       title: 'Kênh',
       key: 'channels',
+      width: 175,
       render: (_, row) => {
         const list = row.channels?.length ? row.channels.map(channelLabel) : [row.platform || '—'];
         return (
@@ -710,11 +840,12 @@ export function CreatorCollaborations() {
     {
       title: 'Phí đã chốt',
       key: 'fee',
+      width: 135,
       render: (_, row) => (
-        <strong style={{ color: '#7C3AED' }}>{formatMoney(row.agreedFee, row.currency)}</strong>
+        <strong style={{ color: '#7C3AED', whiteSpace: 'nowrap' }}>{formatMoney(row.agreedFee, row.currency)}</strong>
       ),
     },
-    { title: 'Trạng thái', key: 'status', render: (_, row) => {
+    { title: 'Trạng thái', key: 'status', width: 150, render: (_, row) => {
       if (row.contractStatus === 'WAITING_BRAND' && row.status !== 'CANCELLED') return <Tag>Chưa có hợp đồng</Tag>;
       if (row.contractStatus === 'WAITING_CREATOR') return <Tag color="gold">Chưa ký hợp đồng</Tag>;
       if (row.contractStatus === 'DECLINED') return <Tag color="red">Hợp đồng bị từ chối</Tag>;
@@ -723,6 +854,7 @@ export function CreatorCollaborations() {
     {
       title: 'Thao tác',
       key: 'actions',
+      width: 125,
       align: 'right',
       render: (_, row) => (!row.contractStatus || row.contractStatus === 'SIGNED') && (
         <Button
@@ -787,12 +919,20 @@ export function CreatorCollaborations() {
         </Button>
       }
     >
-      {error ? <RetryAlert error={error} retry={retry} /> : <Spin spinning={loading}>
-        {list.toolbar}
-        {rows && <Table<CollaborationSummary> rowKey="id" columns={columns} dataSource={list.rows} scroll={{ x: 'max-content' }} pagination={false}
-          locale={{ emptyText: <Empty image={Empty.PRESENTED_IMAGE_SIMPLE} description={rows.length ? "Không có hợp tác phù hợp với bộ lọc." : "Chưa có hợp tác"} /> }} />}
-        {list.pagination}
-      </Spin>}
+      {error ? (
+        <RetryAlert error={error} retry={retry} />
+      ) : loading && !rows ? (
+        <div style={{ padding: '16px 0' }}>
+          <Skeleton active paragraph={{ rows: 4 }} />
+        </div>
+      ) : (
+        <Spin spinning={loading}>
+          {list.toolbar}
+          {rows && <Table<CollaborationSummary> rowKey="id" columns={columns} dataSource={list.rows} tableLayout="fixed" pagination={false}
+            locale={{ emptyText: <Empty image={Empty.PRESENTED_IMAGE_SIMPLE} description={rows.length ? "Không có hợp tác phù hợp với bộ lọc." : "Chưa có hợp tác"} /> }} />}
+          {list.pagination}
+        </Spin>
+      )}
     </Card>
     {selected && <Modal open title="Xác nhận điều khoản hợp tác" okText="Xác nhận điều khoản" cancelText="Đóng"
       confirmLoading={saving} onOk={() => void accept()} okButtonProps={{ disabled: mustReload }}

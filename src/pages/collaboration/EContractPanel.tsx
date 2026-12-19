@@ -1,5 +1,4 @@
-import { Fragment } from 'react';
-import { FileProtectOutlined, CheckCircleFilled } from '@ant-design/icons';
+import { FileProtectOutlined } from '@ant-design/icons';
 import { useEffect, useRef, useState } from 'react';
 import { Alert, Button, Modal, Space, Spin } from 'antd';
 import { AxiosError, isAxiosError } from 'axios';
@@ -170,19 +169,19 @@ export default function EContractPanel({ id, brand, readOnly, onClose, onChange,
 
   const canVoid = !readOnly && brand && state && ['DRAFT', 'SUBMITTING', 'SIGNING'].includes(state.state) && !finalReady;
   const canDecline = !readOnly && !brand && signing && state?.released && !state.creatorSigned;
-  const progress = [state?.brandSigned || finalReady, state?.creatorSigned || finalReady, finalReady];
 
-  return <Modal open centered rootClassName="contract-reader" width={1080} title="Hợp đồng hợp tác"
+  return <Modal open centered rootClassName="contract-reader" width={1040}
+    title={<span className="reader-title"><FileProtectOutlined /> Hợp đồng hợp tác{finalReady && <small>Đã ký</small>}</span>}
     styles={{
       wrapper: { overflow: 'hidden' },
       body: {
-        maxHeight: 'calc(100dvh - 160px)',
-        overflowY: previewPath ? 'hidden' : 'auto',
         display: 'flex',
         flexDirection: 'column',
         gap: 10,
-        paddingTop: 10,
-        paddingBottom: 10,
+        paddingTop: 8,
+        paddingBottom: 8,
+        minHeight: 0,
+        overflowY: previewPath ? 'hidden' : 'auto',
       },
     }}
     footer={
@@ -215,15 +214,6 @@ export default function EContractPanel({ id, brand, readOnly, onClose, onChange,
       </div>
     }
     onCancel={onClose}>
-    {state && !['DECLINED', 'VOIDED', 'FAILED'].includes(state.state) && <div className="reader-steps">
-      {['Nhãn hàng', 'Nhà sáng tạo', 'Hoàn tất'].map((label, i) =>
-        <Fragment key={label}>
-          {i > 0 && <i aria-hidden="true" className={progress[i] ? 'connected' : ''} />}
-          <span className={progress[i] ? 'done' : ''}>
-          {progress[i] ? <CheckCircleFilled /> : <b>{i + 1}</b>} {label}{i < 2 && progress[i] ? ' đã ký' : ''}
-          </span>
-        </Fragment>)}
-    </div>}
     {(error || syncError) && <Alert showIcon type="error" title={error || syncError}
       action={<Button size="small" onClick={retryPreview}>Thử lại</Button>} />}
     {state?.state === 'FAILED' && !error && <Alert type="error" title="Chưa tạo được hợp đồng điện tử"
@@ -241,13 +231,6 @@ export default function EContractPanel({ id, brand, readOnly, onClose, onChange,
       && <p>Nhãn hàng chưa gửi hợp đồng.</p>}
     {!state && !error && !syncError && <Spin />}
     {pending && !error && !syncError && <div role="status"><Spin size="small" /> Đang cập nhật hợp đồng</div>}
-    {finalReady && (
-      <Alert
-        showIcon
-        type="success"
-        title="Hợp đồng đã ký"
-      />
-    )}
     {brandWaiting && !finalizing && <Alert showIcon type="success" title="Nhãn hàng đã ký · Chờ nhà sáng tạo ký"
       description="Bản xem trước là PDF đã gửi ký. PDF đủ chữ ký sẽ xuất hiện tại đây sau khi Creator ký." />}
     {finalizing && <Alert type="info" title="Đang cập nhật bản đã ký" />}
