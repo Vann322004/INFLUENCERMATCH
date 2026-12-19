@@ -53,10 +53,10 @@
 
 .im-cs-title {
   margin: 0;
-  font-size: clamp(22px, 2.2vw, 27px);
+  font-size: 24px;
   font-weight: 700;
-  letter-spacing: -0.025em;
-  line-height: 1.2;
+  letter-spacing: -0.02em;
+  line-height: 1.35;
   color: var(--im-text);
 }
 
@@ -1256,14 +1256,18 @@
     grid-template-columns: 108px minmax(0, 1fr);
     gap: 12px;
   }
-  .im-cs-workspace {
-    grid-template-columns: minmax(0, 1fr) 10px 292px;
+  .im-cs-workspace,
+  .im-cs-workspace.is-focus-collapsed {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 12px;
   }
+  .im-cs-resizer { display: none; }
+  .im-cs-focus-panel { min-width: 0; }
   .im-cs-head,
   .im-cs-row {
-    grid-template-columns: minmax(190px, 1.5fr) 162px 104px 112px 28px;
-    gap: 10px;
-    padding: 10px 14px;
+    grid-template-columns: minmax(0, 1.6fr) minmax(118px, 1.1fr) minmax(88px, 0.8fr) minmax(88px, auto) 26px;
+    gap: 8px;
+    padding: 10px 12px;
   }
   .im-cs-col-platforms,
   .im-cs-head > :nth-child(2),
@@ -1298,10 +1302,8 @@
   .im-cs-workspace.is-focus-collapsed {
     grid-template-columns: 1fr;
   }
-  .im-cs-resizer,
-  .im-cs-focus-panel {
-    display: none;
-  }
+  .im-cs-resizer { display: none; }
+  .im-cs-focus-panel { display: flex; }
 }
 
 @container brand (max-width: 640px) {
@@ -1323,7 +1325,7 @@
     display: none;
   }
   .im-cs-row {
-    grid-template-columns: minmax(0, 1fr) auto;
+    grid-template-columns: minmax(0, 1fr);
     padding: 12px 14px;
   }
   .im-cs-col-dates,

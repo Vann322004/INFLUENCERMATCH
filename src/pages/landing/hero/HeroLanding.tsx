@@ -61,7 +61,7 @@ const SAMPLE_FIXTURES: Record<ObjectiveKey, SampleFixture[]> = {
       id: 'f2',
       nameVi: 'Kênh mẫu B · Công nghệ & Gia dụng',
       nameEn: 'Sample Channel B · Tech & Home',
-      platform: 'YouTube',
+      platform: 'Facebook',
       followers: '140K',
       rateVi: '15.000.000 ₫',
       rateEn: '₫15,000,000',
@@ -69,8 +69,8 @@ const SAMPLE_FIXTURES: Record<ObjectiveKey, SampleFixture[]> = {
       strong: false,
       confVi: 'Bằng chứng vừa',
       confEn: 'Moderate Evidence',
-      reasonVi: 'Video so sánh trước/sau chi tiết, bổ sung kênh YouTube ngoài TikTok.',
-      reasonEn: 'Detailed before/after comparisons adding YouTube channel reach.',
+      reasonVi: 'Video so sánh trước/sau chi tiết, bổ sung kênh Facebook ngoài TikTok.',
+      reasonEn: 'Detailed before/after comparisons adding Facebook channel reach.',
       fitVi: 'Đa dạng nền tảng',
       fitEn: 'Cross-platform reach',
       sourceVi: 'Dữ liệu công khai mẫu',
@@ -125,7 +125,7 @@ const SAMPLE_FIXTURES: Record<ObjectiveKey, SampleFixture[]> = {
       id: 'f2',
       nameVi: 'Kênh mẫu B · Công nghệ & Gia dụng',
       nameEn: 'Sample Channel B · Tech & Home',
-      platform: 'YouTube',
+      platform: 'Facebook',
       followers: '140K',
       rateVi: '15.000.000 ₫',
       rateEn: '₫15,000,000',
@@ -165,14 +165,14 @@ const SAMPLE_FIXTURES: Record<ObjectiveKey, SampleFixture[]> = {
 };
 
 type MemoryCode = 'm1' | 'm2' | 'm3' | 'm4';
-type DiscoveryPlatform = 'ALL' | 'TikTok' | 'YouTube' | 'Instagram';
+type DiscoveryPlatform = 'ALL' | 'TikTok' | 'Facebook' | 'Instagram';
 type DiscoverySource = 'ALL' | 'oauth' | 'public';
 
 interface DiscoverySample {
   id: string;
   nameVi: string;
   nameEn: string;
-  platform: 'TikTok' | 'YouTube' | 'Instagram';
+  platform: 'TikTok' | 'Facebook' | 'Instagram';
   followers: string;
   sourceType: 'oauth' | 'public';
   rateM: number;
@@ -198,7 +198,7 @@ const DISCOVERY_SAMPLES: DiscoverySample[] = [
     id: 'f2',
     nameVi: 'Kênh mẫu B · Công nghệ & Gia dụng',
     nameEn: 'Sample Channel B · Tech & Home',
-    platform: 'YouTube',
+    platform: 'Facebook',
     followers: '140K',
     sourceType: 'public',
     rateM: 15,
@@ -463,6 +463,9 @@ export default function HeroLanding() {
 
     const videoEl = pondVideoRef.current;
     let toNightGlobal = 0;
+    const nightBackdropTimer = window.setTimeout(() => {
+      pageRef.current?.classList.add('nl-night-ready');
+    }, 2500);
 
     const updateCrossfade = () => {
       const h = window.innerHeight || 1;
@@ -947,15 +950,18 @@ export default function HeroLanding() {
     let idleId = 0;
     let timeoutId = 0;
     if (isDesktop && !reducedMotion) {
-      if (typeof win.requestIdleCallback === 'function') {
-        idleId = win.requestIdleCallback(() => void initKoi(), { timeout: 500 });
-      } else {
-        timeoutId = window.setTimeout(() => void initKoi(), 180);
-      }
+      timeoutId = window.setTimeout(() => {
+        if (typeof win.requestIdleCallback === 'function') {
+          idleId = win.requestIdleCallback(() => void initKoi(), { timeout: 1000 });
+        } else {
+          void initKoi();
+        }
+      }, 3000);
     }
 
     return () => {
       disposed = true;
+      clearTimeout(nightBackdropTimer);
       if (idleId && win.cancelIdleCallback) win.cancelIdleCallback(idleId);
       if (timeoutId) clearTimeout(timeoutId);
       if (progScrollTimerRef.current) clearTimeout(progScrollTimerRef.current);
@@ -1422,7 +1428,7 @@ export default function HeroLanding() {
                     </div>
 
                     <div className="nl-disc-filters">
-                      {(['ALL', 'TikTok', 'YouTube', 'Instagram'] as DiscoveryPlatform[]).map((p) => (
+                      {(['ALL', 'TikTok', 'Facebook', 'Instagram'] as DiscoveryPlatform[]).map((p) => (
                         <button
                           key={p}
                           type="button"

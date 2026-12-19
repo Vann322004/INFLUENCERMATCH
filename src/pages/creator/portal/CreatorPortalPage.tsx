@@ -739,7 +739,7 @@ export default function CreatorPortalPage() {
                     { value: 'ALL', label: 'Tất cả nền tảng' },
                     { value: 'TIKTOK', label: 'TikTok' },
                     { value: 'INSTAGRAM', label: 'Instagram' },
-                    { value: 'YOUTUBE', label: 'YouTube' },
+                    { value: 'FACEBOOK', label: 'Facebook' },
                     { value: 'MULTI_PLATFORM', label: 'Đa nền tảng' },
                   ]}
                 />
@@ -897,7 +897,7 @@ export default function CreatorPortalPage() {
                   options={[
                     { value: 'TIKTOK', label: 'TikTok' },
                     { value: 'INSTAGRAM', label: 'Instagram' },
-                    { value: 'YOUTUBE', label: 'YouTube' },
+                    { value: 'FACEBOOK', label: 'Facebook' },
                     { value: 'MULTI_PLATFORM', label: 'Đa nền tảng' },
                   ]}
                 />

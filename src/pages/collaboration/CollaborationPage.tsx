@@ -122,10 +122,9 @@ function formatPlatformVi(platform?: string | null) {
   if (!platform) return '';
   const key = platform.trim().toUpperCase();
   if (key === 'TIKTOK') return 'TikTok';
-  if (key === 'YOUTUBE') return 'YouTube';
   if (key === 'INSTAGRAM') return 'Instagram';
   if (key === 'FACEBOOK') return 'Facebook';
-  return platform;
+  return ['TIKTOK', 'INSTAGRAM', 'FACEBOOK'].includes(key) ? platform : 'Khác';
 }
 
 function CreatorName({ row }: { row: CollaborationSummary }) {

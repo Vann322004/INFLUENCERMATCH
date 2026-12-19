@@ -28,7 +28,7 @@ export interface CreatorIdentityVerification {
 
 export interface CreatorRateCardPackage {
   id: string;
-  platform: 'TIKTOK' | 'INSTAGRAM' | 'YOUTUBE' | 'MULTI_PLATFORM';
+  platform: 'TIKTOK' | 'INSTAGRAM' | 'FACEBOOK' | 'MULTI_PLATFORM';
   format: 'VIDEO' | 'REEL' | 'STORY' | 'REVIEW' | 'COMBO';
   name: string;
   description: string;
@@ -87,7 +87,7 @@ export interface CreatorBookingItem {
   brandLogo: string;
   proposedBudget: number;
   deliverableType: string;
-  platform: 'TIKTOK' | 'INSTAGRAM' | 'YOUTUBE';
+  platform: 'TIKTOK' | 'INSTAGRAM' | 'FACEBOOK';
   deadline: string;
   briefSummary: string;
   status: 'PENDING' | 'ACCEPTED' | 'DECLINED' | 'IN_PRODUCTION' | 'COMPLETED';
@@ -150,9 +150,9 @@ const DEFAULT_RATE_CARDS: CreatorRateCardPackage[] = [
   },
   {
     id: 'rc_4',
-    platform: 'YOUTUBE',
+    platform: 'FACEBOOK',
     format: 'REVIEW',
-    name: '1x Video YouTube In-depth Vlog & Review',
+    name: 'Facebook Video Review',
     description: 'Thời lượng 10-15 phút, lồng ghép sản phẩm tự nhiên trong Vlog phong cách sống hoặc Get Ready With Me.',
     priceVnd: 32000000,
     turnaroundDays: 7,

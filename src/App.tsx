@@ -1,5 +1,6 @@
 import React, { useEffect, lazy, Suspense } from 'react';
 import { BrowserRouter, Routes, Route, Navigate, useSearchParams, useParams, useLocation } from 'react-router-dom';
+import LandingPage from './pages/landing/hero/HeroLanding';
 import './i18n';
 import { LanguageProvider } from './contexts/LanguageContext';
 import { ThemeProvider } from './contexts/ThemeContext';
@@ -36,7 +37,6 @@ const CollaborationPage = lazy(() => import('./pages/collaboration/Collaboration
 const CollaborationDetailPage = lazy(() => import('./pages/collaboration/CollaborationDetailPage'));
 const PerformancePage = lazy(() => import('./pages/performance/PerformancePage'));
 const CampaignHistoryPage = lazy(() => import('./pages/history/CampaignHistoryPage'));
-const LandingPage = lazy(() => import('./pages/landing/hero/HeroLanding'));
 import './styles/custom.css';
 
 // ── Admin Imports ────────────────────────────────────

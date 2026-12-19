@@ -602,11 +602,6 @@
   color: #0F172A;
 }
 
-.kcard-platform-youtube {
-  background: #FEF2F2;
-  color: #EF4444;
-}
-
 /* 3-Metrics Mini Grid */
 .kcard-metrics-grid {
   display: grid;
@@ -1314,11 +1309,6 @@
 
 .rec-platform-tag.tiktok {
   background: #0F172A;
-  color: #FFFFFF;
-}
-
-.rec-platform-tag.youtube {
-  background: #EF4444;
   color: #FFFFFF;
 }
 

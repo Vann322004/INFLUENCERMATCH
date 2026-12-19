@@ -47,7 +47,6 @@ import { buildCampaignSelectOptions, filterCampaignOption } from '../../utils/ca
 
 const PLATFORM_LABELS: Record<string, string> = {
   TIKTOK: 'TikTok',
-  YOUTUBE: 'YouTube',
   INSTAGRAM: 'Instagram',
   FACEBOOK: 'Facebook',
 };
@@ -55,7 +54,7 @@ const PLATFORM_LABELS: Record<string, string> = {
 function formatPlatform(raw?: string | null): string {
   if (!raw) return 'Khác';
   const key = raw.trim().toUpperCase();
-  return PLATFORM_LABELS[key] ?? raw;
+  return PLATFORM_LABELS[key] ?? 'Khác';
 }
 
 function availableNumber(metric?: HistoryMetric): number | null {
@@ -777,7 +776,7 @@ export default function AllCampaignsReport({
             value={platformFilter}
             onChange={val => setPlatformFilter(val)}
             className="perf-hero-filter-platform"
-            options={(['TIKTOK', 'INSTAGRAM', 'YOUTUBE', 'FACEBOOK'] as CampaignPlatform[]).map(p => ({
+            options={(['TIKTOK', 'INSTAGRAM', 'FACEBOOK'] as CampaignPlatform[]).map(p => ({
               value: p,
               label: formatPlatform(p),
             }))}

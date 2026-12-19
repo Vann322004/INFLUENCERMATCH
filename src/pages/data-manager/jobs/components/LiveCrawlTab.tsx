@@ -64,7 +64,6 @@ export default function LiveCrawlTab({ onImportSuccess, onDismiss, defaultInput 
     if (lower.includes('tiktok.com')) setPlatform('TIKTOK');
     else if (lower.includes('instagram.com')) setPlatform('INSTAGRAM');
     else if (lower.includes('facebook.com')) setPlatform('FACEBOOK');
-    else if (lower.includes('youtube.com') || lower.includes('youtu.be')) setPlatform('YOUTUBE');
   };
 
   const handleCrawl = async (crawlTarget?: string) => {

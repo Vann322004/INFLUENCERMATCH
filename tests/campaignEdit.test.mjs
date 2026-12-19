@@ -12,11 +12,11 @@ const helpers = context.helpers;
 const campaign = {
   id: 'campaign', name: 'Shampoo launch', productService: 'Organic shampoo',
   status: 'DRAFT', objective: 'AWARENESS', totalBudget: 30_000_000, currency: 'VND',
-  platforms: ['INSTAGRAM', 'YOUTUBE'], campaignRevision: 3,
+  platforms: ['INSTAGRAM', 'FACEBOOK'], campaignRevision: 3,
   brief: 'Original brief', startDate: '2026-12-21', endDate: '2027-01-20',
   creatorMode: 'MULTI', targetCreatorCount: 4, creatorFeeMin: 1_000_000,
   creatorFeeMax: 5_000_000, targetAudiences: ['Gen Z'], locations: ['VN'],
-  deliverables: [{ platform: 'YOUTUBE', contentType: 'VIDEO', quantity: 1 }],
+  deliverables: [{ platform: 'FACEBOOK', contentType: 'VIDEO', quantity: 1 }],
 };
 const form = { name: campaign.name, objective: campaign.objective, platforms: campaign.platforms,
   budget: campaign.totalBudget, status: campaign.status };
@@ -36,7 +36,7 @@ test('quick edit retains product, brief, schedule, deliverables and creator conf
 
 test('status-only changes and reordering platforms do not require a content PUT', () => {
   assert.equal(helpers.hasCampaignContentChanges(campaign, { ...form, status: 'READY_FOR_DISCOVERY' }), false);
-  assert.equal(helpers.hasCampaignContentChanges(campaign, { ...form, platforms: ['YOUTUBE', 'INSTAGRAM'] }), false);
+  assert.equal(helpers.hasCampaignContentChanges(campaign, { ...form, platforms: ['FACEBOOK', 'INSTAGRAM'] }), false);
   assert.equal(helpers.hasCampaignContentChanges(campaign, { ...form, budget: 40_000_000 }), true);
 });
 
