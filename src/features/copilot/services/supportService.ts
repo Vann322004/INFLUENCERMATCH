@@ -33,17 +33,17 @@ export interface SubmitSupportPayload {
 
 export const supportService = {
   async submit(payload: SubmitSupportPayload): Promise<SupportRequestItem> {
-    const res = await apiClient.post('/v1/support/requests', payload);
+    const res = await apiClient.post('/support/requests', payload);
     return res.data?.data ?? res.data;
   },
 
   async listMine(): Promise<SupportRequestItem[]> {
-    const res = await apiClient.get('/v1/support/requests/my');
+    const res = await apiClient.get('/support/requests/my');
     return res.data?.data ?? res.data ?? [];
   },
 
   async adminList(status?: string, category?: string): Promise<SupportRequestItem[]> {
-    const res = await apiClient.get('/v1/admin/support/requests', {
+    const res = await apiClient.get('/admin/support/requests', {
       params: {
         ...(status ? { status } : {}),
         ...(category ? { category } : {}),
@@ -56,7 +56,7 @@ export const supportService = {
     id: string,
     payload: { status: string; adminResponse?: string },
   ): Promise<SupportRequestItem> {
-    const res = await apiClient.patch(`/v1/admin/support/requests/${id}`, payload);
+    const res = await apiClient.patch(`/admin/support/requests/${id}`, payload);
     return res.data?.data ?? res.data;
   },
 };
