@@ -5,15 +5,7 @@
    ========================================================================== */
 
 .brand-workspace .ant-layout-content:has(.im-cc-page) {
-  background:
-    radial-gradient(ellipse 72% 52% at 88% 4%, color-mix(in srgb, var(--im-accent-soft) 92%, transparent) 0%, transparent 72%),
-    radial-gradient(ellipse 62% 50% at 10% 92%, color-mix(in srgb, var(--im-accent-soft) 78%, transparent) 0%, transparent 70%),
-    linear-gradient(
-      160deg,
-      color-mix(in srgb, var(--im-accent-soft) 40%, var(--im-canvas)) 0%,
-      var(--im-canvas) 52%,
-      color-mix(in srgb, var(--im-accent-soft) 56%, var(--im-canvas)) 100%
-    ) !important;
+  background: transparent !important;
 }
 
 .im-cc-page {
