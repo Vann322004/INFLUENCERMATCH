@@ -180,6 +180,7 @@ function CopilotDrawerSession({
   }
 
   const lastMessage = messages.length > 0 ? messages[messages.length - 1] : undefined;
+  const isUnsupported = context.domain === 'UNSUPPORTED' || context.workflow === 'UNSUPPORTED';
   const domainLabel = context.label || (en ? descriptor.labelEn : descriptor.labelVi);
   const welcomeText = context.welcome || (en ? descriptor.welcomeEn : descriptor.welcomeVi);
   const contextLimitations =
@@ -287,7 +288,7 @@ function CopilotDrawerSession({
       open={open}
       onClose={onClose}
       width={isMobile ? '100%' : expanded ? 720 : 440}
-      className="im-copilot-drawer"
+      className={`im-copilot-drawer${isUnsupported && !messages.length ? ' im-copilot-drawer--unsupported' : ''}`}
       extra={
         <div className="im-copilot-header-actions">
           <Tooltip title={en ? 'New conversation' : 'Cuộc trò chuyện mới'}>
