@@ -1155,7 +1155,13 @@
 
 .rate-card-modal .ant-modal-body {
   overflow-y: auto;
+  overflow-x: hidden;
   min-height: 0;
+  scrollbar-width: none;
+}
+
+.rate-card-modal .ant-modal-body::-webkit-scrollbar {
+  display: none;
 }
 
 .rate-card-modal .ant-modal-footer {
@@ -1177,6 +1183,7 @@
   font-size: 13px;
   font-weight: 600;
   color: #1E293B;
+  white-space: nowrap;
 }
 
 @media (max-width: 575px) {
@@ -1615,7 +1622,7 @@
 }
 
 .cp-booking-row {
-  grid-template-columns: minmax(0, 1fr) 136px 260px;
+  grid-template-columns: minmax(0, 1fr) 108px 380px;
 }
 
 .cp-booking-row-left {
@@ -1689,12 +1696,24 @@
 .cp-booking-row-info {
   min-width: 0;
   flex: 1;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.cp-booking-row-head {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
 }
 
 .cp-booking-row-title {
+  margin-top: 0;
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
+  max-width: 100%;
 }
 
 .cp-booking-row-mid {
@@ -1702,6 +1721,7 @@
   flex-direction: column;
   align-items: flex-start;
   gap: 2px;
+  white-space: nowrap;
 }
 
 .cp-booking-qty {
@@ -1711,23 +1731,27 @@
 
 .cp-booking-row-right {
   justify-content: flex-end;
+  gap: 10px;
+  flex-wrap: nowrap;
 }
 
 .cp-booking-fee {
   font-variant-numeric: tabular-nums;
   text-align: right;
+  min-width: 96px;
 }
 
 .cp-booking-row-right .ant-btn {
   min-width: 126px;
 }
 
-@media (max-width: 960px) {
+@media (max-width: 1200px) {
   .cp-booking-row {
     grid-template-columns: minmax(0, 1fr);
   }
   .cp-booking-row-right {
     justify-content: space-between;
+    flex-wrap: wrap;
   }
 }
 
@@ -2008,7 +2032,7 @@
 
 .cv-linked-card {
   display: grid;
-  grid-template-columns: minmax(220px, 1.3fr) minmax(240px, 1fr) auto;
+  grid-template-columns: minmax(200px, 1fr) minmax(340px, 1.4fr) auto;
   align-items: center;
   gap: 20px;
   padding: 16px 20px;
@@ -2057,17 +2081,17 @@
 }
 
 .cv-linked-metrics {
-  display: flex;
-  align-items: flex-start;
-  gap: 28px;
-  flex-wrap: wrap;
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  align-items: start;
+  gap: 16px;
 }
 
 .cv-metric-col {
   display: flex;
   flex-direction: column;
   gap: 2px;
-  min-width: 72px;
+  min-width: 0;
 }
 
 .cv-metric-col span {

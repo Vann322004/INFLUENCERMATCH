@@ -42,6 +42,18 @@
 }
 .document-pages-stack { margin-inline: auto; }
 .document-pages-paper { margin: 0 auto 16px; }
+.document-pages-canvas-wrap { position: relative; }
+.document-pages-link-overlay {
+  position: absolute;
+  display: block;
+  border-radius: 3px;
+  cursor: pointer;
+}
+.document-pages-link-overlay:hover,
+.document-pages-link-overlay:focus-visible {
+  background: rgba(109, 40, 217, 0.12);
+  outline: 1.5px solid rgba(109, 40, 217, 0.55);
+}
 .document-pages-paper canvas {
   width: 100%;
   height: auto;
@@ -70,21 +82,26 @@ body:has(.contract-reader .ant-modal-wrap:not([style*="display: none"])) { overf
   overflow: hidden;
   padding: clamp(12px, 2vw, 24px);
 }
-.contract-reader .ant-modal-body, .contract-reader .document-pages {
+.contract-reader .ant-modal-body {
+  flex: 1 1 auto;
   min-height: 0;
   display: flex;
   flex-direction: column;
   gap: 10px;
 }
-.contract-reader .ant-modal-body > :not(.document-pages), .contract-reader .document-pages-tools { flex: none; }
 .contract-reader .document-pages {
-  height: 75dvh;
+  flex: 1 1 auto;
+  min-height: 360px;
+  height: 68dvh;
+  display: flex;
+  flex-direction: column;
   gap: 0;
   margin: 0;
   background: color-mix(in srgb, var(--im-accent-soft) 60%, var(--im-surface));
   border-color: var(--im-border);
 }
-.contract-reader .document-pages-scroll { min-height: 0; max-height: none; overscroll-behavior: contain; }
+.contract-reader .ant-modal-body > :not(.document-pages), .contract-reader .document-pages-tools { flex: none; }
+.contract-reader .document-pages-scroll { flex: 1 1 auto; min-height: 0; max-height: none; overscroll-behavior: contain; }
 .contract-reader .document-pages-tools {
   background: var(--im-surface);
   color: var(--im-text);

@@ -4,9 +4,11 @@ import { Copy } from 'lucide-react';
 import { Link, useLocation, useNavigate } from 'react-router-dom';
 import { campaignService } from '../../services/api/campaignService';
 import { rememberCampaign } from '../../services/campaignContext';
-import { peekBrandCache, runBrandCached } from '../../services/brandCache';
+import { invalidateBrandKey, peekBrandCache, runBrandCached } from '../../services/brandCache';
+import { useRealtimePageSync } from '../../hooks/useRealtimePageSync';
 import type { CampaignResponse } from '../../types/api/campaign.types';
 import { campaignHistoryService } from '../../services/api/campaignHistoryService';
+import type { CampaignLearningSummary } from '../../types/api/campaignHistory.types';
 import { collaborationService } from '../../services/api/collaborationService';
 import type { CollaborationSummary, ExecutionSnapshot } from '../../types/api/collaboration.types';
 import { StatusTag, RetryAlert, collaborationReadError } from '../collaboration/CollaborationExecutionPanel';
@@ -20,6 +22,13 @@ import DuplicateBriefModal from '../history/DuplicateBriefModal';
 import { HistoryReadState, historyMoney, historyNumber, historyPercent, historyRatio, useHistoryRead } from '../history/historyView';
 import AllCampaignsReport from './AllCampaignsReport';
 import { PerformanceOverviewSection } from './PerformanceCharts';
+import {
+  CampaignLearningRecordCard,
+  CreatorInvestmentMatrixCard,
+  DataReliabilityCard,
+  GoalAwareKpiStrip,
+} from './PerformanceIntelligencePanels';
+import { WinningInsightCard } from './WinningInsightCard';
 import { buildCampaignSelectOptions, filterCampaignOption } from '../../utils/campaignSelect';
 import './PerformancePage.css';
 
@@ -152,6 +161,7 @@ function CampaignReport({
 }) {
   const load = useCallback((signal: AbortSignal) => campaignHistoryService.detail(campaignId, signal), [campaignId]);
   const { result, retry } = useHistoryRead(load);
+  useRealtimePageSync(retry, true, { syncOnFocus: false });
   const permissions = useCollaborationPermissions();
   const [activeTab, setActiveTab] = useState<'overview' | 'metrics' | 'collaborations' | 'brief'>('overview');
   const [copy, setCopy] = useState<{ contextId?: string; version?: number | null }>();
@@ -160,6 +170,33 @@ function CampaignReport({
   const [collaborations, setCollaborations] = useState<CollaborationSummary[]>([]);
   const [snapshots, setSnapshots] = useState<Record<string, ExecutionSnapshot>>({});
   const [insightsLoading, setInsightsLoading] = useState(false);
+  const [learningSummary, setLearningSummary] = useState<CampaignLearningSummary | null>(() =>
+    peekBrandCache<CampaignLearningSummary>(`history:learning:${campaignId}`)?.value ?? null,
+  );
+  const [learningLoading, setLearningLoading] = useState(false);
+  const [learningError, setLearningError] = useState<string | undefined>();
+
+  useEffect(() => {
+    const controller = new AbortController();
+    const { signal } = controller;
+    setLearningLoading(true);
+    setLearningError(undefined);
+    runBrandCached(
+      `history:learning:${campaignId}`,
+      () => campaignHistoryService.learningSummary(campaignId, signal),
+      { tags: ['history', `campaign:${campaignId}`, 'collaboration'] },
+    )
+      .then(data => {
+        if (!signal.aborted) setLearningSummary(data);
+      })
+      .catch(() => {
+        if (!signal.aborted) setLearningError('Không thể tải hồ sơ học hỏi M1 cho chiến dịch.');
+      })
+      .finally(() => {
+        if (!signal.aborted) setLearningLoading(false);
+      });
+    return () => controller.abort();
+  }, [campaignId]);
 
   useEffect(() => {
     if (!canManageCollaborations) return;
@@ -233,15 +270,10 @@ function CampaignReport({
             <h1 className="perf-main-title">Báo cáo &amp; Hiệu suất chiến dịch</h1>
             {report && (
               <span className="perf-reconciled-pill is-green">
-                <strong>{report.eligibleCount}/{report.completedCount} hợp tác</strong> đủ điều kiện
+                <span><strong>{report.eligibleCount}/{report.completedCount} hợp tác</strong> đủ điều kiện</span>
               </span>
             )}
           </div>
-          <p className="perf-description">
-            {report
-              ? `Số liệu đối soát từ kết quả đã nghiệm thu · Hoàn tất ${report.completedCount} · Đang thực hiện ${report.unfinishedCount} · Hủy ${report.cancelledCount}.`
-              : 'Số liệu đối soát chi tiết từ kết quả hợp tác đã được nghiệm thu và đánh giá cuối.'}
-          </p>
         </div>
 
         <div className="perf-hero-actions">
@@ -254,7 +286,12 @@ function CampaignReport({
               Dùng lại brief
             </Button>
           )}
-          <Link className="perf-history-btn" to="/campaign-history">Lịch sử chiến dịch</Link>
+          <Link
+            className="perf-history-btn"
+            to={{ pathname: '/campaign-history', search: `?campaign=${encodeURIComponent(campaignId)}` }}
+          >
+            Lịch sử chiến dịch
+          </Link>
         </div>
       </div>
 
@@ -329,6 +366,7 @@ function CampaignReport({
     {activeTab === 'overview' && (
       result.status === 'ready' ? (
         <div className="history-stack perf-report-stack">
+          <GoalAwareKpiStrip detail={result.data} />
           <PerformanceOverviewSection
             detail={result.data}
             collaborations={collaborations}
@@ -336,6 +374,26 @@ function CampaignReport({
             insightsLoading={insightsLoading}
             onViewMetrics={() => setActiveTab('metrics')}
           />
+          <WinningInsightCard
+            detail={result.data}
+            collaborations={collaborations}
+            snapshots={snapshots}
+            loading={insightsLoading}
+          />
+          <CreatorInvestmentMatrixCard
+            detail={result.data}
+            collaborations={collaborations}
+            snapshots={snapshots}
+            loading={insightsLoading}
+          />
+          <div className="perf-intelligence-two-col">
+            <DataReliabilityCard detail={result.data} snapshots={snapshots} />
+            <CampaignLearningRecordCard
+              summary={learningSummary}
+              detail={result.data}
+              loading={learningLoading}
+            />
+          </div>
           {(Boolean(result.data.campaignFinancialSummaries?.length) || (gmv == null && revenue == null)) && (
             <CampaignOutcomeReport
               detail={result.data}
@@ -393,6 +451,11 @@ export default function PerformancePage() {
     [],
   );
   const { result, retry } = useHistoryRead(load);
+  const syncCampaigns = useCallback(() => {
+    invalidateBrandKey('perf:campaigns');
+    retry();
+  }, [retry]);
+  useRealtimePageSync(syncCampaigns, true, { syncOnFocus: false });
   const cachedCampaigns = peekBrandCache<CampaignResponse[]>('perf:campaigns')?.value;
   const campaigns = result.status === 'ready' ? result.data : (cachedCampaigns ?? []);
   const locationState = location.state && typeof location.state === 'object'

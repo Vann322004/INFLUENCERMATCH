@@ -714,12 +714,6 @@ export default function ChannelVerification({ canVerify, canViewClaims, linked, 
             ) : null
           )}
 
-          {!pending && (
-            <div>
-              <Button disabled={!!working || !canOpenManual} onClick={() => setManual({})}>Xác minh thủ công</Button>
-            </div>
-          )}
-
           {!pending && options && !options.some(option => option.available) && (
             <Typography.Text type="secondary">Xác minh qua nền tảng hiện chưa khả dụng.</Typography.Text>
           )}

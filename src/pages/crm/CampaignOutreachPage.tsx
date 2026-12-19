@@ -2,6 +2,7 @@ import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore
 import { Alert, App, Button, Checkbox, Empty, Input, Modal, Select, Skeleton, Tag } from 'antd';
 import { ArrowLeftOutlined, MailOutlined, ReloadOutlined, ThunderboltOutlined } from '@ant-design/icons';
 import { useLocation, useNavigate } from 'react-router-dom';
+import { useRegisterCopilotContext } from '../../features/copilot';
 import CampaignImage from '../../components/common/CampaignImage';
 import { useAsyncResource } from '../../hooks/useAsyncResource';
 import { useRealtimePageSync } from '../../hooks/useRealtimePageSync';
@@ -38,6 +39,16 @@ export default function CampaignOutreachPage() {
   const context = location.state?.contactContext?.sessionId === sessionId ? location.state.contactContext : null;
   const legacyId = new URLSearchParams(location.search).get('campaignId');
   const campaignId = context?.campaignId || legacyId || location.state?.campaignId || activeCampaignId();
+  useRegisterCopilotContext(
+    {
+      domain: 'COMMERCIAL',
+      workflow: 'WF-02',
+      pageKey: '/crm',
+      campaignId: uuid.test(campaignId) ? campaignId : undefined,
+      label: 'Outreach & Commercial Budget (WF-02)',
+    },
+    location.pathname + location.search,
+  );
   const permissions = getStoredUser()?.permissions ?? [];
   const campaignQuery = useMemo(
     () => createBrandQuery(

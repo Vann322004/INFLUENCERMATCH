@@ -22,20 +22,26 @@ export default function ScoringConfigPage() {
 
   return (
     <div className="dm-config" style={{ maxWidth: 1280, margin: '0 auto', paddingBottom: 40 }}>
-      <RecommendationConfigHeader />
+      <RecommendationConfigHeader
+        engineVersion={config.engineVersion}
+        calibrationVersion={config.calibrationVersion}
+      />
       <FourMemoryOverview />
       <ConfigurationTabs config={config} activeTab={activeTab} setActiveTab={setActiveTab}
         lookup={<PolicyLookup config={config}
           selectedObjective={selectedObjective} setSelectedObjective={setSelectedObjective}
           candidatePoolSize={candidatePoolSize} setCandidatePoolSize={setCandidatePoolSize} />} />
-      {(config.engineVersion || config.calibrationVersion) && <details className="dm-config-metadata">
-        <summary>Thông tin phiên bản</summary>
-        <p className="dm-config-muted">Dùng khi cần đối chiếu hoặc báo lỗi cấu hình.</p>
-        <dl>
-          {config.engineVersion && <><dt>Engine</dt><dd>{config.engineVersion}</dd></>}
-          {config.calibrationVersion && <><dt>Hiệu chuẩn</dt><dd>{config.calibrationVersion}</dd></>}
-        </dl>
-      </details>}
+      {(config.engineVersion || config.calibrationVersion) && (
+        <footer className="dm-config-metadata-bar">
+          <span>
+            <strong>Thông tin phiên bản</strong> · Dùng khi cần đối chiếu hoặc báo lỗi cấu hình
+          </span>
+          <div className="dm-config-metadata-vals">
+            {config.engineVersion && <span>Engine: <strong>{config.engineVersion}</strong></span>}
+            {config.calibrationVersion && <span>Hiệu chuẩn: <strong>{config.calibrationVersion}</strong></span>}
+          </div>
+        </footer>
+      )}
     </div>
   );
 }

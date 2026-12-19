@@ -101,13 +101,13 @@ export function invalidateBrandCacheForMutation(method: string | undefined, url:
     brandRequestCache.invalidateTags(['brand-shortlist', 'brand-dashboard']);
     invalidated = true;
   } else if (/\/campaigns\/[^/]+\/(?:deals|contracts|collaborations|invitations)(?:\/|$)/.test(path)) {
-    brandRequestCache.invalidateTags(['brand-deals', 'brand-dashboard', 'brand-campaigns']);
+    brandRequestCache.invalidateTags(['brand-deals', 'brand-dashboard', 'brand-campaigns', 'campaigns', 'collaborations', 'performance']);
     invalidated = true;
   } else if (/\/campaigns(?:\/|$)/.test(path)) {
-    brandRequestCache.invalidateTags(['brand-campaigns', 'brand-dashboard', 'brand-deals', 'brand-shortlist']);
+    brandRequestCache.invalidateTags(['brand-campaigns', 'brand-dashboard', 'brand-deals', 'brand-shortlist', 'campaigns', 'collaborations', 'performance']);
     invalidated = true;
-  } else if (/\/(?:contracts|collaborations|cooperation-invitations|deals)(?:\/|$)/.test(path)) {
-    brandRequestCache.invalidateTags(['brand-deals', 'brand-dashboard', 'brand-campaigns']);
+  } else if (/\/(?:contracts|collaborations|cooperation-invitations|deals|deliverables|campaign-history)(?:\/|$)/.test(path)) {
+    brandRequestCache.invalidateTags(['brand-deals', 'brand-dashboard', 'brand-campaigns', 'campaigns', 'collaborations', 'performance']);
     invalidated = true;
   } else if (/\/(?:creators?|creator-claims|saved)(?:\/|$)/.test(path)) {
     brandRequestCache.invalidateTags(['brand-creators', 'brand-dashboard']);

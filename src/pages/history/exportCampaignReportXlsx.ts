@@ -1,4 +1,4 @@
-import * as XLSX from 'xlsx';
+import XLSX from 'xlsx-js-style';
 import type { CampaignFinancialSummary, HistoryDetail, HistoryMetric } from '../../types/api/campaignHistory.types';
 import { historyDate } from './historyView';
 
@@ -12,6 +12,88 @@ export interface CampaignMetricRowExport {
   missingText: string;
 }
 
+const BORDER_THIN = {
+  top: { style: 'thin', color: { rgb: 'E2E8F0' } },
+  bottom: { style: 'thin', color: { rgb: 'E2E8F0' } },
+  left: { style: 'thin', color: { rgb: 'E2E8F0' } },
+  right: { style: 'thin', color: { rgb: 'E2E8F0' } },
+};
+
+const TITLE_STYLE = {
+  font: { name: 'Calibri', sz: 13, bold: true, color: { rgb: 'FFFFFF' } },
+  fill: { fgColor: { rgb: '6D28D9' } },
+  alignment: { horizontal: 'left', vertical: 'center' },
+};
+
+const TABLE_HEADER_STYLE = {
+  font: { name: 'Calibri', sz: 10.5, bold: true, color: { rgb: 'FFFFFF' } },
+  fill: { fgColor: { rgb: '6D28D9' } },
+  border: {
+    top: { style: 'thin', color: { rgb: '6D28D9' } },
+    bottom: { style: 'thin', color: { rgb: '6D28D9' } },
+    left: { style: 'thin', color: { rgb: '7C3AED' } },
+    right: { style: 'thin', color: { rgb: '7C3AED' } },
+  },
+  alignment: { horizontal: 'center', vertical: 'center', wrapText: true },
+};
+
+const META_LABEL_STYLE = {
+  font: { name: 'Calibri', sz: 10.5, bold: true, color: { rgb: '4C1D95' } },
+  fill: { fgColor: { rgb: 'F5F3FF' } },
+  border: BORDER_THIN,
+  alignment: { horizontal: 'left', vertical: 'center' },
+};
+
+const META_VALUE_STYLE = {
+  font: { name: 'Calibri', sz: 10.5, bold: false, color: { rgb: '0F172A' } },
+  fill: { fgColor: { rgb: 'FFFFFF' } },
+  border: BORDER_THIN,
+  alignment: { horizontal: 'left', vertical: 'center', wrapText: true },
+};
+
+function groupBadgeStyle(group: string) {
+  if (group === 'Tài chính') {
+    return {
+      font: { name: 'Calibri', sz: 10, bold: true, color: { rgb: '5B21B6' } },
+      fill: { fgColor: { rgb: 'EDE9FE' } },
+      border: BORDER_THIN,
+      alignment: { horizontal: 'center', vertical: 'center' },
+    };
+  }
+  if (group === 'Truyền thông') {
+    return {
+      font: { name: 'Calibri', sz: 10, bold: true, color: { rgb: '1D4ED8' } },
+      fill: { fgColor: { rgb: 'EFF6FF' } },
+      border: BORDER_THIN,
+      alignment: { horizontal: 'center', vertical: 'center' },
+    };
+  }
+  if (group === 'Hiệu quả') {
+    return {
+      font: { name: 'Calibri', sz: 10, bold: true, color: { rgb: '047857' } },
+      fill: { fgColor: { rgb: 'ECFDF5' } },
+      border: BORDER_THIN,
+      alignment: { horizontal: 'center', vertical: 'center' },
+    };
+  }
+  return {
+    font: { name: 'Calibri', sz: 10, bold: true, color: { rgb: '334155' } },
+    fill: { fgColor: { rgb: 'F1F5F9' } },
+    border: BORDER_THIN,
+    alignment: { horizontal: 'center', vertical: 'center' },
+  };
+}
+
+function setCellStyle(ws: XLSX.WorkSheet, row: number, col: number, style: Record<string, unknown>, numFmt?: string) {
+  const ref = XLSX.utils.encode_cell({ r: row, c: col });
+  const cell = ws[ref];
+  if (!cell) return;
+  cell.s = style;
+  if (numFmt && typeof cell.v === 'number') {
+    cell.z = numFmt;
+  }
+}
+
 function sanitizeFilenamePart(value: string) {
   return value
     .normalize('NFD')
@@ -19,17 +101,6 @@ function sanitizeFilenamePart(value: string) {
     .replace(/[^a-zA-Z0-9_-]+/g, '-')
     .replace(/^-+|-+$/g, '')
     .slice(0, 40);
-}
-
-function fitColumnWidths(rows: (string | number | null | undefined)[][]) {
-  const widths: number[] = [];
-  for (const row of rows) {
-    row.forEach((cell, colIdx) => {
-      const len = cell == null ? 0 : String(cell).length;
-      widths[colIdx] = Math.min(56, Math.max(widths[colIdx] ?? 12, len + 3));
-    });
-  }
-  return widths.map(wch => ({ wch }));
 }
 
 export function buildCampaignMetricRows(
@@ -59,6 +130,66 @@ export function buildCampaignMetricRows(
   });
 }
 
+function styleRange(
+  ws: XLSX.WorkSheet,
+  startRow: number,
+  startCol: number,
+  endRow: number,
+  endCol: number,
+  style: Record<string, unknown>,
+) {
+  for (let r = startRow; r <= endRow; r += 1) {
+    for (let c = startCol; c <= endCol; c += 1) {
+      const ref = XLSX.utils.encode_cell({ r, c });
+      if (!ws[ref]) {
+        ws[ref] = { t: 's', v: '' };
+      }
+      ws[ref].s = style;
+    }
+  }
+}
+
+function fitStyledColumnWidths(rows: (string | number | null | undefined)[][], skipTitleRow = true) {
+  const widths: number[] = [];
+  rows.forEach((row, rIdx) => {
+    if (skipTitleRow && rIdx === 0) return;
+    row.forEach((cell, colIdx) => {
+      const len = cell == null ? 0 : typeof cell === 'number' ? cell.toLocaleString('vi-VN').length : String(cell).length;
+      widths[colIdx] = Math.min(54, Math.max(widths[colIdx] ?? 14, len + 4));
+    });
+  });
+  return widths.map(wch => ({ wch }));
+}
+
+function styleKeyValueBannerSheet(
+  ws: XLSX.WorkSheet,
+  rows: (string | number)[][],
+  totalCols: number,
+  metaRowCount: number,
+) {
+  ws['!merges'] = [
+    { s: { r: 0, c: 0 }, e: { r: 0, c: totalCols - 1 } },
+    ...Array.from({ length: metaRowCount }, (_, idx) => ({
+      s: { r: idx + 1, c: 1 },
+      e: { r: idx + 1, c: totalCols - 1 },
+    })),
+  ];
+
+  styleRange(ws, 0, 0, 0, totalCols - 1, TITLE_STYLE);
+  for (let r = 1; r <= metaRowCount; r += 1) {
+    setCellStyle(ws, r, 0, META_LABEL_STYLE);
+    styleRange(ws, r, 1, r, totalCols - 1, META_VALUE_STYLE);
+  }
+
+  ws['!rows'] = rows.map((row, idx) => {
+    if (idx === 0) return { hpt: 32 };
+    if (idx <= metaRowCount) return { hpt: 22 };
+    if (!row.length) return { hpt: 10 };
+    if (idx === metaRowCount + 2) return { hpt: 26 };
+    return { hpt: 22 };
+  });
+}
+
 /** Export campaign-level outcome metrics and Brand-reconciled campaign finance summary to .xlsx. */
 export function exportCampaignReportXlsx(
   detail: HistoryDetail,
@@ -69,7 +200,7 @@ export function exportCampaignReportXlsx(
   const { currentCampaign, report } = detail;
 
   const sheet1Rows: (string | number)[][] = [
-    ['BÁO CÁO HIỆU SUẤT CHIẾN DỊCH', ''],
+    ['BÁO CÁO HIỆU SUẤT CHIẾN DỊCH'],
     ['Chiến dịch', currentCampaign.name || '—'],
     ['Trạng thái', currentCampaign.status || '—'],
     ['Ngày xuất báo cáo', historyDate(new Date().toISOString(), true)],
@@ -81,12 +212,79 @@ export function exportCampaignReportXlsx(
   ];
 
   const wsMetrics = XLSX.utils.aoa_to_sheet(sheet1Rows);
-  wsMetrics['!cols'] = fitColumnWidths(sheet1Rows);
+  wsMetrics['!cols'] = fitStyledColumnWidths(sheet1Rows);
+  styleKeyValueBannerSheet(wsMetrics, sheet1Rows, 6, 4);
+
+  const headerRow = 6;
+  for (let c = 0; c < 6; c += 1) {
+    setCellStyle(wsMetrics, headerRow, c, TABLE_HEADER_STYLE);
+  }
+
+  for (let r = headerRow + 1; r < sheet1Rows.length; r += 1) {
+    const isAlt = (r - headerRow) % 2 === 0;
+    const rowBg = isAlt ? 'FAF5FF' : 'FFFFFF';
+    const groupVal = String(sheet1Rows[r][0] ?? '');
+    const formattedVal = String(sheet1Rows[r][2] ?? '');
+    const rawVal = sheet1Rows[r][3];
+    const missingVal = String(sheet1Rows[r][5] ?? '');
+
+    setCellStyle(wsMetrics, r, 0, groupBadgeStyle(groupVal));
+    setCellStyle(wsMetrics, r, 1, {
+      font: { name: 'Calibri', sz: 10.5, bold: true, color: { rgb: '0F172A' } },
+      fill: { fgColor: { rgb: rowBg } },
+      border: BORDER_THIN,
+      alignment: { horizontal: 'left', vertical: 'center', wrapText: true },
+    });
+    setCellStyle(wsMetrics, r, 2, {
+      font: {
+        name: 'Calibri',
+        sz: 10.5,
+        bold: formattedVal !== '—',
+        color: { rgb: formattedVal === '—' ? '94A3B8' : '6D28D9' },
+      },
+      fill: { fgColor: { rgb: rowBg } },
+      border: BORDER_THIN,
+      alignment: { horizontal: 'right', vertical: 'center' },
+    });
+    setCellStyle(
+      wsMetrics,
+      r,
+      3,
+      {
+        font: {
+          name: 'Calibri',
+          sz: 10.5,
+          color: { rgb: rawVal === '—' ? '94A3B8' : '334155' },
+        },
+        fill: { fgColor: { rgb: rowBg } },
+        border: BORDER_THIN,
+        alignment: { horizontal: 'right', vertical: 'center' },
+      },
+      typeof rawVal === 'number' && !Number.isInteger(rawVal) ? '#,##0.##' : '#,##0',
+    );
+    setCellStyle(wsMetrics, r, 4, {
+      font: { name: 'Calibri', sz: 10, color: { rgb: '334155' } },
+      fill: { fgColor: { rgb: rowBg } },
+      border: BORDER_THIN,
+      alignment: { horizontal: 'center', vertical: 'center', wrapText: true },
+    });
+    setCellStyle(wsMetrics, r, 5, {
+      font: {
+        name: 'Calibri',
+        sz: 10,
+        color: { rgb: missingVal === '—' ? '94A3B8' : '475569' },
+      },
+      fill: { fgColor: { rgb: rowBg } },
+      border: BORDER_THIN,
+      alignment: { horizontal: missingVal === '—' ? 'center' : 'left', vertical: 'center', wrapText: true },
+    });
+  }
+
   XLSX.utils.book_append_sheet(wb, wsMetrics, 'Chi so doi soat');
 
   if (latestSummary) {
     const sheet2Rows: (string | number)[][] = [
-      ['TỔNG TÀI CHÍNH CAMPAIGN DO BRAND ĐỐI SOÁT', ''],
+      ['TỔNG TÀI CHÍNH CAMPAIGN DO THƯƠNG HIỆU ĐỐI SOÁT'],
       ['Phiên bản', `Phiên bản ${latestSummary.revision}`],
       ['Thời điểm ghi nhận', historyDate(latestSummary.recordedAt, true)],
       ['Nguồn số liệu', latestSummary.sourceDescription],
@@ -99,7 +297,32 @@ export function exportCampaignReportXlsx(
       ['Bằng chứng đối soát', latestSummary.evidenceUrl || '—'],
     ];
     const wsFinance = XLSX.utils.aoa_to_sheet(sheet2Rows);
-    wsFinance['!cols'] = fitColumnWidths(sheet2Rows);
+    wsFinance['!cols'] = fitStyledColumnWidths(sheet2Rows);
+    wsFinance['!merges'] = [{ s: { r: 0, c: 0 }, e: { r: 0, c: 1 } }];
+    styleRange(wsFinance, 0, 0, 0, 1, TITLE_STYLE);
+    wsFinance['!rows'] = sheet2Rows.map((_, idx) => ({ hpt: idx === 0 ? 32 : 22 }));
+    for (let r = 1; r < sheet2Rows.length; r += 1) {
+      const isAlt = r % 2 === 0;
+      const val = sheet2Rows[r][1];
+      setCellStyle(wsFinance, r, 0, META_LABEL_STYLE);
+      setCellStyle(
+        wsFinance,
+        r,
+        1,
+        {
+          font: {
+            name: 'Calibri',
+            sz: 10.5,
+            bold: typeof val === 'number',
+            color: { rgb: val === '—' ? '94A3B8' : typeof val === 'number' ? '6D28D9' : '0F172A' },
+          },
+          fill: { fgColor: { rgb: isAlt ? 'FAF5FF' : 'FFFFFF' } },
+          border: BORDER_THIN,
+          alignment: { horizontal: typeof val === 'number' ? 'right' : 'left', vertical: 'center', wrapText: true },
+        },
+        typeof val === 'number' && !Number.isInteger(val) ? '#,##0.##' : '#,##0',
+      );
+    }
     XLSX.utils.book_append_sheet(wb, wsFinance, 'Tai chinh Campaign');
   }
 
@@ -142,7 +365,7 @@ export function exportAllCampaignsReportXlsx(
   const nowText = historyDate(new Date().toISOString(), true);
 
   const sheet1Rows: (string | number)[][] = [
-    ['BÁO CÁO TỔNG HỢP HIỆU SUẤT TOÀN BỘ CHIẾN DỊCH', ''],
+    ['BÁO CÁO TỔNG HỢP HIỆU SUẤT TOÀN BỘ CHIẾN DỊCH'],
     ['Phạm vi tổng hợp', `${campaignCount} chiến dịch`],
     ['Ngày xuất báo cáo', nowText],
     [],
@@ -151,7 +374,42 @@ export function exportAllCampaignsReportXlsx(
   ];
 
   const wsSummary = XLSX.utils.aoa_to_sheet(sheet1Rows);
-  wsSummary['!cols'] = fitColumnWidths(sheet1Rows);
+  wsSummary['!cols'] = fitStyledColumnWidths(sheet1Rows);
+  styleKeyValueBannerSheet(wsSummary, sheet1Rows, 4, 2);
+  for (let c = 0; c < 4; c += 1) {
+    setCellStyle(wsSummary, 4, c, TABLE_HEADER_STYLE);
+  }
+  for (let r = 5; r < sheet1Rows.length; r += 1) {
+    const isAlt = (r - 4) % 2 === 0;
+    const rowBg = isAlt ? 'FAF5FF' : 'FFFFFF';
+    const groupVal = String(sheet1Rows[r][0] ?? '');
+    const formattedVal = String(sheet1Rows[r][2] ?? '');
+
+    setCellStyle(wsSummary, r, 0, groupBadgeStyle(groupVal));
+    setCellStyle(wsSummary, r, 1, {
+      font: { name: 'Calibri', sz: 10.5, bold: true, color: { rgb: '0F172A' } },
+      fill: { fgColor: { rgb: rowBg } },
+      border: BORDER_THIN,
+      alignment: { horizontal: 'left', vertical: 'center', wrapText: true },
+    });
+    setCellStyle(wsSummary, r, 2, {
+      font: {
+        name: 'Calibri',
+        sz: 10.5,
+        bold: formattedVal !== '—',
+        color: { rgb: formattedVal === '—' ? '94A3B8' : '6D28D9' },
+      },
+      fill: { fgColor: { rgb: rowBg } },
+      border: BORDER_THIN,
+      alignment: { horizontal: 'right', vertical: 'center' },
+    });
+    setCellStyle(wsSummary, r, 3, {
+      font: { name: 'Calibri', sz: 10, color: { rgb: '334155' } },
+      fill: { fgColor: { rgb: rowBg } },
+      border: BORDER_THIN,
+      alignment: { horizontal: 'center', vertical: 'center', wrapText: true },
+    });
+  }
   XLSX.utils.book_append_sheet(wb, wsSummary, 'Tong hop toan bo');
 
   const sheet2Rows: (string | number)[][] = [
@@ -190,7 +448,41 @@ export function exportAllCampaignsReportXlsx(
   ];
 
   const wsCampaigns = XLSX.utils.aoa_to_sheet(sheet2Rows);
-  wsCampaigns['!cols'] = fitColumnWidths(sheet2Rows);
+  wsCampaigns['!cols'] = fitStyledColumnWidths(sheet2Rows, false);
+  wsCampaigns['!rows'] = sheet2Rows.map((_, idx) => ({ hpt: idx === 0 ? 28 : 22 }));
+  for (let c = 0; c < 14; c += 1) {
+    setCellStyle(wsCampaigns, 0, c, TABLE_HEADER_STYLE);
+  }
+  for (let r = 1; r < sheet2Rows.length; r += 1) {
+    const isAlt = r % 2 === 0;
+    const rowBg = isAlt ? 'FAF5FF' : 'FFFFFF';
+    for (let c = 0; c < 14; c += 1) {
+      const val = sheet2Rows[r][c];
+      const isNumericCol = [4, 5, 6, 7, 8, 9, 10, 11, 12, 13].includes(c);
+      const isHighlightCol = c === 10 || c === 11 || c === 12 || c === 13;
+      setCellStyle(
+        wsCampaigns,
+        r,
+        c,
+        {
+          font: {
+            name: 'Calibri',
+            sz: 10.5,
+            bold: c === 0 || (isHighlightCol && val !== '—'),
+            color: { rgb: val === '—' ? '94A3B8' : isHighlightCol ? '6D28D9' : '0F172A' },
+          },
+          fill: { fgColor: { rgb: rowBg } },
+          border: BORDER_THIN,
+          alignment: {
+            horizontal: c === 0 ? 'left' : isNumericCol ? 'right' : 'center',
+            vertical: 'center',
+            wrapText: c === 0,
+          },
+        },
+        typeof val === 'number' && !Number.isInteger(val) ? '#,##0.##' : '#,##0',
+      );
+    }
+  }
   XLSX.utils.book_append_sheet(wb, wsCampaigns, 'So sanh chien dich');
 
   const dateStamp = new Date().toISOString().slice(0, 10);

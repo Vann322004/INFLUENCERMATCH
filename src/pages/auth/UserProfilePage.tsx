@@ -11,7 +11,7 @@ type UserProfile = Awaited<ReturnType<typeof authService.getMe>>;
 
 const ROLE_LABELS: Record<string, string> = {
   BRAND: 'Thương hiệu (Brand)',
-  CREATOR: 'Nhà sáng tạo (Creator)',
+  CREATOR: 'Nhà sáng tạo',
   DATA_MANAGER: 'Quản lý dữ liệu',
   ADMIN: 'Quản trị viên',
 };

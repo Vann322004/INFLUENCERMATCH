@@ -6,6 +6,8 @@ import type { PDFDocumentProxy, RenderTask } from 'pdfjs-dist';
 import workerUrl from 'pdfjs-dist/build/pdf.worker.min.mjs?url';
 import './DocumentPages.css';
 
+type PdfLinkBox = { url: string; leftPct: number; topPct: number; widthPct: number; heightPct: number };
+
 function DocumentPage({ document, number, onPaint }: {
   document: PDFDocumentProxy;
   number: number;
@@ -16,6 +18,7 @@ function DocumentPage({ document, number, onPaint }: {
   const [visible, setVisible] = useState(number === 1);
   const [drawn, setDrawn] = useState(false);
   const [failed, setFailed] = useState(false);
+  const [links, setLinks] = useState<PdfLinkBox[]>([]);
   const [retry, setRetry] = useState(0);
   const ready = useRef(onPaint);
   ready.current = onPaint;
@@ -43,7 +46,28 @@ function DocumentPage({ document, number, onPaint }: {
         target.height = Math.ceil(viewport.height);
         rendering = page.render({ canvas: target, viewport });
         await rendering.promise;
+        const annotations = await page.getAnnotations().catch(() => []);
+        const nextLinks: PdfLinkBox[] = [];
+        for (const ann of annotations as Array<{ subtype?: string; url?: string; rect?: number[] }>) {
+          if (ann.subtype === 'Link' && typeof ann.url === 'string' && /^https?:\/\//i.test(ann.url) && Array.isArray(ann.rect) && ann.rect.length === 4) {
+            const [x1, y1, x2, y2] = viewport.convertToViewportRectangle(ann.rect);
+            const minX = Math.min(x1, x2);
+            const minY = Math.min(y1, y2);
+            const w = Math.abs(x2 - x1);
+            const h = Math.abs(y2 - y1);
+            if (viewport.width > 0 && viewport.height > 0 && w > 0 && h > 0) {
+              nextLinks.push({
+                url: ann.url,
+                leftPct: (minX / viewport.width) * 100,
+                topPct: (minY / viewport.height) * 100,
+                widthPct: (w / viewport.width) * 100,
+                heightPct: (h / viewport.height) * 100,
+              });
+            }
+          }
+        }
         if (active) {
+          setLinks(nextLinks);
           setDrawn(true);
           ready.current?.();
         }
@@ -61,7 +85,26 @@ function DocumentPage({ document, number, onPaint }: {
         action={<Button size="small" onClick={() => { setFailed(false); setRetry(value => value + 1); }}>Thử lại</Button>} />
         : visible ? <Spin /> : <span>Trang {number}</span>}
     </div>}
-    <canvas ref={canvas} hidden={!drawn} aria-label={`Trang ${number}`} />
+    <div className="document-pages-canvas-wrap" hidden={!drawn}>
+      <canvas ref={canvas} aria-label={`Trang ${number}`} />
+      {links.map((link, idx) => (
+        <a
+          key={`${link.url}-${idx}`}
+          href={link.url}
+          target="_blank"
+          rel="noopener noreferrer"
+          className="document-pages-link-overlay"
+          title={link.url}
+          aria-label={`Mở liên kết đối soát: ${link.url}`}
+          style={{
+            left: `${link.leftPct}%`,
+            top: `${link.topPct}%`,
+            width: `${link.widthPct}%`,
+            height: `${link.heightPct}%`,
+          }}
+        />
+      ))}
+    </div>
     {drawn && <div className="document-pages-caption">Trang {number} / {document.numPages}</div>}
   </div>;
 }

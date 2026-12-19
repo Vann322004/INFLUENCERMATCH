@@ -5,6 +5,7 @@ import type {
   BriefPreview, DuplicateBriefRequest, DuplicateBriefResult, HistoryCampaignItem,
   CampaignFinancialSummary, CampaignFinancialSummaryRequest, HistoryCollaborationDetail,
   HistoryCollaborationItem, HistoryContext, HistoryDetail, HistoryFilters,
+  CampaignLearningSummary,
 } from '../../types/api/campaignHistory.types';
 
 async function get<T>(url: string, signal: AbortSignal, params?: object): Promise<T> {
@@ -15,6 +16,8 @@ export const campaignHistoryService = {
   list: (filters: HistoryFilters, signal: AbortSignal) =>
     get<PageResponse<HistoryCampaignItem>>('/campaign-history', signal, filters),
   detail: (id: string, signal: AbortSignal) => get<HistoryDetail>(`/campaigns/${id}/history`, signal),
+  learningSummary: (id: string, signal: AbortSignal) =>
+    get<CampaignLearningSummary>(`/campaigns/${id}/history/learning-summary`, signal),
   contexts: (id: string, page: number, signal: AbortSignal) =>
     get<PageResponse<HistoryContext>>(`/campaigns/${id}/history/contexts`, signal, { page, size: 20 }),
   collaborations: (id: string, page: number, status: CollaborationStatus | undefined, signal: AbortSignal) =>

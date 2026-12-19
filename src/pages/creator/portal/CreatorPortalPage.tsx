@@ -111,6 +111,8 @@ export default function CreatorPortalPage() {
   );
   const [linkedError, setLinkedError] = useState('');
   const [rateCards, setRateCards] = useState<CreatorRateCardPackage[]>(creatorPortalService.getRateCards());
+  const [rateCardSearch, setRateCardSearch] = useState('');
+  const [rateCardPlatform, setRateCardPlatform] = useState<string>('ALL');
   const profileEtagRef = useRef<string | undefined>(undefined);
   const [reach, setReach] = useState<AggregatedReachResponse | null>(
     () => peekCreatorCache<AggregatedReachResponse>('portal-reach')?.value ?? null,
@@ -256,7 +258,7 @@ export default function CreatorPortalPage() {
       setRateCards(updated);
       const saved = await creatorPortalService.updateProfileApi({ rateCards: updated }, profileEtagRef.current);
       if (saved?.etag) profileEtagRef.current = saved.etag;
-      message.success(editingRateCard ? 'Đã cập nhật gói báo giá thành công!' : 'Đã thêm gói báo giá mới vào Rate Card!');
+      message.success(editingRateCard ? 'Đã cập nhật gói dịch vụ thành công!' : 'Đã thêm gói dịch vụ mới thành công!');
       setRateCardModalOpen(false);
     } catch {}
   };
@@ -688,7 +690,7 @@ export default function CreatorPortalPage() {
         <div className="creator-admin-rate-page">
           <header className="creator-admin-rate-header">
             <div>
-              <h1>Bảng giá dịch vụ (Rate Card)</h1>
+              <h1>Bảng giá dịch vụ</h1>
               <p>Quản lý các gói sản xuất nội dung, mức giá niêm yết và điều khoản bàn giao cho Thương hiệu.</p>
             </div>
             <Button
@@ -697,7 +699,7 @@ export default function CreatorPortalPage() {
               onClick={handleOpenAddRateCard}
               style={{ background: '#7C3AED', borderColor: '#7C3AED', fontWeight: 600, borderRadius: 8 }}
             >
-              Thêm gói báo giá mới
+              Thêm gói dịch vụ mới
             </Button>
           </header>
 
@@ -705,7 +707,7 @@ export default function CreatorPortalPage() {
             <section>
               <span>Tổng số gói đang niêm yết</span>
               <strong>{rateCards.length} gói</strong>
-              <small>Hiển thị công khai cho Brand tham khảo</small>
+              <small>Hiển thị công khai cho Thương hiệu tham khảo</small>
             </section>
             <section>
               <span>Mức báo giá trung bình</span>
@@ -713,24 +715,68 @@ export default function CreatorPortalPage() {
               <small>Tính trung bình trên {rateCards.length} gói hiện có</small>
             </section>
             <section>
-              <span>Trạng thái nhận Booking</span>
+              <span>Trạng thái nhận hợp tác</span>
               <strong>Đang mở</strong>
               <small>Sẵn sàng nhận lời mời hợp tác từ Thương hiệu</small>
             </section>
           </div>
 
           <div className="creator-admin-rate-table">
+            <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 12, flexWrap: 'wrap', padding: '14px 16px', borderBottom: '1px solid #EEF2F6' }}>
+              <div style={{ display: 'flex', alignItems: 'center', gap: 10, flexWrap: 'wrap', flex: 1 }}>
+                <Input
+                  allowClear
+                  value={rateCardSearch}
+                  onChange={e => setRateCardSearch(e.target.value)}
+                  placeholder="Tìm theo tên gói, mô tả hoặc hạng mục bàn giao..."
+                  style={{ maxWidth: 340 }}
+                />
+                <Select
+                  value={rateCardPlatform}
+                  onChange={setRateCardPlatform}
+                  style={{ width: 170 }}
+                  options={[
+                    { value: 'ALL', label: 'Tất cả nền tảng' },
+                    { value: 'TIKTOK', label: 'TikTok' },
+                    { value: 'INSTAGRAM', label: 'Instagram' },
+                    { value: 'YOUTUBE', label: 'YouTube' },
+                    { value: 'MULTI_PLATFORM', label: 'Đa nền tảng' },
+                  ]}
+                />
+              </div>
+              <span style={{ fontSize: 12.5, color: '#64748B' }}>
+                {(() => {
+                  const q = rateCardSearch.trim().toLowerCase();
+                  const count = rateCards.filter(pkg => {
+                    if (rateCardPlatform !== 'ALL' && pkg.platform !== rateCardPlatform) return false;
+                    if (!q) return true;
+                    return [pkg.name, pkg.description, pkg.platform, pkg.format, ...pkg.deliverables]
+                      .filter(Boolean)
+                      .some(v => String(v).toLowerCase().includes(q));
+                  }).length;
+                  return `${count} gói dịch vụ`;
+                })()}
+              </span>
+            </div>
+
             <Table<CreatorRateCardPackage>
               rowKey="id"
-              dataSource={rateCards}
-              pagination={false}
+              dataSource={rateCards.filter(pkg => {
+                if (rateCardPlatform !== 'ALL' && pkg.platform !== rateCardPlatform) return false;
+                const q = rateCardSearch.trim().toLowerCase();
+                if (!q) return true;
+                return [pkg.name, pkg.description, pkg.platform, pkg.format, ...pkg.deliverables]
+                  .filter(Boolean)
+                  .some(v => String(v).toLowerCase().includes(q));
+              })}
+              pagination={{ pageSize: 5, hideOnSinglePage: true, showSizeChanger: false }}
               scroll={{ x: 960 }}
-              locale={{ emptyText: 'Chưa có gói báo giá nào. Bấm "Thêm gói báo giá mới" để tạo.' }}
+              locale={{ emptyText: 'Chưa có gói dịch vụ phù hợp. Bấm "Thêm gói dịch vụ mới" để tạo.' }}
               columns={[
                 {
                   title: 'Gói dịch vụ',
                   key: 'name',
-                  width: 280,
+                  width: 235,
                   render: (_, pkg) => (
                     <div className="creator-rate-table-name">
                       <div style={{ display: 'flex', alignItems: 'center', gap: 6, flexWrap: 'wrap' }}>
@@ -744,7 +790,7 @@ export default function CreatorPortalPage() {
                 {
                   title: 'Nền tảng / Định dạng',
                   key: 'platform',
-                  width: 170,
+                  width: 155,
                   render: (_, pkg) => (
                     <Tag color="geekblue" style={{ margin: 0, fontWeight: 600 }}>
                       {pkg.platform} · {pkg.format}
@@ -754,7 +800,7 @@ export default function CreatorPortalPage() {
                 {
                   title: 'Mức giá niêm yết',
                   key: 'price',
-                  width: 170,
+                  width: 145,
                   render: (_, pkg) => (
                     <div className="creator-rate-table-price">
                       <strong>{pkg.priceVnd.toLocaleString('vi-VN')} ₫</strong>
@@ -763,15 +809,16 @@ export default function CreatorPortalPage() {
                   ),
                 },
                 {
-                  title: 'Bản quyền',
+                  title: <span style={{ whiteSpace: 'nowrap' }}>Bản quyền</span>,
                   dataIndex: 'usageRightsDays',
                   key: 'usageRightsDays',
-                  width: 100,
-                  render: (days: number) => `${days} ngày`,
+                  width: 105,
+                  render: (days: number) => <span style={{ whiteSpace: 'nowrap' }}>{days} ngày</span>,
                 },
                 {
                   title: 'Hạng mục bàn giao',
                   key: 'deliverables',
+                  width: 245,
                   render: (_, pkg) => (
                     <ul className="creator-rate-deliverables-mini">
                       {pkg.deliverables.map((d, idx) => (
@@ -823,11 +870,11 @@ export default function CreatorPortalPage() {
       {/* MODAL 1: ADD / EDIT RATE CARD */}
       <Modal
         centered
-        className="rate-card-modal"
+        rootClassName="rate-card-modal"
         title={
           <div style={{ display: 'flex', alignItems: 'center', gap: 8, fontSize: 15.5, fontWeight: 700, color: '#0F172A' }}>
             <DollarOutlined style={{ color: '#7C3AED' }} />
-            <span>{editingRateCard ? 'Chỉnh sửa Gói Báo giá' : 'Thêm Gói Báo giá Mới (Rate Card)'}</span>
+            <span>{editingRateCard ? 'Chỉnh sửa gói dịch vụ' : 'Thêm gói dịch vụ mới'}</span>
           </div>
         }
         open={rateCardModalOpen}
@@ -835,12 +882,12 @@ export default function CreatorPortalPage() {
         onOk={() => void handleSaveRateCard()}
         okText="Lưu gói dịch vụ"
         cancelText="Hủy"
-        width={600}
+        width={660}
         destroyOnClose
       >
         <Form form={rateCardForm} layout="vertical" className="rate-card-modal-form">
           <Form.Item name="name" label="Tên gói dịch vụ" rules={[{ required: true, message: 'Vui lòng nhập tên gói!' }]}>
-            <Input placeholder="VD: 1x Video TikTok Review Chuyên sâu (60s)" />
+            <Input placeholder="VD: 1 Video TikTok đánh giá chuyên sâu (60s)" />
           </Form.Item>
 
           <Row gutter={12}>
@@ -851,7 +898,7 @@ export default function CreatorPortalPage() {
                     { value: 'TIKTOK', label: 'TikTok' },
                     { value: 'INSTAGRAM', label: 'Instagram' },
                     { value: 'YOUTUBE', label: 'YouTube' },
-                    { value: 'MULTI_PLATFORM', label: 'Đa nền tảng (Combo)' },
+                    { value: 'MULTI_PLATFORM', label: 'Đa nền tảng' },
                   ]}
                 />
               </Form.Item>
@@ -861,10 +908,10 @@ export default function CreatorPortalPage() {
                 <Select
                   options={[
                     { value: 'VIDEO', label: 'Video ngắn (60s)' },
-                    { value: 'REEL', label: 'Instagram Reel' },
-                    { value: 'STORY', label: 'Story (24h)' },
-                    { value: 'REVIEW', label: 'Video Dài / Review' },
-                    { value: 'COMBO', label: 'Gói Combo' },
+                    { value: 'REEL', label: 'Video ngắn dọc (Reel)' },
+                    { value: 'STORY', label: 'Tin 24 giờ (Story)' },
+                    { value: 'REVIEW', label: 'Video dài / Đánh giá' },
+                    { value: 'COMBO', label: 'Gói kết hợp' },
                   ]}
                 />
               </Form.Item>
@@ -872,7 +919,7 @@ export default function CreatorPortalPage() {
           </Row>
 
           <Row gutter={12}>
-            <Col xs={24} sm={12}>
+            <Col xs={24} sm={10}>
               <Form.Item name="priceVnd" label="Mức giá niêm yết (VNĐ)" rules={[{ required: true, message: 'Nhập giá tiền!' }]}>
                 <InputNumber
                   style={{ width: '100%' }}
@@ -884,12 +931,12 @@ export default function CreatorPortalPage() {
                 />
               </Form.Item>
             </Col>
-            <Col xs={12} sm={6}>
+            <Col xs={12} sm={7}>
               <Form.Item name="turnaroundDays" label="Bàn giao (ngày)" rules={[{ required: true }]}>
                 <InputNumber min={1} max={30} style={{ width: '100%' }} />
               </Form.Item>
             </Col>
-            <Col xs={12} sm={6}>
+            <Col xs={12} sm={7}>
               <Form.Item name="usageRightsDays" label="Bản quyền (ngày)" rules={[{ required: true }]}>
                 <InputNumber min={7} max={365} style={{ width: '100%' }} />
               </Form.Item>
@@ -897,11 +944,11 @@ export default function CreatorPortalPage() {
           </Row>
 
           <Form.Item name="description" label="Mô tả quyền lợi">
-            <Input.TextArea rows={2} placeholder="Mô tả phong cách làm video, kịch bản, cam kết tương tác..." />
+            <Input.TextArea autoSize={{ minRows: 2 }} style={{ overflow: 'hidden', resize: 'none' }} placeholder="Mô tả phong cách làm video, kịch bản, cam kết tương tác..." />
           </Form.Item>
 
           <Form.Item name="deliverablesText" label="Các hạng mục bàn giao (mỗi dòng một ý)" style={{ marginBottom: 0 }}>
-            <Input.TextArea rows={2} placeholder="1 Video TikTok HD (60s)&#10;Gắn link bio 7 ngày&#10;Bàn giao file MP4 sạch" />
+            <Input.TextArea autoSize={{ minRows: 3 }} style={{ overflow: 'hidden', resize: 'none' }} placeholder="1 Video TikTok HD (60s)&#10;Gắn liên kết tiểu sử 7 ngày&#10;Bàn giao tệp MP4 sạch" />
           </Form.Item>
         </Form>
       </Modal>

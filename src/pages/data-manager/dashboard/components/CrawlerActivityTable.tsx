@@ -83,17 +83,19 @@ export default function CrawlerActivityTable({ realActivities, loading, unavaila
   const screens = Grid.useBreakpoint();
   const isMobile = screens.md === false;
 
+  const previewActivities = realActivities.slice(0, 5);
+
   return (
     <Card
       variant="borderless"
       className="im-dashboard-card dm-panel"
       title="Hoạt động thu thập gần đây"
-      extra={<Link className="dm-section-link" to={DATA_MANAGER_ROUTES.JOBS}>Xem tất cả</Link>}
+      extra={<Link className="dm-section-link" to={DATA_MANAGER_ROUTES.JOBS}>Xem tất cả ({realActivities.length})</Link>}
     >
       {realActivities.length > 0 ? (
         isMobile ? (
           <div className="dm-activity-mobile-list">
-            {realActivities.map((activity) => (
+            {previewActivities.map((activity) => (
               <div key={activity.id} className="dm-activity-mobile-item">
                 <div className="dm-activity-mobile-top">
                   <span className="dm-record-title">{activity.username || activity.displayName || '—'}</span>
@@ -113,7 +115,7 @@ export default function CrawlerActivityTable({ realActivities, loading, unavaila
             columns={columns}
             loading={loading}
             rowKey="id"
-            pagination={false}
+            pagination={realActivities.length > 5 ? { pageSize: 5, size: 'small', showSizeChanger: false } : false}
             size="small"
             className="dm-activity-table"
           />

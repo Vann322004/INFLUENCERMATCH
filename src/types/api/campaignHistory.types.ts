@@ -225,3 +225,15 @@ export interface DuplicateBriefResult {
   campaign: HistoryCampaign;
   source: BriefOrigin;
 }
+
+export interface CampaignLearningSummary {
+  completedCollaborations: number;
+  recordedCompletionEvidence: number;
+  m1EligibleEvidence: number;
+  excludedByPolicy: number;
+  cancelledCount: number;
+  terminatedCount: number;
+  eligibleCreatorsCount: number;
+  policyWindow: string;
+  gateRuleSummary: string;
+}

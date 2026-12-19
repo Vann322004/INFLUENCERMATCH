@@ -33,15 +33,15 @@ const metrics: Record<string, string> = {
 };
 
 const metricHints: Record<string, string> = {
-  committedFee: 'Tổng mức phí đã chốt của các hợp tác chưa hủy',
-  actualCost: 'Tổng chi phí thực tế của các hợp tác đủ điều kiện đối soát',
-  gmv: 'Tổng giá trị hàng hóa/đơn hàng phát sinh từ chiến dịch',
-  revenue: 'Doanh thu thực nhận sau giảm trừ, chiết khấu hoặc hoàn đơn',
-  engagements: 'Tổng hợp từ Lượt thích + Bình luận + Chia sẻ + Lượt nhấp',
-  roas: 'Công thức: GMV / Chi phí thực tế (1 ₫ chi phí tạo ra bao nhiêu ₫ GMV)',
-  roi: 'Công thức: (Doanh thu thuần − Chi phí thực tế) / Chi phí thực tế',
-  cpm: 'Công thức: (Chi phí thực tế / Tổng lượt xem) × 1.000',
-  cpe: 'Công thức: Chi phí thực tế / Tổng lượt tương tác',
+  committedFee: 'Tổng phí đã chốt các hợp tác chưa hủy',
+  actualCost: 'Tổng chi phí thực tế đã xác nhận',
+  gmv: 'Tổng giá trị đơn hàng phát sinh',
+  revenue: 'Doanh thu sau giảm trừ & hoàn đơn',
+  engagements: 'Thích + Bình luận + Chia sẻ (tách Lượt nhấp)',
+  roas: 'GMV / Chi phí thực tế',
+  roi: '(Doanh thu thuần − Chi phí thực tế) / Chi phí thực tế',
+  cpm: '(Chi phí thực tế / Lượt xem) × 1.000',
+  cpe: 'Chi phí thực tế / Lượt tương tác',
 };
 
 const metricReasons: Record<string, string> = {
@@ -350,14 +350,17 @@ export default function CampaignOutcomeReport({ detail, canRecordCampaignSummary
         title="Báo cáo kết quả"
         extra={
           <Space wrap size={8}>
-            <Button size="small" icon={<EyeOutlined />} onClick={() => setPreviewOpen(true)}>
-              Xem trước &amp; Xuất Excel
+            <Button size="small" icon={<DownloadOutlined />} onClick={() => setPreviewOpen(true)}>
+              Xuất Excel
             </Button>
           </Space>
         }
       >
         <div className="campaign-fin-note">
-          Kết quả lấy từ hợp tác đã hoàn tất có kết quả được nghiệm thu và đánh giá cuối tham chiếu. Phí cam kết gồm các hợp tác chưa hủy. <strong>Nguồn số liệu:</strong> {provenanceLabel(report.metricSource)}.
+          <div>Tổng hợp từ các hợp tác đã hoàn tất và nghiệm thu; phí cam kết tính trên hợp tác chưa hủy.</div>
+          <div style={{ marginTop: 4 }}>
+            <strong style={{ whiteSpace: 'nowrap' }}>Nguồn số liệu:</strong> {provenanceLabel(report.metricSource)}.
+          </div>
         </div>
         <Table
           className="campaign-metrics-table"
@@ -384,6 +387,7 @@ export default function CampaignOutcomeReport({ detail, canRecordCampaignSummary
             },
             {
               title: 'Giá trị',
+              width: 175,
               render: (_, row) => {
                 const formatted = metricValue(row.key, row.metric);
                 const available = row.metric.availability === 'AVAILABLE' && row.metric.value != null;
@@ -396,6 +400,7 @@ export default function CampaignOutcomeReport({ detail, canRecordCampaignSummary
             },
             {
               title: 'Độ phủ',
+              width: 195,
               render: (_, { metric: { coverage } }) => (
                 <Tag className="campaign-coverage-pill" style={{ margin: 0 }}>
                   {coverage.includedCollaborationCount}/{coverage.requiredCollaborationCount} hợp tác
@@ -405,6 +410,7 @@ export default function CampaignOutcomeReport({ detail, canRecordCampaignSummary
             },
             {
               title: 'Dữ liệu còn thiếu',
+              width: 210,
               render: (_, { metric }) => metric.unavailableReasons.length ? (
                 <div className="campaign-missing-pills">
                   {metric.unavailableReasons.map(reason => (
@@ -421,10 +427,11 @@ export default function CampaignOutcomeReport({ detail, canRecordCampaignSummary
     )}
 
     <Modal
+      className="campaign-excel-preview-modal"
       open={previewOpen}
       title={`Xem trước báo cáo Excel · ${detail.currentCampaign.name}`}
       onCancel={() => setPreviewOpen(false)}
-      width={880}
+      width="min(940px, calc(100vw - 24px))"
       centered
       footer={
         <Space>
@@ -443,15 +450,16 @@ export default function CampaignOutcomeReport({ detail, canRecordCampaignSummary
         <Table
           rowKey="key"
           size="small"
+          tableLayout="fixed"
           pagination={false}
-          scroll={{ y: 340, x: 'max-content' }}
+          scroll={{ y: 'max(160px, min(300px, calc(100dvh - 440px)))' }}
           dataSource={exportRows}
           columns={[
-            { title: 'Nhóm', dataIndex: 'group', width: 110, render: (val: string) => <Tag style={{ margin: 0 }}>{val}</Tag> },
+            { title: 'Nhóm', dataIndex: 'group', width: 105, render: (val: string) => <Tag style={{ margin: 0 }}>{val}</Tag> },
             { title: 'Chỉ số', dataIndex: 'label', render: (val: string) => <strong>{val}</strong> },
-            { title: 'Giá trị', dataIndex: 'formattedValue', render: (val: string) => <strong style={{ color: val === '—' ? '#94A3B8' : '#6D28D9' }}>{val}</strong> },
-            { title: 'Độ phủ', dataIndex: 'coverageText' },
-            { title: 'Ghi chú thiếu dữ liệu', dataIndex: 'missingText', width: 240 },
+            { title: 'Giá trị', dataIndex: 'formattedValue', width: 135, render: (val: string) => <strong style={{ color: val === '—' ? '#94A3B8' : '#6D28D9' }}>{val}</strong> },
+            { title: 'Độ phủ', dataIndex: 'coverageText', width: 155 },
+            { title: 'Ghi chú thiếu dữ liệu', dataIndex: 'missingText', width: 190 },
           ]}
         />
       </div>

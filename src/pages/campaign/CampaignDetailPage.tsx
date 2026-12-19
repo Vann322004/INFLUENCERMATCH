@@ -2,6 +2,8 @@ import React, { useEffect } from 'react';
 import { Alert, Button, Input, Modal, Spin } from 'antd';
 import { motion, MotionConfig } from 'motion/react';
 import { useTranslation } from 'react-i18next';
+import { useLocation } from 'react-router-dom';
+import { useRegisterCopilotContext } from '../../features/copilot';
 import { rememberCampaign } from '../../services/campaignContext';
 import './CampaignDetailPage.css';
 import { useCampaignDetail } from './hooks/useCampaignDetail';
@@ -21,6 +23,7 @@ import { translateObjective, translateNiche } from './components/detail/campaign
 export default function CampaignDetailPage() {
   const { i18n } = useTranslation();
   const isEn = i18n.language === 'en';
+  const location = useLocation();
   const workspace = useCampaignWorkspace();
   const {
     isCloseModalOpen, setIsCloseModalOpen, closureReason, setClosureReason, closing, closeCampaign,
@@ -59,6 +62,17 @@ export default function CampaignDetailPage() {
   useEffect(() => {
     if (resolvedId) rememberCampaign(resolvedId);
   }, [resolvedId]);
+
+  useRegisterCopilotContext(
+    {
+      domain: 'MARKETING_RECOMMENDATION',
+      workflow: 'WF-01',
+      pageKey: '/campaigns/detail',
+      campaignId: resolvedId || undefined,
+      label: isEn ? 'Campaign Detail & AI Readiness (WF-01)' : 'Chi tiết Chiến dịch & Sẵn sàng AI (WF-01)',
+    },
+    location.pathname + location.search,
+  );
 
   return (
     <MotionConfig reducedMotion="user">

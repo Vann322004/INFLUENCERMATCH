@@ -349,15 +349,16 @@ function CreatorOffers() {
                       <span className="cp-booking-thumb-plat">{platformLabel.slice(0, 2).toUpperCase()}</span>
                     </div>
                     <div className="cp-booking-row-info">
-                      <div className="cp-booking-row-meta">
-                        <span>{brandLabel} · Bản {deal.proposal?.revision ?? deal.revision}</span>
+                      <div className="cp-booking-row-head">
+                        <strong className="cp-booking-row-title">{deal.campaignName ?? deal.channels.map(c => `@${c.username}`).join(', ')}</strong>
                         <Tag color={budgetExpired ? 'orange' : STATUS_TAG_COLORS[deal.status] ?? 'default'} style={{ margin: 0, fontWeight: 600 }}>
                           {statusText}
                         </Tag>
                         {acceptedThisRevision && !isConfirmed && <Tag color="success" style={{ margin: 0 }}>Đã đồng ý</Tag>}
                       </div>
-                      <NegotiationSummary deal={deal} />
-                      <strong className="cp-booking-row-title">{deal.campaignName ?? deal.channels.map(c => `@${c.username}`).join(', ')}</strong>
+                      <div className="cp-booking-row-meta">
+                        <span>{brandLabel} · Bản {deal.proposal?.revision ?? deal.revision}</span>
+                      </div>
                     </div>
                   </div>
 

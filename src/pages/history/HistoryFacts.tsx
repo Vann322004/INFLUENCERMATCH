@@ -88,7 +88,7 @@ export function BriefFacts({ brief }: {
     { label: 'Đối tượng mục tiêu', value: brief.targetAudiences?.join(', ') || '—' },
     { label: 'Ngành hàng', value: brief.niches?.join(', ') || '—' },
     { label: 'Khu vực', value: brief.locations?.join(', ') || '—' },
-    { label: 'Lượt theo dõi (Follower)', value: followerRange },
+    { label: 'Lượt theo dõi', value: followerRange },
     { label: 'Thời gian chiến dịch', value: dateRange },
     { label: 'Tổng ngân sách', value: historyMoney(brief.totalBudget, brief.currency) },
     { label: 'Thù lao / Nhà sáng tạo', value: feeRange },

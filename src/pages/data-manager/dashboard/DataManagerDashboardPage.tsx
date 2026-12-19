@@ -28,7 +28,7 @@ export default function DataManagerDashboardPage() {
       <DashboardKpis />
       <PriorityQueue {...dashboard} />
       <CrawlerTrendsPanel />
-      <Row gutter={[16, 16]}>
+      <Row gutter={[16, 16]} className="dm-activity-row">
         <Col xs={24} lg={15}><CrawlerActivityTable {...dashboard} /></Col>
         <Col xs={24} lg={9}><PendingClaimsPanel {...dashboard} /></Col>
       </Row>

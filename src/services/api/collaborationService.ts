@@ -156,4 +156,10 @@ export const collaborationService = {
   reviewLegacy: writer<Revision & ReviewValues>(id => `/collaborations/${id}/review/legacy`),
   reportPayment: writer<{ reference?: string; note?: string }>(id => `/collaborations/${id}/payment-report`),
   confirmPayment: writer<{ received: boolean; note?: string }>(id => `/collaborations/${id}/payment-confirm`),
+  async operationalSummary(campaignId: string, signal?: AbortSignal) {
+    return (await apiClient.get<ApiResponse<import('../../pages/collaboration/commandCenter').OperationalCollaborationItem[]>>(
+      `/campaigns/${campaignId}/collaborations/operational-summary`,
+      { signal },
+    )).data.data;
+  },
 };
