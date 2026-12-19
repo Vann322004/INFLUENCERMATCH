@@ -1,17 +1,10 @@
-import { Alert, Button, Tag } from 'antd';
+import { Alert, Button } from 'antd';
 import {
   safeActionPath,
   type CopilotFact,
   type CopilotResponse,
   type CopilotSection,
 } from '../types/contracts';
-import {
-  formatCopilotTimestamp,
-  presentCopilotText,
-  presentFactLabel,
-  presentFactSource,
-  presentFactValue,
-} from './copilotPresentation';
 
 interface Props {
   result: CopilotResponse;
@@ -21,21 +14,23 @@ interface Props {
 }
 
 function renderFactsList(facts: CopilotFact[], en: boolean, title?: string | null) {
-  const visibleFacts = facts.filter(f => f.id !== 'embedding_model');
-  if (!visibleFacts.length) return null;
+  if (!facts.length) return null;
   return (
     <section className="im-copilot-facts-block">
-      {title && <strong className="im-copilot-section-title">{presentCopilotText(title, en)}</strong>}
+      {title && <strong className="im-copilot-section-title">{title}</strong>}
       <dl>
-        {visibleFacts.map(f => (
+        {facts.map(f => (
           <div key={f.id}>
-            <dt>{presentFactLabel(f, en)}</dt>
+            <dt>{f.label}</dt>
             <dd>
               <span>
-                {presentFactValue(f, en) ?? (en ? 'Not available' : 'Chưa có dữ liệu')}
+                {f.value ?? (en ? 'Not available' : 'Chưa có dữ liệu')}
                 {f.value != null && f.unit ? ` ${f.unit}` : ''}
               </span>
-              <small>{en ? 'Source' : 'Nguồn'}: {presentFactSource(f.sourceRef, en)}</small>
+              <small>
+                {f.sourceRef}
+                {f.observedAt ? ` · ${f.observedAt}` : ''}
+              </small>
             </dd>
           </div>
         ))}
@@ -57,16 +52,16 @@ function renderSection(section: CopilotSection, index: number, factsById: Map<st
         type="warning"
         showIcon
         className="im-copilot-warning-block"
-        title={presentCopilotText(section.title || (en ? 'Data notice' : 'Lưu ý dữ liệu'), en)}
+        title={section.title || (en ? 'Data notice' : 'Lưu ý dữ liệu')}
         description={
           items.length > 1 ? (
             <ul>
               {items.map((item, idx) => (
-                <li key={idx}>{presentCopilotText(item, en)}</li>
+                <li key={idx}>{item}</li>
               ))}
             </ul>
           ) : (
-            description ? presentCopilotText(description, en) : undefined
+            description
           )
         }
       />
@@ -82,13 +77,13 @@ function renderSection(section: CopilotSection, index: number, factsById: Map<st
   if (type === 'TABLE' && section.columns?.length) {
     return (
       <section key={index} className="im-copilot-section">
-        {section.title && <strong className="im-copilot-section-title">{presentCopilotText(section.title, en)}</strong>}
+        {section.title && <strong className="im-copilot-section-title">{section.title}</strong>}
         <div className="im-copilot-table">
           <table>
             <thead>
               <tr>
                 {section.columns.map((col, colIdx) => (
-                  <th key={colIdx}>{presentCopilotText(col, en)}</th>
+                  <th key={colIdx}>{col}</th>
                 ))}
               </tr>
             </thead>
@@ -96,7 +91,7 @@ function renderSection(section: CopilotSection, index: number, factsById: Map<st
               {(section.rows ?? []).map((row, rowIdx) => (
                 <tr key={rowIdx}>
                   {row.map((cell, cellIdx) => (
-                    <td key={cellIdx}>{presentCopilotText(cell, en)}</td>
+                    <td key={cellIdx}>{cell}</td>
                   ))}
                 </tr>
               ))}
@@ -109,12 +104,12 @@ function renderSection(section: CopilotSection, index: number, factsById: Map<st
 
   return (
     <section key={index} className="im-copilot-section">
-      {section.title && <strong className="im-copilot-section-title">{presentCopilotText(section.title, en)}</strong>}
-      {section.text && <p>{presentCopilotText(section.text, en)}</p>}
+      {section.title && <strong className="im-copilot-section-title">{section.title}</strong>}
+      {section.text && <p>{section.text}</p>}
       {section.items?.length ? (
         <ul>
           {section.items.map((item, itemIdx) => (
-            <li key={itemIdx}>{presentCopilotText(item, en)}</li>
+            <li key={itemIdx}>{item}</li>
           ))}
         </ul>
       ) : null}
@@ -129,12 +124,11 @@ export function CopilotResponseRenderer({ result, en, onNavigate, onCopy }: Prop
 
   return (
     <div className="im-copilot-structured">
-      <div className="im-copilot-mode-row">
-        <Tag color={result.mode === 'AI' ? 'purple' : result.mode === 'DETERMINISTIC' ? 'blue' : 'default'}>
-          {result.mode === 'AI' ? (en ? 'AI assistant' : 'Trợ lý AI') : result.mode === 'DETERMINISTIC' ? (en ? 'System information' : 'Thông tin hệ thống') : (en ? 'Unavailable' : 'Chưa khả dụng')}
-        </Tag>
-        {formatCopilotTimestamp(result.asOf, en) && <small>{en ? 'Updated' : 'Cập nhật'} {formatCopilotTimestamp(result.asOf, en)}</small>}
-      </div>
+      {result.asOf && (
+        <div className="im-copilot-mode-row">
+          <small>{en ? 'Updated' : 'Cập nhật'}: {result.asOf}</small>
+        </div>
+      )}
 
       {result.sections.map((section, idx) => renderSection(section, idx, factsById, en))}
 
@@ -143,7 +137,7 @@ export function CopilotResponseRenderer({ result, en, onNavigate, onCopy }: Prop
       {result.limitations.length > 0 && (
         <ul className="im-copilot-limitations">
           {result.limitations.map((lim, idx) => (
-            <li key={idx}>{presentCopilotText(lim, en)}</li>
+            <li key={idx}>{lim}</li>
           ))}
         </ul>
       )}
@@ -156,7 +150,7 @@ export function CopilotResponseRenderer({ result, en, onNavigate, onCopy }: Prop
               size="small"
               onClick={() => onNavigate(action.path)}
             >
-              {presentCopilotText(action.label, en)}
+              {action.label}
             </Button>
           ))}
         </div>

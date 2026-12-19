@@ -1,11 +1,15 @@
 import { useCallback, useEffect, useRef, useState, useSyncExternalStore, type ReactNode } from 'react';
-import { Alert, App, Button, Drawer, Grid, Input, Tag } from 'antd';
+import { Alert, App, Button, Checkbox, Drawer, Grid, Input, Select, Tabs, Tag, Tooltip } from 'antd';
 import {
+  ArrowsAltOutlined,
   BulbOutlined,
   CommentOutlined,
-  DeleteOutlined,
+  CustomerServiceOutlined,
+  LockOutlined,
+  PlusOutlined,
   RobotOutlined,
   SendOutlined,
+  ShrinkOutlined,
 } from '@ant-design/icons';
 import { useLocation, useNavigate } from 'react-router-dom';
 import { useLanguage } from '../../../contexts/languageHooks';
@@ -19,8 +23,8 @@ import {
 } from '../domains/domainMetadata';
 import { useCopilotContext } from '../hooks/useCopilotHooks';
 import { CopilotResponseRenderer } from '../renderers/CopilotResponseRenderer';
-import { presentCopilotText, presentFactLabel, presentFactValue } from '../renderers/copilotPresentation';
 import { askCopilot } from '../services/copilotService';
+import { supportService, type SupportRequestItem } from '../services/supportService';
 import {
   contextIdentity,
   type CopilotChatMessage,
@@ -84,6 +88,16 @@ function CopilotDrawerSession({
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
   const [retryText, setRetryText] = useState('');
+  const [activeTab, setActiveTab] = useState<'assistant' | 'support'>('assistant');
+  const [supportCategory, setSupportCategory] = useState('CAMPAIGN_RECOMMENDATION');
+  const [supportSubject, setSupportSubject] = useState('');
+  const [supportDescription, setSupportDescription] = useState('');
+  const [supportConfirmed, setSupportConfirmed] = useState(false);
+  const [supportBusy, setSupportBusy] = useState(false);
+  const [supportError, setSupportError] = useState('');
+  const [supportSuccess, setSupportSuccess] = useState<SupportRequestItem | null>(null);
+  const [myRequests, setMyRequests] = useState<SupportRequestItem[]>([]);
+  const [loadingRequests, setLoadingRequests] = useState(false);
 
   useEffect(() => {
     mountedRef.current = true;
@@ -176,176 +190,369 @@ function CopilotDrawerSession({
       : context.suggestedQuestions ??
         (en ? descriptor.suggestedQuestionsEn : descriptor.suggestedQuestionsVi);
 
+  const brandTitle = en ? 'Match Assistant' : 'Trợ lý Match';
+  const brandTagline = en ? 'Here to help you.' : 'Luôn sẵn sàng hỗ trợ bạn.';
+  const supportCategories = en
+    ? [
+        { value: 'CAMPAIGN_RECOMMENDATION', label: 'Campaign & Recommendation' },
+        { value: 'CREATOR_DATA', label: 'Creator Data' },
+        { value: 'CRM_CONTRACT', label: 'CRM & Contract' },
+        { value: 'COLLAB_PERFORMANCE', label: 'Collaboration & Performance' },
+        { value: 'ACCOUNT_SUBSCRIPTION', label: 'Account & Subscription' },
+        { value: 'TECHNICAL_ISSUE', label: 'Technical Issue' },
+        { value: 'OTHER', label: 'Other' },
+      ]
+    : [
+        { value: 'CAMPAIGN_RECOMMENDATION', label: 'Chiến dịch & Gợi ý AI' },
+        { value: 'CREATOR_DATA', label: 'Dữ liệu Creator' },
+        { value: 'CRM_CONTRACT', label: 'CRM & Hợp đồng' },
+        { value: 'COLLAB_PERFORMANCE', label: 'Hợp tác & Hiệu suất' },
+        { value: 'ACCOUNT_SUBSCRIPTION', label: 'Tài khoản & Gói dịch vụ' },
+        { value: 'TECHNICAL_ISSUE', label: 'Sự cố kỹ thuật' },
+        { value: 'OTHER', label: 'Khác' },
+      ];
+
+  const loadMyRequests = useCallback(async () => {
+    setLoadingRequests(true);
+    try {
+      const list = await supportService.listMine();
+      if (mountedRef.current) {
+        setMyRequests(Array.isArray(list) ? list : []);
+      }
+    } catch {
+      // Ignore silent load errors
+    } finally {
+      if (mountedRef.current) setLoadingRequests(false);
+    }
+  }, []);
+
+  useEffect(() => {
+    if (open && activeTab === 'support') {
+      void loadMyRequests();
+    }
+  }, [open, activeTab, loadMyRequests]);
+
+  const handleSubmitSupport = async () => {
+    if (!supportSubject.trim() || !supportDescription.trim() || !supportConfirmed || supportBusy) {
+      return;
+    }
+    setSupportBusy(true);
+    setSupportError('');
+    setSupportSuccess(null);
+    try {
+      const created = await supportService.submit({
+        category: supportCategory,
+        subject: supportSubject.trim(),
+        description: supportDescription.trim(),
+        campaignId: context.campaignId ?? null,
+        entityType: context.entityType ?? null,
+        entityId: context.entityId ?? null,
+        idempotencyKey: crypto.randomUUID(),
+      });
+      if (!mountedRef.current) return;
+      setSupportSuccess(created);
+      setSupportSubject('');
+      setSupportDescription('');
+      setSupportConfirmed(false);
+      void loadMyRequests();
+    } catch {
+      if (!mountedRef.current) return;
+      setSupportError(
+        en
+          ? 'Could not submit your support request. Please try again.'
+          : 'Không thể gửi yêu cầu hỗ trợ. Vui lòng thử lại.',
+      );
+    } finally {
+      if (mountedRef.current) setSupportBusy(false);
+    }
+  };
+
   return (
     <Drawer
       title={
         <div className="im-copilot-title">
-          <span className="im-copilot-title-icon"><RobotOutlined /></span>
+          <span className="im-copilot-title-icon">
+            <RobotOutlined />
+            <span className="im-copilot-online-dot" />
+          </span>
           <span>
-            <strong>{en ? 'AI Assistant' : 'Trợ lý AI'}</strong>
-            <small>{en ? 'Your workspace assistant' : 'Trợ lý trong công việc của bạn'}</small>
+            <span className="im-copilot-title-row">
+              <strong>{brandTitle}</strong>
+              <span className="im-copilot-badge">{en ? 'Assistant' : 'Trợ lý'}</span>
+            </span>
+            <small>{brandTagline}</small>
           </span>
         </div>
       }
       open={open}
       onClose={onClose}
-      width={isMobile ? '100%' : expanded ? 760 : 500}
+      width={isMobile ? '100%' : expanded ? 720 : 440}
       className="im-copilot-drawer"
       extra={
-        <Button size="small" onClick={onToggleExpand}>
-          {expanded ? (en ? 'Minimize' : 'Thu gọn') : en ? 'Expand' : 'Mở rộng'}
-        </Button>
+        <div className="im-copilot-header-actions">
+          <Tooltip title={en ? 'New conversation' : 'Cuộc trò chuyện mới'}>
+            <Button
+              size="small"
+              icon={<PlusOutlined />}
+              onClick={clearConversation}
+              aria-label={en ? 'New conversation' : 'Cuộc trò chuyện mới'}
+            />
+          </Tooltip>
+          <Tooltip title={expanded ? (en ? 'Minimize' : 'Thu gọn') : en ? 'Expand' : 'Mở rộng'}>
+            <Button
+              size="small"
+              icon={expanded ? <ShrinkOutlined /> : <ArrowsAltOutlined />}
+              onClick={onToggleExpand}
+              aria-label={expanded ? (en ? 'Minimize' : 'Thu gọn') : en ? 'Expand' : 'Mở rộng'}
+            />
+          </Tooltip>
+        </div>
       }
       footer={
-        <div className="im-copilot-composer">
-          <Input.TextArea
-            value={input}
-            maxLength={2000}
-            autoSize={{ minRows: 2, maxRows: 5 }}
-            placeholder={en ? 'Ask about this workspace…' : 'Hỏi về không gian làm việc này…'}
-            aria-label={en ? 'AI assistant question input' : 'Nhập câu hỏi cho trợ lý AI'}
-            onChange={e => setInput(e.target.value)}
-            onKeyDown={e => {
-              if (e.key === 'Enter' && !e.shiftKey && !e.nativeEvent.isComposing) {
-                e.preventDefault();
-                void sendQuestion(input);
-              }
-            }}
-          />
-          <div className="im-copilot-tools">
-            <small>
-              {en ? 'Read-only · History clears on reload' : 'Chỉ đọc · Lịch sử mất khi tải lại'}
-            </small>
-            {busy ? (
-              <Button onClick={stopPending}>{en ? 'Stop' : 'Dừng'}</Button>
-            ) : (
-              <Button
-                type="primary"
-                icon={<SendOutlined />}
-                disabled={!input.trim()}
-                onClick={() => void sendQuestion(input)}
-              >
-                {en ? 'Send' : 'Gửi'}
-              </Button>
-            )}
-          </div>
-        </div>
-      }
-    >
-      <div className="im-copilot-context">
-        <div className="im-copilot-context-label">
-          <span className="im-copilot-context-dot" />
-          {en ? 'Helping with this page' : 'Đang hỗ trợ theo trang này'}
-        </div>
-        <div className="im-copilot-context-details">
-          <Tag color={descriptor.implemented ? 'purple' : 'default'}>{context.workflow}</Tag>
-          <strong>{domainLabel}</strong>
-        </div>
-        {context.campaignId && (
-          <small>
-            {en ? 'Campaign' : 'Chiến dịch'} · {context.campaignId}
-          </small>
-        )}
-        {context.entityId && (
-          <small>
-            {context.entityType ?? 'Entity'} · {context.entityId}
-          </small>
-        )}
-        <Button size="small" icon={<DeleteOutlined />} onClick={clearConversation}>
-          {en ? 'New chat' : 'Tạo cuộc trò chuyện mới'}
-        </Button>
-      </div>
-
-      {!messages.length && (
-        <div className="im-copilot-welcome">
-          <div className="im-copilot-welcome-heading">
-            <span><BulbOutlined /></span>
-            <div>
-              <h2>{en ? 'What would you like to do?' : 'Bạn cần hỗ trợ việc gì?'}</h2>
-              <p>
-                {en
-                  ? 'Ask a question or choose a suggestion to get started.'
-                  : 'Đặt câu hỏi hoặc chọn một gợi ý để bắt đầu.'}
-              </p>
+        activeTab === 'assistant' ? (
+          <div className="im-copilot-composer-box">
+            <Input.TextArea
+              variant="borderless"
+              value={input}
+              maxLength={2000}
+              autoSize={{ minRows: 1, maxRows: 4 }}
+              placeholder={en ? 'Ask Match Assistant…' : 'Hỏi về chiến dịch, gợi ý AI, ngân sách…'}
+              aria-label={en ? 'Match Assistant question input' : 'Nhập câu hỏi cho Trợ lý Match'}
+              onChange={e => setInput(e.target.value)}
+              onKeyDown={e => {
+                if (e.key === 'Enter' && !e.shiftKey && !e.nativeEvent.isComposing) {
+                  e.preventDefault();
+                  void sendQuestion(input);
+                }
+              }}
+            />
+            <div className="im-copilot-tools">
+              <small>
+                <LockOutlined /> {en ? 'Session only · Read-only' : 'Lưu theo phiên · Chỉ đọc'}
+              </small>
+              {busy ? (
+                <Button size="small" onClick={stopPending}>{en ? 'Stop' : 'Dừng'}</Button>
+              ) : (
+                <Button
+                  size="small"
+                  type="primary"
+                  icon={<SendOutlined />}
+                  disabled={!input.trim()}
+                  onClick={() => void sendQuestion(input)}
+                >
+                  {en ? 'Send' : 'Gửi'}
+                </Button>
+              )}
             </div>
           </div>
-          <p>{welcomeText}</p>
-          {contextLimitations.length > 0 && (
-            <ul className="im-copilot-limitations">
-              {contextLimitations.map((lim, idx) => (
-                <li key={idx}>{lim}</li>
-              ))}
-            </ul>
-          )}
-        </div>
-      )}
-
-      <div
-        className="im-copilot-messages"
-        role="log"
-        aria-live="polite"
-        aria-label={en ? 'Conversation' : 'Cuộc trò chuyện'}
-      >
-        {messages.map(m => (
-          <article key={m.id} className={`im-copilot-message is-${m.role}`}>
-            <small>{m.role === 'user' ? (en ? 'You' : 'Bạn') : en ? 'AI Assistant' : 'Trợ lý AI'}</small>
-            <p>{presentCopilotText(m.text, en)}</p>
-            {m.result && (
-              <CopilotResponseRenderer
-                result={m.result}
-                en={en}
-                onNavigate={path => {
-                  onClose();
-                  onNavigate(path);
-                }}
-                onCopy={() => {
-                  const copyText = [
-                    m.text,
-                    ...m.result!.facts
-                      .filter(f => f.id !== 'embedding_model')
-                      .map(f => `${presentFactLabel(f, en)}: ${presentFactValue(f, en) ?? (en ? 'Not available' : 'Chưa có dữ liệu')} ${f.unit ?? ''}`),
-                    ...m.result!.limitations.map(lim => presentCopilotText(lim, en)),
-                  ].join('\n');
-                  void navigator.clipboard
-                    .writeText(copyText)
-                    .then(() => message.success(en ? 'Copied' : 'Đã sao chép'))
-                    .catch(() => message.error(en ? 'Copy unavailable' : 'Không thể sao chép'));
-                }}
-              />
-            )}
-          </article>
-        ))}
-        {busy && (
-          <p role="status" className="im-copilot-loading">
-            {en
-              ? 'Checking authorized evidence…'
-              : 'Đang kiểm tra bằng chứng được phép truy cập…'}
-          </p>
-        )}
-        {error && (
-          <Alert
-            type="error"
-            title={error}
-            action={
-              <Button size="small" onClick={() => void sendQuestion(retryText, true)}>
-                {en ? 'Retry' : 'Thử lại'}
-              </Button>
-            }
-          />
-        )}
-        <div ref={scrollRef} />
+        ) : null
+      }
+    >
+      <div className="im-copilot-context-bar">
+        <span className="im-copilot-context-dot" />
+        <span className="im-copilot-context-text">
+          {en ? 'Context:' : 'Ngữ cảnh:'} <strong>{domainLabel}</strong>
+          {context.campaignId ? ` · ${en ? 'Campaign selected' : 'Đã chọn chiến dịch'}` : ''}
+        </span>
       </div>
 
-      {!busy && suggestions.length > 0 && (
-        <div className="im-copilot-suggestions">
-          <strong>{en ? 'Suggested questions' : 'Câu hỏi gợi ý'}</strong>
-          {suggestions.slice(0, 4).map((q: string) => (
-            <Button key={q} icon={<CommentOutlined />} onClick={() => void sendQuestion(q)}>
-              {q}
-            </Button>
-          ))}
-        </div>
-      )}
+      <Tabs
+        activeKey={activeTab}
+        onChange={key => setActiveTab(key as 'assistant' | 'support')}
+        size="small"
+        items={[
+          {
+            key: 'assistant',
+            label: en ? 'Assistant' : 'Trợ lý',
+            children: (
+              <div className="im-copilot-tab-body">
+                {!messages.length && (
+                  <div className="im-copilot-welcome">
+                    <div className="im-copilot-welcome-heading">
+                      <span><BulbOutlined /></span>
+                      <div>
+                        <h2>{en ? 'How can I help?' : 'Mình có thể giúp gì cho bạn?'}</h2>
+                        <p>{welcomeText}</p>
+                      </div>
+                    </div>
+                    {contextLimitations.length > 0 && (
+                      <ul className="im-copilot-limitations">
+                        {contextLimitations.slice(0, 2).map((lim, idx) => (
+                          <li key={idx}>{lim}</li>
+                        ))}
+                      </ul>
+                    )}
+                  </div>
+                )}
+
+                <div
+                  className="im-copilot-messages"
+                  role="log"
+                  aria-live="polite"
+                  aria-label={en ? 'Conversation' : 'Cuộc trò chuyện'}
+                >
+                  {messages.map(m => (
+                    <article key={m.id} className={`im-copilot-message is-${m.role}`}>
+                      <small>{m.role === 'user' ? (en ? 'You' : 'Bạn') : brandTitle}</small>
+                      <p>{m.text}</p>
+                      {m.result && (
+                        <CopilotResponseRenderer
+                          result={m.result}
+                          en={en}
+                          onNavigate={path => {
+                            onClose();
+                            onNavigate(path);
+                          }}
+                          onCopy={() => {
+                            const copyText = [
+                              m.text,
+                              ...m.result!.facts.map(
+                                f =>
+                                  `${f.label}: ${f.value ?? (en ? 'Not available' : 'Chưa có dữ liệu')} ${f.unit ?? ''} (${f.sourceRef})`,
+                              ),
+                              ...m.result!.limitations,
+                            ].join('\n');
+                            void navigator.clipboard
+                              .writeText(copyText)
+                              .then(() => message.success(en ? 'Copied' : 'Đã sao chép'))
+                              .catch(() => message.error(en ? 'Copy unavailable' : 'Không thể sao chép'));
+                          }}
+                        />
+                      )}
+                    </article>
+                  ))}
+                  {busy && (
+                    <p role="status" className="im-copilot-loading">
+                      {en ? 'Checking authorized data…' : 'Đang kiểm tra dữ liệu được phép truy cập…'}
+                    </p>
+                  )}
+                  {error && (
+                    <Alert
+                      type="error"
+                      title={error}
+                      action={
+                        <Button size="small" onClick={() => void sendQuestion(retryText, true)}>
+                          {en ? 'Retry' : 'Thử lại'}
+                        </Button>
+                      }
+                    />
+                  )}
+                  <div ref={scrollRef} />
+                </div>
+
+                {!busy && suggestions.length > 0 && (
+                  <div className="im-copilot-suggestions">
+                    <strong>{en ? 'Suggested questions' : 'Câu hỏi gợi ý'}</strong>
+                    {suggestions.slice(0, 3).map((q: string) => (
+                      <Button key={q} size="small" icon={<CommentOutlined />} onClick={() => void sendQuestion(q)}>
+                        {q}
+                      </Button>
+                    ))}
+                  </div>
+                )}
+              </div>
+            ),
+          },
+          {
+            key: 'support',
+            label: (
+              <span>
+                <CustomerServiceOutlined /> {en ? 'Support' : 'Hỗ trợ'}
+              </span>
+            ),
+            children: (
+              <div className="im-copilot-support-tab">
+                {supportSuccess && (
+                  <Alert
+                    type="success"
+                    showIcon
+                    title={en ? 'Support request submitted' : 'Đã gửi yêu cầu hỗ trợ'}
+                    description={
+                      en
+                        ? `Request #${supportSuccess.id.slice(0, 8)} saved. Email status: ${supportSuccess.emailDeliveryStatus}. Support responses may be sent to your registered email.`
+                        : `Mã yêu cầu #${supportSuccess.id.slice(0, 8)} đã được lưu. Trạng thái email: ${supportSuccess.emailDeliveryStatus}. Phản hồi hỗ trợ sẽ được gửi tới email đã đăng ký của bạn.`
+                    }
+                  />
+                )}
+                {supportError && <Alert type="error" showIcon title={supportError} />}
+                <div className="im-copilot-support-form">
+                  <label>{en ? 'Category' : 'Danh mục'}</label>
+                  <Select
+                    size="small"
+                    value={supportCategory}
+                    onChange={setSupportCategory}
+                    options={supportCategories}
+                    style={{ width: '100%' }}
+                  />
+                  <label>{en ? 'Subject' : 'Tiêu đề'}</label>
+                  <Input
+                    size="small"
+                    maxLength={200}
+                    value={supportSubject}
+                    onChange={e => setSupportSubject(e.target.value)}
+                    placeholder={en ? 'Short summary of your issue' : 'Tóm tắt ngắn gọn vấn đề'}
+                  />
+                  <label>{en ? 'Description' : 'Mô tả chi tiết'}</label>
+                  <Input.TextArea
+                    rows={2}
+                    maxLength={4000}
+                    value={supportDescription}
+                    onChange={e => setSupportDescription(e.target.value)}
+                    placeholder={
+                      en
+                        ? 'Describe what happened and what you expected…'
+                        : 'Mô tả sự cố bạn gặp phải và kết quả mong muốn…'
+                    }
+                  />
+                  <Checkbox
+                    checked={supportConfirmed}
+                    onChange={e => setSupportConfirmed(e.target.checked)}
+                  >
+                    <small>
+                      {en
+                        ? 'I confirm submitting this support request with my current page context.'
+                        : 'Tôi xác nhận gửi yêu cầu hỗ trợ kèm ngữ cảnh trang hiện tại.'}
+                    </small>
+                  </Checkbox>
+                  <Button
+                    type="primary"
+                    size="small"
+                    icon={<SendOutlined />}
+                    loading={supportBusy}
+                    disabled={!supportSubject.trim() || !supportDescription.trim() || !supportConfirmed}
+                    onClick={() => void handleSubmitSupport()}
+                  >
+                    {en ? 'Submit support request' : 'Gửi yêu cầu hỗ trợ'}
+                  </Button>
+                </div>
+
+                <div className="im-copilot-support-history">
+                  <strong>{en ? 'Your recent requests' : 'Yêu cầu gần đây của bạn'}</strong>
+                  {loadingRequests && <small>{en ? 'Loading…' : 'Đang tải…'}</small>}
+                  {!loadingRequests && myRequests.length === 0 && (
+                    <small>{en ? 'No support requests yet.' : 'Chưa có yêu cầu hỗ trợ nào.'}</small>
+                  )}
+                  {myRequests.slice(0, 5).map(item => (
+                    <div key={item.id} className="im-copilot-support-item">
+                      <div className="im-copilot-support-item-head">
+                        <span>{item.subject}</span>
+                        <Tag color={item.status === 'RESOLVED' ? 'green' : item.status === 'IN_REVIEW' ? 'blue' : 'orange'}>
+                          {item.status}
+                        </Tag>
+                      </div>
+                      {item.adminResponse && (
+                        <small className="im-copilot-support-reply">
+                          {en ? 'Admin:' : 'Phản hồi Admin:'} {item.adminResponse}
+                        </small>
+                      )}
+                    </div>
+                  ))}
+                </div>
+              </div>
+            ),
+          },
+        ]}
+      />
     </Drawer>
   );
 }
@@ -403,9 +610,9 @@ function CopilotDrawer() {
         type="primary"
         icon={<CommentOutlined />}
         onClick={() => setOpen(true)}
-        aria-label={en ? 'Open AI assistant' : 'Mở trợ lý AI'}
+        aria-label={en ? 'Open Match Assistant' : 'Mở Trợ lý Match'}
       >
-        {en ? 'AI Assistant' : 'Trợ lý AI'}
+        {en ? 'Match Assistant' : 'Trợ lý Match'}
       </Button>
 
       <CopilotDrawerSession
