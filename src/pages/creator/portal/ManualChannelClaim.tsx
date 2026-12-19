@@ -16,7 +16,7 @@ export function httpUrl(value?: string | null): string | undefined {
   }
 }
 
-const platforms = ['FACEBOOK', 'INSTAGRAM', 'TIKTOK', 'YOUTUBE'];
+const platforms = ['FACEBOOK', 'INSTAGRAM', 'TIKTOK'];
 const megabyte = 1024 * 1024;
 
 interface Props {

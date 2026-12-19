@@ -4,7 +4,7 @@ export interface QualityItem {
   metricId: string;
   creatorType?: 'KOC' | 'KOL' | string;
   creatorId: string;
-  platform: 'tiktok' | 'instagram' | 'youtube' | 'facebook' | string;
+  platform: 'tiktok' | 'instagram' | 'facebook' | string;
   userName: string;
   displayName: string;
   avatarUrl?: string;
@@ -44,7 +44,7 @@ export interface DataCompleteness {
 
 export interface ConflictProfile {
   id: string;
-  platform: 'tiktok' | 'instagram' | 'youtube' | 'facebook' | string;
+  platform: 'tiktok' | 'instagram' | 'facebook' | string;
   userName: string;
   displayName: string;
   avatarUrl: string;
@@ -79,6 +79,5 @@ export const PLATFORM_COLOR_MAP: Record<string, string> = {
   tiktok: 'default',
   facebook: 'blue',
   instagram: 'magenta',
-  youtube: 'red',
 };
 

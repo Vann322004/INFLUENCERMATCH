@@ -12,7 +12,7 @@ export interface Creator {
   matchRate: number;
   matchLevel: 'high' | 'medium' | 'low';
   matchReason?: string;
-  platforms: ('tiktok' | 'instagram' | 'youtube' | 'facebook' | 'x')[];
+  platforms: ('tiktok' | 'instagram' | 'facebook')[];
   categories: string[];
   sourceCategories?: string[];
   hasReportedEngagement?: boolean;

@@ -59,7 +59,6 @@ export const QualityFilterBar: React.FC<QualityFilterBarProps> = ({
             { value: 'tiktok', label: 'TikTok' },
             { value: 'facebook', label: 'Facebook' },
             { value: 'instagram', label: 'Instagram' },
-            { value: 'youtube', label: 'YouTube' },
           ]}
         />
 

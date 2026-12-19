@@ -209,8 +209,8 @@ export const mapApiCreatorToUi = (item: any): Creator => {
     : `${followersNum}`;
 
   const platformRaw = (item.platform?.toLowerCase() || 'tiktok');
-  const platformLower = (platformRaw === 'youtube' || platformRaw === 'instagram' || platformRaw === 'facebook' || platformRaw === 'x')
-    ? (platformRaw as 'tiktok' | 'instagram' | 'youtube' | 'facebook' | 'x')
+  const platformLower = (platformRaw === 'instagram' || platformRaw === 'facebook')
+    ? (platformRaw as 'tiktok' | 'instagram' | 'facebook')
     : 'tiktok';
   
   // Chuẩn hóa engagementRate: Backend/crawler lưu dạng số thập phân tỷ lệ (ví dụ 0.0489 = 4.89%)
@@ -349,8 +349,7 @@ const platformLabelVi = (p?: string): string => {
   if (low === 'tiktok') return 'TikTok';
   if (low === 'instagram') return 'Instagram';
   if (low === 'facebook') return 'Facebook';
-  if (low === 'youtube') return 'YouTube';
-  return p ? p.toUpperCase() : '';
+  return p && ['tiktok', 'instagram', 'facebook'].includes(low) ? p.toUpperCase() : 'Khác';
 };
 
 export const formatMatchReasonText = (

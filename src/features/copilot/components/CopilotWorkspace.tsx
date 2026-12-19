@@ -19,6 +19,7 @@ import {
 } from '../domains/domainMetadata';
 import { useCopilotContext } from '../hooks/useCopilotHooks';
 import { CopilotResponseRenderer } from '../renderers/CopilotResponseRenderer';
+import { presentCopilotText, presentFactLabel, presentFactValue } from '../renderers/copilotPresentation';
 import { askCopilot } from '../services/copilotService';
 import {
   contextIdentity,
@@ -181,7 +182,7 @@ function CopilotDrawerSession({
         <div className="im-copilot-title">
           <span className="im-copilot-title-icon"><RobotOutlined /></span>
           <span>
-            <strong>Copilot</strong>
+            <strong>{en ? 'AI Assistant' : 'Trợ lý AI'}</strong>
             <small>{en ? 'Your workspace assistant' : 'Trợ lý trong công việc của bạn'}</small>
           </span>
         </div>
@@ -202,7 +203,7 @@ function CopilotDrawerSession({
             maxLength={2000}
             autoSize={{ minRows: 2, maxRows: 5 }}
             placeholder={en ? 'Ask about this workspace…' : 'Hỏi về không gian làm việc này…'}
-            aria-label={en ? 'Copilot question input' : 'Nhập câu hỏi cho Copilot'}
+            aria-label={en ? 'AI assistant question input' : 'Nhập câu hỏi cho trợ lý AI'}
             onChange={e => setInput(e.target.value)}
             onKeyDown={e => {
               if (e.key === 'Enter' && !e.shiftKey && !e.nativeEvent.isComposing) {
@@ -287,8 +288,8 @@ function CopilotDrawerSession({
       >
         {messages.map(m => (
           <article key={m.id} className={`im-copilot-message is-${m.role}`}>
-            <small>{m.role === 'user' ? (en ? 'You' : 'Bạn') : 'Copilot'}</small>
-            <p>{m.text}</p>
+            <small>{m.role === 'user' ? (en ? 'You' : 'Bạn') : en ? 'AI Assistant' : 'Trợ lý AI'}</small>
+            <p>{presentCopilotText(m.text, en)}</p>
             {m.result && (
               <CopilotResponseRenderer
                 result={m.result}
@@ -300,11 +301,10 @@ function CopilotDrawerSession({
                 onCopy={() => {
                   const copyText = [
                     m.text,
-                    ...m.result!.facts.map(
-                      f =>
-                        `${f.label}: ${f.value ?? (en ? 'Not available' : 'Chưa có dữ liệu')} ${f.unit ?? ''} (${f.sourceRef})`,
-                    ),
-                    ...m.result!.limitations,
+                    ...m.result!.facts
+                      .filter(f => f.id !== 'embedding_model')
+                      .map(f => `${presentFactLabel(f, en)}: ${presentFactValue(f, en) ?? (en ? 'Not available' : 'Chưa có dữ liệu')} ${f.unit ?? ''}`),
+                    ...m.result!.limitations.map(lim => presentCopilotText(lim, en)),
                   ].join('\n');
                   void navigator.clipboard
                     .writeText(copyText)
@@ -403,9 +403,9 @@ function CopilotDrawer() {
         type="primary"
         icon={<CommentOutlined />}
         onClick={() => setOpen(true)}
-        aria-label={en ? 'Open Copilot' : 'Mở Copilot'}
+        aria-label={en ? 'Open AI assistant' : 'Mở trợ lý AI'}
       >
-        Copilot
+        {en ? 'AI Assistant' : 'Trợ lý AI'}
       </Button>
 
       <CopilotDrawerSession

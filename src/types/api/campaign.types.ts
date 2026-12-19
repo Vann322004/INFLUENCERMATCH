@@ -2,7 +2,7 @@
 
 export type CampaignObjective = 'AWARENESS' | 'ENGAGEMENT' | 'TRAFFIC' | 'CONVERSION';
 export type CampaignStatus = 'DRAFT' | 'READY_FOR_DISCOVERY' | 'ACTIVE' | 'COMPLETED' | 'ARCHIVED' | 'CLOSED';
-export type CampaignPlatform = 'TIKTOK' | 'INSTAGRAM' | 'FACEBOOK' | 'YOUTUBE';
+export type CampaignPlatform = 'TIKTOK' | 'INSTAGRAM' | 'FACEBOOK';
 
 export interface CampaignPlanningFields {
   imageUrl?: string | null;

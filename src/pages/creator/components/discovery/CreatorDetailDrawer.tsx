@@ -30,7 +30,7 @@ export const CreatorDetailDrawer: React.FC<CreatorDetailDrawerProps> = ({
   const bio = creator?.bio?.trim();
   const hasBio = !!bio;
   const categories = [...new Set(creator?.categories.filter(Boolean) ?? [])];
-  const platformNames: Record<string, string> = { tiktok: 'TikTok', instagram: 'Instagram', youtube: 'YouTube', facebook: 'Facebook', x: 'X' };
+  const platformNames: Record<string, string> = { tiktok: 'TikTok', instagram: 'Instagram', facebook: 'Facebook' };
 
   return (
     <Drawer rootClassName="cdiscovery-drawer creator-profile-drawer" title="Hồ sơ nhà sáng tạo"
@@ -55,7 +55,7 @@ export const CreatorDetailDrawer: React.FC<CreatorDetailDrawerProps> = ({
         <header className="creator-profile-identity">
           <CreatorAvatar src={creator.avatar} name={creator.name} size={60} />
           <div><h2>{creator.name || 'Kênh chưa có tên'}</h2><p>{creator.username ? '@' + creator.username.replace(/^@+/, '') : 'Chưa có tên tài khoản'}</p>
-            <div className="creator-profile-tags">{creator.platforms.map(platform => <Tag key={platform}>{platformNames[platform] || platform}</Tag>)}{creator.isVerified && <Tag>Đã xác minh</Tag>}</div>
+            <div className="creator-profile-tags">{creator.platforms.map(platform => <Tag key={platform}>{platformNames[platform] || 'Khác'}</Tag>)}{creator.isVerified && <Tag>Đã xác minh</Tag>}</div>
           </div>
         </header>
 

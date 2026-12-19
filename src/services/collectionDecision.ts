@@ -76,6 +76,6 @@ export function canQueueCollectionResult(result?: {
   return Boolean(result
     && result.status === 'success'
     && result.username?.trim().replace(/^@+/, '').trim()
-    && ['TIKTOK', 'INSTAGRAM', 'FACEBOOK', 'YOUTUBE'].includes((result.platform || '').toUpperCase())
+    && ['TIKTOK', 'INSTAGRAM', 'FACEBOOK'].includes((result.platform || '').toUpperCase())
     && collectionOutcome(result.decision, result.primary_type) !== 'rejected');
 }

@@ -5,6 +5,13 @@ import {
   type CopilotResponse,
   type CopilotSection,
 } from '../types/contracts';
+import {
+  formatCopilotTimestamp,
+  presentCopilotText,
+  presentFactLabel,
+  presentFactSource,
+  presentFactValue,
+} from './copilotPresentation';
 
 interface Props {
   result: CopilotResponse;
@@ -14,23 +21,21 @@ interface Props {
 }
 
 function renderFactsList(facts: CopilotFact[], en: boolean, title?: string | null) {
-  if (!facts.length) return null;
+  const visibleFacts = facts.filter(f => f.id !== 'embedding_model');
+  if (!visibleFacts.length) return null;
   return (
     <section className="im-copilot-facts-block">
-      {title && <strong className="im-copilot-section-title">{title}</strong>}
+      {title && <strong className="im-copilot-section-title">{presentCopilotText(title, en)}</strong>}
       <dl>
-        {facts.map(f => (
+        {visibleFacts.map(f => (
           <div key={f.id}>
-            <dt>{f.label}</dt>
+            <dt>{presentFactLabel(f, en)}</dt>
             <dd>
               <span>
-                {f.value ?? (en ? 'Not available' : 'Chưa có dữ liệu')}
+                {presentFactValue(f, en) ?? (en ? 'Not available' : 'Chưa có dữ liệu')}
                 {f.value != null && f.unit ? ` ${f.unit}` : ''}
               </span>
-              <small>
-                {f.sourceRef}
-                {f.observedAt ? ` · ${f.observedAt}` : ''}
-              </small>
+              <small>{en ? 'Source' : 'Nguồn'}: {presentFactSource(f.sourceRef, en)}</small>
             </dd>
           </div>
         ))}
@@ -52,16 +57,16 @@ function renderSection(section: CopilotSection, index: number, factsById: Map<st
         type="warning"
         showIcon
         className="im-copilot-warning-block"
-        title={section.title || (en ? 'Data notice' : 'Lưu ý dữ liệu')}
+        title={presentCopilotText(section.title || (en ? 'Data notice' : 'Lưu ý dữ liệu'), en)}
         description={
           items.length > 1 ? (
             <ul>
               {items.map((item, idx) => (
-                <li key={idx}>{item}</li>
+                <li key={idx}>{presentCopilotText(item, en)}</li>
               ))}
             </ul>
           ) : (
-            description
+            description ? presentCopilotText(description, en) : undefined
           )
         }
       />
@@ -77,13 +82,13 @@ function renderSection(section: CopilotSection, index: number, factsById: Map<st
   if (type === 'TABLE' && section.columns?.length) {
     return (
       <section key={index} className="im-copilot-section">
-        {section.title && <strong className="im-copilot-section-title">{section.title}</strong>}
+        {section.title && <strong className="im-copilot-section-title">{presentCopilotText(section.title, en)}</strong>}
         <div className="im-copilot-table">
           <table>
             <thead>
               <tr>
                 {section.columns.map((col, colIdx) => (
-                  <th key={colIdx}>{col}</th>
+                  <th key={colIdx}>{presentCopilotText(col, en)}</th>
                 ))}
               </tr>
             </thead>
@@ -91,7 +96,7 @@ function renderSection(section: CopilotSection, index: number, factsById: Map<st
               {(section.rows ?? []).map((row, rowIdx) => (
                 <tr key={rowIdx}>
                   {row.map((cell, cellIdx) => (
-                    <td key={cellIdx}>{cell}</td>
+                    <td key={cellIdx}>{presentCopilotText(cell, en)}</td>
                   ))}
                 </tr>
               ))}
@@ -104,12 +109,12 @@ function renderSection(section: CopilotSection, index: number, factsById: Map<st
 
   return (
     <section key={index} className="im-copilot-section">
-      {section.title && <strong className="im-copilot-section-title">{section.title}</strong>}
-      {section.text && <p>{section.text}</p>}
+      {section.title && <strong className="im-copilot-section-title">{presentCopilotText(section.title, en)}</strong>}
+      {section.text && <p>{presentCopilotText(section.text, en)}</p>}
       {section.items?.length ? (
         <ul>
           {section.items.map((item, itemIdx) => (
-            <li key={itemIdx}>{item}</li>
+            <li key={itemIdx}>{presentCopilotText(item, en)}</li>
           ))}
         </ul>
       ) : null}
@@ -126,9 +131,9 @@ export function CopilotResponseRenderer({ result, en, onNavigate, onCopy }: Prop
     <div className="im-copilot-structured">
       <div className="im-copilot-mode-row">
         <Tag color={result.mode === 'AI' ? 'purple' : result.mode === 'DETERMINISTIC' ? 'blue' : 'default'}>
-          {result.mode}
+          {result.mode === 'AI' ? (en ? 'AI assistant' : 'Trợ lý AI') : result.mode === 'DETERMINISTIC' ? (en ? 'System information' : 'Thông tin hệ thống') : (en ? 'Unavailable' : 'Chưa khả dụng')}
         </Tag>
-        <small>{result.asOf}</small>
+        {formatCopilotTimestamp(result.asOf, en) && <small>{en ? 'Updated' : 'Cập nhật'} {formatCopilotTimestamp(result.asOf, en)}</small>}
       </div>
 
       {result.sections.map((section, idx) => renderSection(section, idx, factsById, en))}
@@ -138,7 +143,7 @@ export function CopilotResponseRenderer({ result, en, onNavigate, onCopy }: Prop
       {result.limitations.length > 0 && (
         <ul className="im-copilot-limitations">
           {result.limitations.map((lim, idx) => (
-            <li key={idx}>{lim}</li>
+            <li key={idx}>{presentCopilotText(lim, en)}</li>
           ))}
         </ul>
       )}
@@ -151,7 +156,7 @@ export function CopilotResponseRenderer({ result, en, onNavigate, onCopy }: Prop
               size="small"
               onClick={() => onNavigate(action.path)}
             >
-              {action.label}
+              {presentCopilotText(action.label, en)}
             </Button>
           ))}
         </div>

@@ -48,7 +48,7 @@ export const PlatformBrandChip: React.FC<{ platform: string; showLabel?: boolean
   showLabel = true,
 }) => {
   const u = String(platform || '').toUpperCase();
-  const label = ({ TIKTOK: 'TikTok', INSTAGRAM: 'Instagram', YOUTUBE: 'YouTube', FACEBOOK: 'Facebook', THREADS: 'Threads', TWITTER: 'X' } as Record<string, string>)[u] || u;
+  const label = ({ TIKTOK: 'TikTok', INSTAGRAM: 'Instagram', FACEBOOK: 'Facebook' } as Record<string, string>)[u] || 'Khác';
   const cls = u === 'TIKTOK' ? 'is-tiktok' : u === 'INSTAGRAM' ? 'is-instagram' : u === 'FACEBOOK' ? 'is-facebook' : '';
   return (
     <span className="cdetail-plat-pill">

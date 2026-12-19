@@ -54,7 +54,6 @@ export function auditProfileUrl(item?: { platform?: string; username?: string; p
     case 'INSTAGRAM': return `https://www.instagram.com/${handle}/`;
     case 'FACEBOOK': return /^\d+$/.test(username)
       ? `https://www.facebook.com/profile.php?id=${handle}` : `https://www.facebook.com/${handle}`;
-    case 'YOUTUBE': return `https://www.youtube.com/@${handle}`;
     default: return undefined;
   }
 }

@@ -54,7 +54,6 @@ export default function LiveCrawlInputBar({
             <Option value="TIKTOK">TikTok</Option>
             <Option value="INSTAGRAM">Instagram</Option>
             <Option value="FACEBOOK">Facebook</Option>
-            <Option value="YOUTUBE">YouTube</Option>
           </Select>
         </Col>
 

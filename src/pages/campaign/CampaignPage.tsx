@@ -205,7 +205,7 @@ export default function CampaignPage() {
   const [inspectorWidth, setInspectorWidth] = useState(332);
   const [mobileDrawerOpen, setMobileDrawerOpen] = useState(false);
   const [isCompactViewport, setIsCompactViewport] = useState(() =>
-    typeof window !== 'undefined' ? window.innerWidth <= 1060 : false
+    typeof window !== 'undefined' ? window.innerWidth <= 1360 : false
   );
 
   // Edit Modal State
@@ -216,7 +216,7 @@ export default function CampaignPage() {
   const [editForm, setEditForm] = useState<CampaignEditForm | null>(null);
 
   useEffect(() => {
-    const onResize = () => setIsCompactViewport(window.innerWidth <= 1060);
+    const onResize = () => setIsCompactViewport(window.innerWidth <= 1360);
     window.addEventListener('resize', onResize, { passive: true });
     return () => window.removeEventListener('resize', onResize);
   }, []);
@@ -311,7 +311,7 @@ export default function CampaignPage() {
             : startStr || t('brand:campaignsPage.flexibleDate');
 
         const platforms = Array.isArray(c.platforms)
-          ? c.platforms.filter((p) => String(p).toUpperCase() !== 'YOUTUBE')
+          ? c.platforms.filter((p) => ['TIKTOK', 'INSTAGRAM', 'FACEBOOK'].includes(String(p).toUpperCase()))
           : [];
 
         return {
@@ -1653,7 +1653,7 @@ export default function CampaignPage() {
                   options={[
                     { value: 'TIKTOK', label: 'TikTok' },
                     { value: 'INSTAGRAM', label: 'Instagram' },
-                    { value: 'YOUTUBE', label: 'YouTube' },
+                    { value: 'FACEBOOK', label: 'Facebook' },
                   ]}
                 />
               </div>
