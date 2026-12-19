@@ -4,6 +4,7 @@ import { Card, Row, Col, Typography, Tag, Tooltip } from 'antd';
 import { SafetyCertificateOutlined, LinkOutlined } from '@ant-design/icons';
 import type { LiveCrawlResult } from '../../../../../types/api/crawler.types';
 import { formatViNumber, formatFullNumber } from '../../../../../utils/formatters';
+import { useLanguage } from '../../../../../contexts/languageHooks';
 
 const { Text, Title } = Typography;
 
@@ -13,6 +14,8 @@ interface LiveCrawlProfileCardProps {
 }
 
 export default function LiveCrawlProfileCard({ result, engagementRate }: LiveCrawlProfileCardProps) {
+  const { language } = useLanguage();
+  const en = language === 'en';
   const followersFull = formatFullNumber(result.followers);
   const heartsFull = formatFullNumber(result.heart_count);
   const videoCount = result.video_count || result.recent_posts?.length || 0;
@@ -39,7 +42,7 @@ export default function LiveCrawlProfileCard({ result, engagementRate }: LiveCra
                 {result.display_name || result.username}
               </Title>
               {result.is_verified && (
-                <Tooltip title="Tài khoản đã xác minh chính chủ">
+                <Tooltip title={en ? 'Verified account' : 'Tài khoản đã xác minh chính chủ'}>
                   <SafetyCertificateOutlined style={{ color: '#7C3AED', fontSize: 15 }} />
                 </Tooltip>
               )}
@@ -55,7 +58,7 @@ export default function LiveCrawlProfileCard({ result, engagementRate }: LiveCra
                 rel="noreferrer"
                 style={{ fontSize: 12, color: '#64748B', display: 'inline-flex', alignItems: 'center', gap: 4, fontWeight: 500 }}
               >
-                <LinkOutlined /> Mở trang cá nhân ↗
+                <LinkOutlined /> {en ? 'Open profile ↗' : 'Mở trang cá nhân ↗'}
               </a>
             )}
           </div>
@@ -79,7 +82,7 @@ export default function LiveCrawlProfileCard({ result, engagementRate }: LiveCra
               }}
             >
               <Text strong style={{ color: '#64748B', fontSize: 10.5, display: 'block', marginBottom: 2 }}>
-                TIỂU SỬ KÊNH
+                {en ? 'BIO' : 'TIỂU SỬ KÊNH'}
               </Text>
               <div>{result.bio}</div>
             </div>
@@ -104,9 +107,9 @@ export default function LiveCrawlProfileCard({ result, engagementRate }: LiveCra
             }}
           >
             <div style={{ fontSize: 10.5, fontWeight: 700, color: '#64748B' }}>
-              NGƯỜI THEO DÕI
+              {en ? 'FOLLOWERS' : 'NGƯỜI THEO DÕI'}
             </div>
-            <Tooltip title={`${followersFull} người theo dõi`}>
+            <Tooltip title={en ? `${followersFull} followers` : `${followersFull} người theo dõi`}>
               <div
                 style={{
                   fontSize: 18,
@@ -142,9 +145,9 @@ export default function LiveCrawlProfileCard({ result, engagementRate }: LiveCra
             }}
           >
             <div style={{ fontSize: 10.5, fontWeight: 700, color: '#64748B' }}>
-              LƯỢT THÍCH
+              {en ? 'LIKES' : 'LƯỢT THÍCH'}
             </div>
-            <Tooltip title={`${heartsFull} lượt thích`}>
+            <Tooltip title={en ? `${heartsFull} likes` : `${heartsFull} lượt thích`}>
               <div
                 style={{
                   fontSize: 18,
@@ -180,7 +183,7 @@ export default function LiveCrawlProfileCard({ result, engagementRate }: LiveCra
             }}
           >
             <div style={{ fontSize: 10.5, fontWeight: 700, color: '#64748B' }}>
-              TỔNG BÀI TRÊN KÊNH
+              {en ? 'TOTAL POSTS' : 'TỔNG BÀI TRÊN KÊNH'}
             </div>
             <div
               style={{
@@ -194,7 +197,7 @@ export default function LiveCrawlProfileCard({ result, engagementRate }: LiveCra
               {formatFullNumber(videoCount)}
             </div>
             <div style={{ fontSize: 10.5, color: '#64748B', marginTop: 1 }}>
-              Đã xuất bản
+              {en ? 'Published' : 'Đã xuất bản'}
             </div>
           </div>
         </Col>
@@ -214,7 +217,7 @@ export default function LiveCrawlProfileCard({ result, engagementRate }: LiveCra
             }}
           >
             <div style={{ fontSize: 10.5, fontWeight: 700, color: '#166534' }}>
-              TƯƠNG TÁC
+              {en ? 'ENGAGEMENT' : 'TƯƠNG TÁC'}
             </div>
             <div
               style={{
@@ -228,7 +231,7 @@ export default function LiveCrawlProfileCard({ result, engagementRate }: LiveCra
               {engagementRate > 0 ? `${engagementRate}%` : '—'}
             </div>
             <div style={{ fontSize: 10.5, color: '#15803D', marginTop: 1 }}>
-              {result.recent_posts?.length ? 'Trung bình bài viết' : 'Chưa có bài để tính'}
+              {result.recent_posts?.length ? (en ? 'Average per post' : 'Trung bình bài viết') : (en ? 'No posts to calculate' : 'Chưa có bài để tính')}
             </div>
           </div>
         </Col>
@@ -248,13 +251,13 @@ export default function LiveCrawlProfileCard({ result, engagementRate }: LiveCra
         }}
       >
         <span>
-          <strong>Mã tác giả:</strong> <Text code>{result.author_id || 'Chưa có'}</Text>
+          <strong>{en ? 'Author ID:' : 'Mã tác giả:'}</strong> <Text code>{result.author_id || (en ? 'Unavailable' : 'Chưa có')}</Text>
         </span>
         <span>
-          <strong>Thời gian thu thập:</strong>{' '}
+          <strong>{en ? 'Collected:' : 'Thời gian thu thập:'}</strong>{' '}
           {result.collected_at && !Number.isNaN(Date.parse(result.collected_at))
             ? new Date(result.collected_at).toLocaleString('vi-VN')
-            : 'Chưa có thời gian từ nguồn dữ liệu'}
+            : (en ? 'Timestamp unavailable' : 'Chưa có thời gian từ nguồn dữ liệu')}
         </span>
       </div>
     </Card>

@@ -4,6 +4,7 @@ import { DownloadOutlined } from '@ant-design/icons';
 import type { PaymentInvoice } from '../../../types/api/subscription.types';
 import { formatVND } from './HistoryTab';
 import { downloadReceipt } from '../downloadReceipt';
+import { useLanguage } from '../../../contexts/languageHooks';
 
 interface InvoiceModalProps {
   open: boolean;
@@ -20,18 +21,20 @@ export default function InvoiceModal({
   storedUser,
   onCancel,
 }: InvoiceModalProps) {
+  const { language } = useLanguage();
+  const en = language === 'en';
   const [downloading, setDownloading] = useState(false);
   if (!invoice || invoice.status !== 'success') return null;
 
   return (
     <Modal
-      title="Biên lai thanh toán"
+      title={en ? 'Payment receipt' : 'Biên lai thanh toán'}
       open={open}
       centered
       onCancel={onCancel}
       footer={[
         <Button key="close" onClick={onCancel}>
-          Đóng
+          {en ? 'Close' : 'Đóng'}
         </Button>,
         <Button
           key="download"
@@ -42,16 +45,16 @@ export default function InvoiceModal({
           onClick={async () => {
             setDownloading(true);
             try {
-              await downloadReceipt(invoice, { currentBrand, storedUser });
+              await downloadReceipt(invoice, { currentBrand, storedUser, language });
             } catch (err) {
-              console.error('Lỗi khi tải biên lai PDF:', err);
-              message.error('Không thể tải biên lai PDF. Vui lòng thử lại.');
+              console.error('Could not download PDF receipt:', err);
+              message.error(en ? 'Could not download the PDF receipt. Please try again.' : 'Không thể tải biên lai PDF. Vui lòng thử lại.');
             } finally {
               setDownloading(false);
             }
           }}
         >
-          Tải biên lai PDF
+          {en ? 'Download PDF receipt' : 'Tải biên lai PDF'}
         </Button>,
       ]}
       width={560}
@@ -73,8 +76,8 @@ export default function InvoiceModal({
             <div style={{ fontSize: 17, fontWeight: 800, color: '#0F172A', letterSpacing: '-0.3px' }}>
               <span style={{ color: '#7C3AED' }}>InfluencerMatch</span> Platform
             </div>
-            <div style={{ fontSize: 12, color: '#64748B', marginTop: 2 }}>Hệ thống quản trị và kết nối Influencer</div>
-            <div style={{ fontSize: 11.5, color: '#94A3B8' }}>Xác nhận thanh toán dịch vụ trực tuyến</div>
+            <div style={{ fontSize: 12, color: '#64748B', marginTop: 2 }}>{en ? 'Influencer management and matching platform' : 'Hệ thống quản trị và kết nối Influencer'}</div>
+            <div style={{ fontSize: 11.5, color: '#94A3B8' }}>{en ? 'Online service payment receipt' : 'Xác nhận thanh toán dịch vụ trực tuyến'}</div>
           </div>
           <div style={{ textAlign: 'right' }}>
             <Tag color={invoice.status === 'success' ? 'success' : invoice.status === 'pending' ? 'warning' : 'error'} style={{ fontWeight: 700, borderRadius: 6, margin: 0 }}>
@@ -90,10 +93,10 @@ export default function InvoiceModal({
           <Row gutter={[12, 10]}>
             <Col xs={24} sm={13}>
               <div style={{ fontSize: 11, color: '#94A3B8', textTransform: 'uppercase', fontWeight: 600 }}>
-                Khách hàng:
+                {en ? 'Customer:' : 'Khách hàng:'}
               </div>
               <div style={{ fontWeight: 700, color: '#0F172A', marginTop: 2, overflowWrap: 'anywhere' }}>
-                {currentBrand?.businessName || storedUser?.fullName || 'Tài khoản Doanh nghiệp'}
+                {currentBrand?.businessName || storedUser?.fullName || (en ? 'Business account' : 'Tài khoản Doanh nghiệp')}
               </div>
               {currentBrand?.location && (
                 <div style={{ fontSize: 12, color: '#64748B' }}>{currentBrand.location}</div>
@@ -104,13 +107,13 @@ export default function InvoiceModal({
             </Col>
             <Col xs={24} sm={11} style={{ textAlign: 'right' }}>
               <div style={{ fontSize: 11, color: '#94A3B8', textTransform: 'uppercase', fontWeight: 600 }}>
-                Ngày thanh toán:
+                {en ? 'Payment date:' : 'Ngày thanh toán:'}
               </div>
               <div style={{ fontWeight: 600, color: '#0F172A', marginTop: 2 }}>
                 {invoice.date}
               </div>
               <div style={{ fontSize: 12, color: '#64748B' }}>
-                Phương thức: {invoice.method}
+                {en ? 'Method: ' : 'Phương thức: '}{invoice.method}
               </div>
             </Col>
           </Row>
@@ -127,8 +130,8 @@ export default function InvoiceModal({
               fontSize: 12,
             }}
           >
-            <span>Nội dung dịch vụ</span>
-            <span>Số tiền</span>
+            <span>{en ? 'Plan details' : 'Nội dung dịch vụ'}</span>
+            <span>{en ? 'Amount' : 'Số tiền'}</span>
           </div>
           <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 12 }}>
             <div>
@@ -136,7 +139,7 @@ export default function InvoiceModal({
               <div style={{ fontSize: 12, color: '#64748B' }}>{invoice.billingPeriod}</div>
             </div>
             <div style={{ fontWeight: 700, color: '#0F172A', whiteSpace: 'nowrap' }}>
-              {formatVND(invoice.amount)}
+              {formatVND(invoice.amount, en)}
             </div>
           </div>
         </div>
@@ -153,9 +156,9 @@ export default function InvoiceModal({
             gap: 8,
           }}
         >
-          <span style={{ fontSize: 13.5, fontWeight: 700, color: '#0F172A' }}>Tổng số tiền thanh toán:</span>
+          <span style={{ fontSize: 13.5, fontWeight: 700, color: '#0F172A' }}>{en ? 'Total paid:' : 'Tổng số tiền thanh toán:'}</span>
           <span style={{ fontSize: 19, fontWeight: 800, color: '#7C3AED', whiteSpace: 'nowrap' }}>
-            {formatVND(invoice.amount)}
+            {formatVND(invoice.amount, en)}
           </span>
         </div>
       </div>

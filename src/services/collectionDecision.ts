@@ -5,12 +5,24 @@ export type CollectionDatabaseStatus = 'DISCOVERED' | 'QUEUED' | 'INGESTED' | 'R
 export function collectionWriteReceipt(result: {
   status?: string; ingestion?: { status: string; creator_id?: string | null; metric_id?: string | null;
     operation?: string | null; freshness_status?: string | null };
-}) {
+}, en = false) {
   const receipt = result.ingestion;
   if (result.status !== 'success' || !receipt || !receipt.creator_id || !receipt.metric_id
     || !['SAVED', 'REJECTED'].includes(receipt.status)) return null;
   const operation = receipt.operation;
   if (!['CREATED', 'UPDATED', 'UNCHANGED'].includes(operation || '')) return null;
+  if (en) {
+    const title = operation === 'UPDATED' ? 'Existing creator profile updated'
+      : operation === 'UNCHANGED' ? 'No changes found; existing data kept'
+      : 'New creator profile saved';
+    const description = operation === 'UPDATED'
+      ? 'The platform and account ID were matched. New data was added to the existing profile without creating a duplicate.'
+      : operation === 'UNCHANGED'
+        ? 'This data already matches the saved record. No duplicate data was added.'
+        : 'This account was not in the system, so a new profile was created.';
+    return { title, operation, creatorId: receipt.creator_id, metricId: receipt.metric_id,
+      fresh: receipt.freshness_status === 'FRESH', freshness: receipt.freshness_status, description };
+  }
   const title = operation === 'UPDATED' ? 'Creator đã có trong hệ thống — đã cập nhật dữ liệu'
     : operation === 'UNCHANGED' ? 'Lần cào này đã được lưu trước đó'
     : 'Đã lưu creator mới';
@@ -36,7 +48,9 @@ export function collectionDatabaseStatus(result: {
   return 'DISCOVERED';
 }
 
-export function collectionDatabaseLabel(status: CollectionDatabaseStatus): string {
+export function collectionDatabaseLabel(status: CollectionDatabaseStatus, en = false): string {
+  if (en) return { DISCOVERED: 'Not saved', QUEUED: 'Queued for sync', INGESTED: 'Saved', REJECTED: 'Rejected',
+    FAILED: 'Save failed', UNCONFIRMED: 'Save unconfirmed', COLLECTION_FAILED: 'Collection failed' }[status];
   return { DISCOVERED: 'Chưa lưu vào DB', QUEUED: 'Đã vào hàng đợi đồng bộ',
     INGESTED: 'Đã lưu vào DB', REJECTED: 'Đã từ chối', FAILED: 'Lưu dữ liệu thất bại',
     UNCONFIRMED: 'Chưa xác nhận lưu dữ liệu', COLLECTION_FAILED: 'Chưa thu thập được dữ liệu' }[status];
@@ -65,7 +79,8 @@ export function collectionOutcome(decision?: string, primaryType?: string): Coll
   return 'pending';
 }
 
-export function collectionOutcomeLabel(outcome: CollectionOutcome) {
+export function collectionOutcomeLabel(outcome: CollectionOutcome, en = false) {
+  if (en) return { accepted: 'Accepted', rejected: 'Rejected', review: 'Needs review', pending: 'Pending review' }[outcome];
   return { accepted: 'Đã chấp nhận', rejected: 'Từ chối', review: 'Chờ kiểm định phân loại / ngành', pending: 'Chưa có kết quả đánh giá' }[outcome];
 }
 
