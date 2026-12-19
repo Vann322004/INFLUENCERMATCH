@@ -4,9 +4,9 @@ import { useTranslation } from 'react-i18next';
 import { ProposalGuard, useProposalClose } from './proposalEditing';
 import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react';
 import { Alert, App, Button, Checkbox, Empty, Input, Modal, Select, Skeleton, Tag } from 'antd';
-import { ArrowLeftOutlined, MailOutlined, ReloadOutlined, ThunderboltOutlined } from '@ant-design/icons';
+import { ArrowLeftOutlined, MailOutlined, RobotOutlined, ReloadOutlined, ThunderboltOutlined } from '@ant-design/icons';
 import { useLocation, useNavigate } from 'react-router-dom';
-import { useRegisterCopilotContext } from '../../features/copilot';
+import { useCopilotContext, useRegisterCopilotContext } from '../../features/copilot';
 import CampaignImage from '../../components/common/CampaignImage';
 import { useWorkflowResource } from '../../hooks/useWorkflowResource';
 import { useRealtimePageSync } from '../../hooks/useRealtimePageSync';
@@ -166,7 +166,9 @@ function OutreachWorkspace({ campaignId, initialIds, assessment, campaignSelecto
   const en = language === 'en';
   const focusDeal = contract ? resource.data?.deals.find(d => d.collaborationId === contract.id) : editedOffer;
   const channel = focusDeal?.channels.map(c => c.platform + ' · @' + (c.username ?? '').replace(/^@/, '')).join(', ');
-  const ask = <Button size="small" type="link" onClick={() => window.dispatchEvent(new Event('crm:ask-match'))}>
+  const copilot = useCopilotContext();
+  const ask = copilot && <Button className="contact-ask-match" size="small" type="text" icon={<RobotOutlined />}
+    onClick={event => copilot.launch(event.currentTarget)}>
     {en ? 'Ask Match' : 'Hỏi Match'}
   </Button>;
   const questions = contract
@@ -552,6 +554,8 @@ function OutreachWorkspace({ campaignId, initialIds, assessment, campaignSelecto
       onDelivery={() => navigate('/collaboration/detail', { state: { collaborationId: contract.id } })} />
       : <Modal title={<span className="contact-compose-title"><span aria-hidden><MailOutlined /></span>{edit?.lastSentProposal ? wf('proposalDetails') : wf('createCollaborationInvitation')}{ask}</span>}
           className="contact-compose-modal" centered width={1080}
+          modalRender={content => <>{content}<div ref={copilot?.setLauncherSlot} /></>}
+          keyboard={!copilot?.open} focusable={{ trap: !copilot?.open }}
           classNames={{ container: 'contact-compose-shell', header: 'contact-compose-header', body: 'contact-compose-body' }} open={!!edit} onCancel={() => proposalClose.close(() => setEdit(null))} footer={null} destroyOnHidden mask={{ closable: false }}>
         <ProposalGuard.Provider value={proposalClose.pending}>{edit && <DealProposalDrawer remainingBudget={budget.data?.remainingBudget} onResolved={() => { setEdit(null); refresh(); }} key={edit.id} campaignId={campaignId} dealId={edit.id} readOnly={terminal}
           availableToInvite={availableToInvite} budgetLoading={budget.status === 'loading'} budgetExpiredRevision={budgetExpiredRevision}

@@ -84,14 +84,29 @@ function CopilotDrawerSession({
   onNavigate,
 }: DrawerInnerProps) {
   const { message } = App.useApp();
+  const host = useCopilotContext();
   const controllerRef = useRef<AbortController | null>(null);
   const sequenceRef = useRef(0);
   const scrollRef = useRef<HTMLDivElement>(null);
   const inputRef = useRef<TextAreaRef>(null);
   const panelRef = useRef<HTMLElement>(null);
   useEffect(() => {
-    if (open) panelRef.current?.focus({ preventScroll: true });
-  }, [open]);
+    if (open) (inputRef.current ?? panelRef.current)?.focus({ preventScroll: true });
+    else host?.restoreFocus();
+  }, [open, host?.restoreFocus]);
+
+  // The new-conversation button unmounts after clearing the chat, leaving focus on the body.
+  useEffect(() => {
+    if (!open) return;
+    const closeOnEscape = (event: KeyboardEvent) => {
+      if (event.key !== 'Escape' || event.isComposing || event.defaultPrevented) return;
+      event.stopPropagation();
+      onClose();
+    };
+    window.addEventListener('keydown', closeOnEscape);
+    return () => window.removeEventListener('keydown', closeOnEscape);
+  }, [open, onClose]);
+
   const mountedRef = useRef(true);
 
   const [activeTab, setActiveTab] = useState<'assistant' | 'support'>('assistant');
@@ -312,12 +327,6 @@ function CopilotDrawerSession({
       tabIndex={-1}
       aria-label={supportOpen ? (en ? 'Support' : 'Hỗ trợ') : brandTitle}
       className={`im-match-chat im-copilot-drawer${expanded && !isMobile ? ' is-expanded' : ''}`}
-      onKeyDown={event => {
-        if (event.key === 'Escape') {
-          event.stopPropagation();
-          onClose();
-        }
-      }}
     >
       <header>
         {supportOpen ? (
@@ -562,16 +571,7 @@ function CopilotDrawer() {
   const session = useSyncExternalStore(subscribeAuthSession, getAuthSessionId);
   const host = useCopilotContext();
   const screens = Grid.useBreakpoint();
-  const launchBtnRef = useRef<HTMLButtonElement>(null);
-
-  const [open, setOpen] = useState(false);
   const [expanded, setExpanded] = useState(false);
-
-  useEffect(() => {
-    const launch = () => setOpen(true);
-    window.addEventListener('crm:ask-match', launch);
-    return () => window.removeEventListener('crm:ask-match', launch);
-  }, []);
 
   const route = location.pathname + location.search;
   const matchingRegistrations = host?.registrations.filter(r => r.route === route) ?? [];
@@ -601,37 +601,37 @@ function CopilotDrawer() {
   const key = contextIdentity(context, session, language, route);
 
   const hasToken = Boolean(getAccessToken());
-  if (!isCopilotEntryAllowed(location.pathname, hasToken)) {
+  if (!host || !isCopilotEntryAllowed(location.pathname, hasToken)) {
     return null;
   }
 
-  return (
-    <>
+  const composing = host.launcherSlot !== null;
+  const launcher = (
       <Button
-        ref={launchBtnRef}
-        style={{ display: open ? 'none' : undefined }}
-        className="im-copilot-launch"
+        style={{ display: host.open ? "none" : undefined }}
+        className={composing ? 'im-copilot-launch im-copilot-launch--compose' : 'im-copilot-launch'}
         type="primary"
         icon={<CommentOutlined />}
-        onClick={() => setOpen(true)}
+        onClick={event => host.launch(event.currentTarget)}
         aria-label={en ? 'Open Match Assistant' : 'Mở Trợ lý Match'}
       >
-        {en ? 'Match Assistant' : 'Trợ lý Match'}
+        <span className="im-copilot-launch-label">{en ? 'Match Assistant' : 'Trợ lý Match'}</span>
       </Button>
+  );
 
+  return (
+    <>
+      {host.launcherSlot ? createPortal(launcher, host.launcherSlot) : launcher}
       <CopilotDrawerSession
         key={key}
         context={context}
         descriptor={descriptor}
         en={en}
         language={language}
-        open={open}
+        open={host.open}
         expanded={expanded}
         isMobile={!screens.md}
-        onClose={() => {
-          setOpen(false);
-          window.setTimeout(() => launchBtnRef.current?.focus(), 0);
-        }}
+        onClose={host.close}
         onToggleExpand={() => setExpanded(v => !v)}
         onNavigate={path => {
           const url = new URL(path, window.location.origin);

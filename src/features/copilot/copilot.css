@@ -454,3 +454,35 @@
   color: var(--im-text);
 }
 .im-copilot-drawer .im-copilot-table td:last-child { font-weight: 600; }
+
+/* Above the invitation mask, below the assistant drawer. */
+.im-copilot-launch.im-copilot-launch--compose {
+  pointer-events: auto;
+  z-index: 1150;
+  right: 16px;
+  bottom: 16px;
+}
+@media (max-width: 1440px) {
+  .im-copilot-launch--compose.ant-btn {
+    width: 44px;
+    height: 44px;
+    padding: 0;
+  }
+  .im-copilot-launch--compose .im-copilot-launch-label { display: none; }
+}
+@media (max-width: 1219px) {
+  .im-copilot-launch--compose.ant-btn { display: none; }
+}
+.im-copilot-composer-box:focus-within {
+  border-color: var(--im-accent-action);
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--im-accent-action) 12%, transparent);
+}
+.im-copilot-composer-box textarea.ant-input:is(:focus, :focus-visible, .ant-input-focused) {
+  outline: none;
+  border-color: transparent;
+  box-shadow: none !important;
+}
+.im-copilot-composer-box .ant-btn-primary:not(:disabled) {
+  background: var(--im-accent-action);
+  color: var(--im-accent-action-text, white);
+}
