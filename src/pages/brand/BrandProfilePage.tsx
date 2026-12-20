@@ -444,12 +444,15 @@ export default function BrandProfilePage({ onboardingUserId }: { onboardingUserI
           title={pending ? 'Hồ sơ chưa hoàn tất' : 'Hồ sơ đã hoàn tất'}
           description={pending ? 'Bạn có thể lưu dở và hoàn tất hồ sơ sau khi điền đủ thông tin bắt buộc.' : undefined} />
       )}
-      <Spin spinning={loading} tip="Đang đồng bộ dữ liệu hồ sơ thương hiệu...">
+      <Spin spinning={loading} description="Đang đồng bộ dữ liệu hồ sơ thương hiệu...">
         <div style={{ marginTop: 8 }}>
           {!isOnboarding && <>
             {/* 2. Cover Banner & Header Card */}
             <div className="brand-cover-wrapper">
-              <CampaignImage src={profile.coverImage} alt="Ảnh bìa thương hiệu" className="brand-cover-img" />
+              <>
+                <CampaignImage src={profile.coverImage} alt="" aria-hidden="true" className="brand-cover-backdrop" />
+                <CampaignImage src={profile.coverImage} alt="Ảnh bìa thương hiệu" className="brand-cover-img" />
+              </>
               <div style={{ position: 'absolute', top: 14, right: 14 }}>
                 <Tooltip title={!brand ? 'Lưu tên thương hiệu trước để tải ảnh' : undefined}>
                   <span>

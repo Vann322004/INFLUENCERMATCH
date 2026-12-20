@@ -122,7 +122,8 @@ export default function ShortlistBatchAdd({ campaignId, creators, existingCount 
             <Form.Item name="note" label="Ghi chú chung">
               <Input.TextArea rows={3} />
             </Form.Item>
-            <div style={{ display: 'flex', justifyContent: 'flex-end' }}>
+            <div style={{ display: 'flex', justifyContent: 'flex-end', gap: 8 }}>
+              <Button onClick={onClose} disabled={saving}>Hủy</Button>
               <Button type="primary" htmlType="submit" loading={saving}>Lưu vào danh sách đã chọn</Button>
             </div>
           </Form>

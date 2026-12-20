@@ -577,3 +577,129 @@
   background: linear-gradient(145deg, #fff 0%, #fbf9ff 100%);
   box-shadow: 0 10px 26px rgba(75, 44, 137, 0.06);
 }
+
+.im-copilot-launch-wrap {
+  position: fixed;
+  right: 24px;
+  bottom: 24px;
+  z-index: 100;
+  display: inline-flex;
+  align-items: center;
+}
+
+.im-copilot-launch-wrap .im-copilot-launch {
+  position: static;
+  padding-right: 26px;
+}
+
+.im-copilot-launch-close {
+  position: absolute;
+  right: 6px;
+  top: 50%;
+  transform: translateY(-50%);
+  width: 18px;
+  height: 18px;
+  border: none;
+  border-radius: 50%;
+  background: rgba(255, 255, 255, 0.22);
+  color: #ffffff;
+  font-size: 10px;
+  display: grid;
+  place-items: center;
+  cursor: pointer;
+  padding: 0;
+}
+
+.im-copilot-launch-close:hover {
+  background: rgba(255, 255, 255, 0.36);
+}
+
+.im-copilot-launch-mini {
+  position: fixed;
+  right: 0;
+  bottom: 24px;
+  z-index: 100;
+  border-radius: 10px 0 0 10px !important;
+  box-shadow: 0 4px 14px rgba(36, 33, 49, 0.16);
+}
+
+.im-copilot-launch-close {
+  z-index: 2;
+  right: -5px;
+  top: -5px;
+  transform: none;
+  width: 20px;
+  height: 20px;
+  background: #334155;
+  border: 1.5px solid #ffffff;
+  box-shadow: 0 2px 6px rgba(15, 23, 42, 0.25);
+}
+
+.im-copilot-launch-wrap .im-copilot-launch {
+  padding-right: 16px;
+}
+
+.im-copilot-launch-wrap .im-copilot-launch {
+  position: relative;
+  z-index: 1;
+}
+
+.im-copilot-launch-close {
+  z-index: 10;
+  right: -4px;
+  top: -7px;
+}
+
+.im-copilot-launch-wrap .im-copilot-launch {
+  padding-right: 34px !important;
+}
+
+.im-copilot-launch-close {
+  z-index: 10 !important;
+  right: 8px !important;
+  top: 50% !important;
+  transform: translateY(-50%) !important;
+  width: 20px !important;
+  height: 20px !important;
+  background: rgba(255, 255, 255, 0.2) !important;
+  border: none !important;
+  box-shadow: none !important;
+  color: #ffffff !important;
+  font-size: 10px !important;
+  transition: background 0.15s ease !important;
+}
+
+.im-copilot-launch-close:hover {
+  background: rgba(255, 255, 255, 0.35) !important;
+}
+
+.im-copilot-launch-wrap .im-copilot-launch {
+  padding-right: 16px !important;
+}
+
+.im-copilot-launch-close {
+  z-index: 10 !important;
+  top: -5px !important;
+  right: -4px !important;
+  transform: none !important;
+  width: 18px !important;
+  height: 18px !important;
+  background: #ffffff !important;
+  border: 1.5px solid rgba(91, 33, 182, 0.25) !important;
+  box-shadow: 0 2px 6px rgba(15, 23, 42, 0.18) !important;
+  color: #5b21b6 !important;
+  font-size: 9px !important;
+  transition: all 0.15s ease !important;
+}
+
+.im-copilot-launch-wrap:hover .im-copilot-launch-close {
+  background: #f5f3ff !important;
+  border-color: #7c3aed !important;
+}
+
+.im-copilot-launch-close:hover,
+.im-copilot-launch-close:active {
+  background: #5b21b6 !important;
+  border-color: #5b21b6 !important;
+  color: #ffffff !important;
+}

@@ -101,7 +101,7 @@ export default function CampaignDetailPage() {
       {completionBlocked && <Alert showIcon type="warning" title="Chiến dịch chưa đủ điều kiện hoàn thành" description={completionBlocked} action={<div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}><Button onClick={openPendingCollaborations}>Xem các hợp tác</Button><Button onClick={openPendingDeals}>Xử lý lời mời còn mở</Button></div>} />}
       {loadError ? <Alert type="error" title="Không tải được chiến dịch" description={loadError} action={<Button onClick={reload}>Thử lại</Button>} /> : !resolvedId ? null : isLoadingDetail && !rawCampaign ? (
         <div style={{ padding: '60px 0', textAlign: 'center' }}>
-          <Spin size="large" tip="Đang tải dữ liệu chiến dịch..." />
+          <Spin size="large" description="Đang tải dữ liệu chiến dịch..." />
         </div>
       ) : (
         <>

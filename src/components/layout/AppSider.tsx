@@ -13,6 +13,7 @@ import {
   SettingOutlined,
 } from '@ant-design/icons';
 import { authService } from '../../services/api/authService';
+import { brandService } from '../../services/api/brandService';
 import { activeCampaignId } from '../../services/campaignContext';
 import BrandLogo from './BrandLogo';
 
@@ -170,6 +171,25 @@ export default function AppSider({ collapsed: initialCollapsed = false, inDrawer
     return 'AM';
   };
 
+  const [brandLogoUrl, setBrandLogoUrl] = useState<string | null>(null);
+
+  useEffect(() => {
+    if (currentUser?.role !== 'BRAND' || currentUser?.avatarUrl) return;
+    let active = true;
+    brandService
+      .getMyBrandForEdit()
+      .then(res => {
+        if (active && res?.brand?.logoUrl) {
+          setBrandLogoUrl(res.brand.logoUrl);
+        }
+      })
+      .catch(() => {});
+    return () => {
+      active = false;
+    };
+  }, [currentUser?.role, currentUser?.avatarUrl]);
+
+  const avatarSrc = currentUser?.avatarUrl || brandLogoUrl;
   const initials = getInitials();
   const userName = currentUser?.fullName || t('actions.brandWorkspace');
   const userSubline = currentUser?.email || t('actions.brandWorkspace');
@@ -409,8 +429,16 @@ export default function AppSider({ collapsed: initialCollapsed = false, inDrawer
           <div className="sidebar-bottom-user-section">
             <Dropdown menu={{ items: userDropdownItems }} placement="topRight" trigger={['click']}>
               <button type="button" className="sidebar-user-info-row" style={{ cursor: 'pointer', width: '100%', textAlign: 'left', border: 0 }}>
-                <div className="sidebar-user-avatar">
-                  {initials}
+                <div className="sidebar-user-avatar" style={{ overflow: 'hidden' }}>
+                  {avatarSrc ? (
+                    <img
+                      src={avatarSrc}
+                      alt={userName}
+                      style={{ width: '100%', height: '100%', objectFit: 'cover', borderRadius: '50%' }}
+                    />
+                  ) : (
+                    initials
+                  )}
                 </div>
 
                 <div className="sidebar-user-details" style={{ flex: 1, minWidth: 0 }}>

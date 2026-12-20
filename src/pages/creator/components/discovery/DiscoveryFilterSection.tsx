@@ -1,4 +1,4 @@
-import React from 'react';
+import React, { useState } from 'react';
 import { Input, Button, Select } from 'antd';
 import { DOWNWARD_SELECT_PLACEMENTS } from '../../../../utils/selectPlacements';
 import {
@@ -7,6 +7,7 @@ import {
   AppstoreOutlined,
   UnorderedListOutlined,
   CloseOutlined,
+  FilterOutlined,
 } from '@ant-design/icons';
 
 interface DiscoveryFilterSectionProps {
@@ -62,6 +63,8 @@ export const DiscoveryFilterSection: React.FC<DiscoveryFilterSectionProps> = ({
   activeFiltersCount,
   onResetFilters,
 }) => {
+  const [filtersOpen, setFiltersOpen] = useState(false);
+
   return (
     <div className="cdiscovery-search-filter-card">
       {/* Dòng 1: Thanh tìm kiếm gọn, luôn ghim khi cuộn */}
@@ -121,10 +124,20 @@ export const DiscoveryFilterSection: React.FC<DiscoveryFilterSectionProps> = ({
             <UnorderedListOutlined />
           </button>
         </div>
+
+        <Button
+          icon={<FilterOutlined />}
+          onClick={() => setFiltersOpen(v => !v)}
+          type={filtersOpen || activeFiltersCount > 0 ? 'primary' : 'default'}
+          ghost={filtersOpen || activeFiltersCount > 0}
+          style={{ borderRadius: 10, height: 38, fontWeight: 600, flexShrink: 0, whiteSpace: 'nowrap', width: 'auto' }}
+        >
+          Bộ lọc{activeFiltersCount > 0 ? ` (${activeFiltersCount})` : ''}
+        </Button>
       </div>
 
-          {/* Dòng 2: Thanh bộ lọc tinh gọn 1 hàng */}
-          <div className="cdiscovery-filter-pills-row">
+          {/* Dòng 2: Thanh bộ lọc tinh gọn 1 hàng (thu gọn mặc định, bấm Bộ lọc để mở) */}
+          {filtersOpen && <div className="cdiscovery-filter-pills-row">
             {/* 1. Nền tảng */}
             {campaignPlatforms?.length !== 1 && <div className="cdiscovery-filter-field"><span className="cdiscovery-filter-field-label">Nền tảng</span><Select
               value={selectedPlatform}
@@ -206,7 +219,7 @@ export const DiscoveryFilterSection: React.FC<DiscoveryFilterSectionProps> = ({
                 <CloseOutlined style={{ fontSize: 10 }} /> Đặt lại ({activeFiltersCount})
               </Button>
             )}
-          </div>
+          </div>}
     </div>
   );
 };

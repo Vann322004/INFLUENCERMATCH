@@ -13,24 +13,84 @@ interface Props {
   onCopy: () => void;
 }
 
+const VI_ENUM_LABELS: Record<string, string> = {
+  READY_FOR_DISCOVERY: 'Sẵn sàng tìm Creator',
+  DRAFT: 'Bản nháp',
+  ACTIVE: 'Đang chạy',
+  IN_PROGRESS: 'Đang thực hiện',
+  COMPLETED: 'Hoàn tất',
+  CANCELLED: 'Đã hủy',
+  READY: 'Đã sẵn sàng',
+  PENDING: 'Đang chờ xử lý',
+  PROCESSING: 'Đang xử lý',
+  FAILED: 'Thất bại',
+  UNAVAILABLE: 'Chưa có dữ liệu',
+};
+
+function formatFriendlyValue(value: string | null, en: boolean): string {
+  if (value == null) return en ? 'Not available' : 'Chưa có dữ liệu';
+  if (!en && value in VI_ENUM_LABELS) return VI_ENUM_LABELS[value];
+  return value;
+}
+
+export function sanitizeFriendlyText(text: string, en: boolean): string {
+  if (en) return text;
+  let out = text;
+  for (const [code, label] of Object.entries(VI_ENUM_LABELS)) {
+    out = out.replace(new RegExp(`\\b${code}\\b`, 'g'), label);
+  }
+  return out
+    .replace(/\bAI Recommendation\b/gi, 'Gợi ý Creator')
+    .replace(/\bShortlist\b/gi, 'Danh sách chọn lọc')
+    .replace(/\bEmbedding\b/gi, 'Phân tích nội dung');
+}
+
+function formatFriendlyActionLabel(label: string, en: boolean): string {
+  if (en) return label;
+  return label
+    .replace(/Mở Shortlist/gi, 'Xem danh sách chọn lọc')
+    .replace(/Mở AI Recommendations?/gi, 'Xem gợi ý Creator')
+    .replace(/\bAI Recommendations?\b/gi, 'Gợi ý Creator')
+    .replace(/\bShortlist\b/gi, 'Danh sách chọn lọc');
+}
+
+const HIDDEN_FACT_LABELS = new Set([
+  'mô hình embedding',
+  'embedding model',
+]);
+
+function isVisibleFact(fact: CopilotFact): boolean {
+  return !HIDDEN_FACT_LABELS.has(fact.label.trim().toLowerCase());
+}
+
+function formatFriendlyTime(raw: string | undefined, en: boolean): string {
+  if (!raw) return '';
+  const date = new Date(raw);
+  if (Number.isNaN(date.getTime())) return raw;
+  return date.toLocaleString(en ? 'en-US' : 'vi-VN', {
+    day: '2-digit',
+    month: '2-digit',
+    year: 'numeric',
+    hour: '2-digit',
+    minute: '2-digit',
+  });
+}
+
 function renderFactsList(facts: CopilotFact[], en: boolean, title?: string | null) {
-  if (!facts.length) return null;
+  const visible = facts.filter(isVisibleFact);
+  if (!visible.length) return null;
   return (
     <section className="im-copilot-facts-block">
       {title && <strong className="im-copilot-section-title">{title}</strong>}
       <dl>
-        {facts.map(f => (
+        {visible.map(f => (
           <div key={f.id}>
-            <dt>{f.label}</dt>
+            <dt>{en ? f.label : sanitizeFriendlyText(f.label, en)}</dt>
             <dd>
               <span>
-                {f.value ?? (en ? 'Not available' : 'Chưa có dữ liệu')}
+                {formatFriendlyValue(f.value, en)}
                 {f.value != null && f.unit ? ` ${f.unit}` : ''}
               </span>
-              <small>
-                {f.sourceRef}
-                {f.observedAt ? ` · ${f.observedAt}` : ''}
-              </small>
             </dd>
           </div>
         ))}
@@ -43,28 +103,24 @@ function renderSection(section: CopilotSection, index: number, factsById: Map<st
   const type = section.type.toUpperCase();
 
   if (type === 'WARNING') {
-    const items = section.items?.filter(Boolean) ?? [];
-    const description = section.text || (items.length ? items.join(' · ') : undefined);
-    if (!description && !section.title) return null;
+    const items = (section.items?.filter(Boolean) ?? []).filter(
+      item =>
+        !item.includes('Phạm vi chỉ đọc') &&
+        !item.toLowerCase().includes('read-only scope') &&
+        !item.includes('AI diễn giải tạm thời không khả dụng'),
+    );
+    const rawText = section.text?.trim() ?? '';
+    const isGenericReadOnly =
+      rawText.includes('Phạm vi chỉ đọc') ||
+      rawText.toLowerCase().includes('read-only scope') ||
+      rawText.includes('AI diễn giải tạm thời không khả dụng');
+    const description = !isGenericReadOnly ? rawText : '';
+    if (!description && items.length === 0) return null;
+    const noteText = description || items.join(' · ');
     return (
-      <Alert
-        key={index}
-        type="warning"
-        showIcon
-        className="im-copilot-warning-block"
-        title={section.title || (en ? 'Data notice' : 'Lưu ý dữ liệu')}
-        description={
-          items.length > 1 ? (
-            <ul>
-              {items.map((item, idx) => (
-                <li key={idx}>{item}</li>
-              ))}
-            </ul>
-          ) : (
-            description
-          )
-        }
-      />
+      <p key={index} className="im-copilot-inline-note" style={{ fontSize: 12, color: '#64748b', margin: '6px 0 0' }}>
+        {sanitizeFriendlyText(noteText, en)}
+      </p>
     );
   }
 
@@ -104,12 +160,12 @@ function renderSection(section: CopilotSection, index: number, factsById: Map<st
 
   return (
     <section key={index} className="im-copilot-section">
-      {section.title && <strong className="im-copilot-section-title">{section.title}</strong>}
-      {section.text && <p>{section.text}</p>}
+      {section.title && <strong className="im-copilot-section-title">{sanitizeFriendlyText(section.title, en)}</strong>}
+      {section.text && <p>{sanitizeFriendlyText(section.text, en)}</p>}
       {section.items?.length ? (
         <ul>
           {section.items.map((item, itemIdx) => (
-            <li key={itemIdx}>{item}</li>
+            <li key={itemIdx}>{sanitizeFriendlyText(item, en)}</li>
           ))}
         </ul>
       ) : null}
@@ -122,22 +178,37 @@ export function CopilotResponseRenderer({ result, en, onNavigate, onCopy }: Prop
   const hasFactsSection = result.sections.some(s => s.type.toUpperCase() === 'FACTS');
   const safeActions = result.actions.filter(a => safeActionPath(a.path));
 
+  const visibleSections = result.sections.filter(s => {
+    const type = s.type.toUpperCase();
+    if (type === 'TEXT' && s.text?.trim() === result.answer.trim()) return false;
+    if (type === 'FACTS' && result.answer.trim().length > 0) return false;
+    return true;
+  });
+
+  const visibleLimitations = Array.from(
+    new Set(
+      result.limitations
+        .map(l => l.trim())
+        .filter(
+          l =>
+            Boolean(l) &&
+            !l.includes('AI diễn giải tạm thời không khả dụng') &&
+            !l.includes('Phạm vi chỉ đọc') &&
+            !l.toLowerCase().includes('read-only scope'),
+        ),
+    ),
+  );
+
   return (
     <div className="im-copilot-structured">
-      {result.asOf && (
-        <div className="im-copilot-mode-row">
-          <small>{en ? 'Updated' : 'Cập nhật'}: {result.asOf}</small>
-        </div>
-      )}
+      {visibleSections.map((section, idx) => renderSection(section, idx, factsById, en))}
 
-      {result.sections.map((section, idx) => renderSection(section, idx, factsById, en))}
+      {visibleSections.length === 0 && !hasFactsSection && result.facts.length > 0 && renderFactsList(result.facts.slice(0, 4), en, en ? 'Key details' : 'Thông tin chính')}
 
-      {!hasFactsSection && result.facts.length > 0 && renderFactsList(result.facts, en, en ? 'Verified Facts' : 'Số liệu xác thực')}
-
-      {result.limitations.length > 0 && (
+      {visibleLimitations.length > 0 && (
         <ul className="im-copilot-limitations">
-          {result.limitations.map((lim, idx) => (
-            <li key={idx}>{lim}</li>
+          {visibleLimitations.map((lim, idx) => (
+            <li key={idx}>{sanitizeFriendlyText(lim, en)}</li>
           ))}
         </ul>
       )}
@@ -150,7 +221,7 @@ export function CopilotResponseRenderer({ result, en, onNavigate, onCopy }: Prop
               size="small"
               onClick={() => onNavigate(action.path)}
             >
-              {action.label}
+              {formatFriendlyActionLabel(action.label, en)}
             </Button>
           ))}
         </div>
