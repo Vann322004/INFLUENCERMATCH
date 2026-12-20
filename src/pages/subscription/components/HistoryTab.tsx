@@ -4,12 +4,13 @@ import type { ColumnsType } from 'antd/es/table';
 import { HistoryOutlined, DownloadOutlined, FileTextOutlined } from '@ant-design/icons';
 import type { PaymentInvoice } from '../../../types/api/subscription.types';
 import { downloadReceipt, type ReceiptCustomer } from '../downloadReceipt';
+import { useLanguage } from '../../../contexts/languageHooks';
 
 const { Text } = Typography;
 
 /** Format currency helper (sử dụng non-breaking space để chữ đ không bao giờ bị rớt dòng) */
-export const formatVND = (val: number) => {
-  return `${val.toLocaleString('vi-VN')}\u00A0₫`;
+export const formatVND = (val: number, en = false) => {
+  return `${val.toLocaleString(en ? 'en-US' : 'vi-VN')}\u00A0₫`;
 };
 
 interface HistoryTabProps extends ReceiptCustomer {
@@ -25,10 +26,12 @@ interface HistoryTabProps extends ReceiptCustomer {
 }
 
 export default function HistoryTab({ invoices, loading, onViewInvoice, onRetryPayment, page, total, error, onRetry, onPageChange, currentBrand, storedUser }: HistoryTabProps) {
+  const { language } = useLanguage();
+  const en = language === 'en';
   const [downloadingId, setDownloadingId] = useState<string | null>(null);
   const invoiceColumns: ColumnsType<PaymentInvoice> = [
     {
-      title: 'Mã giao dịch',
+      title: en ? 'Transaction ID' : 'Mã giao dịch',
       dataIndex: 'code',
       key: 'code',
       width: 145,
@@ -52,7 +55,7 @@ export default function HistoryTab({ invoices, loading, onViewInvoice, onRetryPa
       ),
     },
     {
-      title: 'Gói dịch vụ',
+      title: en ? 'Plan' : 'Gói dịch vụ',
       dataIndex: 'planName',
       key: 'planName',
       render: (name: string, record: PaymentInvoice) => (
@@ -63,7 +66,7 @@ export default function HistoryTab({ invoices, loading, onViewInvoice, onRetryPa
       ),
     },
     {
-      title: 'Thời gian & Phương thức',
+      title: en ? 'Date & payment method' : 'Thời gian & Phương thức',
       dataIndex: 'date',
       key: 'date',
       responsive: ['md'],
@@ -77,17 +80,17 @@ export default function HistoryTab({ invoices, loading, onViewInvoice, onRetryPa
       ),
     },
     {
-      title: 'Số tiền',
+      title: en ? 'Amount' : 'Số tiền',
       dataIndex: 'amount',
       key: 'amount',
       render: (amount: number) => (
         <span style={{ fontWeight: 700, color: '#0F172A', whiteSpace: 'nowrap' }}>
-          {formatVND(amount)}
+          {formatVND(amount, en)}
         </span>
       ),
     },
     {
-      title: 'Trạng thái',
+      title: en ? 'Status' : 'Trạng thái',
       dataIndex: 'status',
       key: 'status',
       render: (status: string, record: PaymentInvoice) => (
@@ -100,11 +103,11 @@ export default function HistoryTab({ invoices, loading, onViewInvoice, onRetryPa
       ),
     },
     {
-      title: 'Thao tác',
+      title: en ? 'Actions' : 'Thao tác',
       key: 'actions',
       align: 'right',
       render: (_, record: PaymentInvoice) => {
-        // Nếu giao dịch đang chờ thanh toán -> cung cấp nút "Thanh toán lại"
+        // Retry a pending payment.
         if (record.status === 'pending') {
           return (
             <Button
@@ -113,12 +116,12 @@ export default function HistoryTab({ invoices, loading, onViewInvoice, onRetryPa
               style={{ background: '#7C3AED', fontSize: 12, borderRadius: 6, fontWeight: 600 }}
               onClick={() => onRetryPayment?.(record)}
             >
-              Thanh toán lại
+              {en ? 'Pay again' : 'Thanh toán lại'}
             </Button>
           );
         }
 
-        // Chỉ giao dịch đã thanh toán thành công mới có biên lai thanh toán
+        // Only successful payments have receipts.
         if (record.status !== 'success') {
           return <span style={{ color: '#94A3B8', fontSize: 13 }}>—</span>;
         }
@@ -130,23 +133,23 @@ export default function HistoryTab({ invoices, loading, onViewInvoice, onRetryPa
               icon={<FileTextOutlined />}
               onClick={() => onViewInvoice(record)}
             >
-              Xem biên lai
+              {en ? 'View receipt' : 'Xem biên lai'}
             </Button>
             <Button
               size="small"
               type="text"
               icon={<DownloadOutlined />}
-              title="Tải biên lai PDF"
-              aria-label="Tải biên lai PDF"
+              title={en ? 'Download PDF receipt' : 'Tải biên lai PDF'}
+              aria-label={en ? 'Download PDF receipt' : 'Tải biên lai PDF'}
               loading={downloadingId === record.id}
               disabled={downloadingId !== null}
               onClick={async () => {
                 setDownloadingId(record.id);
                 try {
-                  await downloadReceipt(record, { currentBrand, storedUser });
+                  await downloadReceipt(record, { currentBrand, storedUser, language });
                 } catch (err) {
-                  console.error('Lỗi khi tải biên lai PDF:', err);
-                  message.error('Không thể tải biên lai PDF. Vui lòng thử lại.');
+                  console.error('Could not download PDF receipt:', err);
+                  message.error(en ? 'Could not download the PDF receipt. Please try again.' : 'Không thể tải biên lai PDF. Vui lòng thử lại.');
                 } finally {
                   setDownloadingId(null);
                 }
@@ -162,11 +165,11 @@ export default function HistoryTab({ invoices, loading, onViewInvoice, onRetryPa
     <div style={{ marginTop: 16 }}>
       <div style={{ marginBottom: 16 }}>
         <Text type="secondary" style={{ fontSize: 13 }}>
-          Lịch sử giao dịch được lấy từ máy chủ, gồm cả thanh toán đang chờ và thất bại.
+          {en ? 'Payment history comes from the server and includes pending and failed transactions.' : 'Lịch sử giao dịch được lấy từ máy chủ, gồm cả thanh toán đang chờ và thất bại.'}
         </Text>
       </div>
 
-      {error && <Alert type="error" showIcon title={error} action={<Button onClick={onRetry}>Thử lại</Button>} style={{ marginBottom: 16 }} />}
+      {error && <Alert type="error" showIcon title={error} action={<Button onClick={onRetry}>{en ? 'Retry' : 'Thử lại'}</Button>} style={{ marginBottom: 16 }} />}
       <Table
         columns={invoiceColumns}
         dataSource={invoices}
@@ -178,9 +181,9 @@ export default function HistoryTab({ invoices, loading, onViewInvoice, onRetryPa
           emptyText: (
             <div style={{ padding: '32px 0', textAlign: 'center', color: '#64748B' }}>
               <HistoryOutlined style={{ fontSize: 32, color: '#CBD5E1', marginBottom: 8 }} />
-              <div style={{ fontWeight: 600, color: '#334155' }}>Chưa có giao dịch thanh toán nào phát sinh</div>
+              <div style={{ fontWeight: 600, color: '#334155' }}>{en ? 'No payment transactions yet' : 'Chưa có giao dịch thanh toán nào phát sinh'}</div>
               <div style={{ fontSize: 12, color: '#94A3B8', marginTop: 4 }}>
-                Các giao dịch qua PayOS và VNPay sẽ hiển thị tại đây sau khi tạo thanh toán.
+                {en ? 'PayOS and VNPay transactions will appear here after checkout.' : 'Các giao dịch qua PayOS và VNPay sẽ hiển thị tại đây sau khi tạo thanh toán.'}
               </div>
             </div>
           ),

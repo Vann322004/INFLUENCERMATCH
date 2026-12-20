@@ -3,6 +3,7 @@ import { Row, Col, Button, Tag, Progress, Spin } from 'antd';
 import { InfoCircleOutlined } from '@ant-design/icons';
 import type { QuotaMetric } from '../../../types/api/subscription.types';
 import type { SubInfoData } from './CurrentPlanBanner';
+import { useLanguage } from '../../../contexts/languageHooks';
 
 interface QuotaTabProps {
   quotas: QuotaMetric[];
@@ -12,10 +13,12 @@ interface QuotaTabProps {
 }
 
 export default function QuotaTab({ quotas, subInfo, loading, onGoToPlans }: QuotaTabProps) {
+  const { language } = useLanguage();
+  const en = language === 'en';
   if (loading) {
     return (
       <div style={{ textAlign: 'center', padding: '60px 0' }}>
-        <Spin size="large" tip="Đang tải dữ liệu hạn mức..." />
+        <Spin size="large" tip={en ? 'Loading usage…' : 'Đang tải dữ liệu hạn mức...'} />
       </div>
     );
   }
@@ -42,11 +45,11 @@ export default function QuotaTab({ quotas, subInfo, loading, onGoToPlans }: Quot
           <div>
             <div style={{ fontWeight: 700, color: '#1E3A8A', fontSize: 13.5 }}>
               {subInfo.isActive
-                ? `Chu kỳ hạn mức của bạn được làm mới vào ngày ${subInfo.renewalDate}`
-                : 'Bạn đang dùng gói trải nghiệm cơ bản, chưa kích hoạt chu kỳ trả phí'}
+                ? (en ? `Your usage resets on ${subInfo.renewalDate}` : `Chu kỳ hạn mức của bạn được làm mới vào ngày ${subInfo.renewalDate}`)
+                : (en ? 'You are on the free plan. No paid billing cycle is active.' : 'Bạn đang dùng gói trải nghiệm cơ bản, chưa kích hoạt chu kỳ trả phí')}
             </div>
             <div style={{ color: '#8B5CF6', fontSize: 12 }}>
-              Các chỉ số chưa dùng hết trong tháng sẽ không được cộng dồn sang chu kỳ tiếp theo.
+              {en ? 'Unused quota does not roll over to the next billing cycle.' : 'Các chỉ số chưa dùng hết trong tháng sẽ không được cộng dồn sang chu kỳ tiếp theo.'}
             </div>
           </div>
         </div>
@@ -56,7 +59,7 @@ export default function QuotaTab({ quotas, subInfo, loading, onGoToPlans }: Quot
           style={{ background: '#7C3AED', fontWeight: 600, borderRadius: 8 }}
           onClick={onGoToPlans}
         >
-          Nâng gói để tăng quota
+          {en ? 'Upgrade for more usage' : 'Nâng gói để tăng quota'}
         </Button>
       </div>
 
@@ -67,9 +70,9 @@ export default function QuotaTab({ quotas, subInfo, loading, onGoToPlans }: Quot
           const isHighUsage = percent >= 80;
 
           return (
-            <Col xs={24} sm={12} lg={6} key={quota.id}>
+            <Col xs={24} sm={12} lg={8} key={quota.id} className="quota-column">
               <div className="quota-card">
-                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', marginBottom: 10 }}>
+                <div className="quota-card-header" style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start' }}>
                   <span style={{ fontWeight: 700, fontSize: 13.5, color: '#1E293B' }}>
                     {quota.title}
                   </span>
@@ -77,7 +80,7 @@ export default function QuotaTab({ quotas, subInfo, loading, onGoToPlans }: Quot
                     color={isHighUsage ? 'error' : 'default'}
                     style={{ borderRadius: 6, fontWeight: 600, margin: 0 }}
                   >
-                    {percent}% đã dùng
+                    {en ? `${percent}% used` : `${percent}% đã dùng`}
                   </Tag>
                 </div>
 

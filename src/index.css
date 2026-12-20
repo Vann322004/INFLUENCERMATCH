@@ -244,3 +244,14 @@ body {
   color: #64748B;
   line-height: 1.25;
 }
+
+/* Keep scrolling available while removing visible scrollbar tracks. */
+html, body, body * {
+  scrollbar-width: none !important;
+}
+
+html::-webkit-scrollbar,
+body::-webkit-scrollbar,
+body *::-webkit-scrollbar {
+  display: none !important;
+}

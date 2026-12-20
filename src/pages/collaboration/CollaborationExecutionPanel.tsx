@@ -11,7 +11,7 @@ import { collaborationService, uploadDraftVideo, type VideoUploadGrant } from '.
 import { getErrorMessage } from '../../services/apiClient';
 import type {
   CollaborationDetail, CollaborationStatus, Deliverable, ExecutionSnapshot,
-  Acceptance, OutcomeRevision, PaymentStatus, RatioName, ReviewValues, SubmissionComment,
+  Acceptance, OutcomeRevision, PaymentStatus, PostMetricCollection, RatioName, ReviewValues, SubmissionComment,
 } from '../../types/api/collaboration.types';
 import {
   channelLabel, currentPublication, formatDate, formatMoney, formatNumber, httpsRule, initialOutcome, initialFinance, financePayload, FinanceFields,
@@ -24,9 +24,11 @@ import { acceptanceReadiness, sortDeliverables } from './collaborationProgress';
 import { DraftVideoField, DraftVideoPlayer } from './DraftVideo';
 import { formatTimestampFeedbackReason, sortSubmissionComments } from './videoFeedbackUtils';
 import { OutcomeCollectionPicker, PostMetricsPanel } from './PostMetricsPanel';
+import { buildStableCollectKey, resolveEffectiveCollectionId } from './automatedOutcomePreparation';
 import { FlexibleLifecycleControls } from './FlexibleLifecycleControls';
 import { buildCollaborationReportData, exportCollaborationXlsx } from './exportCollaborationXlsx';
 import { emitRealtimeSync, useRealtimePageSync } from '../../hooks/useRealtimePageSync';
+import { useRegisterCopilotContext } from '../../features/copilot';
 import { DatePicker } from 'antd';
 import dayjs, { type Dayjs } from 'dayjs';
 import { disableFutureDate, disableFutureTime } from '../../components/common/FormDatePickers';
@@ -89,6 +91,9 @@ type Action = {
   unit?: Deliverable;
   outcomeRevision?: number;
   editing?: boolean;
+  prepareOutcomeAfterPublish?: boolean;
+  preloadedCollections?: PostMetricCollection[];
+  initialCollectionError?: string;
 };
 
 type ActionValues = OutcomeForm & FinanceForm & LegacyPlanForm & ReviewValues & {
@@ -629,6 +634,8 @@ export default function CollaborationExecutionPanel({ summary, brand, permission
   const videoUpload = useRef<{ revision: number; file: File; grant: VideoUploadGrant; uploaded: boolean }>(null);
   const uploadRequest = useRef<AbortController>(null);
   const attempt = useRef<{ fingerprint: string; key: string } | null>(null);
+  const publishOnlyRef = useRef(false);
+  const selectedObservationRef = useRef<PostMetricCollection | undefined>(undefined);
   const pending = useRef(false);
   const deliverablesRef = useRef<HTMLDivElement>(null);
   const [selectedUnitId, setSelectedUnitId] = useState<string>();
@@ -739,6 +746,8 @@ export default function CollaborationExecutionPanel({ summary, brand, permission
 
   const startAction = useCallback((next: Action) => {
     attempt.current = null;
+    publishOnlyRef.current = false;
+    selectedObservationRef.current = undefined;
     videoUpload.current = null;
     setVideoFile(undefined);
     setUploadPercent(undefined);
@@ -876,19 +885,78 @@ export default function CollaborationExecutionPanel({ summary, brand, permission
           if (brand && action.kind === 'publish') {
             const body = { ...unitRevision!, url: values.url.trim(), sourceDescription: values.sourceDescription?.trim(), receivedAt: values.receivedAt?.toISOString() };
             result = await collaborationService.publishExternal(id, unit!.id, body, keyFor(body));
-            break;
+          } else {
+            const body = {
+              ...unitRevision!,
+              url: action.kind === 'exception' ? currentPublication(unit!)!.url : values.url.trim(),
+              acknowledgeException: action.kind === 'exception',
+              exceptionReason: action.kind === 'exception' ? reason : undefined,
+            };
+            result = await collaborationService.publish(id, unit!.id, body, keyFor(body));
           }
-          const body = {
-            ...unitRevision!,
-            url: action.kind === 'exception' ? currentPublication(unit!)!.url : values.url.trim(),
-            acknowledgeException: action.kind === 'exception',
-            exceptionReason: action.kind === 'exception' ? reason : undefined,
-          };
-          result = await collaborationService.publish(id, unit!.id, body, keyFor(body));
+          if (
+            action.kind === 'publish'
+            && action.prepareOutcomeAfterPublish
+            && !publishOnlyRef.current
+            && result
+          ) {
+            setSnapshot(result);
+            emitRealtimeSync();
+            const updatedUnit = result.deliverables.find(item => item.id === unit!.id);
+            const createdPub = updatedUnit ? currentPublication(updatedUnit) : undefined;
+            if (updatedUnit && createdPub) {
+              let preloadedCollections: PostMetricCollection[] = [];
+              let initialCollectionError = '';
+              try {
+                const collectKey = buildStableCollectKey(
+                  id,
+                  updatedUnit.id,
+                  createdPub.id,
+                  result.executionRevision,
+                  0,
+                );
+                const raw = await collaborationService.collectPostMetrics(
+                  id,
+                  updatedUnit.id,
+                  result.executionRevision,
+                  collectKey,
+                );
+                preloadedCollections = Array.isArray(raw) ? raw : [raw];
+              } catch (collectReason) {
+                initialCollectionError = getErrorMessage(
+                  collectReason,
+                  'Đã lưu link bài đăng, nhưng chưa thu thập được chỉ số tự động. Bạn có thể nhập thủ công bên dưới.',
+                );
+              }
+              const nextLatest = result.outcomeRevisions[result.outcomeRevisions.length - 1];
+              attempt.current = null;
+              publishOnlyRef.current = false;
+              selectedObservationRef.current = preloadedCollections.find(
+                item => item?.publicationId === createdPub.id && item.status === 'SUCCEEDED',
+              );
+              setAction({
+                kind: 'outcome',
+                unit: updatedUnit,
+                outcomeRevision: nextLatest?.revision,
+                editing: Boolean(measurementFor(nextLatest?.payload, updatedUnit)),
+                preloadedCollections,
+                initialCollectionError,
+              });
+              message.success('Đã lưu link bài đăng và chuẩn bị sẵn hồ sơ kết quả.');
+              return;
+            }
+          }
           break;
         }
         case 'outcome': {
-          const body = { ...revision, ...outcomePayload(values, unit!), ...(brand ? { sourceDescription: values.sourceDescription?.trim(), receivedAt: values.receivedAt?.toISOString() } : {}) };
+          const effectiveCollectionId = selectedObservationRef.current
+            ? resolveEffectiveCollectionId(values, values.unavailable, selectedObservationRef.current)
+            : values.collectionId;
+          const body = {
+            ...revision,
+            ...outcomePayload({ ...values, collectionId: effectiveCollectionId }, unit!),
+            ...(brand ? { sourceDescription: values.sourceDescription?.trim(), receivedAt: values.receivedAt?.toISOString() } : {}),
+          };
           result = brand ? await collaborationService.outcomeExternal(id, unit!.id, body, keyFor(body))
             : await collaborationService.saveDeliverableOutcome(id, unit!.id, body, keyFor(body));
           break;
@@ -972,6 +1040,18 @@ export default function CollaborationExecutionPanel({ summary, brand, permission
 
   const ordered = sortDeliverables(snapshot?.deliverables ?? []);
   const selectedUnit = ordered.find(unit => unit.id === selectedUnitId) ?? ordered[0];
+
+  useRegisterCopilotContext({
+    domain: 'COLLABORATION_PERFORMANCE',
+    workflow: 'WF-03',
+    pageKey: brand ? '/collaboration/detail' : '/creator/bookings/detail',
+    campaignId: snapshot?.campaignId ?? summary.campaignId,
+    entityType: selectedUnit ? 'DELIVERABLE' : 'COLLABORATION',
+    entityId: selectedUnit ? `${id}:${selectedUnit.id}` : id,
+    label: summary.campaignName
+      ? `Hợp tác & Nghiệm thu · ${summary.campaignName}`
+      : 'Chi tiết Hợp tác & Nghiệm thu',
+  });
   const financeButtonLabel = readiness?.hasPositiveCost ? 'Xác nhận chi phí' : 'Ghi tài chính';
   const openFinance = () => startAction({ kind: 'finance', outcomeRevision: latest?.revision, editing: hasFinance(latest?.payload) });
   const [excelPreviewOpen, setExcelPreviewOpen] = useState(false);
@@ -1047,7 +1127,7 @@ export default function CollaborationExecutionPanel({ summary, brand, permission
       const externalResult = brandManaged && ordered.find(unit => unit.status === 'APPROVED' && !measurementFor(latest?.payload, unit));
       if (pendingUnit && manage) { title = 'Có bản nháp đang chờ bạn duyệt'; description = label(pendingUnit); control = <Button type="primary" onClick={() => openUnit(pendingUnit)}>Duyệt bản nháp</Button>; }
       else if (externalDraft && manage) { title = 'Ghi nhận nội dung nhận từ Nhà sáng tạo'; description = label(externalDraft); control = <Button type="primary" onClick={() => startAction({ kind: 'submit', unit: externalDraft })}>Ghi nhận nội dung</Button>; }
-      else if (externalResult && manage) { title = 'Ghi nhận bài đăng và kết quả'; description = label(externalResult); control = <Button type="primary" disabled={!!currentPublication(externalResult) && !canRecord} onClick={() => startAction({ kind: currentPublication(externalResult) ? 'outcome' : 'publish', unit: externalResult, editing: false })}>{currentPublication(externalResult) ? 'Ghi nhận kết quả' : 'Ghi nhận bài đăng'}</Button>; }
+      else if (externalResult && manage) { title = 'Ghi nhận bài đăng và kết quả'; description = label(externalResult); control = <Button type="primary" disabled={!!currentPublication(externalResult) && !canRecord} onClick={() => startAction(currentPublication(externalResult) ? { kind: 'outcome', unit: externalResult, editing: false } : { kind: 'publish', unit: externalResult, prepareOutcomeAfterPublish: canRecord })}>{currentPublication(externalResult) ? 'Ghi nhận kết quả' : (canRecord ? 'Lưu link và chuẩn bị kết quả' : 'Ghi nhận bài đăng')}</Button>; }
       else if (canAccept && canRecord && latest) { title = 'Đã đủ điều kiện nghiệm thu'; control = <Button type="primary" disabled={busy || loading} onClick={() => startAction({ kind: 'accept', outcomeRevision: latest.revision })}>Nghiệm thu kết quả</Button>; }
       else {
         const firstIssue = readiness?.issues?.[0];
@@ -1061,7 +1141,7 @@ export default function CollaborationExecutionPanel({ summary, brand, permission
       const draft = ordered.find(unit => ['PENDING', 'CHANGES_REQUESTED'].includes(unit.status));
       const result = ordered.find(unit => unit.status === 'APPROVED' && !measurementFor(latest?.payload, unit));
       if (draft) { title = draft.status === 'CHANGES_REQUESTED' ? 'Có nội dung cần chỉnh sửa' : 'Bắt đầu nộp bản nháp'; description = label(draft); control = <Button type="primary" disabled={busy || loading} onClick={() => startAction({ kind: 'submit', unit: draft })}>{draft.status === 'CHANGES_REQUESTED' ? 'Nộp bản chỉnh sửa' : 'Nộp bản nháp'}</Button>; }
-      else if (result && !currentPublication(result)) { title = 'Ấn phẩm đã duyệt, hãy thêm link bài đăng'; description = label(result); control = <Button type="primary" disabled={busy || loading} onClick={() => startAction({ kind: 'publish', unit: result })}>Ghi nhận bài đăng</Button>; }
+      else if (result && !currentPublication(result)) { title = 'Ấn phẩm đã duyệt, hãy lưu link và chuẩn bị kết quả'; description = label(result); control = <Button type="primary" disabled={busy || loading} onClick={() => startAction({ kind: 'publish', unit: result, prepareOutcomeAfterPublish: true })}>Lưu link và chuẩn bị kết quả</Button>; }
       else if (result) { title = 'Bài đăng đã được ghi nhận'; description = 'Bạn có thể lấy chỉ số công khai, rồi kiểm tra và lưu kết quả.'; control = <Button type="primary" disabled={busy || loading} onClick={() => startAction({ kind: 'outcome', unit: result, editing: false })}>Ghi nhận kết quả</Button>; }
       else { title = 'Đang chờ thương hiệu xử lý'; description = 'Bạn có thể xem lại bản nộp và kết quả đã khai báo bên dưới.'; }
     }
@@ -1099,7 +1179,9 @@ export default function CollaborationExecutionPanel({ summary, brand, permission
           {measurement ? 'Chỉnh sửa kết quả' : 'Nhập kết quả'}
         </Button>}
         {canPost && unit.status === 'APPROVED' && !post && <Button type="primary" disabled={loading || busy}
-          onClick={() => startAction({ kind: 'publish', unit })}>Ghi nhận bài đăng</Button>}
+          onClick={() => startAction({ kind: 'publish', unit, prepareOutcomeAfterPublish: !brand || canRecord })}>
+          {!brand || canRecord ? 'Lưu link và chuẩn bị kết quả' : 'Ghi nhận bài đăng'}
+        </Button>}
         {inProgress && manage && post?.earlyPublication && !post.exceptionAcknowledged && <Button disabled={loading}
           onClick={() => startAction({ kind: 'exception', unit })}>Xác nhận ngoại lệ</Button>}
       </Space>
@@ -1622,21 +1704,44 @@ export default function CollaborationExecutionPanel({ summary, brand, permission
       )}
     </>}
     {action && <Modal open title={action.kind === 'submit' && brand ? 'Ghi nhận nội dung nhận bên ngoài'
-      : action.kind === 'publish' && action.unit?.status === 'APPROVED' ? 'Ghi nhận bài đăng'
+      : action.kind === 'publish' && action.unit?.status === 'APPROVED'
+        ? (action.prepareOutcomeAfterPublish ? 'Lưu link và chuẩn bị kết quả' : 'Ghi nhận bài đăng')
         : action.kind === 'finance' ? 'Ghi nhận chi phí thực tế'
-          : action.kind === 'outcome' ? (action.editing ? 'Chỉnh sửa kết quả bài đăng' : 'Nhập kết quả bài đăng') : actionLabels[action.kind]}
-      okText={action.kind === 'submit' && brand ? 'Lưu nội dung' : action.kind === 'publish' && action.unit?.status === 'APPROVED' ? 'Lưu bài đăng' : actionLabels[action.kind]} cancelText="Đóng"
+          : action.kind === 'outcome' ? (action.editing ? 'Chỉnh sửa kết quả bài đăng' : 'Chuẩn bị & lưu kết quả bài đăng') : actionLabels[action.kind]}
+      okText={action.kind === 'submit' && brand ? 'Lưu nội dung'
+        : action.kind === 'publish' && action.unit?.status === 'APPROVED'
+          ? (action.prepareOutcomeAfterPublish ? 'Lưu link và chuẩn bị kết quả' : 'Lưu bài đăng')
+          : actionLabels[action.kind]} cancelText="Đóng"
       onCancel={closeAction} confirmLoading={busy}
+      footer={(_, { OkBtn, CancelBtn }) => (
+        <Space wrap>
+          <CancelBtn />
+          {action.kind === 'publish' && action.prepareOutcomeAfterPublish && (
+            <Button
+              disabled={!allowed || conflict || loading || busy}
+              onClick={() => {
+                publishOnlyRef.current = true;
+                const formEl = document.getElementById('collaboration-execution-form') as HTMLFormElement | null;
+                formEl?.requestSubmit();
+              }}
+            >
+              Chỉ lưu link
+            </Button>
+          )}
+          <OkBtn />
+        </Space>
+      )}
       okButtonProps={{
         htmlType: 'submit', form: 'collaboration-execution-form',
+        onClick: () => { publishOnlyRef.current = false; },
         disabled: !allowed || conflict || loading || (videoSubmission && !videoFile)
       }} cancelButtonProps={{ disabled: busy }}
       closable={!busy} mask={{ closable: !busy }} keyboard={!busy}
       centered
       className="collab-execution-modal"
       styles={{ body: { maxHeight: 'calc(100dvh - 150px)', overflowY: 'auto', paddingRight: 4 } }}
-      width={['outcome', 'finance', 'setup', 'review', 'legacyReview'].includes(action.kind) ? 840 : 540}>
-      <Form<ActionValues> id="collaboration-execution-form" layout="vertical" onFinish={submit} disabled={busy}
+      width={['outcome', 'finance', 'setup', 'review', 'legacyReview'].includes(action.kind) ? 840 : 560}>
+      <Form<ActionValues> key={`${action.kind}:${action.unit?.id ?? 'collab'}:${action.outcomeRevision ?? '0'}`} id="collaboration-execution-form" layout="vertical" onFinish={submit} disabled={busy}
         onKeyDown={event => {
           if (event.key === 'Enter' && event.target instanceof HTMLInputElement
             && event.target.type !== 'file') event.preventDefault();
@@ -1754,6 +1859,10 @@ export default function CollaborationExecutionPanel({ summary, brand, permission
               unitId={action.unit.id}
               publicationId={currentPublication(action.unit)!.id}
               revision={snapshot?.executionRevision}
+              initialMeasurement={measurementFor(latest?.payload, action.unit)}
+              preloadedCollections={action.preloadedCollections}
+              initialCollectionError={action.initialCollectionError}
+              onSelectedObservationChange={row => { selectedObservationRef.current = row; }}
             />
           )}
           <OutcomeFields unit={action.unit} label={label(action.unit)} editing={!!action.editing} />

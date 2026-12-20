@@ -2,6 +2,7 @@ import React, { useState, useEffect, useMemo, useRef, useCallback } from 'react'
 import { Typography, Card, Tabs, message, Alert, Button } from 'antd';
 import { CrownOutlined, PieChartOutlined, HistoryOutlined } from '@ant-design/icons';
 import { useNavigate } from 'react-router-dom';
+import { useLanguage } from '../../contexts/languageHooks';
 
 import type { SubscriptionPlan, QuotaMetric, PaymentInvoice } from '../../types/api/subscription.types';
 import { subscriptionService, PLAN_CATALOG_CHANGED } from '../../services/api/subscriptionService';
@@ -25,7 +26,7 @@ const { Title, Paragraph } = Typography;
 /**
  * Format raw plans from backend API into UI SubscriptionPlan items.
  */
-const mapPlans = (rawList: PlanResponse[], activePlanId?: string): SubscriptionPlan[] => {
+const mapPlans = (rawList: PlanResponse[], activePlanId?: string, en = false): SubscriptionPlan[] => {
   return rawList
     .map((p) => {
       const finalName = p.planName.replace(/-[0-9]+$/, '').trim();
@@ -44,12 +45,12 @@ const mapPlans = (rawList: PlanResponse[], activePlanId?: string): SubscriptionP
         refreshQuota: p.refreshQuota,
         isCurrent: Boolean(activePlanId && p.id === activePlanId),
         popular: isPopular,
-        badge: isPopular ? 'Khuyên Dùng • Phổ Biến' : undefined,
+        badge: isPopular ? (en ? 'Popular choice' : 'Khuyên Dùng • Phổ Biến') : undefined,
         features: [
-          { text: `Tối đa ${p.campaignQuota} chiến dịch hoạt động`, included: true },
-          { text: `${p.recommendationQuota} lượt gợi ý nhà sáng tạo / chu kỳ`, included: true },
-          { text: `${p.refreshQuota} lượt làm mới dữ liệu / chu kỳ`, included: true },
-          { text: `Thời hạn chu kỳ: ${p.durationDays} ngày`, included: true },
+          { text: en ? `Up to ${p.campaignQuota} active campaigns` : `Tối đa ${p.campaignQuota} chiến dịch hoạt động`, included: true },
+          { text: en ? `${p.recommendationQuota} creator recommendations per cycle` : `${p.recommendationQuota} lượt gợi ý nhà sáng tạo / chu kỳ`, included: true },
+          { text: en ? `${p.refreshQuota} data refreshes per cycle` : `${p.refreshQuota} lượt làm mới dữ liệu / chu kỳ`, included: true },
+          { text: en ? `${p.durationDays}-day billing cycle` : `Thời hạn chu kỳ: ${p.durationDays} ngày`, included: true },
         ],
       };
     })
@@ -63,6 +64,8 @@ const mapPlans = (rawList: PlanResponse[], activePlanId?: string): SubscriptionP
 };
 
 export default function SubscriptionPage() {
+  const { language } = useLanguage();
+  const en = language === 'en';
   const [plans, setPlans] = useState<SubscriptionPlan[]>([]);
   const [loadingPlans, setLoadingPlans] = useState<boolean>(true);
   const [plansError, setPlansError] = useState('');
@@ -224,30 +227,30 @@ export default function SubscriptionPage() {
         setQuotas([
           {
             id: 'q-campaigns',
-            title: 'Chiến dịch đã tạo',
+            title: en ? 'Campaigns created' : 'Chiến dịch đã tạo',
             used: usedCamp,
             total: totalCamp,
-            unit: 'chiến dịch',
+            unit: en ? 'campaigns' : 'chiến dịch',
             color: '#7C3AED',
-            description: 'Số chiến dịch đã tạo trong chu kỳ gói, bao gồm bản nháp',
+            description: en ? 'Campaigns created during this plan cycle, including drafts.' : 'Số chiến dịch đã tạo trong chu kỳ gói, bao gồm bản nháp',
           },
           {
             id: 'q-discovery',
-            title: 'Chạy AI đề xuất',
+            title: en ? 'AI recommendations' : 'Chạy AI đề xuất',
             used: usedReco,
             total: totalReco,
-            unit: 'lượt',
+            unit: en ? 'runs' : 'lượt',
             color: '#8B5CF6',
-            description: 'Mỗi lượt chạy AI đề xuất trong chiến dịch dùng 1 lượt; tìm/lọc nhà sáng tạo không tính lượt',
+            description: en ? 'Each AI recommendation run uses one credit. Searching and filtering creators are free.' : 'Mỗi lượt chạy AI đề xuất trong chiến dịch dùng 1 lượt; tìm/lọc nhà sáng tạo không tính lượt',
           },
           {
             id: 'q-refresh',
-            title: 'Làm mới số liệu AI (Refresh)',
+            title: en ? 'Creator data refreshes' : 'Làm mới số liệu AI (Refresh)',
             used: usedRef,
             total: totalRef,
-            unit: 'lượt',
+            unit: en ? 'refreshes' : 'lượt',
             color: '#10B981',
-            description: 'Lượt cập nhật trực tiếp tương tác, người theo dõi của nhà sáng tạo từ mạng xã hội',
+            description: en ? 'Refresh public creator metrics such as engagement and follower counts.' : 'Lượt cập nhật trực tiếp tương tác, người theo dõi của nhà sáng tạo từ mạng xã hội',
           },
         ]);
       } else {
@@ -256,8 +259,8 @@ export default function SubscriptionPage() {
         // Chưa có subscription hoạt động
         const usedCamp = 0;
         setSubInfo({
-          currentPlanName: hadTrial ? 'Đã hết hạn dùng thử' : 'Chưa kích hoạt',
-          renewalDate: 'Chưa kích hoạt',
+          currentPlanName: hadTrial ? (en ? 'Trial expired' : 'Đã hết hạn dùng thử') : (en ? 'Not activated' : 'Chưa kích hoạt'),
+          renewalDate: en ? 'Not activated' : 'Chưa kích hoạt',
           daysRemaining: 0,
           isActive: false,
           usedCampaigns: usedCamp,
@@ -269,40 +272,40 @@ export default function SubscriptionPage() {
         setQuotas([
           {
             id: 'q-campaigns',
-            title: 'Chiến dịch đã tạo',
+            title: en ? 'Campaigns created' : 'Chiến dịch đã tạo',
             used: usedCamp,
             total: 0,
-            unit: 'chiến dịch',
+            unit: en ? 'campaigns' : 'chiến dịch',
             color: '#7C3AED',
-            description: 'Đăng ký gói dịch vụ để bắt đầu tạo chiến dịch',
+            description: en ? 'Choose a plan to start creating campaigns.' : 'Đăng ký gói dịch vụ để bắt đầu tạo chiến dịch',
           },
           {
             id: 'q-discovery',
-            title: 'Chạy AI đề xuất',
+            title: en ? 'AI recommendations' : 'Chạy AI đề xuất',
             used: 0,
             total: 0,
-            unit: 'lượt',
+            unit: en ? 'runs' : 'lượt',
             color: '#8B5CF6',
-            description: 'Đăng ký gói dịch vụ để chạy AI đề xuất trong chiến dịch',
+            description: en ? 'Choose a plan to run AI recommendations for campaigns.' : 'Đăng ký gói dịch vụ để chạy AI đề xuất trong chiến dịch',
           },
           {
             id: 'q-refresh',
-            title: 'Làm mới số liệu AI (Refresh)',
+            title: en ? 'Creator data refreshes' : 'Làm mới số liệu AI (Refresh)',
             used: 0,
             total: 0,
-            unit: 'lượt',
+            unit: en ? 'refreshes' : 'lượt',
             color: '#10B981',
-            description: 'Đăng ký gói dịch vụ để cập nhật số liệu nhà sáng tạo',
+            description: en ? 'Choose a plan to refresh creator metrics.' : 'Đăng ký gói dịch vụ để cập nhật số liệu nhà sáng tạo',
           },
         ]);
       }
     } catch (err) {
       console.error('Failed to load subscription data:', err);
-      if (isMountedRef.current) setSubscriptionError(getErrorMessage(err, 'Không tải được gói hiện tại. Vui lòng thử lại.'));
+      if (isMountedRef.current) setSubscriptionError(getErrorMessage(err, en ? 'Could not load your current plan. Please try again.' : 'Không tải được gói hiện tại. Vui lòng thử lại.'));
     } finally {
       if (isMountedRef.current) setLoadingSubInfo(false);
     }
-  }, []);
+  }, [en]);
 
   const catalogRequest = useRef(0);
   const loadCatalog = useCallback(async () => {
@@ -310,14 +313,14 @@ export default function SubscriptionPage() {
     try {
       const list = await subscriptionService.getAvailablePlans();
       if (!isMountedRef.current || request !== catalogRequest.current) return;
-      setPlans(mapPlans(list, activePlanIdRef.current || undefined));
+      setPlans(mapPlans(list, activePlanIdRef.current || undefined, en));
       setPlansError('');
     } catch (err) {
-      if (isMountedRef.current && request === catalogRequest.current) setPlansError(getErrorMessage(err, 'Không tải được danh sách gói mới nhất.'));
+      if (isMountedRef.current && request === catalogRequest.current) setPlansError(getErrorMessage(err, en ? 'Could not load the latest plans.' : 'Không tải được danh sách gói mới nhất.'));
     } finally {
       if (isMountedRef.current && request === catalogRequest.current) setLoadingPlans(false);
     }
-  }, []);
+  }, [en]);
 
   useEffect(() => {
     isMountedRef.current = true;
@@ -360,13 +363,15 @@ export default function SubscriptionPage() {
     setHistoryError('');
     subscriptionService.getPaymentHistory(historyPage, 10, controller.signal).then(page => {
       if (controller.signal.aborted) return;
-      const labels: Record<string, string> = { PAID: 'Đã thanh toán', PENDING: 'Đang chờ thanh toán', FAILED: 'Thanh toán thất bại', REFUNDED: 'Đã hoàn tiền' };
+      const labels: Record<string, string> = en
+        ? { PAID: 'Paid', PENDING: 'Pending', FAILED: 'Failed', REFUNDED: 'Refunded' }
+        : { PAID: 'Đã thanh toán', PENDING: 'Đang chờ thanh toán', FAILED: 'Thanh toán thất bại', REFUNDED: 'Đã hoàn tiền' };
       setHistoryTotal(page.totalElements);
       setInvoices(page.items.map(payment => ({
         id: payment.id,
         code: payment.transactionCode || payment.id,
         planName: payment.planName,
-        date: new Date(payment.paidAt || payment.createdAt).toLocaleString('vi-VN'),
+        date: new Date(payment.paidAt || payment.createdAt).toLocaleString(en ? 'en-US' : 'vi-VN'),
         billingPeriod: payment.startDate && payment.expirationDate
           ? [payment.startDate, payment.expirationDate]
             .map(date => date.replace(/^(\d{4})-(\d{2})-(\d{2})(?:T.*)?$/, '$3/$2/$1'))
@@ -378,10 +383,10 @@ export default function SubscriptionPage() {
         statusText: labels[payment.status] || payment.status,
       })));
     }).catch(error => {
-      if (!controller.signal.aborted) setHistoryError(getErrorMessage(error, 'Không tải được lịch sử thanh toán.'));
+      if (!controller.signal.aborted) setHistoryError(getErrorMessage(error, en ? 'Could not load payment history.' : 'Không tải được lịch sử thanh toán.'));
     }).finally(() => { if (!controller.signal.aborted) setHistoryLoading(false); });
     return () => controller.abort();
-  }, [activeTab, historyPage, historyVersion]);
+  }, [activeTab, historyPage, historyVersion, en]);
 
   useEffect(() => {
     const params = new URLSearchParams(window.location.search);
@@ -389,25 +394,29 @@ export default function SubscriptionPage() {
     if (!paymentReturn) return;
     const { reference, cancelled } = paymentReturn;
     if (!reference) {
-      message.warning('Chưa có mã giao dịch để xác minh thanh toán. Vui lòng kiểm tra lịch sử thanh toán.');
+      message.warning(en ? 'No transaction reference was returned. Check your payment history.' : 'Chưa có mã giao dịch để xác minh thanh toán. Vui lòng kiểm tra lịch sử thanh toán.');
       return;
     }
     const controller = new AbortController();
-    message.loading({ content: 'Đang xác minh thanh toán với máy chủ...', key: 'payment_status_toast', duration: 0 });
+    message.loading({ content: en ? 'Verifying payment with the server…' : 'Đang xác minh thanh toán với máy chủ...', key: 'payment_status_toast', duration: 0 });
     reconcilePayment(reference, (ref, signal) => subscriptionService.getPaymentStatus(ref, signal), controller.signal)
       .then(async payment => {
         if (controller.signal.aborted) return;
         if (payment.status === 'PAID') {
-          message.success({ content: 'Máy chủ đã xác nhận thanh toán thành công.', key: 'payment_status_toast' });
+          message.success({ content: en ? 'Payment confirmed by the server.' : 'Máy chủ đã xác nhận thanh toán thành công.', key: 'payment_status_toast' });
           subscriptionService.clearBrandSubsCache();
           await loadSubscriptionData(true);
           if (controller.signal.aborted) return;
           setActiveTab('quota');
         } else if (payment.status === 'PENDING') {
-          message.info({ content: cancelled ? 'Bạn đã hủy thao tác thanh toán. Giao dịch vẫn đang chờ xác nhận; kiểm tra lịch sử trước khi thanh toán lại.' : 'Giao dịch đang chờ xác nhận. Bạn có thể kiểm tra lại trong lịch sử thanh toán.', key: 'payment_status_toast', duration: 6 });
+          message.info({ content: cancelled
+            ? (en ? 'You left checkout before it was confirmed. The payment is still pending; check its status before paying again.' : 'Bạn đã hủy thao tác thanh toán. Giao dịch vẫn đang chờ xác nhận; kiểm tra lịch sử trước khi thanh toán lại.')
+            : (en ? 'Payment is still pending. You can check its status in payment history.' : 'Giao dịch đang chờ xác nhận. Bạn có thể kiểm tra lại trong lịch sử thanh toán.'), key: 'payment_status_toast', duration: 6 });
           setActiveTab('history');
         } else {
-          message.error({ content: payment.status === 'REFUNDED' ? 'Giao dịch đã được đánh dấu hoàn tiền.' : 'Máy chủ xác nhận giao dịch không thành công.', key: 'payment_status_toast' });
+          message.error({ content: payment.status === 'REFUNDED'
+            ? (en ? 'This transaction has been refunded.' : 'Giao dịch đã được đánh dấu hoàn tiền.')
+            : (en ? 'The server could not confirm this payment.' : 'Máy chủ xác nhận giao dịch không thành công.'), key: 'payment_status_toast' });
           setActiveTab('history');
         }
         setHistoryVersion(value => value + 1);
@@ -416,10 +425,10 @@ export default function SubscriptionPage() {
         params.delete('orderCode'); params.delete('cancel'); params.delete('code'); params.delete('id');
         window.history.replaceState({}, '', window.location.pathname + (params.size ? `?${params}` : ''));
       }).catch(error => {
-        if (!controller.signal.aborted) message.error({ content: getErrorMessage(error, 'Chưa xác minh được giao dịch. Vui lòng kiểm tra lịch sử thanh toán.'), key: 'payment_status_toast' });
+        if (!controller.signal.aborted) message.error({ content: getErrorMessage(error, en ? 'Could not verify the payment. Check your payment history.' : 'Chưa xác minh được giao dịch. Vui lòng kiểm tra lịch sử thanh toán.'), key: 'payment_status_toast' });
       });
     return () => { controller.abort(); message.destroy('payment_status_toast'); };
-  }, [loadSubscriptionData]);
+  }, [loadSubscriptionData, en]);
 
   // Handle plan upgrade click
   const handleOpenUpgrade = (plan: SubscriptionPlan) => {
@@ -430,7 +439,7 @@ export default function SubscriptionPage() {
   const handleConfirmPayment = async (gateway: 'VNPAY' | 'PAYOS') => {
     if (!selectedPlanForUpgrade) return;
     if (!getAccessToken()) {
-      message.warning('Vui lòng đăng nhập tài khoản Brand để thực hiện thao tác.');
+      message.warning(en ? 'Sign in with a Brand account to continue.' : 'Vui lòng đăng nhập tài khoản Brand để thực hiện thao tác.');
       navigate('/login');
       return;
     }
@@ -440,13 +449,13 @@ export default function SubscriptionPage() {
     // Xử lý gói Dùng thử / Miễn phí 0đ
     if (selectedPlanForUpgrade.priceMonthly <= 0) {
       if (hasUsedTrial || isPaidSubscriber) {
-        message.error('Tài khoản của bạn đang dùng gói trả phí hoặc đã từng dùng thử. Không thể chuyển về gói dùng thử.');
+        message.error(en ? 'This account has a paid plan or has already used its trial. It cannot switch back to a trial plan.' : 'Tài khoản của bạn đang dùng gói trả phí hoặc đã từng dùng thử. Không thể chuyển về gói dùng thử.');
         setIsPlanModalOpen(false);
         setPaying(false);
         return;
       }
 
-      message.loading({ content: 'Đang kích hoạt gói dùng thử...', key: 'upgrade_msg' });
+      message.loading({ content: en ? 'Activating your trial…' : 'Đang kích hoạt gói dùng thử...', key: 'upgrade_msg' });
       try {
         let validBrandId = currentBrandId;
         if (!validBrandId) {
@@ -454,14 +463,14 @@ export default function SubscriptionPage() {
           validBrandId = fresh?.id || null;
         }
         if (!validBrandId) {
-          throw new Error('Không tìm thấy thông tin thương hiệu của bạn. Vui lòng thử tải lại trang.');
+          throw new Error(en ? 'Your Brand profile could not be found. Please reload the page.' : 'Không tìm thấy thông tin thương hiệu của bạn. Vui lòng thử tải lại trang.');
         }
         await subscriptionService.subscribeFreePlan(validBrandId, selectedPlanForUpgrade.id);
-        message.success({ content: 'Kích hoạt gói dùng thử thành công!', key: 'upgrade_msg' });
+        message.success({ content: en ? 'Your trial has been activated.' : 'Kích hoạt gói dùng thử thành công!', key: 'upgrade_msg' });
         setIsPlanModalOpen(false);
         window.location.reload();
       } catch (err) {
-        message.error({ content: getErrorMessage(err, 'Không thể kích hoạt gói dùng thử.'), key: 'upgrade_msg' });
+        message.error({ content: getErrorMessage(err, en ? 'Could not activate the trial.' : 'Không thể kích hoạt gói dùng thử.'), key: 'upgrade_msg' });
       } finally {
         setPaying(false);
       }
@@ -469,19 +478,19 @@ export default function SubscriptionPage() {
     }
 
     const gatewayLabel = gateway === 'VNPAY' ? 'VNPAY' : 'PayOS';
-    message.loading({ content: `Đang kết nối cổng thanh toán ${gatewayLabel}...`, key: 'upgrade_msg' });
+    message.loading({ content: en ? `Connecting to ${gatewayLabel}…` : `Đang kết nối cổng thanh toán ${gatewayLabel}...`, key: 'upgrade_msg' });
     try {
       const res = await (gateway === 'VNPAY'
         ? subscriptionService.subscribeVNPay(selectedPlanForUpgrade.id)
         : subscriptionService.subscribePayOS(selectedPlanForUpgrade.id));
       if (res?.paymentUrl) {
-        message.success({ content: `Đang chuyển hướng tới cổng thanh toán ${gatewayLabel}...`, key: 'upgrade_msg' });
+        message.success({ content: en ? `Redirecting to ${gatewayLabel}…` : `Đang chuyển hướng tới cổng thanh toán ${gatewayLabel}...`, key: 'upgrade_msg' });
         window.location.href = res.paymentUrl;
       } else {
-        message.error({ content: 'Không tìm thấy liên kết thanh toán.', key: 'upgrade_msg' });
+        message.error({ content: en ? 'The payment link was not returned.' : 'Không tìm thấy liên kết thanh toán.', key: 'upgrade_msg' });
       }
     } catch (err) {
-      message.error({ content: getErrorMessage(err, `Khởi tạo thanh toán ${gatewayLabel} thất bại.`), key: 'upgrade_msg' });
+      message.error({ content: getErrorMessage(err, en ? `Could not start payment with ${gatewayLabel}.` : `Khởi tạo thanh toán ${gatewayLabel} thất bại.`), key: 'upgrade_msg' });
     } finally {
       setPaying(false);
     }
@@ -489,17 +498,17 @@ export default function SubscriptionPage() {
 
   return (
     <div className="subscription-container">
-      {subscriptionError && <Alert type="error" showIcon title="Không tải được gói hiện tại" description={subscriptionError}
-        action={<Button onClick={() => loadSubscriptionData(true)}>Thử lại</Button>} style={{ marginBottom: 16 }} />}
+      {subscriptionError && <Alert type="error" showIcon title={en ? 'Could not load the current plan' : 'Không tải được gói hiện tại'} description={subscriptionError}
+        action={<Button onClick={() => loadSubscriptionData(true)}>{en ? 'Retry' : 'Thử lại'}</Button>} style={{ marginBottom: 16 }} />}
       {/* 1. Header Section */}
       <div>
         <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', flexWrap: 'wrap', gap: 12 }}>
           <div>
             <Title level={2} style={{ margin: 0, fontWeight: 800, color: '#0F172A', letterSpacing: -0.5 }}>
-              Gói dịch vụ & Hạn mức
+              {en ? 'Plans & Usage' : 'Gói dịch vụ & Hạn mức'}
             </Title>
             <Paragraph style={{ color: '#64748B', fontSize: 13, margin: '4px 0 0 0' }}>
-              Quản lý gói đăng ký nhãn hàng, kiểm tra dung lượng quota sử dụng và tra cứu lịch sử thanh toán hóa đơn.
+              {en ? 'Manage your Brand plan, track usage limits, and review payment history.' : 'Quản lý gói đăng ký nhãn hàng, kiểm tra dung lượng quota sử dụng và tra cứu lịch sử thanh toán hóa đơn.'}
             </Paragraph>
           </div>
         </div>
@@ -527,12 +536,12 @@ export default function SubscriptionPage() {
               key: 'plans',
               label: (
                 <span style={{ display: 'inline-flex', alignItems: 'center', gap: 8, fontWeight: 600 }}>
-                  <CrownOutlined /> Gói dịch vụ & Nâng cấp
+                  <CrownOutlined /> {en ? 'Plans & upgrades' : 'Gói dịch vụ & Nâng cấp'}
                 </span>
               ),
               children: (
                 <>
-                {plansError && <Alert type="warning" title="Chưa cập nhật được danh sách gói" description={plansError} action={<Button onClick={() => { setLoadingPlans(true); loadCatalog(); }}>Thử lại</Button>} />}
+                {plansError && <Alert type="warning" title={en ? 'Could not refresh plans' : 'Chưa cập nhật được danh sách gói'} description={plansError} action={<Button onClick={() => { setLoadingPlans(true); loadCatalog(); }}>{en ? 'Retry' : 'Thử lại'}</Button>} />}
                 <PlansTab
                   plans={plans}
                   loading={loadingPlans}
@@ -548,7 +557,7 @@ export default function SubscriptionPage() {
               key: 'quota',
               label: (
                 <span style={{ display: 'inline-flex', alignItems: 'center', gap: 8, fontWeight: 600 }}>
-                  <PieChartOutlined /> Hạn mức sử dụng
+                  <PieChartOutlined /> {en ? 'Usage limits' : 'Hạn mức sử dụng'}
                 </span>
               ),
               children: (
@@ -564,7 +573,7 @@ export default function SubscriptionPage() {
               key: 'history',
               label: (
                 <span style={{ display: 'inline-flex', alignItems: 'center', gap: 8, fontWeight: 600 }}>
-                  <HistoryOutlined /> Lịch sử thanh toán
+                  <HistoryOutlined /> {en ? 'Payment history' : 'Lịch sử thanh toán'}
                 </span>
               ),
               children: (

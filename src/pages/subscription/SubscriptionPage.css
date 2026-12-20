@@ -349,12 +349,31 @@
 }
 
 /* Quota Progress Cards */
+.quota-column {
+  display: flex;
+}
+
 .quota-card {
   background: #FFFFFF;
   border: 1px solid #EEF0F6;
   border-radius: 14px;
   padding: 20px;
+  width: 100%;
+  min-height: 100%;
   transition: all 0.2s ease;
+}
+
+.quota-card-header {
+  min-height: 50px;
+  gap: 8px;
+}
+
+.quota-card-header > span {
+  min-width: 0;
+}
+
+.quota-card-header .ant-tag {
+  flex-shrink: 0;
 }
 
 .quota-card:hover {

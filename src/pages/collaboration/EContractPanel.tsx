@@ -14,8 +14,8 @@ type Status = {
   missingParties?: ('BRAND' | 'CREATOR')[]; draftNeedsRefresh?: boolean;
 };
 
-export default function EContractPanel({ id, brand, readOnly, onClose, onChange, onProfile, onDelivery }: {
-  id: string; brand: boolean; readOnly?: boolean; onClose: () => void; onChange?: () => void;
+export default function EContractPanel({ id, titleAction, inspectOnly, brand, readOnly, onClose, onChange, onProfile, onDelivery }: {
+  titleAction?: React.ReactNode; inspectOnly?: boolean; id: string; brand: boolean; readOnly?: boolean; onClose: () => void; onChange?: () => void;
   onProfile: () => void; onDelivery: () => void;
 }) {
   useTranslation('outreach');
@@ -59,7 +59,7 @@ export default function EContractPanel({ id, brand, readOnly, onClose, onChange,
       if (pending || lock.current || document.hidden) return;
       pending = true;
       const previous = stateRef.current;
-      const sync = ['PREPARING','SIGNING','SUBMITTING'].includes(previous?.state ?? '');
+      const sync = !inspectOnly && ['PREPARING','SIGNING','SUBMITTING'].includes(previous?.state ?? '');
       try {
         const response = sync ? await apiClient.post(root + '/refresh') : await apiClient.get(root);
         if (active && !lock.current && previous === stateRef.current && response.data.data) {
@@ -80,7 +80,7 @@ export default function EContractPanel({ id, brand, readOnly, onClose, onChange,
       document.removeEventListener('visibilitychange', refresh);
       window.removeEventListener('focus', refresh);
     };
-  }, [root, retry]);
+  }, [root, retry, inspectOnly]);
 
   const canUpdate = !!state && brand && state.editable && state.prepareReady && !readOnly;
   const prepare = () => run(async () => {
@@ -176,7 +176,7 @@ export default function EContractPanel({ id, brand, readOnly, onClose, onChange,
   const canDecline = !readOnly && !brand && signing && state?.released && !state.creatorSigned;
 
   return <Modal open centered rootClassName="contract-reader" width={1040}
-    title={<span className="reader-title"><FileProtectOutlined /> {wf('collaborationContract')}{finalReady && <small>{wf('signedContract')}</small>}</span>}
+    title={<span className="reader-title"><FileProtectOutlined /> {wf('collaborationContract')}{finalReady && <small>{wf('signedContract')}</small>}{titleAction}</span>}
     styles={{
       wrapper: { overflow: 'hidden' },
       body: {

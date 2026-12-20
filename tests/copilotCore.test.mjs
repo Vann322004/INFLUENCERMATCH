@@ -90,6 +90,12 @@ test('Copilot contracts: parseCopilotResponse validates strict response contract
     asOf: '2026-12-18T12:00:00Z',
   };
 
+  const parseFact = fact => parseCopilotResponse({ ...valid, facts: [fact] }, 'req-1', 'COMMERCIAL').facts[0].value;
+  const base = { id: 'total_budget', label: 'Total', sourceRef: 'budget' };
+  assert.equal(parseFact(base), null);
+  assert.equal(parseFact({ ...base, value: null }), null);
+  assert.equal(parseFact({ ...base, value: '0' }), '0');
+  assert.throws(() => parseFact({ ...base, value: 123 }), /INVALID_COPILOT_RESPONSE/);
   const parsed = parseCopilotResponse(valid, 'req-1', 'COMMERCIAL');
   assert.equal(parsed.mode, 'AI');
   assert.equal(isValidRows([['a', 'b']]), true);
@@ -106,6 +112,9 @@ test('Copilot domainMetadata: routes map to expected domains and unimplemented d
   assert.equal(inferDomainFromRoute('/crm'), 'COMMERCIAL');
   assert.equal(inferDomainFromRoute('/campaigns'), 'MARKETING_RECOMMENDATION');
   assert.equal(inferDomainFromRoute('/collaboration'), 'COLLABORATION_PERFORMANCE');
+  assert.equal(inferDomainFromRoute('/creator/bookings'), 'COLLABORATION_PERFORMANCE');
+  assert.equal(inferDomainFromRoute('/creator/bookings/detail'), 'COLLABORATION_PERFORMANCE');
+  assert.equal(inferDomainFromRoute('/creator/dashboard'), 'ACCOUNT_SUBSCRIPTION');
   assert.equal(inferDomainFromRoute('/data-manager/dashboard'), 'DATA_OPERATIONS');
   assert.equal(inferDomainFromRoute('/subscription'), 'ACCOUNT_SUBSCRIPTION');
   assert.equal(inferDomainFromRoute('/unknown-page'), 'UNSUPPORTED');
@@ -117,5 +126,39 @@ test('Copilot domainMetadata: routes map to expected domains and unimplemented d
 
   assert.equal(COPILOT_DOMAIN_METADATA.COMMERCIAL.implemented, true);
   assert.equal(COPILOT_DOMAIN_METADATA.MARKETING_RECOMMENDATION.implemented, true);
-  assert.equal(COPILOT_DOMAIN_METADATA.COLLABORATION_PERFORMANCE.implemented, false);
+  assert.equal(COPILOT_DOMAIN_METADATA.COLLABORATION_PERFORMANCE.implemented, true);
+  assert.equal(COPILOT_DOMAIN_METADATA.DATA_OPERATIONS.implemented, false);
+  assert.equal(COPILOT_DOMAIN_METADATA.ACCOUNT_SUBSCRIPTION.implemented, false);
+});
+
+const {
+  presentCopilotText,
+  presentFactSource,
+  presentFactValue,
+} = loadTsModule('../src/features/copilot/renderers/copilotPresentation.ts', [
+  'presentCopilotText',
+  'presentFactSource',
+  'presentFactValue',
+]);
+
+test('Copilot presentation: strips NULL_UNAVAILABLE, enum codes, and raw sourceRef identifiers for end users', () => {
+  const rawAiText =
+    'Nguồn số liệu kết quả hiện tại chưa có dữ liệu (NULL_UNAVAILABLE). Trạng thái IN_PROGRESS với nguồn PUBLIC_POST_CRAWL và SELF_REPORTED.';
+  const cleanedVi = presentCopilotText(rawAiText, false);
+  assert.equal(cleanedVi.includes('NULL_UNAVAILABLE'), false);
+  assert.equal(cleanedVi.includes('IN_PROGRESS'), false);
+  assert.equal(cleanedVi.includes('PUBLIC_POST_CRAWL'), false);
+  assert.equal(cleanedVi.includes('SELF_REPORTED'), false);
+  assert.equal(cleanedVi.includes('đang thực hiện'), true);
+
+  assert.equal(presentFactSource('cooperation.collaboration_execution', false), 'Thông tin hợp tác');
+  assert.equal(presentFactSource('cooperation.collaboration_execution', true), 'Collaboration progress');
+  assert.equal(presentFactSource('cooperation.post_metric_collections', false), 'Số liệu từ bài đăng');
+  assert.equal(
+    presentFactValue(
+      { id: 'outcome_metric_source', label: 'Nguồn', value: 'MIXED', sourceRef: 'cooperation.collaboration_execution' },
+      false,
+    ),
+    'Kết hợp lấy tự động & nhập bổ sung',
+  );
 });

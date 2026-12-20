@@ -11,6 +11,7 @@ import {
 } from '@ant-design/icons';
 import type { SubscriptionPlan } from '../../../types/api/subscription.types';
 import { formatVND } from './HistoryTab';
+import { useLanguage } from '../../../contexts/languageHooks';
 
 interface SubscriptionPlanModalProps {
   open: boolean;
@@ -27,6 +28,8 @@ export default function SubscriptionPlanModal({
   onCancel,
   onConfirm,
 }: SubscriptionPlanModalProps) {
+  const { language } = useLanguage();
+  const en = language === 'en';
   const [gateway, setGateway] = useState<'VNPAY' | 'PAYOS'>('VNPAY');
   const gatewayLabel = gateway === 'VNPAY' ? 'VNPAY' : 'PayOS';
   if (!plan) return null;
@@ -42,8 +45,8 @@ export default function SubscriptionPlanModal({
             className={`subscription-plan-modal__title-icon${isFreeOrTrial ? ' is-trial' : ''}`}
           />
           {isFreeOrTrial
-            ? 'Kích hoạt gói dùng thử'
-            : 'Xác nhận nâng cấp gói'}
+            ? (en ? 'Activate free trial' : 'Kích hoạt gói dùng thử')
+            : (en ? 'Confirm plan upgrade' : 'Xác nhận nâng cấp gói')}
         </div>
       }
       open={open}
@@ -55,15 +58,15 @@ export default function SubscriptionPlanModal({
       <div className="subscription-plan-modal__body">
         <div className="subscription-plan-modal__summary">
           <div className="subscription-plan-modal__details">
-            <div className="subscription-plan-modal__name">Gói {plan.name}</div>
+            <div className="subscription-plan-modal__name">{en ? 'Plan' : 'Gói'} {plan.name}</div>
             <div className="subscription-plan-modal__cycle">
-              Chu kỳ: {plan.priceMonthly <= 0
-                ? 'Dùng thử trải nghiệm'
-                : 'Thanh toán trực tuyến theo chu kỳ gói'}
+              {en ? 'Cycle: ' : 'Chu kỳ: '}{plan.priceMonthly <= 0
+                ? (en ? 'Free trial' : 'Dùng thử trải nghiệm')
+                : (en ? 'Online payment for this billing cycle' : 'Thanh toán trực tuyến theo chu kỳ gói')}
             </div>
           </div>
           <div className="subscription-plan-modal__price">
-            {formatVND(plan.priceMonthly)}
+            {formatVND(plan.priceMonthly, en)}
           </div>
         </div>
 
@@ -73,8 +76,8 @@ export default function SubscriptionPlanModal({
               type="info"
               showIcon
               icon={<InfoCircleOutlined style={{ color: '#7C3AED', fontSize: 18 }} />}
-              message="Chính sách dùng thử miễn phí"
-              description="Mỗi tài khoản Brand chỉ được đăng ký gói dùng thử 1 lần duy nhất trong toàn bộ vòng đời tài khoản. Khi kích hoạt thành công, bạn sẽ nhận được đầy đủ hạn mức trải nghiệm của gói này."
+              message={en ? 'Free trial policy' : 'Chính sách dùng thử miễn phí'}
+              description={en ? 'Each Brand account can activate a free trial only once. After activation, you will receive the full usage limits included in this plan.' : 'Mỗi tài khoản Brand chỉ được đăng ký gói dùng thử 1 lần duy nhất trong toàn bộ vòng đời tài khoản. Khi kích hoạt thành công, bạn sẽ nhận được đầy đủ hạn mức trải nghiệm của gói này.'}
               style={{ marginBottom: 20, borderRadius: 10, background: '#F3E8FF', border: '1px solid #DDD6FE' }}
             />
 
@@ -88,7 +91,7 @@ export default function SubscriptionPlanModal({
               }}
             >
               <div style={{ fontWeight: 700, fontSize: 13, color: '#334155', marginBottom: 10 }}>
-                Tính năng bao gồm trong gói:
+                {en ? 'Included with this plan:' : 'Tính năng bao gồm trong gói:'}
               </div>
               {plan.features.map((feat, idx) => (
                 <div
@@ -117,14 +120,14 @@ export default function SubscriptionPlanModal({
         ) : (
           <div className="subscription-plan-modal__payment-section">
             <div className="subscription-plan-modal__section-heading">
-              Phương thức thanh toán
+              {en ? 'Payment method' : 'Phương thức thanh toán'}
             </div>
             <Radio.Group
               className="subscription-plan-modal__methods"
               value={gateway}
               onChange={event => setGateway(event.target.value)}
               disabled={paying}
-              aria-label="Phương thức thanh toán"
+              aria-label={en ? 'Payment method' : 'Phương thức thanh toán'}
             >
               <Space orientation="vertical" size={10} style={{ width: '100%' }}>
                 {(['VNPAY', 'PAYOS'] as const).map(method => (
@@ -138,12 +141,12 @@ export default function SubscriptionPlanModal({
                       </span>
                       <span className="subscription-plan-modal__method-copy">
                         <span className="subscription-plan-modal__method-name">
-                          {method === 'VNPAY' ? 'VNPAY · Thẻ ngân hàng' : 'PayOS · QR ngân hàng'}
+                          {method === 'VNPAY' ? (en ? 'VNPAY · Bank card' : 'VNPAY · Thẻ ngân hàng') : (en ? 'PayOS · Bank QR' : 'PayOS · QR ngân hàng')}
                         </span>
                         <span className="subscription-plan-modal__method-description">
                           {method === 'VNPAY'
-                            ? 'Thanh toán bằng thẻ tín dụng / thẻ ngân hàng'
-                            : 'Quét mã QR bằng ứng dụng ngân hàng'}
+                            ? (en ? 'Pay by credit or debit card' : 'Thanh toán bằng thẻ tín dụng / thẻ ngân hàng')
+                            : (en ? 'Scan the QR code with your banking app' : 'Quét mã QR bằng ứng dụng ngân hàng')}
                         </span>
                       </span>
                     </Radio>
@@ -158,7 +161,7 @@ export default function SubscriptionPlanModal({
 
         <div className="subscription-plan-modal__actions">
           <Button className="subscription-plan-modal__cancel" onClick={onCancel} disabled={paying}>
-            Hủy bỏ
+            {en ? 'Cancel' : 'Hủy bỏ'}
           </Button>
           <Button
             className={`subscription-plan-modal__confirm${plan.priceMonthly <= 0 ? ' is-trial' : ''}`}
@@ -169,8 +172,8 @@ export default function SubscriptionPlanModal({
             onClick={() => onConfirm(gateway)}
           >
             {plan.priceMonthly <= 0
-              ? 'Kích hoạt Gói dùng thử ngay'
-              : `Thanh toán với ${gatewayLabel}`}
+              ? (en ? 'Activate free trial' : 'Kích hoạt Gói dùng thử ngay')
+              : (en ? `Pay with ${gatewayLabel}` : `Thanh toán với ${gatewayLabel}`)}
           </Button>
         </div>
       </div>

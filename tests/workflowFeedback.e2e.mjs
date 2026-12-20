@@ -200,10 +200,11 @@ try {
     { ...offer, id: 'new' },
   ];
   await page.goto(url + '?role=creator');
-  await button('Chi tiết hợp tác').waitFor();
+  await button('Chi tiết hợp tác').nth(1).waitFor();
   for (const lang of ['en', 'vi']) {
     await page.evaluate(lang => window.testLanguage(lang), lang);
-    await button(lang === 'en' ? 'Manage Delivery' : 'Quản lý bàn giao').waitFor();
+    await button(lang === 'en' ? 'View Collaboration' : 'Chi tiết hợp tác').nth(1).waitFor();
+    assert.equal(await button(lang === 'en' ? 'Manage Delivery' : 'Quản lý bàn giao').count(), 0);
     for (const theme of ['light', 'dark']) {
       await page.evaluate(theme => { document.documentElement.dataset.theme = theme; }, theme);
       for (const [w,h] of [[1920,1080],[1366,768],[768,1024],[390,844]]) {
@@ -213,12 +214,12 @@ try {
           const errors = await page.evaluate(async () => {
             await document.fonts.ready;
             const problems = [];
-            const rows = document.querySelectorAll('.cp-booking-row');
+            const rows = document.querySelectorAll('.bk-row:not(.bk-columns)');
             if (rows.length !== 3) problems.push('missing rows');
             for (const row of rows) {
               const area = row.getBoundingClientRect();
               const boxes = [];
-              for (const el of row.querySelectorAll('.cp-booking-fee, button')) {
+              for (const el of row.querySelectorAll('.bk-fee, button')) {
                 const r = el.getBoundingClientRect();
                 if (r.left < area.left || r.right > area.right + 1 || el.scrollWidth > el.clientWidth + 1)
                   problems.push(el.textContent + ' overflows');
@@ -226,10 +227,10 @@ try {
                   if (r.top < prev.bottom && r.bottom > prev.top && r.left < prev.right + (prev.fee ? 15 : 0))
                     problems.push(el.textContent + ' overlaps');
                 }
-                boxes.push({right:r.right, top:r.top, bottom:r.bottom, fee:el.tagName === 'STRONG'});
+                boxes.push({right:r.right, top:r.top, bottom:r.bottom, fee:el.classList.contains('bk-fee')});
               }
             }
-            const input = document.querySelector('.cp-bookings-search-wrap input');
+            const input = document.querySelector('.bk-tools input');
             const ctx = document.createElement('canvas').getContext('2d');
             ctx.font = getComputedStyle(input).font;
             if (ctx.measureText(input.placeholder).width > input.clientWidth + 1) problems.push('placeholder clipped');
@@ -240,7 +241,7 @@ try {
       }
     }
   }
-  await button('Chi tiết hợp tác').click();
+  await button('Chi tiết hợp tác').first().click();
   await page.waitForURL('**/creator/bookings/detail');
   assert.equal(await page.evaluate(() => history.state.usr.collaborationId), 'finished');
   await page.route('**/reach', route => route.fulfill({ json: { data: {} } }));

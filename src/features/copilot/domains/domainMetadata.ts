@@ -64,15 +64,27 @@ export const COPILOT_DOMAIN_METADATA: Record<CopilotDomain, CopilotDomainDescrip
     domain: 'COLLABORATION_PERFORMANCE',
     workflow: 'WF-03',
     owner: 'Văn',
-    implemented: false,
-    labelVi: 'Hợp tác & Hiệu quả ROI',
-    labelEn: 'Collaboration & ROI',
-    welcomeVi: 'Phân hệ Hợp tác & Báo cáo ROI (WF-03) đang chờ adapter chuyên biệt.',
-    welcomeEn: 'Collaboration & ROI (WF-03) adapter is registered as an extension point and not yet implemented.',
-    suggestedQuestionsVi: [],
-    suggestedQuestionsEn: [],
-    limitationsVi: ['Adapter WF-03 chưa được kích hoạt.'],
-    limitationsEn: ['WF-03 domain adapter is not yet implemented.'],
+    implemented: true,
+    labelVi: 'Hợp tác & Hiệu quả Nghiệm thu',
+    labelEn: 'Collaboration & Performance',
+    welcomeVi: 'Giải thích tiến độ ấn phẩm, chỉ số KPI & nguồn thu thập, bằng chứng bài đăng, trạng thái nghiệm thu và hướng dẫn thao tác xử lý vấn đề phát sinh.',
+    welcomeEn: 'Explain deliverable progress, KPI metrics & provenance, publication evidence, acceptance status, and issue/dispute action guidance.',
+    suggestedQuestionsVi: [
+      'Tiến độ các ấn phẩm và trạng thái nghiệm thu hiện tại ra sao?',
+      'Chỉ số bài đăng có nguồn từ đâu và còn trường nào thiếu dữ liệu?',
+      'Có vấn đề phát sinh hoặc bước nào cần thực hiện tiếp theo?',
+    ],
+    suggestedQuestionsEn: [
+      'What is the current deliverable progress and acceptance status?',
+      'What is the provenance of the post metrics and which fields are missing?',
+      'Are there any open issues or next actions required?',
+    ],
+    limitationsVi: [
+      'Chỉ đọc: không tự tính lại ROI/KPI, không duyệt nội dung, không nghiệm thu và không phân xử khiếu nại.',
+    ],
+    limitationsEn: [
+      'Read-only: does not recalculate ROI/KPIs, approve content, accept outcomes, or adjudicate disputes.',
+    ],
   },
   DATA_OPERATIONS: {
     domain: 'DATA_OPERATIONS',
@@ -124,6 +136,9 @@ export function inferDomainFromRoute(pathname: string): CopilotDomain {
     return 'MARKETING_RECOMMENDATION';
   }
   if (/^\/(collaboration|collab|operations|performance|reports|analytics|campaign-history|history)(\/|$)/.test(pathname)) {
+    return 'COLLABORATION_PERFORMANCE';
+  }
+  if (/^\/creator\/bookings(\/|$)/.test(pathname)) {
     return 'COLLABORATION_PERFORMANCE';
   }
   if (/^\/(data-manager|admin)(\/|$)/.test(pathname)) return 'DATA_OPERATIONS';

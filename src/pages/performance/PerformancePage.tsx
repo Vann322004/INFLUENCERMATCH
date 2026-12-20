@@ -30,6 +30,7 @@ import {
 } from './PerformanceIntelligencePanels';
 import { WinningInsightCard } from './WinningInsightCard';
 import { buildCampaignSelectOptions, filterCampaignOption } from '../../utils/campaignSelect';
+import { useRegisterCopilotContext } from '../../features/copilot';
 import './PerformancePage.css';
 
 function CollaborationResults({ id }: { id: string }) {
@@ -461,10 +462,22 @@ export default function PerformancePage() {
   const locationState = location.state && typeof location.state === 'object'
     ? location.state as { campaignId?: string }
     : undefined;
-  const queryCampaign = new URLSearchParams(location.search).get('campaign');
+  const searchParams = new URLSearchParams(location.search);
+  const queryCampaign = searchParams.get('campaign') || searchParams.get('campaignId');
   const rawId = locationState?.campaignId || (queryCampaign && queryCampaign !== ALL_CAMPAIGNS_KEY ? queryCampaign : undefined);
   const isAllMode = !rawId || rawId === ALL_CAMPAIGNS_KEY;
   const campaign = !isAllMode ? campaigns.find(item => item.id === rawId) : undefined;
+  const fallbackCampaignId = campaign?.id ?? campaigns[0]?.id;
+
+  useRegisterCopilotContext({
+    domain: 'COLLABORATION_PERFORMANCE',
+    workflow: 'WF-03',
+    pageKey: '/performance',
+    campaignId: fallbackCampaignId,
+    entityType: fallbackCampaignId ? 'CAMPAIGN_REPORT' : undefined,
+    entityId: fallbackCampaignId,
+    label: campaign ? `Báo cáo Hiệu quả · ${campaign.name}` : 'Báo cáo Hiệu quả & ROI',
+  });
 
   useEffect(() => {
     if (!queryCampaign) return;

@@ -7,8 +7,11 @@ import AutoHunterTab from './components/discovery/AutoHunterTab';
 import JobsMonitorTab from './components/jobs/JobsMonitorTab';
 import './CollectionJobsPage.css';
 import { crawlerService } from '../../../services/api/crawlerService';
+import { useLanguage } from '../../../contexts/languageHooks';
 
 export default function CollectionJobsPage() {
+  const { language } = useLanguage();
+  const en = language === 'en';
   const [activeTab, setActiveTab] = useCollectionState<'hunter' | 'live' | 'jobs'>('activeTab', 'hunter');
   const [triggerLoading, setTriggerLoading] = useState(false);
   const location = useLocation();
@@ -17,13 +20,13 @@ export default function CollectionJobsPage() {
   }, [location.search]);
   const handleTriggerDbRefresh = async () => {
     setTriggerLoading(true);
-    message.loading({ content: 'Đang gửi lệnh làm mới dữ liệu nhà sáng tạo...', key: 'db_refresh' });
+    message.loading({ content: en ? 'Queueing creator data refresh…' : 'Đang gửi lệnh làm mới dữ liệu nhà sáng tạo...', key: 'db_refresh' });
     try {
       const res = await crawlerService.triggerDbRefresh(25);
-      message.success({ content: res.message || 'Đã đưa 25 nhà sáng tạo vào hàng đợi làm mới!', key: 'db_refresh' });
+      message.success({ content: res.message || (en ? 'Queued 25 creators for a data refresh.' : 'Đã đưa 25 nhà sáng tạo vào hàng đợi làm mới!'), key: 'db_refresh' });
       setActiveTab('jobs');
     } catch (err: any) {
-      message.error({ content: err.message || 'Lỗi khi gửi yêu cầu làm mới dữ liệu', key: 'db_refresh' });
+      message.error({ content: err.message || (en ? 'Could not request a data refresh.' : 'Lỗi khi gửi yêu cầu làm mới dữ liệu'), key: 'db_refresh' });
     } finally {
       setTriggerLoading(false);
     }
@@ -44,11 +47,13 @@ export default function CollectionJobsPage() {
       >
         <div>
           <div style={{ color: '#0F172A', fontWeight: 800, fontSize: 22, display: 'flex', alignItems: 'center', gap: 10 }}>
-            <span>Trung tâm thu thập dữ liệu</span>
+            <span>{en ? 'Data Collection Center' : 'Trung tâm thu thập dữ liệu'}</span>
 
           </div>
           <div style={{ color: '#64748B', fontSize: 13, marginTop: 4 }}>
-            Tự động tìm nhà sáng tạo mới theo chủ đề hoặc hashtag, thu thập dữ liệu trực tiếp và theo dõi các tác vụ nền.
+            {en
+              ? 'Discover creators by topic or hashtag, collect channel data, and track background jobs.'
+              : 'Tự động tìm nhà sáng tạo mới theo chủ đề hoặc hashtag, thu thập dữ liệu trực tiếp và theo dõi các tác vụ nền.'}
           </div>
         </div>
 
@@ -59,7 +64,7 @@ export default function CollectionJobsPage() {
             loading={triggerLoading}
             style={{ borderRadius: 8, fontWeight: 600 }}
           >
-            Làm mới dữ liệu nhà sáng tạo
+            {en ? 'Refresh creator data' : 'Làm mới dữ liệu nhà sáng tạo'}
           </Button>
 
         </Space>
@@ -84,7 +89,7 @@ export default function CollectionJobsPage() {
           items={[
             {
               key: 'hunter',
-              label: <span style={{ fontWeight: 700, fontSize: 14 }}>Tìm theo lĩnh vực</span>,
+              label: <span style={{ fontWeight: 700, fontSize: 14 }}>{en ? 'Discover by niche' : 'Tìm theo lĩnh vực'}</span>,
               children: (
                 <div style={{ padding: '24px 24px 32px' }}>
                   <AutoHunterTab mode="category" />
@@ -93,7 +98,7 @@ export default function CollectionJobsPage() {
             },
             {
               key: 'live',
-              label: <span style={{ fontWeight: 700, fontSize: 14 }}>Thu thập theo tài khoản</span>,
+              label: <span style={{ fontWeight: 700, fontSize: 14 }}>{en ? 'Collect by account' : 'Thu thập theo tài khoản'}</span>,
               children: (
                 <div style={{ padding: '24px 24px 32px' }}>
                   <AutoHunterTab mode="custom" />
@@ -102,7 +107,7 @@ export default function CollectionJobsPage() {
             },
             {
               key: 'jobs',
-              label: <span style={{ fontWeight: 700, fontSize: 14 }}>Nhật ký thu thập</span>,
+              label: <span style={{ fontWeight: 700, fontSize: 14 }}>{en ? 'Collection activity' : 'Nhật ký thu thập'}</span>,
               children: (
                 <div style={{ padding: '20px 20px 24px' }}>
                   <JobsMonitorTab />

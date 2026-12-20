@@ -9,6 +9,7 @@ import {
 } from '@ant-design/icons';
 import { crawlerService } from '../../../../../services/api/crawlerService';
 import type { CrawlMonitorOverview } from '../../../../../types/api/crawler.types';
+import { useLanguage } from '../../../../../contexts/languageHooks';
 
 interface ActivityRecord {
   id: string;
@@ -57,7 +58,39 @@ function formatShortDate(value?: string) {
   });
 }
 
+function statusLabel(status: string, en: boolean): string {
+  if (!en) return STATUS_COLOR_MAP[status]?.label || status || 'Chưa rõ';
+  const labels: Record<string, string> = {
+    INGESTED: 'Collected', DEEP_CRAWLING: 'Collecting detailed data',
+    DEEP_CRAWL_QUEUED: 'Queued for detailed collection', PREFLIGHT_DONE: 'Initial screening complete',
+    DISCOVERED: 'Discovered', FAILED: 'Failed',
+  };
+  return labels[status] || status || 'Unknown';
+}
+
+function outcomeLabel(decision: string, primaryType: string | undefined, en: boolean): string {
+  const outcome = collectionOutcome(decision, primaryType);
+  if (!en) return collectionOutcomeLabel(outcome);
+  if (outcome === 'accepted') return decision === 'AUTO_ACCEPT_KOL' || primaryType === 'KOL' ? 'Meets KOL criteria' : 'Meets creator criteria';
+  if (outcome === 'review') return 'Needs review';
+  if (decision === 'REJECTED' || decision === 'MANAGER_REJECTED') return 'Rejected';
+  if (decision === 'AUTO_REJECT') return 'Rejected (Shop / spam)';
+  if (decision === 'SKIP_INSUFFICIENT') return 'Rejected (insufficient data)';
+  return decision || 'Awaiting review';
+}
+
+function sourceLabel(source: string | undefined, en: boolean): string {
+  if (!en) return crawlTriggerSource(source).label;
+  const labels: Record<string, string> = {
+    manual: 'Manual collection', scheduled: 'Scheduled collection',
+    workflow: 'Updated on save', discovery: 'Pre-recommendation check',
+  };
+  return labels[source || ''] || 'Not recorded';
+}
+
 export default function JobsMonitorTab() {
+  const { language } = useLanguage();
+  const en = language === 'en';
   const screens = Grid.useBreakpoint();
   const isMobile = screens.md === false;
   const [loading, setLoading] = useState<boolean>(true);
@@ -76,8 +109,8 @@ export default function JobsMonitorTab() {
       setOverview(data);
       setLoadError('');
     } catch (err: any) {
-      setLoadError(err.message || 'Không tải được nhật ký thu thập');
-      message.error(err.message || 'Không thể tải dữ liệu giám sát từ máy chủ');
+      setLoadError(err.message || (en ? 'Could not load collection activity.' : 'Không tải được nhật ký thu thập'));
+      message.error(err.message || (en ? 'Could not load monitoring data from the server.' : 'Không thể tải dữ liệu giám sát từ máy chủ'));
     } finally {
       setLoading(false);
     }
@@ -85,7 +118,7 @@ export default function JobsMonitorTab() {
 
   useEffect(() => {
     fetchRealOverview();
-  }, []);
+  }, [en]);
 
   const items: ActivityRecord[] = overview?.activities?.items || [];
   const stats = overview?.stats || {};
@@ -119,7 +152,7 @@ export default function JobsMonitorTab() {
 
   const columns: TableColumnsType<ActivityRecord> = [
     {
-      title: 'Kênh / Mã tác vụ',
+    title: en ? 'Channel / Job ID' : 'Kênh / Mã tác vụ',
       key: 'creator',
       ellipsis: true,
       render: (_, r) => (
@@ -135,7 +168,7 @@ export default function JobsMonitorTab() {
       ),
     },
     {
-      title: 'Nền tảng',
+      title: en ? 'Platform' : 'Nền tảng',
       dataIndex: 'platform',
       key: 'platform',
       width: 96,
@@ -146,44 +179,43 @@ export default function JobsMonitorTab() {
       ),
     },
     {
-      title: 'Nguồn chạy',
+      title: en ? 'Run source' : 'Nguồn chạy',
       dataIndex: 'triggerSource',
       key: 'triggerSource',
       width: 210,
       render: (source?: string) => {
         const origin = crawlTriggerSource(source);
         return (
-          <Tag color={origin.color} title="Nguồn kích hoạt lần chạy gần nhất" style={{ borderRadius: 6, fontWeight: 600, marginInlineEnd: 0, whiteSpace: 'normal' }}>
-            {origin.label}
+          <Tag color={origin.color} title={en ? 'Source of the latest run' : 'Nguồn kích hoạt lần chạy gần nhất'} style={{ borderRadius: 6, fontWeight: 600, marginInlineEnd: 0, whiteSpace: 'normal' }}>
+            {sourceLabel(source, en)}
           </Tag>
         );
       },
     },
     {
-      title: 'Tiến trình',
+      title: en ? 'Progress' : 'Tiến trình',
       dataIndex: 'status',
       key: 'status',
       width: 148,
       render: (st: string) => {
-        const conf = STATUS_COLOR_MAP[st] || { color: 'default', label: st || 'Chưa rõ' };
+        const conf = STATUS_COLOR_MAP[st] || { color: 'default', label: st || (en ? 'Unknown' : 'Chưa rõ') };
         return (
           <Tag color={conf.color} style={{ borderRadius: 6, fontWeight: 600, marginInlineEnd: 0, whiteSpace: 'normal' }}>
-            {conf.label}
+            {statusLabel(st, en)}
           </Tag>
         );
       },
     },
     {
-      title: 'Kết quả sàng lọc',
+      title: en ? 'Screening result' : 'Kết quả sàng lọc',
       dataIndex: 'decision',
       key: 'decision',
       render: (dec: string, r: ActivityRecord) => {
         const outcome = collectionOutcome(dec, r.primaryType);
-        const conf = outcome === 'accepted'
-          ? { color: 'green', label: `Đạt chuẩn ${dec === 'AUTO_ACCEPT_KOL' || r.primaryType === 'KOL' ? 'KOL' : 'Nhà sáng tạo'}` }
-          : outcome === 'review'
-            ? { color: 'warning', label: collectionOutcomeLabel(outcome) }
-            : DECISION_COLOR_MAP[dec] || { color: 'default', label: dec || 'Chờ đánh giá' };
+        const conf = {
+          color: outcome === 'accepted' ? 'green' : outcome === 'review' ? 'warning' : DECISION_COLOR_MAP[dec]?.color || 'default',
+          label: outcomeLabel(dec, r.primaryType, en),
+        };
         return (
           <Tag color={conf.color} style={{ borderRadius: 6, fontWeight: 700, padding: '2px 8px', marginInlineEnd: 0, whiteSpace: 'normal' }}>
             {conf.label}
@@ -192,7 +224,7 @@ export default function JobsMonitorTab() {
       },
     },
     {
-      title: 'Phân loại',
+      title: en ? 'Type' : 'Phân loại',
       dataIndex: 'primaryType',
       key: 'primaryType',
       width: 96,
@@ -202,13 +234,13 @@ export default function JobsMonitorTab() {
         const isKoc = type === 'KOC';
         return (
           <Tag color={isKol ? 'purple' : isKoc ? 'cyan' : 'default'} style={{ borderRadius: 6, fontWeight: 700, marginInlineEnd: 0 }}>
-            {isKol ? 'KOL' : isKoc ? 'KOC' : 'Chưa rõ'}
+            {isKol ? 'KOL' : isKoc ? 'KOC' : (en ? 'Unknown' : 'Chưa rõ')}
           </Tag>
         );
       },
     },
     {
-      title: 'Cập nhật',
+      title: en ? 'Updated' : 'Cập nhật',
       dataIndex: 'updatedAt',
       key: 'updatedAt',
       width: 110,
@@ -226,51 +258,51 @@ export default function JobsMonitorTab() {
   return (
     <div>
       <header className="quality-config-title">
-        <h2>Nhật ký thu thập</h2>
-        <p>Theo dõi tiến trình xử lý, kết quả sàng lọc và thời gian cập nhật của từng tác vụ. Bấm “Làm mới danh sách” khi cần cập nhật dữ liệu.</p>
+        <h2>{en ? 'Collection activity' : 'Nhật ký thu thập'}</h2>
+        <p>{en ? 'Track collection progress, screening results, and the latest update for each job. Refresh the list to get the latest data.' : 'Theo dõi tiến trình xử lý, kết quả sàng lọc và thời gian cập nhật của từng tác vụ. Bấm “Làm mới danh sách” khi cần cập nhật dữ liệu.'}</p>
       </header>
       {loadError && <Alert type="error" showIcon style={{ marginBottom: 16 }}
-        message="Không tải được nhật ký thu thập" description={loadError} />}
-      <div style={{ marginBottom: 12 }}>Kết quả trong {items.length} hoạt động gần nhất · Hôm nay: <strong>{todayCount}</strong> · Chờ kiểm định: {reviewCount}. Hoàn tất thu thập không đồng nghĩa được chấp nhận.</div>
+        message={en ? 'Could not load collection activity' : 'Không tải được nhật ký thu thập'} description={loadError} />}
+      <div style={{ marginBottom: 12 }}>{en ? `Showing ${items.length} recent activities · Today: ` : `Kết quả trong ${items.length} hoạt động gần nhất · Hôm nay: `}<strong>{todayCount}</strong>{en ? ' · Needs review: ' : ' · Chờ kiểm định: '}{reviewCount}{en ? '. A completed collection is not automatically accepted.' : '. Hoàn tất thu thập không đồng nghĩa được chấp nhận.'}</div>
       {/* 4 Thẻ thống kê thời gian thực */}
       <Row gutter={[16, 16]} style={{ marginBottom: 20 }}>
         <Col xs={12} sm={6}>
           <Card bordered={false} style={{ borderRadius: 12, background: '#F8FAFC', border: '1px solid #E2E8F0' }}>
-            <div style={{ color: '#64748B', fontSize: 11, fontWeight: 700 }}>TỔNG TÀI KHOẢN THU THẬP</div>
+            <div style={{ color: '#64748B', fontSize: 11, fontWeight: 700 }}>{en ? 'TOTAL ACCOUNTS COLLECTED' : 'TỔNG TÀI KHOẢN THU THẬP'}</div>
             <div style={{ fontSize: 24, fontWeight: 800, color: '#1E293B', marginTop: 4 }}>
               {totalCandidates}
             </div>
-            <div style={{ fontSize: 11, color: '#64748B', marginTop: 2 }}>Bao gồm tài khoản chưa được chấp nhận</div>
+            <div style={{ fontSize: 11, color: '#64748B', marginTop: 2 }}>{en ? 'Includes accounts not yet accepted' : 'Bao gồm tài khoản chưa được chấp nhận'}</div>
           </Card>
         </Col>
 
         <Col xs={12} sm={6}>
           <Card bordered={false} style={{ borderRadius: 12, background: '#F8FAFC', border: '1px solid #E2E8F0' }}>
-            <div style={{ color: '#64748B', fontSize: 11, fontWeight: 700 }}>ĐANG XỬ LÝ</div>
+            <div style={{ color: '#64748B', fontSize: 11, fontWeight: 700 }}>{en ? 'IN PROGRESS' : 'ĐANG XỬ LÝ'}</div>
             <div style={{ fontSize: 24, fontWeight: 800, color: '#8B5CF6', marginTop: 4 }}>
               {activeCount}
             </div>
-            <div style={{ fontSize: 11, color: '#8B5CF6', marginTop: 2 }}>Đang thu thập dữ liệu / trong hàng đợi</div>
+            <div style={{ fontSize: 11, color: '#8B5CF6', marginTop: 2 }}>{en ? 'Collecting or waiting in the queue' : 'Đang thu thập dữ liệu / trong hàng đợi'}</div>
           </Card>
         </Col>
 
         <Col xs={12} sm={6}>
           <Card bordered={false} style={{ borderRadius: 12, background: '#F8FAFC', border: '1px solid #E2E8F0' }}>
-            <div style={{ color: '#64748B', fontSize: 11, fontWeight: 700 }}>ĐÃ CHẤP NHẬN</div>
+            <div style={{ color: '#64748B', fontSize: 11, fontWeight: 700 }}>{en ? 'ACCEPTED' : 'ĐÃ CHẤP NHẬN'}</div>
             <div style={{ fontSize: 24, fontWeight: 800, color: '#10B981', marginTop: 4 }}>
               {completedCount}
             </div>
-            <div style={{ fontSize: 11, color: '#10B981', marginTop: 2 }}>Đã đạt điều kiện và phân loại</div>
+            <div style={{ fontSize: 11, color: '#10B981', marginTop: 2 }}>{en ? 'Passed checks and classified' : 'Đã đạt điều kiện và phân loại'}</div>
           </Card>
         </Col>
 
         <Col xs={12} sm={6}>
           <Card bordered={false} style={{ borderRadius: 12, background: '#F8FAFC', border: '1px solid #E2E8F0' }}>
-            <div style={{ color: '#64748B', fontSize: 11, fontWeight: 700 }}>LỖI / TỪ CHỐI</div>
+            <div style={{ color: '#64748B', fontSize: 11, fontWeight: 700 }}>{en ? 'FAILED / REJECTED' : 'LỖI / TỪ CHỐI'}</div>
             <div style={{ fontSize: 24, fontWeight: 800, color: '#EF4444', marginTop: 4 }}>
               {failedCount}
             </div>
-            <div style={{ fontSize: 11, color: '#EF4444', marginTop: 2 }}>Tài khoản bán hàng / Lỗi thu thập</div>
+            <div style={{ fontSize: 11, color: '#EF4444', marginTop: 2 }}>{en ? 'Shop accounts or collection errors' : 'Tài khoản bán hàng / Lỗi thu thập'}</div>
           </Card>
         </Col>
       </Row>
@@ -279,7 +311,7 @@ export default function JobsMonitorTab() {
       <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: 12, marginBottom: 16 }}>
         <Space wrap style={{ flex: 1 }}>
           <Input
-            placeholder="Tìm theo mã tác vụ, tên tài khoản hoặc tên kênh..."
+            placeholder={en ? 'Search by job ID, username, or channel name…' : 'Tìm theo mã tác vụ, tên tài khoản hoặc tên kênh...'}
             prefix={<SearchOutlined style={{ color: '#94A3B8' }} />}
             value={search}
             onChange={(e) => setSearch(e.target.value)}
@@ -288,49 +320,49 @@ export default function JobsMonitorTab() {
           />
 
           <Select value={statusFilter} onChange={setStatusFilter} style={{ minWidth: 160 }}>
-            <Select.Option value="all">Tất cả trạng thái quy trình</Select.Option>
-            <Select.Option value="accepted">Đã chấp nhận</Select.Option>
-            <Select.Option value="review">Chờ kiểm định</Select.Option>
-            <Select.Option value="rejected">Từ chối</Select.Option>
-            <Select.Option value="DEEP_CRAWLING">Đang thu thập dữ liệu chuyên sâu</Select.Option>
-            <Select.Option value="DEEP_CRAWL_QUEUED">Chờ thu thập dữ liệu chuyên sâu</Select.Option>
-            <Select.Option value="PREFLIGHT_DONE">Đã sàng lọc sơ bộ</Select.Option>
-            <Select.Option value="FAILED">Thất bại</Select.Option>
+            <Select.Option value="all">{en ? 'All workflow statuses' : 'Tất cả trạng thái quy trình'}</Select.Option>
+            <Select.Option value="accepted">{en ? 'Accepted' : 'Đã chấp nhận'}</Select.Option>
+            <Select.Option value="review">{en ? 'Needs review' : 'Chờ kiểm định'}</Select.Option>
+            <Select.Option value="rejected">{en ? 'Rejected' : 'Từ chối'}</Select.Option>
+            <Select.Option value="DEEP_CRAWLING">{en ? 'Collecting detailed data' : 'Đang thu thập dữ liệu chuyên sâu'}</Select.Option>
+            <Select.Option value="DEEP_CRAWL_QUEUED">{en ? 'Queued for detailed collection' : 'Chờ thu thập dữ liệu chuyên sâu'}</Select.Option>
+            <Select.Option value="PREFLIGHT_DONE">{en ? 'Initial screening complete' : 'Đã sàng lọc sơ bộ'}</Select.Option>
+            <Select.Option value="FAILED">{en ? 'Failed' : 'Thất bại'}</Select.Option>
           </Select>
 
           <Select value={platformFilter} onChange={setPlatformFilter} style={{ minWidth: 130 }}>
-            <Select.Option value="all">Tất cả nền tảng</Select.Option>
+            <Select.Option value="all">{en ? 'All platforms' : 'Tất cả nền tảng'}</Select.Option>
             <Select.Option value="tiktok">TikTok</Select.Option>
             <Select.Option value="instagram">Instagram</Select.Option>
             <Select.Option value="facebook">Facebook</Select.Option>
           </Select>
 
           <Select value={dateFilter} onChange={setDateFilter} style={{ minWidth: 140 }}>
-            <Select.Option value="all">Tất cả thời gian</Select.Option>
-            <Select.Option value="today">Hôm nay</Select.Option>
-            <Select.Option value="7d">7 ngày qua</Select.Option>
+            <Select.Option value="all">{en ? 'Any time' : 'Tất cả thời gian'}</Select.Option>
+            <Select.Option value="today">{en ? 'Today' : 'Hôm nay'}</Select.Option>
+            <Select.Option value="7d">{en ? 'Last 7 days' : '7 ngày qua'}</Select.Option>
           </Select>
         </Space>
 
         <Button icon={<ReloadOutlined />} loading={loading} onClick={fetchRealOverview}>
-          Làm mới danh sách
+          {en ? 'Refresh list' : 'Làm mới danh sách'}
         </Button>
       </div>
 
       {/* Bảng tiến trình */}
       {isMobile ? (
         filteredItems.length === 0 ? (
-          <Empty description="Không có tác vụ phù hợp" />
+          <Empty description={en ? 'No matching jobs found' : 'Không có tác vụ phù hợp'} />
         ) : (
           <div style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
             {pagedMobileItems.map((r) => {
-              const stConf = STATUS_COLOR_MAP[r.status] || { color: 'default', label: r.status || 'Chưa rõ' };
+              const stConf = STATUS_COLOR_MAP[r.status] || { color: 'default', label: r.status || (en ? 'Unknown' : 'Chưa rõ') };
               const outcome = collectionOutcome(r.decision, r.primaryType);
               const decConf = outcome === 'accepted'
-                ? { color: 'green', label: `Đạt chuẩn ${r.decision === 'AUTO_ACCEPT_KOL' || r.primaryType === 'KOL' ? 'KOL' : 'Nhà sáng tạo'}` }
+                ? { color: 'green', label: en ? (r.decision === 'AUTO_ACCEPT_KOL' || r.primaryType === 'KOL' ? 'Meets KOL criteria' : 'Meets creator criteria') : `Đạt chuẩn ${r.decision === 'AUTO_ACCEPT_KOL' || r.primaryType === 'KOL' ? 'KOL' : 'Nhà sáng tạo'}` }
                 : outcome === 'review'
-                  ? { color: 'warning', label: collectionOutcomeLabel(outcome) }
-                  : DECISION_COLOR_MAP[r.decision] || { color: 'default', label: r.decision || 'Chờ đánh giá' };
+                  ? { color: 'warning', label: en ? 'Needs review' : collectionOutcomeLabel(outcome) }
+                  : DECISION_COLOR_MAP[r.decision] || { color: 'default', label: r.decision || (en ? 'Awaiting review' : 'Chờ đánh giá') };
               const type = (r.primaryType || '').toUpperCase();
               const origin = crawlTriggerSource(r.triggerSource);
               return (
@@ -344,11 +376,11 @@ export default function JobsMonitorTab() {
                   </div>
                   <div style={{ display: 'flex', flexWrap: 'wrap', gap: 6 }}>
                     <Tag color="geekblue" style={{ borderRadius: 6, fontWeight: 700, marginInlineEnd: 0 }}>{r.platform}</Tag>
-                    <Tag color={origin.color} title="Nguồn kích hoạt lần chạy gần nhất" style={{ borderRadius: 6, fontWeight: 600, marginInlineEnd: 0, whiteSpace: 'normal' }}>{origin.label}</Tag>
-                    <Tag color={stConf.color} style={{ borderRadius: 6, fontWeight: 600, marginInlineEnd: 0 }}>{stConf.label}</Tag>
+                    <Tag color={origin.color} title={en ? 'Source of the latest run' : 'Nguồn kích hoạt lần chạy gần nhất'} style={{ borderRadius: 6, fontWeight: 600, marginInlineEnd: 0, whiteSpace: 'normal' }}>{sourceLabel(r.triggerSource, en)}</Tag>
+                    <Tag color={stConf.color} style={{ borderRadius: 6, fontWeight: 600, marginInlineEnd: 0 }}>{statusLabel(r.status, en)}</Tag>
                     <Tag color={decConf.color} style={{ borderRadius: 6, fontWeight: 700, marginInlineEnd: 0 }}>{decConf.label}</Tag>
                     <Tag color={type === 'KOL' ? 'purple' : type === 'KOC' ? 'cyan' : 'default'} style={{ borderRadius: 6, fontWeight: 700, marginInlineEnd: 0 }}>
-                      {type === 'KOL' ? 'KOL' : type === 'KOC' ? 'KOC' : 'Chưa rõ'}
+                      {type === 'KOL' ? 'KOL' : type === 'KOC' ? 'KOC' : (en ? 'Unknown' : 'Chưa rõ')}
                     </Tag>
                   </div>
                 </div>
@@ -361,7 +393,7 @@ export default function JobsMonitorTab() {
                 total={filteredItems.length}
                 onChange={setMobilePage}
                 size="small"
-                showTotal={(t) => `Tổng số ${t} tác vụ`}
+                showTotal={(t) => en ? `${t} jobs total` : `Tổng số ${t} tác vụ`}
               />
             </div>
           </div>
@@ -372,7 +404,7 @@ export default function JobsMonitorTab() {
           columns={columns}
           dataSource={filteredItems}
           rowKey="id"
-          pagination={{ pageSize, showTotal: (t) => `Tổng số ${t} tác vụ` }}
+          pagination={{ pageSize, showTotal: (t) => en ? `${t} jobs total` : `Tổng số ${t} tác vụ` }}
           size="middle"
         />
       )}

@@ -1,4 +1,4 @@
-import React from 'react';
+import React, { useLayoutEffect, useRef } from 'react';
 import { Space, Button } from 'antd';
 import {
   EyeOutlined,
@@ -34,9 +34,30 @@ export const CreateCampaignBottomBar: React.FC<CreateCampaignBottomBarProps> = (
   isSavingDraft,
 }) => {
   const navigate = useNavigate();
+  const barRef = useRef<HTMLDivElement>(null);
+
+  useLayoutEffect(() => {
+    const bar = barRef.current;
+    if (!bar) return;
+    const updateHeight = () => {
+      const distanceFromViewportBottom = window.innerHeight - bar.getBoundingClientRect().top;
+      document.documentElement.style.setProperty('--ccreate-actions-top-offset', `${Math.max(0, distanceFromViewportBottom)}px`);
+    };
+    updateHeight();
+    const observer = new ResizeObserver(updateHeight);
+    observer.observe(bar);
+    window.addEventListener('resize', updateHeight);
+    document.addEventListener('scroll', updateHeight, true);
+    return () => {
+      observer.disconnect();
+      window.removeEventListener('resize', updateHeight);
+      document.removeEventListener('scroll', updateHeight, true);
+      document.documentElement.style.removeProperty('--ccreate-actions-top-offset');
+    };
+  }, []);
 
   return (
-    <div className="ccreate-bottom-actions">
+    <div ref={barRef} className="ccreate-bottom-actions">
       <Button
         type="text"
         onClick={() => navigate(isEditMode && resolvedCampaignId ? `/campaigns/${resolvedCampaignId}` : '/campaigns')}

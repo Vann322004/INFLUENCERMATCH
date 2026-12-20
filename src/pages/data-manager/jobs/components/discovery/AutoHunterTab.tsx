@@ -16,8 +16,12 @@ import { crawlerService } from '../../../../../services/api/crawlerService';
 import { dataQualityService } from '../../../../../services/api/dataQualityService';
 import { DATA_MANAGER_ROUTES } from '../../../../../constants/adminRoutes';
 import type { BatchCrawlProgress, CrawlPlatform } from '../../../../../types/api/crawler.types';
+import { useLanguage } from '../../../../../contexts/languageHooks';
+import { formatCrawlReason } from './formatCrawlReason';
 
 export default function AutoHunterTab({ mode = 'category' }: { mode?: 'category' | 'custom' }) {
+  const { language } = useLanguage();
+  const en = language === 'en';
   const [platform, setPlatform] = useCollectionState<string>(`hunter.${mode}.platform`, 'ALL');
   const [topics, setTopics] = useState<Niche[]>([]);
   const [topicsLoading, setTopicsLoading] = useState(true);
@@ -91,16 +95,16 @@ export default function AutoHunterTab({ mode = 'category' }: { mode?: 'category'
       setSelectedTopic('');
       setActiveKeywords([]);
       const status = error?.response?.status;
-      const detail = status === 401 ? 'Phiên đăng nhập hết hạn. Vui lòng đăng nhập lại.'
-        : status === 403 ? 'Yêu cầu bị từ chối. Kiểm tra quyền tài khoản hoặc cấu hình máy chủ.'
-        : status === 404 ? 'Máy chủ chưa có API quản lý lĩnh vực. Cần cập nhật backend.'
-        : status >= 500 ? 'Máy chủ gặp lỗi khi tải lĩnh vực. Vui lòng thử lại sau.'
-        : error?.message === 'INVALID_CRAWL_FIELDS_RESPONSE' ? 'Dữ liệu lĩnh vực trả về không đúng định dạng.'
-        : 'Không kết nối được API lĩnh vực. Vui lòng kiểm tra kết nối và thử lại.';
-      setTopicsError(`Không tải được lĩnh vực tìm nhà sáng tạo${status ? ` (HTTP ${status})` : ''}. ${detail}`);
+      const detail = status === 401 ? (en ? 'Your session expired. Sign in again.' : 'Phiên đăng nhập hết hạn. Vui lòng đăng nhập lại.')
+        : status === 403 ? (en ? 'Access denied. Check your account permissions or server configuration.' : 'Yêu cầu bị từ chối. Kiểm tra quyền tài khoản hoặc cấu hình máy chủ.')
+        : status === 404 ? (en ? 'The server does not have the niche management API yet. Update the backend.' : 'Máy chủ chưa có API quản lý lĩnh vực. Cần cập nhật backend.')
+        : status >= 500 ? (en ? 'The server could not load niches. Please try again later.' : 'Máy chủ gặp lỗi khi tải lĩnh vực. Vui lòng thử lại sau.')
+        : error?.message === 'INVALID_CRAWL_FIELDS_RESPONSE' ? (en ? 'The niche data format is invalid.' : 'Dữ liệu lĩnh vực trả về không đúng định dạng.')
+        : (en ? 'Could not connect to the niche API. Check your connection and try again.' : 'Không kết nối được API lĩnh vực. Vui lòng kiểm tra kết nối và thử lại.');
+      setTopicsError(`${en ? 'Could not load creator discovery niches' : 'Không tải được lĩnh vực tìm nhà sáng tạo'}${status ? ` (HTTP ${status})` : ''}. ${detail}`);
     }).finally(() => { if (active) setTopicsLoading(false); });
     return () => { active = false; };
-  }, [topicsVersion, mode]);
+  }, [topicsVersion, mode, en]);
 
   const reloadTopics = () => {
     setTopicsLoading(true);
@@ -129,16 +133,16 @@ export default function AutoHunterTab({ mode = 'category' }: { mode?: 'category'
         .filter(Boolean);
 
       if (usernamesToCrawl.length === 0) {
-        message.warning('Vui lòng nhập ít nhất 1 username hoặc link kênh!');
+        message.warning(en ? 'Enter at least one username or channel link.' : 'Vui lòng nhập ít nhất 1 username hoặc link kênh!');
         return;
       }
     } else {
       if (topicsLoading || topicsError || !topics.some(topic => topic.id === selectedTopic)) {
-        message.warning('Vui lòng chọn một lĩnh vực đang bật.');
+        message.warning(en ? 'Choose an active niche.' : 'Vui lòng chọn một lĩnh vực đang bật.');
         return;
       }
       if (activeKeywords.length === 0) {
-        message.warning('Vui lòng chọn hoặc nhập ít nhất 1 từ khóa để tìm nhà sáng tạo!');
+        message.warning(en ? 'Choose or enter at least one keyword to discover creators.' : 'Vui lòng chọn hoặc nhập ít nhất 1 từ khóa để tìm nhà sáng tạo!');
         return;
       }
     }
@@ -153,21 +157,21 @@ export default function AutoHunterTab({ mode = 'category' }: { mode?: 'category'
     setDiscoveredList([]);
     setRawResults([]);
 
-    const now = () => new Date().toLocaleTimeString('vi-VN');
+    const now = () => new Date().toLocaleTimeString(en ? 'en-US' : 'vi-VN');
     const topicObj = topics.find((t) => t.id === selectedTopic);
     const categoryCode = topicObj?.name || '';
     const crawlPlatform = platform as CrawlPlatform;
 
     if (mode === 'custom') {
       setLogLines([
-        `[${now()}] Bắt đầu thu thập dữ liệu từ ${usernamesToCrawl.length} tài khoản trong danh sách...`,
-        `[${now()}] Danh sách mục tiêu: ${usernamesToCrawl.slice(0, 5).join(', ')}${usernamesToCrawl.length > 5 ? '...' : ''}`,
+        `[${now()}] ${en ? `Starting collection for ${usernamesToCrawl.length} accounts…` : `Bắt đầu thu thập dữ liệu từ ${usernamesToCrawl.length} tài khoản trong danh sách...`}`,
+        `[${now()}] ${en ? 'Targets:' : 'Danh sách mục tiêu:'} ${usernamesToCrawl.slice(0, 5).join(', ')}${usernamesToCrawl.length > 5 ? '...' : ''}`,
       ]);
       setCurrentKeyword(usernamesToCrawl[0] || 'custom');
     } else {
       setLogLines([
-        `[${now()}] Bắt đầu thu thập dữ liệu từ ${maxKocs} kênh thuộc lĩnh vực ${topicObj?.name}...`,
-        `[${now()}] Nền tảng: ${platform === 'ALL' ? 'Tất cả nền tảng (TikTok, Facebook, Instagram)' : platform} | Từ khóa: ${activeKeywords.join(', ')}`,
+        `[${now()}] ${en ? `Starting collection for up to ${maxKocs} channels in ${topicObj?.name}…` : `Bắt đầu thu thập dữ liệu từ ${maxKocs} kênh thuộc lĩnh vực ${topicObj?.name}...`}`,
+        `[${now()}] ${en ? 'Platform:' : 'Nền tảng:'} ${platform === 'ALL' ? (en ? 'All platforms (TikTok, Facebook, Instagram)' : 'Tất cả nền tảng (TikTok, Facebook, Instagram)') : platform} | ${en ? 'Keywords:' : 'Từ khóa:'} ${activeKeywords.join(', ')}`,
       ]);
       setCurrentKeyword(activeKeywords[0] || categoryCode || '');
     }
@@ -237,7 +241,7 @@ export default function AutoHunterTab({ mode = 'category' }: { mode?: 'category'
             avatarUrl: r.avatar_url || r.avatarUrl,
             avatarFallbackUrl: r.avatar_fallback_url,
             profileUrl: r.profile_url,
-            topicKeyword: activeKeywords[idx % activeKeywords.length] || categoryCode.toLowerCase(),
+            topicKeyword: r.search_keyword || categoryCode || 'Chưa có từ khóa',
             primaryType: isRejected ? (r.primary_type || 'REJECTED') : (isKol ? 'KOL' : 'KOC'),
             decision: isRejected ? (r.decision || 'AUTO_REJECT') : (r.decision || (isKol ? 'AUTO_ACCEPT_KOL' : 'AUTO_ACCEPT_KOC')),
             bio: r.bio || r.error,
@@ -273,13 +277,13 @@ export default function AutoHunterTab({ mode = 'category' }: { mode?: 'category'
         setLogLines(newLogs);
 
         if (saveProblemCount > 0) {
-          message.warning(`Thu thập xong ${mappedList.length} kênh; ${saveProblemCount} kênh chưa được xác nhận lưu DB. Xem trạng thái lưu dữ liệu.`);
+          message.warning(en ? `Collected ${mappedList.length} channels; database saving is unconfirmed for ${saveProblemCount}. Check the save status.` : `Thu thập xong ${mappedList.length} kênh; ${saveProblemCount} kênh chưa được xác nhận lưu DB. Xem trạng thái lưu dữ liệu.`);
         } else if (acceptedCount > 0) {
-          message.success(`Đã thu thập ${mappedList.length} kênh; ${acceptedCount} kênh đạt chuẩn KOC/KOL.`);
+          message.success(en ? `Collected ${mappedList.length} channels; ${acceptedCount} met KOC/KOL criteria.` : `Đã thu thập ${mappedList.length} kênh; ${acceptedCount} kênh đạt chuẩn KOC/KOL.`);
         } else if (reviewCount > 0) {
-          message.warning(`Đã thu thập ${mappedList.length} kênh; ${reviewCount} kênh cần kiểm định. Đã xác nhận lưu DB ${savedCount} kênh.`);
+          message.warning(en ? `Collected ${mappedList.length} channels; ${reviewCount} need review. Confirmed ${savedCount} saved to the database.` : `Đã thu thập ${mappedList.length} kênh; ${reviewCount} kênh cần kiểm định. Đã xác nhận lưu DB ${savedCount} kênh.`);
         } else {
-          message.warning(`Đã thu thập dữ liệu ${mappedList.length} kênh; tất cả đều bị từ chối do không đủ tiêu chuẩn KOC.`);
+          message.warning(en ? `Collected ${mappedList.length} channels; none met the KOC criteria.` : `Đã thu thập dữ liệu ${mappedList.length} kênh; tất cả đều bị từ chối do không đủ tiêu chuẩn KOC.`);
         }
 
         // Tự động cuộn xuống bảng kết quả
@@ -289,14 +293,14 @@ export default function AutoHunterTab({ mode = 'category' }: { mode?: 'category'
       } else {
         setProgressPercent(100);
         setLogLines([
-          `[${now()}] Không tìm thấy kênh nào trên nguồn tìm kiếm với từ khóa đã chọn.`,
+          `[${now()}] ${en ? 'No channels matched the selected keywords.' : 'Không tìm thấy kênh nào trên nguồn tìm kiếm với từ khóa đã chọn.'}`,
           `[${now()}] Gợi ý: Hãy thử đổi từ khóa hoặc tăng phạm vi tìm kiếm.`,
         ]);
-        message.warning('Không tìm thấy kênh nào trên nguồn tìm kiếm với từ khóa đã chọn.');
+        message.warning(en ? 'No channels matched the selected keywords.' : 'Không tìm thấy kênh nào trên nguồn tìm kiếm với từ khóa đã chọn.');
       }
     } catch (err: any) {
-      setHuntError(err.message || 'Không gửi được yêu cầu thu thập dữ liệu.');
-      setLogLines((prev) => [`[${now()}] Chưa nhận được kết quả thu thập: ${err.message || 'Không thể lấy dữ liệu'}`, ...prev]);
+      setHuntError(err.message || (en ? 'Could not start the data collection request.' : 'Không gửi được yêu cầu thu thập dữ liệu.'));
+      setLogLines((prev) => [`[${now()}] ${en ? 'Collection returned no result:' : 'Chưa nhận được kết quả thu thập:'} ${err.message || (en ? 'Data unavailable' : 'Không thể lấy dữ liệu')}`, ...prev]);
       message.error(err.message || 'Lỗi khi thu thập dữ liệu');
     } finally {
       setLoading(false);
@@ -308,25 +312,25 @@ export default function AutoHunterTab({ mode = 'category' }: { mode?: 'category'
   };
 
   const handleImportSingle = async (item: DiscoveredKocItem) => {
-    message.loading({ content: `Đang lưu @${item.username} vào hệ thống...`, key: 'imp_single' });
+    message.loading({ content: en ? `Saving @${item.username}…` : `Đang lưu @${item.username} vào hệ thống...`, key: 'imp_single' });
     try {
       await crawlerService.enqueueCandidate(item.platform as any, item.username, true);
       setDiscoveredList((prev) =>
         prev.map((k) => (k.id === item.id ? { ...k, status: 'QUEUED' } : k))
       );
-      message.success({ content: `Đã đưa @${item.username} vào hàng đợi đồng bộ.`, key: 'imp_single' });
+      message.success({ content: en ? `@${item.username} added to the sync queue.` : `Đã đưa @${item.username} vào hàng đợi đồng bộ.`, key: 'imp_single' });
     } catch {
-      message.error({ content: 'Lỗi khi lưu nhà sáng tạo', key: 'imp_single' });
+      message.error({ content: en ? 'Could not save creator.' : 'Lỗi khi lưu nhà sáng tạo', key: 'imp_single' });
     }
   };
 
   const handleImportAll = async () => {
     const importable = discoveredList.filter((k) => k.status !== 'REJECTED' && k.status !== 'INGESTED');
     if (importable.length === 0) {
-      message.info('Không có nhà sáng tạo đạt chuẩn mới nào để đồng bộ.');
+      message.info(en ? 'No new eligible creators to sync.' : 'Không có nhà sáng tạo đạt chuẩn mới nào để đồng bộ.');
       return;
     }
-    message.loading({ content: `Đang đồng bộ ${importable.length} nhà sáng tạo vào Database...`, key: 'imp_all' });
+    message.loading({ content: en ? `Syncing ${importable.length} creators…` : `Đang đồng bộ ${importable.length} nhà sáng tạo vào Database...`, key: 'imp_all' });
     try {
       const submissions = await Promise.allSettled(
         importable.map((k) =>
@@ -336,9 +340,11 @@ export default function AutoHunterTab({ mode = 'category' }: { mode?: 'category'
       const queuedIds = new Set(importable.filter((_, index) => submissions[index].status === 'fulfilled').map(item => item.id));
       setDiscoveredList(prev => prev.map(item => queuedIds.has(item.id) ? { ...item, status: 'QUEUED' } : item));
       const failedCount = submissions.length - queuedIds.size;
-      message[failedCount ? 'warning' : 'success']({ content: `Đã gửi ${queuedIds.size} hồ sơ vào hàng đợi.${failedCount ? ` ${failedCount} hồ sơ gửi thất bại, hãy thử lại.` : ''}`, key: 'imp_all' });
+      message[failedCount ? 'warning' : 'success']({ content: en
+        ? `Queued ${queuedIds.size} profiles.${failedCount ? ` ${failedCount} failed; please retry.` : ''}`
+        : `Đã gửi ${queuedIds.size} hồ sơ vào hàng đợi.${failedCount ? ` ${failedCount} hồ sơ gửi thất bại, hãy thử lại.` : ''}`, key: 'imp_all' });
     } catch {
-      message.error({ content: 'Lỗi khi lưu danh sách nhà sáng tạo', key: 'imp_all' });
+      message.error({ content: en ? 'Could not save the creator list.' : 'Lỗi khi lưu danh sách nhà sáng tạo', key: 'imp_all' });
     }
   };
 
@@ -388,36 +394,34 @@ export default function AutoHunterTab({ mode = 'category' }: { mode?: 'category'
 
       {rawResults.length > 0 && (
         <div style={{ marginBottom: 24 }}>
-          <h3>Danh sách kênh vừa thu thập ({rawResults.length})</h3>
+          <h3>{en ? `Recently collected channels (${rawResults.length})` : `Danh sách kênh vừa thu thập (${rawResults.length})`}</h3>
           <Table<LiveCrawlResult> dataSource={rawResults}
             rowKey={(row) => `${row.platform}:${row.username}`}
             pagination={{ pageSize: 10 }} scroll={{ x: 900 }}
             columns={[
-              { title: 'Tài khoản', key: 'account', render: (_, row) => (
+              { title: en ? 'Account' : 'Tài khoản', key: 'account', render: (_, row) => (
                 <div><strong>{row.display_name || row.username}</strong><br />
                   <span>@{(row.username || '').replace(/^@+/, '')}</span></div>
               ) },
-              { title: 'Nền tảng', dataIndex: 'platform' },
-              { title: 'Người theo dõi', key: 'followers', render: (_, row) =>
-                row.followers == null ? '—' : row.followers.toLocaleString('vi-VN') },
-              { title: 'Thu thập', key: 'collection', render: (_, row) => row.status === 'success' ? 'Đã thu thập xong' : 'Thu thập thất bại' },
-              { title: 'Phân loại', key: 'outcome', render: (_, row) => {
+              { title: en ? 'Platform' : 'Nền tảng', dataIndex: 'platform' },
+              { title: en ? 'Followers' : 'Người theo dõi', key: 'followers', render: (_, row) =>
+                row.followers == null ? '—' : row.followers.toLocaleString(en ? 'en-US' : 'vi-VN') },
+              { title: en ? 'Collection' : 'Thu thập', key: 'collection', render: (_, row) => row.status === 'success' ? (en ? 'Collected' : 'Đã thu thập xong') : (en ? 'Failed' : 'Thu thập thất bại') },
+              { title: en ? 'Review result' : 'Phân loại', key: 'outcome', render: (_, row) => {
                 const outcome = collectionOutcome(row.decision, row.primary_type);
                 return <Tag color={row.status === 'error' || outcome === 'rejected' ? 'red' : outcome === 'accepted' ? 'green' : 'orange'}>
-                  {row.status === 'error' ? 'Lỗi thu thập'
-                    : row.reason_codes?.includes('INSUFFICIENT_VIETNAM_EVIDENCE') ? 'Chờ xác minh thị trường'
-                      : collectionOutcomeLabel(outcome)}</Tag>;
+                  {row.status === 'error' ? (en ? 'Collection error' : 'Lỗi thu thập')
+                    : row.reason_codes?.includes('INSUFFICIENT_VIETNAM_EVIDENCE') ? (en ? 'Market verification needed' : 'Chờ xác minh thị trường')
+                      : collectionOutcomeLabel(outcome, en)}</Tag>;
               } },
-              { title: 'Lưu dữ liệu', key: 'persistence', render: (_, row) => {
+              { title: en ? 'Database status' : 'Lưu dữ liệu', key: 'persistence', render: (_, row) => {
                 const state = collectionDatabaseStatus(row);
-                return <Tag color={state === 'INGESTED' ? 'green' : state === 'FAILED' ? 'red' : 'orange'}>{collectionDatabaseLabel(state)}</Tag>;
+                return <Tag color={state === 'INGESTED' ? 'green' : state === 'FAILED' ? 'red' : 'orange'}>{collectionDatabaseLabel(state, en)}</Tag>;
               } },
-              { title: 'Lý do / chi tiết', key: 'reason', render: (_, row) =>
-                <div>{row.error || row.sync_error || (row.reason_codes?.length ? row.reason_codes.join(', ') :
-                  row.decision === 'SKIP_INSUFFICIENT' ? 'Chưa đủ dữ liệu xác minh' : row.decision || 'Chưa có lý do từ dịch vụ thu thập dữ liệu')}
-                  {row.crawl_run_id && <div>Mã lượt thu thập: {row.crawl_run_id}</div>}</div> },
-              { title: 'Thao tác', key: 'details', width: 120, render: (_, row) => <Button size="small"
-                disabled={row.status === 'error'} onClick={() => { setInspectUsername(row.username); setInspectModalOpen(true); }}>Xem chi tiết</Button> },
+              { title: en ? 'Reason / details' : 'Lý do / chi tiết', key: 'reason', render: (_, row) =>
+                <div>{formatCrawlReason(row, en)}</div> },
+              { title: en ? 'Actions' : 'Thao tác', key: 'details', width: 120, render: (_, row) => <Button size="small"
+                disabled={row.status === 'error'} onClick={() => { setInspectUsername(row.username); setInspectModalOpen(true); }}>{en ? 'View details' : 'Xem chi tiết'}</Button> },
             ]} />
         </div>
       )}

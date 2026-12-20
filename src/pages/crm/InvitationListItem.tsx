@@ -13,7 +13,8 @@ import { getErrorMessage } from '../../i18n/workflowErrors';
 
 const deliveryCache = new Map<string, Delivery | null>();
 
-export default function InvitationListItem({ deal, name, readOnly, onOpen, onOpenContract }: {
+export default function InvitationListItem({ deal, name, readOnly, onOpen, onOpenContract, analysisControl }: {
+  analysisControl?: import("react").ReactNode;
   deal: Deal; name: string; readOnly: boolean; onOpen: () => void;
   onOpenContract: (id: string, readOnly: boolean) => void;
 }) {
@@ -126,6 +127,7 @@ export default function InvitationListItem({ deal, name, readOnly, onOpen, onOpe
 
   return (
     <article className={`contact-deal contact-invitation-row${needsBrandConfirm ? ' is-needs-confirm' : ''}`}>
+      {analysisControl}
       <div className="contact-inv-head">
         <div className="contact-inv-ident">
           <CreatorAvatar size={38} name={name} />
