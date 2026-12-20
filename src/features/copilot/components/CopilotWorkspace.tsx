@@ -85,14 +85,29 @@ function CopilotDrawerSession({
   onNavigate,
 }: DrawerInnerProps) {
   const { message } = App.useApp();
+  const host = useCopilotContext();
   const controllerRef = useRef<AbortController | null>(null);
   const sequenceRef = useRef(0);
   const scrollRef = useRef<HTMLDivElement>(null);
   const inputRef = useRef<TextAreaRef>(null);
   const panelRef = useRef<HTMLElement>(null);
   useEffect(() => {
-    if (open) panelRef.current?.focus({ preventScroll: true });
-  }, [open]);
+    if (open) (inputRef.current ?? panelRef.current)?.focus({ preventScroll: true });
+    else host?.restoreFocus();
+  }, [open, host?.restoreFocus]);
+
+  // The new-conversation button unmounts after clearing the chat, leaving focus on the body.
+  useEffect(() => {
+    if (!open) return;
+    const closeOnEscape = (event: KeyboardEvent) => {
+      if (event.key !== 'Escape' || event.isComposing || event.defaultPrevented) return;
+      event.stopPropagation();
+      onClose();
+    };
+    window.addEventListener('keydown', closeOnEscape);
+    return () => window.removeEventListener('keydown', closeOnEscape);
+  }, [open, onClose]);
+
   const mountedRef = useRef(true);
 
   const [activeTab, setActiveTab] = useState<'assistant' | 'support'>('assistant');
@@ -156,7 +171,13 @@ function CopilotDrawerSession({
     const abort = new AbortController();
     controllerRef.current = abort;
 
-    const historySnapshot = messages.map(m => ({ role: m.role, content: m.text }));
+    // The failed question is already visible in the chat. On retry it becomes
+    // the new question, so do not also send it as a previous conversation turn.
+    const lastMessage = messages[messages.length - 1];
+    const previousMessages = isRetry && lastMessage?.role === 'user' && lastMessage.text === text
+      ? messages.slice(0, -1)
+      : messages;
+    const historySnapshot = previousMessages.map(m => ({ role: m.role, content: m.text }));
     if (!isRetry) {
       setMessages(old => [...old, { id: crypto.randomUUID(), role: 'user', text }]);
     }
@@ -201,23 +222,23 @@ function CopilotDrawerSession({
 
   const supportCategories = en
     ? [
-        { value: 'CAMPAIGN_RECOMMENDATION', label: 'Campaign & Recommendation' },
-        { value: 'CREATOR_DATA', label: 'Creator Data' },
-        { value: 'CRM_CONTRACT', label: 'CRM & Contract' },
-        { value: 'COLLAB_PERFORMANCE', label: 'Collaboration & Performance' },
-        { value: 'ACCOUNT_SUBSCRIPTION', label: 'Account & Subscription' },
-        { value: 'TECHNICAL_ISSUE', label: 'Technical Issue' },
-        { value: 'OTHER', label: 'Other' },
-      ]
+      { value: 'CAMPAIGN_RECOMMENDATION', label: 'Campaign & Recommendation' },
+      { value: 'CREATOR_DATA', label: 'Creator Data' },
+      { value: 'CRM_CONTRACT', label: 'CRM & Contract' },
+      { value: 'COLLAB_PERFORMANCE', label: 'Collaboration & Performance' },
+      { value: 'ACCOUNT_SUBSCRIPTION', label: 'Account & Subscription' },
+      { value: 'TECHNICAL_ISSUE', label: 'Technical Issue' },
+      { value: 'OTHER', label: 'Other' },
+    ]
     : [
-        { value: 'CAMPAIGN_RECOMMENDATION', label: 'Chiến dịch & Gợi ý AI' },
-        { value: 'CREATOR_DATA', label: 'Dữ liệu nhà sáng tạo' },
-        { value: 'CRM_CONTRACT', label: 'CRM & Hợp đồng' },
-        { value: 'COLLAB_PERFORMANCE', label: 'Hợp tác & Hiệu suất' },
-        { value: 'ACCOUNT_SUBSCRIPTION', label: 'Tài khoản & Gói dịch vụ' },
-        { value: 'TECHNICAL_ISSUE', label: 'Sự cố kỹ thuật' },
-        { value: 'OTHER', label: 'Khác' },
-      ];
+      { value: 'CAMPAIGN_RECOMMENDATION', label: 'Chiến dịch & Gợi ý AI' },
+      { value: 'CREATOR_DATA', label: 'Dữ liệu nhà sáng tạo' },
+      { value: 'CRM_CONTRACT', label: 'CRM & Hợp đồng' },
+      { value: 'COLLAB_PERFORMANCE', label: 'Hợp tác & Hiệu suất' },
+      { value: 'ACCOUNT_SUBSCRIPTION', label: 'Tài khoản & Gói dịch vụ' },
+      { value: 'TECHNICAL_ISSUE', label: 'Sự cố kỹ thuật' },
+      { value: 'OTHER', label: 'Khác' },
+    ];
 
   const loadMyRequests = useCallback(async () => {
     const seq = ++requestSequence.current;
@@ -290,20 +311,20 @@ function CopilotDrawerSession({
     lastMessage?.result?.suggestedQuestions?.length
       ? lastMessage.result.suggestedQuestions
       : context.suggestedQuestions ??
-        (en ? descriptor.suggestedQuestionsEn : descriptor.suggestedQuestionsVi);
+      (en ? descriptor.suggestedQuestionsEn : descriptor.suggestedQuestionsVi);
 
   const brandTitle = en ? 'Match Assistant' : 'Trợ lý Match';
   const starterQuestions = en
     ? [
-        'What should I do first in this workspace?',
-        'Help me plan an influencer campaign',
-        'How do I find suitable creators?',
-      ]
+      'What should I do first in this workspace?',
+      'Help me plan an influencer campaign',
+      'How do I find suitable creators?',
+    ]
     : [
-        'Tôi nên bắt đầu từ đâu?',
-        'Giúp tôi lên kế hoạch chiến dịch',
-        'Làm sao tìm nhà sáng tạo phù hợp?',
-      ];
+      'Tôi nên bắt đầu từ đâu?',
+      'Giúp tôi lên kế hoạch chiến dịch',
+      'Làm sao tìm nhà sáng tạo phù hợp?',
+    ];
   const icons = [<BulbOutlined />, <CalendarOutlined />, <TeamOutlined />];
   if (!open) return null;
   return createPortal(
@@ -313,12 +334,6 @@ function CopilotDrawerSession({
       tabIndex={-1}
       aria-label={supportOpen ? (en ? 'Support' : 'Hỗ trợ') : brandTitle}
       className={`im-match-chat im-copilot-drawer${expanded && !isMobile ? ' is-expanded' : ''}`}
-      onKeyDown={event => {
-        if (event.key === 'Escape') {
-          event.stopPropagation();
-          onClose();
-        }
-      }}
     >
       <header>
         {supportOpen ? (
@@ -372,21 +387,21 @@ function CopilotDrawerSession({
                 closable onClose={() => setSupportSuccess(null)} />}
               {loadingRequests ? <p>{en ? 'Loading…' : 'Đang tải…'}</p>
                 : historyError ? <Alert type="error" title={en ? 'Could not load requests' : 'Chưa tải được yêu cầu'}
-                    action={<Button onClick={() => void loadMyRequests()}>{en ? 'Retry' : 'Thử lại'}</Button>} />
-                : !myRequests.length ? <p>{en ? 'No requests yet.' : 'Bạn chưa gửi yêu cầu nào.'}</p>
-                : myRequests.map(item => (
-                  <details key={item.id}>
-                    <summary>
-                      <Tag color={item.status === 'RESOLVED' ? 'green' : item.status === 'IN_REVIEW' ? 'blue' : 'orange'}>
-                        {statusLabels[item.status] ?? item.status}
-                      </Tag>
-                      {item.subject}
-                      {item.adminResponse && <small>{en ? 'View reply' : 'Xem phản hồi'}</small>}
-                    </summary>
-                    <p>{item.description}</p>
-                    {item.adminResponse && <blockquote>{item.adminResponse}</blockquote>}
-                  </details>
-                ))}
+                  action={<Button onClick={() => void loadMyRequests()}>{en ? 'Retry' : 'Thử lại'}</Button>} />
+                  : !myRequests.length ? <p>{en ? 'No requests yet.' : 'Bạn chưa gửi yêu cầu nào.'}</p>
+                    : myRequests.map(item => (
+                      <details key={item.id}>
+                        <summary>
+                          <Tag color={item.status === 'RESOLVED' ? 'green' : item.status === 'IN_REVIEW' ? 'blue' : 'orange'}>
+                            {statusLabels[item.status] ?? item.status}
+                          </Tag>
+                          {item.subject}
+                          {item.adminResponse && <small>{en ? 'View reply' : 'Xem phản hồi'}</small>}
+                        </summary>
+                        <p>{item.description}</p>
+                        {item.adminResponse && <blockquote>{item.adminResponse}</blockquote>}
+                      </details>
+                    ))}
             </div>
           ) : (
             <div className="im-support-fields">
@@ -414,140 +429,140 @@ function CopilotDrawerSession({
           )}
         </div>
       ) : (
-      <>
-      <div className="im-copilot-tab-body">
-        {!messages.length ? (
-          <div className="im-copilot-empty-state">
-            <img src="/logo.png" width="62" height="62" alt="" />
-            {context.contextTitle && <strong className="im-copilot-record">{context.contextTitle}</strong>}
-            <h2>{en ? 'How can I help?' : 'Mình có thể giúp gì cho bạn?'}</h2>
-            <p>{isUnsupported
-              ? (en ? 'Open a campaign to ask about its details.' : 'Mở một chiến dịch để hỏi về số liệu và tiến độ cụ thể nhé.')
-              : welcomeText}</p>
-            <div className="im-copilot-starter-list">
-              {Array.from(new Set([...(isUnsupported ? [] : suggestions), ...starterQuestions])).slice(0, 3).map((question, index) => (
-                <button key={question} type="button" onClick={() => {
-                  setInput(question);
-                  inputRef.current?.focus();
-                }}>
-                  {icons[index]}
-                  <span>{question}</span>
-                  <ArrowRightOutlined />
-                </button>
-              ))}
-            </div>
-          </div>
-        ) : (
-          <>
-            {!isUnsupported && <small className="im-chat-topic">{domainLabel}{context.contextTitle && <strong className="im-copilot-record">{context.contextTitle}</strong>}</small>}
-            <div
-              className="im-copilot-messages"
-              role="log"
-              aria-live="polite"
-              aria-label={en ? 'Conversation' : 'Cuộc trò chuyện'}
-            >
-          {messages.map(m => (
-            <article key={m.id} className={`im-copilot-message is-${m.role}`}>
-              <small>{m.role === 'user' ? (en ? 'You' : 'Bạn') : brandTitle}</small>
-              <p>{m.role === 'assistant' ? presentCopilotText(m.text, en) : m.text}</p>
-              {m.result && (
-                <CopilotResponseRenderer
-                  result={m.result}
-                  en={en}
-                  onNavigate={path => {
-                    onClose();
-                    onNavigate(path);
-                  }}
-                  onCopy={() => {
-                    const copyText = [
-                      presentCopilotText(m.text, en),
-                      ...m.result!.facts.map(
-                        f => `${presentFactLabel(f, en)}: ${displayFact(f, en)}`,
-                      ),
-                      ...m.result!.sections.flatMap(section => section.type === 'TABLE'
-                        ? [section.title, section.columns?.join(' | '), ...(section.rows ?? []).map(row => row.join(' | '))]
-                        : []),
-                      ...m.result!.limitations.map(lim => presentCopilotText(lim, en)),
-                    ].filter(Boolean).join('\n');
-                    void navigator.clipboard
-                      .writeText(copyText)
-                      .then(() => message.success(en ? 'Copied' : 'Đã sao chép'))
-                      .catch(() => message.error(en ? 'Copy unavailable' : 'Không thể sao chép'));
-                  }}
-                />
-              )}
-            </article>
-          ))}
-          {busy && (
-            <p role="status" className="im-copilot-loading">
-              {en ? 'Checking authorized data…' : 'Đang kiểm tra dữ liệu được phép truy cập…'}
-            </p>
-          )}
-          {error && (
-            <Alert
-              type="error"
-              title={error}
-              action={
-                <Button size="small" onClick={() => void sendQuestion(retryText, true)}>
-                  {en ? 'Retry' : 'Thử lại'}
-                </Button>
-              }
-            />
-          )}
-          <div ref={scrollRef} />
-            </div>
-
-            {!busy && suggestions.length > 0 && (
-              <div className="im-copilot-suggestions">
-                <strong>{en ? 'Suggested questions' : 'Câu hỏi gợi ý'}</strong>
-                {suggestions.slice(0, 4).map((q: string) => (
-                  <Button key={q} size="small" icon={<CommentOutlined />} onClick={() => void sendQuestion(q)}>
-                    {q}
-                  </Button>
-                ))}
+        <>
+          <div className="im-copilot-tab-body">
+            {!messages.length ? (
+              <div className="im-copilot-empty-state">
+                <img src="/logo.png" width="62" height="62" alt="" />
+                {context.contextTitle && <strong className="im-copilot-record">{context.contextTitle}</strong>}
+                <h2>{en ? 'How can I help?' : 'Mình có thể giúp gì cho bạn?'}</h2>
+                <p>{isUnsupported
+                  ? (en ? 'Open a campaign to ask about its details.' : 'Mở một chiến dịch để hỏi về số liệu và tiến độ cụ thể nhé.')
+                  : welcomeText}</p>
+                <div className="im-copilot-starter-list">
+                  {Array.from(new Set([...(isUnsupported ? [] : suggestions), ...starterQuestions])).slice(0, 3).map((question, index) => (
+                    <button key={question} type="button" onClick={() => {
+                      setInput(question);
+                      inputRef.current?.focus();
+                    }}>
+                      {icons[index]}
+                      <span>{question}</span>
+                      <ArrowRightOutlined />
+                    </button>
+                  ))}
+                </div>
               </div>
-            )}
-          </>
-        )}
-      </div>
-      <footer>
-        <div className="im-copilot-composer-box">
-          <Input.TextArea
-            ref={inputRef}
-            variant="borderless"
-            value={input}
-            maxLength={2000}
-            autoSize={{ minRows: 1, maxRows: 4 }}
-            placeholder={en ? 'Ask Match Assistant…' : 'Hỏi về chiến dịch, gợi ý AI, ngân sách…'}
-            aria-label={en ? 'Match Assistant question input' : 'Nhập câu hỏi cho Trợ lý Match'}
-            onChange={e => setInput(e.target.value)}
-            onKeyDown={e => {
-              if (e.key === 'Enter' && !e.shiftKey && !e.nativeEvent.isComposing) {
-                e.preventDefault();
-                void sendQuestion(input);
-              }
-            }}
-          />
-          <div className="im-copilot-tools">
-            <small>
-              <LockOutlined /> {en ? 'Session only · Read-only' : 'Lưu theo phiên · Chỉ đọc'}
-            </small>
-            {busy ? (
-              <Button size="small" onClick={stopPending}>{en ? 'Stop' : 'Dừng'}</Button>
             ) : (
-              <Button
-                shape="circle"
-                aria-label={en ? 'Send' : 'Gửi'}
-                type="primary"
-                icon={<SendOutlined />}
-                disabled={!input.trim()}
-                onClick={() => void sendQuestion(input)}
-              />
+              <>
+                {!isUnsupported && <small className="im-chat-topic">{domainLabel}{context.contextTitle && <strong className="im-copilot-record">{context.contextTitle}</strong>}</small>}
+                <div
+                  className="im-copilot-messages"
+                  role="log"
+                  aria-live="polite"
+                  aria-label={en ? 'Conversation' : 'Cuộc trò chuyện'}
+                >
+                  {messages.map(m => (
+                    <article key={m.id} className={`im-copilot-message is-${m.role}`}>
+                      <small>{m.role === 'user' ? (en ? 'You' : 'Bạn') : brandTitle}</small>
+                      <p>{m.role === 'assistant' ? presentCopilotText(m.text, en) : m.text}</p>
+                      {m.result && (
+                        <CopilotResponseRenderer
+                          result={m.result}
+                          en={en}
+                          onNavigate={path => {
+                            onClose();
+                            onNavigate(path);
+                          }}
+                          onCopy={() => {
+                            const copyText = [
+                              presentCopilotText(m.text, en),
+                              ...m.result!.facts.map(
+                                f => `${presentFactLabel(f, en)}: ${displayFact(f, en)}`,
+                              ),
+                              ...m.result!.sections.flatMap(section => section.type === 'TABLE'
+                                ? [section.title, section.columns?.join(' | '), ...(section.rows ?? []).map(row => row.join(' | '))]
+                                : []),
+                              ...m.result!.limitations.map(lim => presentCopilotText(lim, en)),
+                            ].filter(Boolean).join('\n');
+                            void navigator.clipboard
+                              .writeText(copyText)
+                              .then(() => message.success(en ? 'Copied' : 'Đã sao chép'))
+                              .catch(() => message.error(en ? 'Copy unavailable' : 'Không thể sao chép'));
+                          }}
+                        />
+                      )}
+                    </article>
+                  ))}
+                  {busy && (
+                    <p role="status" className="im-copilot-loading">
+                      {en ? 'Checking authorized data…' : 'Đang kiểm tra dữ liệu được phép truy cập…'}
+                    </p>
+                  )}
+                  {error && (
+                    <Alert
+                      type="error"
+                      title={error}
+                      action={
+                        <Button size="small" onClick={() => void sendQuestion(retryText, true)}>
+                          {en ? 'Retry' : 'Thử lại'}
+                        </Button>
+                      }
+                    />
+                  )}
+                  <div ref={scrollRef} />
+                </div>
+
+                {!busy && suggestions.length > 0 && (
+                  <div className="im-copilot-suggestions">
+                    <strong>{en ? 'Suggested questions' : 'Câu hỏi gợi ý'}</strong>
+                    {suggestions.slice(0, 4).map((q: string) => (
+                      <Button key={q} size="small" icon={<CommentOutlined />} onClick={() => void sendQuestion(q)}>
+                        {q}
+                      </Button>
+                    ))}
+                  </div>
+                )}
+              </>
             )}
           </div>
-        </div>
-      </footer>
-      </>
+          <footer>
+            <div className="im-copilot-composer-box">
+              <Input.TextArea
+                ref={inputRef}
+                variant="borderless"
+                value={input}
+                maxLength={2000}
+                autoSize={{ minRows: 1, maxRows: 4 }}
+                placeholder={en ? 'Ask Match Assistant…' : 'Hỏi về chiến dịch, gợi ý AI, ngân sách…'}
+                aria-label={en ? 'Match Assistant question input' : 'Nhập câu hỏi cho Trợ lý Match'}
+                onChange={e => setInput(e.target.value)}
+                onKeyDown={e => {
+                  if (e.key === 'Enter' && !e.shiftKey && !e.nativeEvent.isComposing) {
+                    e.preventDefault();
+                    void sendQuestion(input);
+                  }
+                }}
+              />
+              <div className="im-copilot-tools">
+                <small>
+                  <LockOutlined /> {en ? 'Session only · Read-only' : 'Lưu theo phiên · Chỉ đọc'}
+                </small>
+                {busy ? (
+                  <Button size="small" onClick={stopPending}>{en ? 'Stop' : 'Dừng'}</Button>
+                ) : (
+                  <Button
+                    shape="circle"
+                    aria-label={en ? 'Send' : 'Gửi'}
+                    type="primary"
+                    icon={<SendOutlined />}
+                    disabled={!input.trim()}
+                    onClick={() => void sendQuestion(input)}
+                  />
+                )}
+              </div>
+            </div>
+          </footer>
+        </>
       )}
     </section>,
     document.body,
@@ -562,16 +577,7 @@ function CopilotDrawer() {
   const session = useSyncExternalStore(subscribeAuthSession, getAuthSessionId);
   const host = useCopilotContext();
   const screens = Grid.useBreakpoint();
-  const launchBtnRef = useRef<HTMLButtonElement>(null);
-
-  const [open, setOpen] = useState(false);
   const [expanded, setExpanded] = useState(false);
-
-  useEffect(() => {
-    const launch = () => setOpen(true);
-    window.addEventListener('crm:ask-match', launch);
-    return () => window.removeEventListener('crm:ask-match', launch);
-  }, []);
 
   const route = location.pathname + location.search;
   const matchingRegistrations = host?.registrations.filter(r => r.route === route) ?? [];
@@ -601,42 +607,42 @@ function CopilotDrawer() {
   const key = contextIdentity(context, session, language, route);
 
   const hasToken = Boolean(getAccessToken());
-  if (!isCopilotEntryAllowed(location.pathname, hasToken)) {
+  if (!host || !isCopilotEntryAllowed(location.pathname, hasToken)) {
     return null;
   }
 
+  const composing = host.launcherSlot !== null;
+  const launcher = (
+    <Button
+      style={{ display: host.open ? "none" : undefined }}
+      className={composing ? 'im-copilot-launch im-copilot-launch--compose' : 'im-copilot-launch'}
+      type="primary"
+      icon={<CommentOutlined />}
+      onClick={event => host.launch(event.currentTarget)}
+      aria-label={en ? 'Open Match Assistant' : 'Mở Trợ lý Match'}
+    >
+      <span className="im-copilot-launch-label">{en ? 'Match Assistant' : 'Trợ lý Match'}</span>
+    </Button>
+  );
+
   return (
     <>
-      <Button
-        ref={launchBtnRef}
-        style={{ display: open ? 'none' : undefined }}
-        className="im-copilot-launch"
-        type="primary"
-        icon={<CommentOutlined />}
-        onClick={() => setOpen(true)}
-        aria-label={en ? 'Open Match Assistant' : 'Mở Trợ lý Match'}
-      >
-        {en ? 'Match Assistant' : 'Trợ lý Match'}
-      </Button>
-
+      {host.launcherSlot ? createPortal(launcher, host.launcherSlot) : launcher}
       <CopilotDrawerSession
         key={key}
         context={context}
         descriptor={descriptor}
         en={en}
         language={language}
-        open={open}
+        open={host.open}
         expanded={expanded}
         isMobile={!screens.md}
-        onClose={() => {
-          setOpen(false);
-          window.setTimeout(() => launchBtnRef.current?.focus(), 0);
-        }}
+        onClose={host.close}
         onToggleExpand={() => setExpanded(v => !v)}
         onNavigate={path => {
           const url = new URL(path, window.location.origin);
           if (context.domain === 'COMMERCIAL' && url.pathname === '/crm' &&
-              url.searchParams.get('campaignId') === context.campaignId) {
+            url.searchParams.get('campaignId') === context.campaignId) {
             window.dispatchEvent(new CustomEvent('crm:inspect', { detail: url.searchParams }));
             return;
           }

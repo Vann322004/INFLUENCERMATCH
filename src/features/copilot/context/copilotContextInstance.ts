@@ -8,6 +8,12 @@ export interface CopilotRegistration {
 }
 
 export interface CopilotHostValue {
+  launcherSlot: HTMLDivElement | null;
+  setLauncherSlot: (node: HTMLDivElement | null) => void;
+  open: boolean;
+  launch: (trigger: HTMLElement) => void;
+  close: () => void;
+  restoreFocus: () => void;
   registrations: CopilotRegistration[];
   register: (registration: CopilotRegistration) => () => void;
 }

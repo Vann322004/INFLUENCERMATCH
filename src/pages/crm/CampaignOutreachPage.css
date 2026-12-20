@@ -1681,3 +1681,21 @@
 @media (max-height: 740px) {
   .contact-compose-modal .contact-proposal-right { position: static; }
 }
+
+.contact-ask-match.ant-btn {
+  flex: none;
+  border-radius: 999px;
+  padding-inline: 12px;
+  min-height: 32px;
+  background: color-mix(in srgb, var(--im-accent-action) 12%, var(--im-surface));
+  color: var(--im-accent-text);
+  font-weight: 600;
+}
+.contact-ask-match.ant-btn:hover {
+  background: color-mix(in srgb, var(--im-accent-action) 20%, var(--im-surface)) !important;
+}
+@media (max-width: 480px) {
+  .contact-compose-title { font-size: 15px; gap: 6px; }
+  .contact-compose-title > span[aria-hidden] { display: none; }
+  .contact-compose-title .contact-ask-match { font-size: 13px; padding-inline: 8px; }
+}

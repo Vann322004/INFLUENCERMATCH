@@ -58,6 +58,7 @@ function renderFactsList(
   en: boolean,
   asOf?: string,
   title?: string | null,
+  compact = false,
 ) {
   if (!facts.length) return null;
   return (
@@ -74,10 +75,12 @@ function renderFactsList(
               <dt>{presentFactLabel(f, en)}</dt>
               <dd>
                 <span>{displayFact(f, en)}</span>
-                <small>
-                  {presentFactSource(f.sourceRef, en)}
-                  {formattedTime ? ` · ${formattedTime}` : ''}
-                </small>
+                {!compact && (
+                  <small>
+                    {presentFactSource(f.sourceRef, en)}
+                    {formattedTime ? ` · ${formattedTime}` : ''}
+                  </small>
+                )}
               </dd>
             </div>
           );
@@ -93,6 +96,7 @@ function renderSection(
   factsById: Map<string, CopilotFact>,
   en: boolean,
   asOf?: string,
+  compact = false,
 ) {
   const type = section.type.toUpperCase();
 
@@ -126,7 +130,7 @@ function renderSection(
   if (type === 'FACTS') {
     const ids = section.factIds ?? [];
     const matched = ids.map(id => factsById.get(id)).filter((f): f is CopilotFact => Boolean(f));
-    return <div key={index}>{renderFactsList(matched, en, asOf, section.title)}</div>;
+    return <div key={index}>{renderFactsList(matched, en, asOf, section.title, compact)}</div>;
   }
 
   if (type === 'TABLE' && section.columns?.length) {
@@ -181,26 +185,55 @@ export function CopilotResponseRenderer({ result, en, onNavigate, onCopy }: Prop
   const hasFactsSection = result.sections.some(s => s.type.toUpperCase() === 'FACTS');
   const safeActions = result.actions.filter(a => safeActionPath(a.path));
 
-  return (
-    <div className="im-copilot-structured">
-      {result.asOf && (
-        <div className="im-copilot-mode-row">
-          <small>
-            {en ? 'Updated' : 'Cập nhật'}:{' '}
-            {new Date(result.asOf).toLocaleString(en ? 'en-US' : 'vi-VN', {
-              timeZone: 'Asia/Ho_Chi_Minh',
-            })}
-          </small>
-        </div>
+  const display = result.domain === 'COMMERCIAL' ? result.detailDisplay : undefined;
+  const compact = Boolean(display);
+  const warnings = compact ? result.sections.filter(s => s.type.toUpperCase() === 'WARNING') : [];
+  const sections = result.sections.filter(s => !warnings.includes(s));
+  const timestamp = result.asOf && (
+    <div className="im-copilot-mode-row">
+      <small>
+        {en ? 'Updated' : 'Cập nhật'}:{' '}
+        {new Date(result.asOf).toLocaleString(en ? 'en-US' : 'vi-VN', {
+          timeZone: 'Asia/Ho_Chi_Minh',
+          ...(compact ? ({ dateStyle: 'short', timeStyle: 'short' } as const) : {}),
+        })}
+      </small>
+    </div>
+  );
+  const content = (
+    <>
+      {!compact && timestamp}
+      {sections.map((section, idx) =>
+        renderSection(section, idx, factsById, en, result.asOf, compact),
       )}
-
-      {result.sections.map((section, idx) =>
-        renderSection(section, idx, factsById, en, result.asOf),
-      )}
-
       {!hasFactsSection &&
         result.facts.length > 0 &&
-        renderFactsList(result.facts, en, result.asOf, en ? 'Key Information' : 'Thông tin chi tiết')}
+        renderFactsList(
+          result.facts,
+          en,
+          result.asOf,
+          en ? 'Key Information' : 'Thông tin chi tiết',
+          compact,
+        )}
+      {compact && timestamp}
+    </>
+  );
+
+  return (
+    <div className="im-copilot-structured">
+      {warnings.map((section, idx) => renderSection(section, idx, factsById, en, result.asOf))}
+      {!compact
+        ? content
+        : display !== 'NONE' &&
+          (sections.length > 0 || result.facts.length > 0) && (
+            <details className="im-crm-details" open={display === 'EXPANDED'}>
+              <summary>
+                <span>{en ? 'View details' : 'Xem chi tiết'}</span>
+                <span>{en ? 'Collapse' : 'Thu gọn'}</span>
+              </summary>
+              {content}
+            </details>
+          )}
 
       {result.limitations.length > 0 && (
         <ul className="im-copilot-limitations">

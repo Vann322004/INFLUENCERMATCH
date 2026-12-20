@@ -241,7 +241,7 @@ export default function AutoHunterTab({ mode = 'category' }: { mode?: 'category'
             avatarUrl: r.avatar_url || r.avatarUrl,
             avatarFallbackUrl: r.avatar_fallback_url,
             profileUrl: r.profile_url,
-            topicKeyword: activeKeywords[idx % activeKeywords.length] || categoryCode.toLowerCase(),
+            topicKeyword: r.search_keyword || categoryCode || 'Chưa có từ khóa',
             primaryType: isRejected ? (r.primary_type || 'REJECTED') : (isKol ? 'KOL' : 'KOC'),
             decision: isRejected ? (r.decision || 'AUTO_REJECT') : (r.decision || (isKol ? 'AUTO_ACCEPT_KOL' : 'AUTO_ACCEPT_KOC')),
             bio: r.bio || r.error,
@@ -419,9 +419,7 @@ export default function AutoHunterTab({ mode = 'category' }: { mode?: 'category'
                 return <Tag color={state === 'INGESTED' ? 'green' : state === 'FAILED' ? 'red' : 'orange'}>{collectionDatabaseLabel(state, en)}</Tag>;
               } },
               { title: en ? 'Reason / details' : 'Lý do / chi tiết', key: 'reason', render: (_, row) =>
-                <div>{formatCrawlReason(row.error || row.sync_error || (row.reason_codes?.length ? row.reason_codes.join(', ') :
-                  row.decision === 'SKIP_INSUFFICIENT' ? (en ? 'Not enough data to verify' : 'Chưa đủ dữ liệu xác minh') : row.decision || (en ? 'No collection details returned' : 'Chưa có lý do từ dịch vụ thu thập dữ liệu')))}
-                  {row.crawl_run_id && <div>{en ? 'Collection run:' : 'Mã lượt thu thập:'} {row.crawl_run_id}</div>}</div> },
+                <div>{formatCrawlReason(row, en)}</div> },
               { title: en ? 'Actions' : 'Thao tác', key: 'details', width: 120, render: (_, row) => <Button size="small"
                 disabled={row.status === 'error'} onClick={() => { setInspectUsername(row.username); setInspectModalOpen(true); }}>{en ? 'View details' : 'Xem chi tiết'}</Button> },
             ]} />

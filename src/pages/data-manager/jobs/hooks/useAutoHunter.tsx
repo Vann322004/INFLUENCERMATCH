@@ -201,7 +201,7 @@ export function useAutoHunter() {
             avatarUrl: r.avatar_url || r.avatarUrl,
             avatarFallbackUrl: r.avatar_fallback_url,
             profileUrl: r.profile_url,
-            topicKeyword: activeKeywords[idx % activeKeywords.length] || categoryCode.toLowerCase(),
+            topicKeyword: r.search_keyword || categoryCode || 'Chưa có từ khóa',
             primaryType: isKol ? 'KOL' : 'KOC',
             decision: isKol ? 'AUTO_ACCEPT_KOL' : 'AUTO_ACCEPT_KOC',
             bio: r.bio,
