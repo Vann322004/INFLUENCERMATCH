@@ -71,8 +71,15 @@ function connect(active: Run, attempt = 0) {
       seen.add(item.id); listTicket++; countTicket++;
       if (state.page === 0 && state.listStatus === 'success') update({ items: [item, ...state.items].slice(0, state.size) });
       const key = `personal-notification:${item.id}`; toastKeys.add(key);
-      notification.open({ key, message: item.title, description: item.message, className: 'notification-live-toast',
-        onClose: () => toastKeys.delete(key) });
+      notification.open({
+        key,
+        message: item.title,
+        description: item.message,
+        duration: 4,
+        placement: 'topRight',
+        className: 'notification-live-toast',
+        onClose: () => toastKeys.delete(key),
+      });
       eventListeners.forEach(listener => listener(item));
       syncListeners.forEach(listener => listener());
     }

@@ -29,3 +29,16 @@
   .shortlist-priority .shortlist-priority-option { padding: 8px 10px; }
   .shortlist-modal-actions .ant-btn { flex: 1; padding-inline: 10px; }
 }
+
+.add-shortlist-modal .ant-input-textarea-show-count::after {
+  margin-top: 4px;
+  margin-bottom: 6px;
+}
+
+.add-shortlist-modal .ant-form-item:last-of-type {
+  margin-bottom: 22px !important;
+}
+
+.ant-modal .ant-input-textarea-show-count {
+  padding-bottom: 24px;
+}

@@ -90,10 +90,8 @@ export const DiscoveryResultsToolbar: React.FC<DiscoveryResultsToolbarProps> = (
       <div className="cdiscovery-results-left">
         <span className="cdiscovery-results-heading">
           {loading || isMatching
-            ? 'Đang tải danh sách Nhà sáng tạo...'
-            : matchedCampaign
-            ? `Kết quả khám phá · ${filteredCount.toLocaleString('vi-VN')} hồ sơ`
-            : `Nhà sáng tạo · ${filteredCount.toLocaleString('vi-VN')} hồ sơ`}
+            ? 'Đang tải...'
+            : `${filteredCount.toLocaleString('vi-VN')} hồ sơ`}
         </span>
         {!busy && selectable.length > 0 && (
           <Tooltip
@@ -112,7 +110,7 @@ export const DiscoveryResultsToolbar: React.FC<DiscoveryResultsToolbarProps> = (
             </Checkbox>
           </Tooltip>
         )}
-        {!busy && availableCreators.length > 0 && (
+        {!busy && !isPaginatedScope && availableCreators.length > 0 && (
           <Popover
             content={quickPickContent}
             title={
@@ -127,33 +125,21 @@ export const DiscoveryResultsToolbar: React.FC<DiscoveryResultsToolbarProps> = (
             autoAdjustOverflow={false}
           >
             <Button size="small" type="text" icon={<UnorderedListOutlined />} style={{ color: '#6D28D9', fontWeight: 600 }}>
-              Chọn qua các trang
+              Chọn nhiều trang
             </Button>
           </Popover>
-        )}
-        {selectedCreatorIds.size > 0 && (
-          <span className="cdiscovery-selected-badge">Đã chọn {selectedCreatorIds.size} kênh</span>
         )}
       </div>
 
       <div className="cdiscovery-results-right">
         {matchedCampaign && onRequestCollection && (
-          <Button icon={<PlusOutlined />} disabled={busy} onClick={onRequestCollection}>
-            Thêm nhà sáng tạo ngoài hệ thống
-          </Button>
-        )}
-        {selectedCreatorIds.size > 0 && (
-          <Button
-            type="primary"
-            disabled={busy}
-            onClick={onBulkAddToShortlist}
-            className="cdiscovery-btn-bulk-shortlist"
-          >
-            + Lưu {selectedCreatorIds.size} kênh vào danh sách
+          <Button size="small" icon={<PlusOutlined />} disabled={busy} onClick={onRequestCollection}>
+            Thêm Creator
           </Button>
         )}
         {onViewShortlist && (
           <Button
+            size="small"
             disabled={!matchedCampaign}
             icon={<ArrowRightOutlined />}
             iconPlacement="end"

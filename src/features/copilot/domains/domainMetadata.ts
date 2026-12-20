@@ -45,12 +45,12 @@ export const COPILOT_DOMAIN_METADATA: Record<CopilotDomain, CopilotDomainDescrip
     implemented: true,
     labelVi: 'Chiến dịch & Gợi ý AI',
     labelEn: 'Campaign & AI Discovery',
-    welcomeVi: 'Hỏi về mức độ sẵn sàng của chiến dịch, trạng thái embedding và lịch sử chạy gợi ý AI.',
+    welcomeVi: 'Hỏi về mức độ sẵn sàng của chiến dịch, dữ liệu phân tích và lịch sử gợi ý AI.',
     welcomeEn: 'Ask about campaign readiness, embedding status, and AI recommendation run history.',
     suggestedQuestionsVi: [
-      'Chiến dịch này đã sẵn sàng chạy AI Recommendation chưa?',
-      'Trạng thái embedding hiện tại của chiến dịch là gì?',
-      'Chiến dịch đã có bao nhiêu lượt chạy AI Recommendation?',
+      'Chiến dịch này đã sẵn sàng chạy Gợi ý AI chưa?',
+      'Dữ liệu phân tích chiến dịch đã sẵn sàng chưa?',
+      'Chiến dịch đã có bao nhiêu lượt chạy Gợi ý AI?',
     ],
     suggestedQuestionsEn: [
       'Is this campaign ready to run AI Recommendation?',

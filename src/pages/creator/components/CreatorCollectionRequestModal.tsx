@@ -92,41 +92,58 @@ export default function CreatorCollectionRequestModal({
   };
 
   return (
-    <Modal className="creator-collection-request-modal" open={open} onCancel={onClose} title="Thêm nhà sáng tạo ngoài hệ thống" footer={null} width={620} destroyOnClose>
-      <Typography.Paragraph type="secondary">
-        Nhập tên tài khoản hoặc đường dẫn kênh bạn muốn thêm. Nếu chưa có trong hệ thống, chúng tôi sẽ thu thập dữ liệu và tự thêm vào danh sách chiến dịch khi kênh đủ điều kiện.
-      </Typography.Paragraph>
-      <Alert type="info" showIcon style={{ marginBottom: 16 }}
-        message={`Đã dùng ${campaignUsed}/${campaignLimit} nhà sáng tạo ngoài hệ thống cho chiến dịch này`}
-          description="Mỗi chiến dịch có thể thêm tối đa 5 nhà sáng tạo ngoài hệ thống. Kênh đang được thu thập cũng được tính; khi hoàn tất, nhà sáng tạo đủ điều kiện sẽ tự xuất hiện trong danh sách chiến dịch." />
+    <Modal
+      className="creator-collection-request-modal"
+      open={open}
+      onCancel={onClose}
+      title="Thêm Creator ngoài hệ thống"
+      footer={null}
+      width={560}
+      centered
+      destroyOnHidden
+    >
+      <Alert
+        type="info"
+        showIcon
+        style={{ marginBottom: 12 }}
+        message={`Đã dùng ${campaignUsed}/${campaignLimit} lượt thêm Creator cho chiến dịch này`}
+      />
       <Form form={form} layout="vertical" initialValues={{ platform: 'TIKTOK' }} onFinish={submit}>
-        <Form.Item name="platform" label="Nền tảng" rules={[{ required: true }]}>
+        <Form.Item name="platform" label="Nền tảng" rules={[{ required: true }]} style={{ marginBottom: 10 }}>
           <Select options={[
             { value: 'TIKTOK', label: 'TikTok' },
             { value: 'INSTAGRAM', label: 'Instagram' },
             { value: 'FACEBOOK', label: 'Facebook' },
           ]} />
         </Form.Item>
-        <Form.Item name="profileUrl" label="Tên tài khoản hoặc đường dẫn kênh" rules={[
-          { required: true, whitespace: true, message: 'Nhập tên tài khoản hoặc đường dẫn kênh.' },
-          { max: 2048, message: 'Link quá dài.' },
-        ]}>
-          <Input placeholder="Ví dụ: @ten_tai_khoan hoặc đường dẫn trang cá nhân" onPressEnter={(event) => event.preventDefault()} />
+        <Form.Item
+          name="profileUrl"
+          label="Tài khoản hoặc liên kết kênh"
+          style={{ marginBottom: 12 }}
+          rules={[
+            { required: true, whitespace: true, message: 'Nhập tên tài khoản hoặc liên kết kênh.' },
+            { max: 2048, message: 'Liên kết quá dài.' },
+          ]}
+        >
+          <Input placeholder="Ví dụ: @ten_tai_khoan hoặc link kênh" onPressEnter={(event) => event.preventDefault()} />
         </Form.Item>
-        <Space style={{ display: 'flex', justifyContent: 'flex-end', marginBottom: 18 }}>
+        <Space style={{ display: 'flex', justifyContent: 'flex-end', marginBottom: 12 }}>
           <Button onClick={onClose}>Đóng</Button>
           <Button type="primary" loading={saving} disabled={campaignUsed >= campaignLimit} onClick={submit}>
-            {campaignUsed >= campaignLimit ? 'Đã đạt giới hạn 5 nhà sáng tạo' : 'Thu thập và thêm vào chiến dịch'}
+            {campaignUsed >= campaignLimit ? 'Đã đạt giới hạn 5 Creator' : 'Thêm vào chiến dịch'}
           </Button>
         </Space>
       </Form>
 
-      <div style={{ borderTop: '1px solid #eef0f4', paddingTop: 14 }}>
-        <Typography.Title level={5} style={{ marginTop: 0 }}>Nhà sáng tạo đang được thêm vào chiến dịch</Typography.Title>
+      <div style={{ borderTop: '1px solid #eef0f4', paddingTop: 10 }}>
+        <Typography.Text strong style={{ display: 'block', marginBottom: 6 }}>
+          Danh sách đang xử lý
+        </Typography.Text>
         <List
+          size="small"
           loading={loadingRequests}
-          locale={{ emptyText: 'Chưa có yêu cầu thu thập nào cho chiến dịch này.' }}
-          dataSource={requests.slice(0, 5)}
+          locale={{ emptyText: 'Chưa có yêu cầu nào cho chiến dịch này.' }}
+          dataSource={requests.slice(0, 3)}
           renderItem={(request) => (
             <List.Item actions={request.status === 'FOUND' && request.addedToCampaign ? [
               <Button key="open" type="link" size="small" onClick={() => onFound(request.username, request.platform)}>

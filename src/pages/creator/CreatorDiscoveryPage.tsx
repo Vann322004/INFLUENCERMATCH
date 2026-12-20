@@ -83,6 +83,7 @@ export default function CreatorDiscoveryPage() {
   // 3. Selection & Modal States
   const prefersReducedMotion = useReducedMotion();
   const [selectedCreatorIds, setSelectedCreatorIds] = useState<Set<string>>(new Set());
+  const selectedCreatorsCacheRef = useRef<Map<string, Creator>>(new Map());
   const [shortlistModalCreator, setShortlistModalCreator] = useState<Creator | null>(null);
   const [creatorCollectionOpen, setCreatorCollectionOpen] = useState(false);
   const [batchSelection, setBatchSelection] = useState<{ campaignId: string; creators: { id: string; name: string }[] } | null>(null);
@@ -365,8 +366,29 @@ export default function CreatorDiscoveryPage() {
     setShortlistModalCreator(creator);
   };
 
+  useEffect(() => {
+    const cache = selectedCreatorsCacheRef.current;
+    for (const c of creators) {
+      if (selectedCreatorIds.has(c.id)) {
+        cache.set(c.id, c);
+      }
+    }
+    for (const id of cache.keys()) {
+      if (!selectedCreatorIds.has(id)) {
+        cache.delete(id);
+      }
+    }
+  }, [creators, selectedCreatorIds]);
+
   const handleBulkAddToShortlist = () => {
-    const unsavedIds = [...selectedCreatorIds].filter(id => creators.some(creator => creator.id === id && !creator.saved));
+    const byId = new Map<string, Creator>(selectedCreatorsCacheRef.current);
+    for (const creator of creators) {
+      byId.set(creator.id, creator);
+    }
+    const selectedObjects = [...selectedCreatorIds]
+      .map(id => byId.get(id))
+      .filter((creator): creator is Creator => creator !== undefined && !creator.saved);
+    const unsavedIds = selectedObjects.map(c => c.id);
     if (unsavedIds.length === 0) return;
     const targetCampId = selectedCampaignId || matchedCampaign?.id;
     if (!targetCampId) {
@@ -374,7 +396,6 @@ export default function CreatorDiscoveryPage() {
       return;
     }
     if (selectedCreatorIds.size > 100) { message.warning('Mỗi lần chỉ lưu tối đa 100 kênh. Vui lòng bỏ bớt kênh đã chọn.'); return; }
-    const selectedObjects = creators.filter(creator => unsavedIds.includes(creator.id));
     const hasIneligible = selectedObjects.some(
       creator => creator.campaignEligibility === 'OUTSIDE_REQUIREMENTS' || creator.campaignEligibility === 'INSUFFICIENT_DATA',
     );
