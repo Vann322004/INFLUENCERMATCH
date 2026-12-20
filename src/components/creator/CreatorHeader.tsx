@@ -1,3 +1,5 @@
+import { wf } from '../../i18n/workflow';
+import { useTranslation } from 'react-i18next';
 import React, { useState } from 'react';
 import { Link, useLocation, useNavigate } from 'react-router-dom';
 import { Layout, Avatar, Button, Drawer } from 'antd';
@@ -25,6 +27,7 @@ interface CreatorHeaderProps {
 }
 
 export default function CreatorHeader({ title }: CreatorHeaderProps) {
+  useTranslation('outreach');
   const navigate = useNavigate();
   const location = useLocation();
   const [mobileDrawerOpen, setMobileDrawerOpen] = useState(false);
@@ -38,11 +41,11 @@ export default function CreatorHeader({ title }: CreatorHeaderProps) {
   const getCurrentBreadcrumb = () => {
     if (title) return title;
     const p = location.pathname;
-    if (p.includes('/rate-card')) return 'Bảng giá dịch vụ';
-    if (p.includes('/social')) return 'Kênh liên kết & Claim Tích Xanh';
-    if (p.includes('/booking')) return 'Quản lý Hợp tác & Booking';
-    if (p.includes('/verification')) return 'Định danh Pháp lý (eKYC)';
-    return 'Không gian nhà sáng tạo';
+    if (p.includes('/rate-card')) return wf('rateCardLabel859');
+    if (p.includes('/social')) return wf('linkedChannelsOwnershipVerification');
+    if (p.includes('/booking')) return wf('collaborationsBookings');
+    if (p.includes('/verification')) return wf('legalProfile');
+    return wf('creatorWorkspace');
   };
 
   return (
@@ -54,12 +57,12 @@ export default function CreatorHeader({ title }: CreatorHeaderProps) {
               type="button"
               className="creator-mobile-hamburger"
               onClick={() => setMobileDrawerOpen(true)}
-              aria-label="Mở menu Nhà sáng tạo"
+              aria-label={wf('openMenu')}
             >
               <MenuOutlined />
             </button>
 
-            <nav className="header-breadcrumbs" aria-label="Đường dẫn">
+            <nav className="header-breadcrumbs" aria-label={wf('breadcrumb')}>
               <Link className="header-bc-root" to="/creator/dashboard">
                 <HomeOutlined style={{ marginRight: 4, fontSize: 12 }} />
                 Creator Studio
@@ -75,7 +78,7 @@ export default function CreatorHeader({ title }: CreatorHeaderProps) {
             <PreferenceControls compact />
             <div className="header-live-badge">
               <span className="header-live-pulse" />
-              <span>Đồng bộ số liệu Nhà sáng tạo</span>
+              <span>{wf('syncData')}</span>
             </div>
             <NotificationBell />
           </div>
@@ -132,10 +135,10 @@ export default function CreatorHeader({ title }: CreatorHeaderProps) {
 
         <div style={{ padding: '14px 12px', flex: 1, display: 'flex', flexDirection: 'column', gap: 6 }}>
           {[
-            { key: 'dashboard', label: 'Tổng quan', path: '/creator/dashboard', icon: <LineChartOutlined /> },
-            { key: 'rate-card', label: 'Bảng giá dịch vụ', path: '/creator/rate-card', icon: <DollarOutlined /> },
-            { key: 'social-accounts', label: 'Kênh liên kết', path: '/creator/social-accounts', icon: <ApiOutlined /> },
-            { key: 'bookings', label: 'Hợp tác', path: '/creator/bookings', icon: <CalendarOutlined /> },
+            { key: 'dashboard', get label() { return wf('overview'); }, path: '/creator/dashboard', icon: <LineChartOutlined /> },
+            { key: 'rate-card', get label() { return wf('rateCardLabel859'); }, path: '/creator/rate-card', icon: <DollarOutlined /> },
+            { key: 'social-accounts', get label() { return wf('linkedChannels'); }, path: '/creator/social-accounts', icon: <ApiOutlined /> },
+            { key: 'bookings', get label() { return wf('bookings'); }, path: '/creator/bookings', icon: <CalendarOutlined /> },
             { key: 'profile', label: 'Thông tin cá nhân', path: '/creator/profile', icon: <UserOutlined /> },
           ].map((item) => {
             const active = location.pathname.includes(item.key);
@@ -179,10 +182,10 @@ export default function CreatorHeader({ title }: CreatorHeaderProps) {
             />
             <div style={{ flex: 1, minWidth: 0 }}>
               <div style={{ fontWeight: 700, fontSize: 13, color: '#FFFFFF', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
-                {currentUser?.fullName || currentUser?.email || 'Nhà sáng tạo'}
+                {currentUser?.fullName || currentUser?.email || wf('creatorLabel504')}
               </div>
               <div style={{ fontSize: 11, color: '#C4B5FD', fontWeight: 600 }}>
-                Nhà sáng tạo
+                {wf('creatorLabel504')}
               </div>
             </div>
           </div>
@@ -197,7 +200,7 @@ export default function CreatorHeader({ title }: CreatorHeaderProps) {
             }}
             style={{ borderRadius: 8, height: 36, fontWeight: 600 }}
           >
-            Đăng xuất
+            {wf('logout')}
           </Button>
         </div>
       </Drawer>

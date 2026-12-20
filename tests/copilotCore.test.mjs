@@ -90,6 +90,12 @@ test('Copilot contracts: parseCopilotResponse validates strict response contract
     asOf: '2026-12-18T12:00:00Z',
   };
 
+  const parseFact = fact => parseCopilotResponse({ ...valid, facts: [fact] }, 'req-1', 'COMMERCIAL').facts[0].value;
+  const base = { id: 'total_budget', label: 'Total', sourceRef: 'budget' };
+  assert.equal(parseFact(base), null);
+  assert.equal(parseFact({ ...base, value: null }), null);
+  assert.equal(parseFact({ ...base, value: '0' }), '0');
+  assert.throws(() => parseFact({ ...base, value: 123 }), /INVALID_COPILOT_RESPONSE/);
   const parsed = parseCopilotResponse(valid, 'req-1', 'COMMERCIAL');
   assert.equal(parsed.mode, 'AI');
   assert.equal(isValidRows([['a', 'b']]), true);

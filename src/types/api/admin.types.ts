@@ -166,7 +166,7 @@ export interface AdminCreator {
   id: string;
   handle: string;
   name: string;
-  platform: 'tiktok' | 'instagram' | 'youtube';
+  platform: 'tiktok' | 'instagram' | 'facebook';
   followers: number;
   er: number;
   category: string;

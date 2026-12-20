@@ -1,6 +1,7 @@
 import React from 'react';
 import { Progress, Spin, Button } from 'antd';
 import { SyncOutlined, ArrowRightOutlined, ExclamationCircleOutlined } from '@ant-design/icons';
+import { useLanguage } from '../../../../../contexts/languageHooks';
 
 interface HunterRadarScannerProps {
   loading?: boolean;
@@ -40,18 +41,20 @@ export default function HunterRadarScanner({
   logLines,
   onNavigateQuality,
 }: HunterRadarScannerProps) {
+  const { language } = useLanguage();
+  const en = language === 'en';
   const isRunning = loading;
   const isDone = !isRunning && !errorMessage && progressPercent === 100;
   const displayPercent = isDone ? 100 : 0;
   const formattedTime = `${Math.floor(waitSeconds / 60)}:${String(waitSeconds % 60).padStart(2, '0')}`;
 
   const title = isRunning
-    ? 'Đang thu thập dữ liệu nhà sáng tạo…'
+    ? (en ? 'Collecting creator data…' : 'Đang thu thập dữ liệu nhà sáng tạo…')
     : errorMessage
-      ? 'Quá trình thu thập bị gián đoạn'
+      ? (en ? 'Collection was interrupted' : 'Quá trình thu thập bị gián đoạn')
       : isDone
-        ? 'Hoàn tất thu thập dữ liệu'
-        : 'Tiến trình thu thập';
+        ? (en ? 'Collection complete' : 'Hoàn tất thu thập dữ liệu')
+        : (en ? 'Collection progress' : 'Tiến trình thu thập');
 
   return (
     <section className="collection-radar-card" aria-live="polite">
@@ -72,7 +75,7 @@ export default function HunterRadarScanner({
           </div>
           {isRunning && (
             <div className="collection-radar-meta">
-              <span>Đang chờ kết quả từ tác vụ thu thập</span>
+              <span>{en ? 'Waiting for the collection job to finish' : 'Đang chờ kết quả từ tác vụ thu thập'}</span>
               {currentKeyword && <span className="collection-radar-keyword">#{currentKeyword}</span>}
             </div>
           )}
@@ -81,7 +84,7 @@ export default function HunterRadarScanner({
         <div className="collection-radar-right">
           {isRunning && <span className="collection-radar-timer">{formattedTime}</span>}
           <span className={`collection-radar-percent ${errorMessage ? 'is-error' : isDone ? 'is-done' : ''}`}>
-            {isDone ? '100%' : 'Đang chờ kết quả'}
+            {isDone ? '100%' : (en ? 'Waiting for results' : 'Đang chờ kết quả')}
           </span>
         </div>
       </div>
@@ -106,24 +109,24 @@ export default function HunterRadarScanner({
 
       <div className="collection-radar-stats">
         <div className="collection-radar-stat">
-          <span className="collection-radar-stat-label">Số kênh yêu cầu</span>
+          <span className="collection-radar-stat-label">{en ? 'Channels requested' : 'Số kênh yêu cầu'}</span>
           <div className="collection-radar-stat-value">
             <strong>{scannedCount}</strong>
-            <span>kênh</span>
+            <span>{en ? 'channels' : 'kênh'}</span>
           </div>
         </div>
         <div className="collection-radar-stat">
-          <span className="collection-radar-stat-label">Không đạt / Lỗi thu thập</span>
+          <span className="collection-radar-stat-label">{en ? 'Rejected / Collection errors' : 'Không đạt / Lỗi thu thập'}</span>
           <div className="collection-radar-stat-value is-muted">
             <strong>{filteredOutCount}</strong>
-            <span>kênh</span>
+            <span>{en ? 'channels' : 'kênh'}</span>
           </div>
         </div>
         <div className="collection-radar-stat">
-          <span className="collection-radar-stat-label">Nhà sáng tạo đạt chuẩn</span>
+          <span className="collection-radar-stat-label">{en ? 'Eligible creators' : 'Nhà sáng tạo đạt chuẩn'}</span>
           <div className="collection-radar-stat-value is-success">
             <strong>{matchedCount}</strong>
-            <span>tài khoản</span>
+            <span>{en ? 'accounts' : 'tài khoản'}</span>
           </div>
         </div>
       </div>
@@ -131,12 +134,12 @@ export default function HunterRadarScanner({
       {isDone && !errorMessage && filteredOutCount > 0 && (
         <div className="collection-radar-review-bar">
           <div className="collection-radar-review-copy">
-            <strong>Có {filteredOutCount} kênh thu thập lỗi hoặc chưa đạt bộ lọc Tier-0</strong>
-            <span>Chỉ hồ sơ đủ dữ liệu và hợp lệ mới được chuyển sang danh sách chờ kiểm định.</span>
+            <strong>{en ? `${filteredOutCount} channels failed collection or Tier-0 checks` : `Có ${filteredOutCount} kênh thu thập lỗi hoặc chưa đạt bộ lọc Tier-0`}</strong>
+            <span>{en ? 'Only valid profiles with enough data move to the review queue.' : 'Chỉ hồ sơ đủ dữ liệu và hợp lệ mới được chuyển sang danh sách chờ kiểm định.'}</span>
           </div>
           {onNavigateQuality && (
             <Button type="default" icon={<ArrowRightOutlined />} onClick={onNavigateQuality}>
-              {pendingReviewCount === null ? 'Kiểm định chất lượng' : `Kiểm định chất lượng (${pendingReviewCount})`}
+              {pendingReviewCount === null ? (en ? 'Quality review' : 'Kiểm định chất lượng') : en ? `Quality review (${pendingReviewCount})` : `Kiểm định chất lượng (${pendingReviewCount})`}
             </Button>
           )}
         </div>

@@ -189,7 +189,6 @@ const formatPlatformLabel = (platform?: string | null) => {
   if (u === 'TIKTOK') return 'TikTok';
   if (u === 'INSTAGRAM') return 'Instagram';
   if (u === 'FACEBOOK') return 'Facebook';
-  if (u === 'YOUTUBE') return 'YouTube';
   return platform ? platform.trim() : '';
 };
 

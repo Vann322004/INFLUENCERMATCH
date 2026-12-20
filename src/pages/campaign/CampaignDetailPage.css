@@ -4388,11 +4388,28 @@
 }
 
 .cdetail-ov-kv-row {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
+  display: grid;
+  grid-template-columns: minmax(100px, 0.9fr) minmax(0, 2fr);
+  align-items: start;
   gap: 12px;
   font-size: 12.5px;
+  line-height: 1.6;
+}
+
+.cdetail-ov-kv-row > :last-child {
+  min-width: 0;
+  max-width: 100%;
+  justify-self: start;
+  text-align: start;
+  overflow-wrap: anywhere;
+}
+
+.cdetail-ov-kv-row .cdetail-dm-chip-list {
+  justify-content: flex-start;
+}
+
+.cdetail-ov-kv-row .cdetail-ov-creators-val {
+  flex-wrap: wrap;
 }
 
 .cdetail-ov-kv-k {
@@ -4401,13 +4418,17 @@
   gap: 6px;
   color: var(--im-text-2);
   font-weight: 500;
-  white-space: nowrap;
+  min-width: 0;
+}
+
+.cdetail-ov-kv-k > svg {
+  flex-shrink: 0;
 }
 
 .cdetail-ov-kv-v {
   color: var(--im-text);
   font-weight: 600;
-  text-align: right;
+  text-align: start;
 }
 
 /* ==========================================================================

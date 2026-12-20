@@ -64,7 +64,7 @@ const SAMPLE_CREATORS = [
 const SAMPLE_CHART = [
   { label: 'TikTok', value: 62 },
   { label: 'Instagram', value: 26 },
-  { label: 'YouTube', value: 12 },
+  { label: 'Facebook', value: 12 },
 ];
 
 const SWATCH_TOKENS = [

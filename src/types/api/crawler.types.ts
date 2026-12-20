@@ -1,4 +1,4 @@
-export type CrawlPlatform = 'ALL' | 'TIKTOK' | 'INSTAGRAM' | 'FACEBOOK' | 'YOUTUBE';
+export type CrawlPlatform = 'ALL' | 'TIKTOK' | 'INSTAGRAM' | 'FACEBOOK';
 
 export interface CrawledRecentPost {
   platformPostId: string;

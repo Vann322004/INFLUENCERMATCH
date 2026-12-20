@@ -30,9 +30,6 @@ const PLATFORM_NAMES: Record<string, string> = {
   TIKTOK: 'TikTok',
   INSTAGRAM: 'Instagram',
   FACEBOOK: 'Facebook',
-  YOUTUBE: 'YouTube',
-  THREADS: 'Threads',
-  TWITTER: 'X',
 };
 
 export const CampaignMetricCards: React.FC<CampaignMetricCardsProps> = ({
@@ -83,7 +80,7 @@ export const CampaignMetricCards: React.FC<CampaignMetricCardsProps> = ({
   const confirmedBarPct = confirmedCreatorCount == null || confirmed === 0 ? 0 : Math.max(8, Math.round((confirmed / funnelMax) * 100));
 
   const platformText = rawCampaign?.platforms?.length
-    ? rawCampaign.platforms.map((p) => PLATFORM_NAMES[String(p).toUpperCase()] || p).join(', ')
+    ? rawCampaign.platforms.map((p) => PLATFORM_NAMES[String(p).toUpperCase()] || 'Khác').join(', ')
     : (isEn ? 'All platforms' : 'Mọi nền tảng');
 
   return (

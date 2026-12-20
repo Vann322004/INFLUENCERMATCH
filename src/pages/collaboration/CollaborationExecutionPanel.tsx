@@ -1780,7 +1780,7 @@ export default function CollaborationExecutionPanel({ summary, brand, permission
                 showIcon
                 style={{ marginBottom: 14, borderRadius: 10 }}
                 title="Hướng dẫn gửi bản nháp cho Thương hiệu xem trước"
-                description="Dán link Google Drive (bật quyền Ai có đường dẫn đều xem được), YouTube Không công khai (Unlisted) hoặc link video xem trước để Thương hiệu kiểm tra và duyệt."
+                description="Dán link Google Drive (bật quyền Ai có đường dẫn đều xem được) hoặc link video xem trước để Thương hiệu kiểm tra và duyệt."
               />
             )}
             <Form.Item
@@ -1792,7 +1792,7 @@ export default function CollaborationExecutionPanel({ summary, brand, permission
                 prefix={<LinkOutlined style={{ color: '#64748B' }} />}
                 maxLength={2000}
                 placeholder={action.kind === 'submit' && !brand
-                  ? 'https://drive.google.com/... hoặc https://youtu.be/...'
+                  ? 'https://drive.google.com/... hoặc link video xem trước'
                   : 'https://…'}
               />
             </Form.Item>

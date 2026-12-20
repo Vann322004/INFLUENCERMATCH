@@ -1,3 +1,5 @@
+import { wf, workflowLocale, workflowMoney } from '../../../i18n/workflow.ts';
+import { useTranslation } from 'react-i18next';
 import NegotiationSummary from '../../crm/NegotiationSummary';
 import HandSignedContract from '../../crm/HandSignedContract';
 import EContractPanel from '../../collaboration/EContractPanel';
@@ -6,10 +8,10 @@ import { Alert, App, Button, Drawer, Empty, Form, Input, Modal, Pagination, Skel
 import { CarryOutOutlined, CheckCircleOutlined, MailOutlined, ReloadOutlined, SearchOutlined } from '@ant-design/icons';
 import { useLocation, useNavigate, useSearchParams } from 'react-router-dom';
 import { dealService } from '../../../services/api/dealService';
-import { budgetExpirationMessage, type Deal } from '../../../services/api/dealService';
+import { type Deal } from '../../../services/api/dealService';
 import { getAuthSessionId, getStoredUser, subscribeAuthSession } from '../../../services/authSession';
-import { getErrorMessage } from '../../../services/apiClient';
-import { useAsyncResource } from '../../../hooks/useAsyncResource';
+import { getErrorMessage } from '../../../i18n/workflowErrors';
+import { useWorkflowResource } from '../../../hooks/useWorkflowResource';
 import { useRealtimePageSync } from '../../../hooks/useRealtimePageSync';
 import { createCreatorQuery } from '../../../services/creatorCache';
 import { CreatorCollaborations } from '../../collaboration/CollaborationPage';
@@ -34,6 +36,7 @@ const STATUS_TAG_COLORS: Record<string, string> = {
 };
 
 export default function CreatorCooperationPage() {
+  useTranslation('outreach');
   const [params, setParams] = useSearchParams();
   const active = params.get('view') === 'work' ? 'work' : 'offers';
   const switchView = (view: 'offers' | 'work') =>
@@ -47,12 +50,12 @@ export default function CreatorCooperationPage() {
     <div className="creator-studio-stack cp-bookings-shell">
       <header className="cp-bookings-topbar">
         <div>
-          <h2 className="creator-page-title">Quản lý Hợp tác &amp; Booking</h2>
+          <h2 className="creator-page-title">{wf('collaborationsBookings')}</h2>
           <p className="creator-page-subtitle">
-            Xem lời mời từ Thương hiệu, trao đổi điều khoản và theo dõi tiến độ bàn giao sản phẩm
+            {wf('reviewInvitationsNegotiateTermsAndTrackDelivery')}
           </p>
         </div>
-        <div className="cp-bookings-view-pills" role="tablist" aria-label="Chế độ xem booking">
+        <div className="cp-bookings-view-pills" role="tablist" aria-label={wf('bookingView')}>
           <button
             type="button"
             role="tab"
@@ -60,7 +63,7 @@ export default function CreatorCooperationPage() {
             className={`cp-view-pill${active === 'offers' ? ' is-active' : ''}`}
             onClick={() => switchView('offers')}
           >
-            <MailOutlined /> Lời mời &amp; Hợp tác
+            <MailOutlined /> {wf('invitationsCollaborations')}
           </button>
           <button
             type="button"
@@ -69,7 +72,7 @@ export default function CreatorCooperationPage() {
             className={`cp-view-pill${active === 'work' ? ' is-active' : ''}`}
             onClick={() => switchView('work')}
           >
-            <CarryOutOutlined /> Lịch bàn giao
+            <CarryOutOutlined /> {wf('deliveryCalendar')}
           </button>
         </div>
       </header>
@@ -80,6 +83,7 @@ export default function CreatorCooperationPage() {
 }
 
 function CreatorOffers() {
+  useTranslation('outreach');
   const proposalClose = useProposalClose();
   const navigate = useNavigate();
   const session = useSyncExternalStore(subscribeAuthSession, getAuthSessionId);
@@ -89,14 +93,14 @@ function CreatorOffers() {
     () => createCreatorQuery(
       'portal-deals',
       () => {
-        if (getAuthSessionId() !== session) throw new Error('Phiên đã thay đổi.');
+        if (getAuthSessionId() !== session) throw new Error(wf('sessionChanged'));
         return dealService.portalList();
       },
       { ttl: 120_000, tags: ['creator-deals'] },
     ),
     [session],
   );
-  const resource = useAsyncResource(query, canRespond, 'Chưa tải được danh sách lời mời hợp tác. Hãy thử lại.');
+  const resource = useWorkflowResource(query, canRespond, wf('unableToLoadInvitationsRetry'));
   useRealtimePageSync(() => { void resource.silentReload(); }, canRespond, { syncOnFocus: true, pollIntervalMs: 30_000 });
   const [contract, setContract] = useState<{ id: string; readOnly?: boolean }>();
   const [selected, setSelected] = useState<string | null>(null);
@@ -160,13 +164,13 @@ function CreatorOffers() {
     return filteredDeals.slice((safePage - 1) * pageSize, safePage * pageSize);
   }, [filteredDeals, page]);
 
-  if (!canRespond) return <Alert type="warning" showIcon title="Bạn chưa có quyền phản hồi lời mời hợp tác." />;
+  if (!canRespond) return <Alert type="warning" showIcon title={wf('youCannotRespondToInvitations')} />;
 
   const formatShortDate = (iso?: string) => {
     if (!iso) return '—';
     const d = new Date(iso);
     if (!Number.isFinite(d.getTime())) return '—';
-    return d.toLocaleDateString('vi-VN', { timeZone: 'Asia/Ho_Chi_Minh', day: '2-digit', month: '2-digit' });
+    return d.toLocaleDateString(workflowLocale(), { timeZone: 'Asia/Ho_Chi_Minh', day: '2-digit', month: '2-digit' });
   };
 
   const openDealAction = (deal: (typeof deals)[number]) => {
@@ -181,15 +185,15 @@ function CreatorOffers() {
     <div className="creator-studio-stack">
       <div className="cp-bookings-hero-grid">
         <section className="cp-bookings-value-card">
-          <div className="cp-bookings-value-label">TỔNG GIÁ TRỊ ĐANG MỞ</div>
+          <div className="cp-bookings-value-label">{wf('totalOPENVALUE')}</div>
           <div className="cp-bookings-value-row">
-            <strong>{totalOpenValue.toLocaleString('vi-VN')} ₫</strong>
-            <span className="cp-bookings-count-pill">· {openDeals.length} lời mời đang mở</span>
+            <strong>{workflowMoney(totalOpenValue)}</strong>
+            <span className="cp-bookings-count-pill">· {openDeals.length} {wf('openInvitations')}</span>
           </div>
           <p className="cp-bookings-value-sub">
             {pendingDeals.length > 0
-              ? `Bao gồm ${pendingValue.toLocaleString('vi-VN')} ₫ từ ${pendingDeals.length} lời mời mới đang chờ bạn phản hồi`
-              : 'Tất cả lời mời đang mở đã được bạn phản hồi'}
+              ? wf('includesFromNewInvitationsAwaitingYourResponse', { v0: pendingValue.toLocaleString(workflowLocale()), v1: pendingDeals.length })
+              : wf('allOpenInvitationsAnswered')}
           </p>
           <div className="cp-bookings-progress-bar" aria-hidden="true">
             <span className="is-confirmed" style={{ width: `${activePct}%` }} />
@@ -197,16 +201,16 @@ function CreatorOffers() {
           </div>
           <div className="cp-bookings-breakdown">
             <div>
-              <span><i className="cp-dot is-confirmed" /> Đã đồng ý ({confirmedDeals.length})</span>
-              <strong>{activeValue.toLocaleString('vi-VN')} ₫</strong>
+              <span><i className="cp-dot is-confirmed" /> {wf('acceptedLabel733')}{confirmedDeals.length})</span>
+              <strong>{workflowMoney(activeValue)}</strong>
             </div>
             <div>
-              <span><i className="cp-dot is-pending" /> Chờ phản hồi ({pendingDeals.length})</span>
-              <strong>{pendingValue.toLocaleString('vi-VN')} ₫</strong>
+              <span><i className="cp-dot is-pending" /> {wf('pendingLabel734')}{pendingDeals.length})</span>
+              <strong>{workflowMoney(pendingValue)}</strong>
             </div>
             <div>
-              <span><i className="cp-dot is-archived" /> Đã lưu trữ ({archivedDeals.length})</span>
-              <strong>{archivedDeals.length} đề xuất</strong>
+              <span><i className="cp-dot is-archived" /> {wf('archived')}{archivedDeals.length})</span>
+              <strong>{archivedDeals.length} {wf('proposals')}</strong>
             </div>
           </div>
         </section>
@@ -215,42 +219,42 @@ function CreatorOffers() {
           {spotlightDeal ? (
             <>
               <div className="cp-spotlight-head">
-                <span className="cp-spotlight-badge">Lời mời mới cần phản hồi</span>
+                <span className="cp-spotlight-badge">{wf('newInvitationAwaitingResponse')}</span>
                 <span className="cp-spotlight-meta">
-                  {spotlightDeal.brandName ?? 'Thương hiệu'} · Bản {spotlightDeal.proposal?.revision ?? spotlightDeal.revision}
+                  {spotlightDeal.brandName ?? wf('brand')} {wf('versionLabel738')} {spotlightDeal.proposal?.revision ?? spotlightDeal.revision}
                 </span>
                 <span className="cp-spotlight-due">
-                  Hạn {formatShortDate(spotlightDeal.proposal?.deliverables[0]?.dueAt)}
+                  {wf('due')} {formatShortDate(spotlightDeal.proposal?.deliverables[0]?.dueAt)}
                 </span>
               </div>
               <div className="cp-spotlight-body">
                 <div>
-                  <h3>{spotlightDeal.campaignName ?? 'Chiến dịch hợp tác'}</h3>
+                  <h3>{spotlightDeal.campaignName ?? wf('campaignLabel740')}</h3>
                   <p>
                     {spotlightDeal.proposal
-                      ? `${spotlightDeal.proposal.deliverables.reduce((s, u) => s + u.quantity, 0)} ấn phẩm · ${spotlightDeal.channels.map(c => c.platform).join(', ')}`
-                      : 'Chưa có thông tin ấn phẩm'}
+                      ? wf('deliverablesLabel741', { v0: spotlightDeal.proposal.deliverables.reduce((s, u) => s + u.quantity, 0), v1: spotlightDeal.channels.map(c => c.platform).join(', ') })
+                      : wf('noDeliverableDetails')}
                   </p>
                 </div>
                 <strong className="cp-spotlight-fee">
-                  {(spotlightDeal.proposal?.fee ?? 0).toLocaleString('vi-VN')} ₫
+                  {workflowMoney((spotlightDeal.proposal?.fee ?? 0))}
                 </strong>
               </div>
               <div className="cp-spotlight-actions">
                 <Button type="primary" icon={<CheckCircleOutlined />} onClick={() => setSelected(spotlightDeal.id)}>
-                  Xem &amp; Phản hồi
+                  {wf('viewRespond')}
                 </Button>
-                <Button onClick={() => openDealAction(spotlightDeal)}>Xem chi tiết</Button>
-                <span className="cp-spotlight-hint">Phản hồi nhanh giúp giữ lịch đăng ưu tiên</span>
+                <Button onClick={() => openDealAction(spotlightDeal)}>{wf('viewDetails')}</Button>
+                <span className="cp-spotlight-hint">{wf('replyEarlyToSecurePostingDates')}</span>
               </div>
             </>
           ) : (
             <div className="cp-spotlight-empty">
-              <span className="cp-spotlight-badge">Trạng thái phản hồi</span>
-              <h3>Bạn đã xử lý hết lời mời cần phản hồi</h3>
-              <p>Kiểm tra tiến độ bàn giao sản phẩm hoặc xem lại các hợp đồng đã xác nhận bên dưới.</p>
+              <span className="cp-spotlight-badge">{wf('responseStatus')}</span>
+              <h3>{wf('allInvitationsAnswered')}</h3>
+              <p>{wf('checkDeliveryProgressOrReviewConfirmedContracts')}</p>
               <Button size="small" icon={<ReloadOutlined />} onClick={() => void resource.reload()}>
-                Làm mới danh sách
+                {wf('refreshList')}
               </Button>
             </div>
           )}
@@ -260,28 +264,28 @@ function CreatorOffers() {
       <div className="cp-bookings-toolbar">
         <div className="cp-filter-pills">
           <button type="button" className={`cp-filter-pill${filterTab === 'open' ? ' is-active' : ''}`} onClick={() => { setFilterTab('open'); setPage(1); }}>
-            Đang mở ({openDeals.length})
+            {wf('open')}{openDeals.length})
           </button>
           <button type="button" className={`cp-filter-pill${filterTab === 'pending' ? ' is-active' : ''}`} onClick={() => { setFilterTab('pending'); setPage(1); }}>
-            Cần phản hồi ({pendingDeals.length})
+            {wf('needsResponse')}{pendingDeals.length})
           </button>
           <button type="button" className={`cp-filter-pill${filterTab === 'confirmed' ? ' is-active' : ''}`} onClick={() => { setFilterTab('confirmed'); setPage(1); }}>
-            Đã xác nhận ({confirmedDeals.length})
+            {wf('confirmedLabel751')}{confirmedDeals.length})
           </button>
           <button type="button" className={`cp-filter-pill${filterTab === 'archived' ? ' is-active' : ''}`} onClick={() => { setFilterTab('archived'); setPage(1); }}>
-            Lưu trữ ({archivedDeals.length})
+            {wf('archive')}{archivedDeals.length})
           </button>
         </div>
         <div className="cp-bookings-search-wrap">
           <Input
             allowClear
             prefix={<SearchOutlined style={{ color: '#94a3b8' }} />}
-            placeholder="Tìm thương hiệu, chiến dịch..."
+            placeholder={wf('searchBrandOrCampaign')}
             value={search}
             onChange={e => { setSearch(e.target.value); setPage(1); }}
-            style={{ width: 220 }}
+            aria-label={wf('searchBrandOrCampaign')}
           />
-          <Button icon={<ReloadOutlined />} onClick={() => void resource.reload()}>Làm mới</Button>
+          <Button icon={<ReloadOutlined />} onClick={() => void resource.reload()}>{wf('refreshLabel754')}</Button>
         </div>
       </div>
 
@@ -290,11 +294,11 @@ function CreatorOffers() {
           <div style={{ padding: 20 }}><Skeleton active /></div>
         ) : resource.status === 'error' ? (
           <div style={{ padding: 20 }}>
-            <Alert type="error" showIcon title={resource.error} action={<Button onClick={() => void resource.reload()}>Thử lại</Button>} />
+            <Alert type="error" showIcon title={resource.error} action={<Button onClick={() => void resource.reload()}>{wf('retry')}</Button>} />
           </div>
         ) : !filteredDeals.length ? (
           <div style={{ padding: 28 }}>
-            <Empty image={Empty.PRESENTED_IMAGE_SIMPLE} description="Không có lời mời phù hợp bộ lọc hiện tại." />
+            <Empty image={Empty.PRESENTED_IMAGE_SIMPLE} description={wf('noMatchingInvitations')} />
           </div>
         ) : (
           <div className="cp-bookings-rows">
@@ -308,24 +312,24 @@ function CreatorOffers() {
                 (!isConfirmed && !isConnectOnly && (deal.proposal?.kind === 'COUNTEROFFER' ||
                   acceptedThisRevision || ['DECLINED', 'CANCELLED'].includes(deal.status)));
               const canDeliver = isConfirmed && deal.collaborationId && deal.hasFinalContract && deal.contractStatus === 'SIGNED';
-              const actionLabel = readOnlyOffer ? 'Xem chi tiết' : deal.collaborationId && ['WAITING_CREATOR', 'SIGNED'].includes(deal.contractStatus ?? '')
-                ? (deal.contractStatus === 'SIGNED' ? 'Xem hợp đồng' : 'Ký hợp đồng')
+              const actionLabel = readOnlyOffer ? wf('viewDetails') : deal.collaborationId && ['WAITING_CREATOR', 'SIGNED'].includes(deal.contractStatus ?? '')
+                ? (deal.contractStatus === 'SIGNED' ? wf('viewContract') : wf('signContract'))
                 : isConfirmed || (isConnectOnly && connectStatus !== 'SENT')
-                  ? 'Xem chi tiết'
+                  ? wf('viewDetails')
                   : isConnectOnly && connectStatus === 'SENT'
-                    ? 'Phản hồi kết nối'
-                    : 'Phản hồi ngay';
-              const statusText = deal.invitationExpirationReason === 'TIMEOUT' ? 'Hết hạn phản hồi' : budgetExpired ? 'Hết hạn ngân sách'
-                : deal.contractStatus === 'WAITING_BRAND' && isConfirmed ? 'Chưa có hợp đồng'
-                  : deal.contractStatus === 'WAITING_CREATOR' ? 'Chưa ký hợp đồng'
-                    : deal.contractStatus === 'DECLINED' ? 'Hợp đồng bị từ chối'
-                      : isConnectOnly && connectStatus === 'SENT' ? 'Lời mời kết nối'
-                        : isConnectOnly && connectStatus === 'INTERESTED' ? 'Đã quan tâm · Chờ đề xuất'
-                          : isConnectOnly && connectStatus === 'EXPIRED' ? 'Kết nối hết hạn'
-                            : isConnectOnly && connectStatus === 'WITHDRAWN' ? 'Đã thu hồi kết nối'
+                    ? wf('respondToRequest')
+                    : wf('respondNow');
+              const statusText = deal.invitationExpirationReason === 'TIMEOUT' ? wf('responseExpired') : budgetExpired ? wf('expiredDueToBudgetLabel758')
+                : deal.contractStatus === 'WAITING_BRAND' && isConfirmed ? wf('noContract')
+                  : deal.contractStatus === 'WAITING_CREATOR' ? wf('unsigned')
+                    : deal.contractStatus === 'DECLINED' ? wf('contractDeclined')
+                      : isConnectOnly && connectStatus === 'SENT' ? wf('connectionRequestLabel761')
+                        : isConnectOnly && connectStatus === 'INTERESTED' ? wf('interestedAwaitingProposal')
+                          : isConnectOnly && connectStatus === 'EXPIRED' ? wf('connectionExpiredLabel763')
+                            : isConnectOnly && connectStatus === 'WITHDRAWN' ? wf('requestWithdrawn')
                               : dealLabel(deal.status);
               const totalQty = deal.proposal?.deliverables.reduce((s, u) => s + u.quantity, 0) ?? 0;
-              const brandLabel = deal.brandName ?? 'Thương hiệu';
+              const brandLabel = deal.brandName ?? wf('brand');
               const monogram = brandLabel
                 .split(/\s+/)
                 .filter(Boolean)
@@ -355,29 +359,31 @@ function CreatorOffers() {
                         <Tag color={budgetExpired ? 'orange' : STATUS_TAG_COLORS[deal.status] ?? 'default'} style={{ margin: 0, fontWeight: 600 }}>
                           {statusText}
                         </Tag>
-                        {acceptedThisRevision && !isConfirmed && <Tag color="success" style={{ margin: 0 }}>Đã đồng ý</Tag>}
+                        {acceptedThisRevision && !isConfirmed && <Tag color="success" style={{ margin: 0 }}>{wf('acceptedLabel494')}</Tag>}
                       </div>
                       <div className="cp-booking-row-meta">
-                        <span>{brandLabel} · Bản {deal.proposal?.revision ?? deal.revision}</span>
+                        <span>{brandLabel} {wf('versionLabel738')} {deal.proposal?.revision ?? deal.revision}</span>
                       </div>
                     </div>
                   </div>
 
                   <div className="cp-booking-row-mid">
-                    <span className="cp-booking-due">Hạn {formatShortDate(deal.proposal?.deliverables[0]?.dueAt)}</span>
-                    <span className="cp-booking-qty">{totalQty > 0 ? `${totalQty} ấn phẩm` : '—'}</span>
+                    <span className="cp-booking-due">{wf('due')} {formatShortDate(deal.proposal?.deliverables[0]?.dueAt)}</span>
+                    <span className="cp-booking-qty">{totalQty > 0 ? wf('deliverablesLabel765', { v0: totalQty }) : '—'}</span>
                   </div>
 
                   <div className="cp-booking-row-right">
                     <strong className="cp-booking-fee">
-                      {deal.proposal ? `${deal.proposal.fee.toLocaleString('vi-VN')} ₫` : '—'}
+                      {deal.proposal ? `${workflowMoney(deal.proposal.fee)}` : '—'}
                     </strong>
-                    {canDeliver && <Button type="primary" onClick={() => navigate('/creator/bookings/detail', { state: { collaborationId: deal.collaborationId } })}>
-                      {deal.collaborationStatus === 'COMPLETED' ? 'Chi tiết hợp tác' : 'Quản lý bàn giao'}
-                    </Button>}
-                    <Button type={actionLabel === 'Ký hợp đồng' || actionLabel === 'Phản hồi ngay' ? 'primary' : 'default'} onClick={() => openDealAction(deal)}>
-                      {actionLabel}
-                    </Button>
+                    <div className="cp-booking-actions">
+                      {canDeliver && <Button type="primary" onClick={() => navigate('/creator/bookings/detail', { state: { collaborationId: deal.collaborationId } })}>
+                        {deal.collaborationStatus === 'COMPLETED' ? wf('collaborationDetails') : wf('deliverableManagement')}
+                      </Button>}
+                      <Button type={actionLabel === wf('signContract') || actionLabel === wf('respondNow') ? 'primary' : 'default'} onClick={() => openDealAction(deal)}>
+                        {actionLabel}
+                      </Button>
+                    </div>
                   </div>
                 </div>
               );
@@ -385,7 +391,7 @@ function CreatorOffers() {
           </div>
         )}
         <div className="cp-bookings-footer">
-          <span>Hiển thị {pagedDeals.length}/{filteredDeals.length} mục</span>
+          <span>{wf('showing')} {pagedDeals.length}/{filteredDeals.length} {wf('items')}</span>
           <Pagination
             size="small"
             current={Math.min(page, Math.max(1, Math.ceil(filteredDeals.length / pageSize)))}
@@ -401,7 +407,7 @@ function CreatorOffers() {
         onClose={() => { setContract(undefined); void resource.reload(); }} onChange={() => void resource.reload()}
         onProfile={() => navigate('/creator/profile')}
         onDelivery={() => navigate('/creator/bookings/detail', { state: { collaborationId: contract.id } })} />
-        : <Drawer title="Chi tiết lời mời" open={!!id} onClose={() => proposalClose.close(closeInvitation)} destroyOnHidden size="min(700px, 100vw)" rootClassName="contact-proposal-drawer">
+        : <Drawer title={wf('invitationDetailsLabel770')} open={!!id} onClose={() => proposalClose.close(closeInvitation)} destroyOnHidden size="min(700px, 100vw)" rootClassName="contact-proposal-drawer">
           <ProposalGuard.Provider value={proposalClose.pending}>{id && <CreatorOffer key={session + id} id={id} onResolved={() => {
             closeInvitation();
             void resource.reload();
@@ -413,8 +419,9 @@ function CreatorOffers() {
 function CreatorOffer({ id, onResolved, onSaved, onOpenContract }: {
   id: string; onResolved: () => void; onSaved: () => void; onOpenContract: (id: string, readOnly: boolean) => void;
 }) {
+  useTranslation('outreach');
   const query = useCallback(() => dealService.portalDetail(id), [id]);
-  const resource = useAsyncResource(query, true, 'Chưa tải được chi tiết đề xuất. Hãy mở lại lời mời.');
+  const resource = useWorkflowResource(query, true, wf('unableToLoadProposalReopenInvitation'));
   const [editing, setEditing] = useState<Deal>();
   useRealtimePageSync(() => { void resource.silentReload(); }, true, { syncOnFocus: true, pollIntervalMs: 30000 });
   if (resource.status === 'loading') return <Skeleton active />;
@@ -423,20 +430,21 @@ function CreatorOffer({ id, onResolved, onSaved, onOpenContract }: {
     resource.data.proposal?.revision !== editing.proposal?.revision ||
     resource.data.invitationExpirationReason !== editing.invitationExpirationReason) ? resource.data : undefined;
   if (!deal || (!editing && resource.status === 'error'))
-    return <Alert type="error" title={resource.error} action={<Button onClick={() => void resource.reload()}>Thử lại</Button>} />;
+    return <Alert type="error" title={resource.error} action={<Button onClick={() => void resource.reload()}>{wf('retry')}</Button>} />;
   const signed = deal.contractStatus === 'SIGNED';
   const collaborationId = deal.collaborationId;
   return <>
     {collaborationId && (signed || deal.contractStatus === 'WAITING_CREATOR') &&
       <Button type="primary" onClick={() => onOpenContract(collaborationId, signed)}>
-        {signed ? 'Xem hợp đồng' : 'Ký hợp đồng'}
+        {signed ? wf('viewContract') : wf('signContract')}
       </Button>}
-    {newer && <Alert type="warning" title="Đề xuất đã thay đổi. Nội dung bạn đang nhập vẫn được giữ lại." description={<><NegotiationSummary deal={newer} />{newer.proposal && <ProposalComparison current={newer.proposal} previous={deal.proposal} />}</>} action={<Button onClick={() => setEditing(undefined)}>Bỏ chỉnh sửa và tải bản mới</Button>} />}
+    {newer && <Alert type="warning" title={wf('proposalUpdatedYourEditsArePreserved')} description={<><NegotiationSummary deal={newer} />{newer.proposal && <ProposalComparison current={newer.proposal} previous={deal.proposal} />}</>} action={<Button onClick={() => setEditing(undefined)}>{wf('discardEditsAndReloadLabel773')}</Button>} />}
     <CreatorResponse stale={!!newer} onEditing={active => setEditing(active ? deal : undefined)} onResolved={onResolved} key={[deal.id, deal.revision, deal.proposal?.revision, deal.acceptedRevision].join(':')} deal={deal}
       onSaved={() => { setEditing(undefined); onSaved(); void resource.reload(); }} />
   </>;
 }
 function CreatorResponse({ deal, onSaved, onResolved, onEditing, stale }: { stale: boolean; onEditing: (active: boolean) => void; deal: Deal; onResolved: () => void; onSaved: () => void }) {
+  useTranslation('outreach');
   const { message } = App.useApp();
   const [form] = Form.useForm<ProposalForm>();
   const [counter, setCounterState] = useState(false);
@@ -451,7 +459,7 @@ function CreatorResponse({ deal, onSaved, onResolved, onEditing, stale }: { stal
   const lock = useRef(false);
   const errorRef = useRef<HTMLDivElement>(null);
   const historyQuery = useCallback(() => dealService.portalHistory(deal.id), [deal.id]);
-  const history = useAsyncResource(historyQuery);
+  const history = useWorkflowResource(historyQuery);
   const budgetExpired = deal.invitationExpirationReason === 'BUDGET_EXCEEDED';
   const mutable = !deal.proposalDraft && !deal.invitationExpirationReason && ['CONTACTED', 'NEGOTIATING'].includes(deal.status) && deal.proposal?.kind === 'OFFER' && !['COMPLETED', 'ARCHIVED', 'CLOSED'].includes(deal.campaignStatus ?? '');
   const accepted = !budgetExpired && deal.proposal != null && deal.acceptedRevision === deal.proposal.revision;
@@ -463,12 +471,12 @@ function CreatorResponse({ deal, onSaved, onResolved, onEditing, stale }: { stal
       const body = action === 'counteroffers' && values ? proposalPayload(values, deal) : { expectedRevision: deal.revision };
       await dealService.portalRespond(deal.id, action, body, action === 'counteroffers' ? await writeKey(deal.id + ':counteroffers', body) : undefined);
       if (getAuthSessionId() !== session) return;
-      message.success(action === 'accept' ? (deal.econtractInvitation ? 'Đã xác nhận hợp tác. Hai bên có thể bổ sung thông tin hợp đồng.' : 'Đã ghi nhận đồng ý. Chờ thương hiệu xác nhận hợp tác.') : action === 'decline' ? 'Đã từ chối lời mời.' : 'Đã gửi đề xuất mới. Vui lòng chờ Thương hiệu phản hồi.');
+      message.success(action === 'accept' ? (deal.econtractInvitation ? wf('collaborationConfirmedBothPartiesCanAddContract') : wf('acceptedAwaitingBrandConfirmation')) : action === 'decline' ? wf('invitationDeclined') : wf('revisedProposalSentAwaitingBrandResponse'));
       if (action === 'counteroffers') onSaved();
       else onResolved();
     } catch (error) {
       if (getAuthSessionId() === session) {
-        const msg = getErrorMessage(error, 'Chưa xác nhận được phản hồi của bạn. Hãy tải lại lời mời để kiểm tra trước khi thử lại.');
+        const msg = getErrorMessage(error, wf('responseUnconfirmedReloadBeforeRetrying'));
         setError(msg);
         message.error(msg);
         requestAnimationFrame(() => errorRef.current?.scrollIntoView({ behavior: 'smooth', block: 'center' }));
@@ -491,13 +499,13 @@ function CreatorResponse({ deal, onSaved, onResolved, onEditing, stale }: { stal
       if (getAuthSessionId() !== session) return;
       message.success(
         response === 'INTERESTED'
-          ? 'Đã phản hồi quan tâm. Thương hiệu sẽ gửi đề xuất hợp tác chính thức cho bạn.'
-          : 'Đã từ chối lời mời kết nối.',
+          ? wf('interestRecordedAwaitingFormalProposal')
+          : wf('connectionDeclined'),
       );
       onSaved();
     } catch (err) {
       if (getAuthSessionId() === session) {
-        const msg = getErrorMessage(err, 'Không thể gửi phản hồi kết nối.');
+        const msg = getErrorMessage(err, wf('couldNotRespondToRequest'));
         setError(msg);
         message.error(msg);
       }
@@ -509,7 +517,7 @@ function CreatorResponse({ deal, onSaved, onResolved, onEditing, stale }: { stal
   if (!deal.proposal) {
     const cr = deal.connectRequest;
     if (!cr || cr.status === 'NONE') {
-      return <Empty description="Thương hiệu chưa phát hành đề xuất" />;
+      return <Empty description={wf('noProposalYet')} />;
     }
     return (
       <div className="contact-proposal">
@@ -518,37 +526,37 @@ function CreatorResponse({ deal, onSaved, onResolved, onEditing, stale }: { stal
           padding: '12px 14px', borderRadius: 10, background: 'var(--im-surface)', border: '1px solid #E2E8F0',
         }}>
           <strong style={{ fontSize: 15, color: 'var(--im-text)' }}>
-            {deal.brandName ?? 'Thương hiệu'}{deal.campaignName ? ' · ' + deal.campaignName : ''}
+            {deal.brandName ?? wf('brand')}{deal.campaignName ? ' · ' + deal.campaignName : ''}
           </strong>
-          <Tag color="blue" style={{ margin: 0, fontWeight: 600 }}>Lời mời kết nối</Tag>
+          <Tag color="blue" style={{ margin: 0, fontWeight: 600 }}>{wf('connectionRequestLabel761')}</Tag>
         </div>
         <Alert
           type="info"
           showIcon
-          title="Đây là lời mời kết nối ban đầu (chưa phải đề xuất hợp tác chính thức)"
-          description="Việc bày tỏ quan tâm chưa phải cam kết hợp tác, chưa giữ ngân sách và chưa mở hợp đồng. Sau khi bạn quan tâm, Thương hiệu sẽ gửi đề xuất thù lao & hạng mục chi tiết."
+          title={wf('initialConnectionRequest')}
+          description={wf('expressingInterestDoesNotCommitYouReserve')}
         />
         <div style={{ padding: '12px 14px', borderRadius: 10, border: '1px solid #E2E8F0', background: '#FFFFFF' }}>
           <div style={{ fontSize: 12, color: '#64748B', marginBottom: 4 }}>
-            Kênh dự kiến: {deal.channels.map(c => `${c.platform} · @${c.username.replace(/^@+/, '')}`).join(', ')}
-            {cr.expiresAt ? ` · Hạn phản hồi ${new Date(cr.expiresAt).toLocaleDateString('vi-VN', { day: '2-digit', month: '2-digit', year: 'numeric' })}` : ''}
+            {wf('proposedChannel')} {deal.channels.map(c => `${c.platform} · @${c.username.replace(/^@+/, '')}`).join(', ')}
+            {cr.expiresAt ? wf('respondByLabel786', { v0: new Date(cr.expiresAt).toLocaleDateString(workflowLocale(), { day: '2-digit', month: workflowLocale() === 'en-US' ? 'short' : '2-digit', year: 'numeric' }) }) : ''}
           </div>
           <div style={{ fontSize: 13.5, color: '#0F172A', whiteSpace: 'pre-wrap' }}>
-            {cr.message || 'Thương hiệu muốn kết nối trao đổi về cơ hội hợp tác cho chiến dịch này.'}
+            {cr.message || wf('theBrandWantsToDiscussThisCampaign')}
           </div>
         </div>
-        {error && <Alert type="error" showIcon title={error} action={<Button onClick={onSaved}>Tải lại</Button>} />}
+        {error && <Alert type="error" showIcon title={error} action={<Button onClick={onSaved}>{wf('reload')}</Button>} />}
         {cr.status === 'INTERESTED' && (
           <Alert
             type="success"
             showIcon
-            title="Bạn đã bày tỏ quan tâm lời mời kết nối này"
-            description="Đang chờ Thương hiệu gửi đề xuất hợp tác chính thức (OFFER)."
+            title={wf('interestRecorded')}
+            description={wf('awaitingFormalBrandProposal')}
           />
         )}
-        {cr.status === 'DECLINED' && <Alert type="warning" showIcon title="Bạn đã từ chối lời mời kết nối này." />}
-        {cr.status === 'EXPIRED' && <Alert type="warning" showIcon title="Lời mời kết nối đã hết hạn phản hồi." />}
-        {cr.status === 'WITHDRAWN' && <Alert type="warning" showIcon title="Thương hiệu đã thu hồi lời mời kết nối này." />}
+        {cr.status === 'DECLINED' && <Alert type="warning" showIcon title={wf('youDeclinedThisRequest')} />}
+        {cr.status === 'EXPIRED' && <Alert type="warning" showIcon title={wf('connectionRequestExpired')} />}
+        {cr.status === 'WITHDRAWN' && <Alert type="warning" showIcon title={wf('requestWithdrawnByBrand')} />}
         {cr.status === 'SENT' && deal.status === 'CONTACTED' && (
           <>
             <Input.TextArea
@@ -558,25 +566,25 @@ function CreatorResponse({ deal, onSaved, onResolved, onEditing, stale }: { stal
               disabled={busy}
               value={connectNote}
               onChange={e => setConnectNote(e.target.value)}
-              placeholder="Ghi chú ngắn cho Thương hiệu (tuỳ chọn, VD: Mình quan tâm, vui lòng gửi thêm thông tin sản phẩm)..."
+              placeholder={wf('optionalNoteToBrandEGPlease')}
             />
             <div className="contact-proposal-footer">
               <Button
                 danger
                 disabled={busy}
                 onClick={() => Modal.confirm({
-                  title: 'Từ chối lời mời kết nối này?',
-                  content: 'Thương hiệu sẽ nhận thông báo rằng bạn không phù hợp cho chiến dịch này.',
-                  okText: 'Không phù hợp',
+                  title: wf('declineThisRequest'),
+                  content: wf('theBrandWillBeNotifiedThatThis'),
+                  okText: wf('notAFit'),
                   okButtonProps: { danger: true },
-                  cancelText: 'Quay lại',
+                  cancelText: wf('back'),
                   onOk: () => respondConnect('DECLINED'),
                 })}
               >
-                Không phù hợp
+                {wf('notAFit')}
               </Button>
               <Button type="primary" loading={busy} onClick={() => void respondConnect('INTERESTED')}>
-                Quan tâm, gửi đề xuất cho tôi
+                {wf('interestedSendMeAProposal')}
               </Button>
             </div>
           </>
@@ -586,7 +594,7 @@ function CreatorResponse({ deal, onSaved, onResolved, onEditing, stale }: { stal
   }
   return <div className="contact-proposal">
     {!deal.proposalDraft && !deal.invitationExpirationReason && !deal.econtractInvitation && !deal.collaborationId && !counter && deal.proposal.kind === 'OFFER' && <HandSignedContract deal={deal} brand={false} disabled={!mutable || busy}
-      onPresence={setHandSignedFlow} onRefresh={onSaved} onConfirmed={() => { message.success('Đã xác nhận hợp tác.'); onResolved(); }} />}
+      onPresence={setHandSignedFlow} onRefresh={onSaved} onConfirmed={() => { message.success(wf('collaborationConfirmedLabel800')); onResolved(); }} />}
     <div style={{
       display: 'flex',
       alignItems: 'center',
@@ -599,42 +607,42 @@ function CreatorResponse({ deal, onSaved, onResolved, onEditing, stale }: { stal
       border: '1px solid #E2E8F0',
     }}>
       <strong style={{ fontSize: 15, color: '#0F172A' }}>
-        {deal.brandName ?? 'Thương hiệu'}{deal.campaignName ? ' · ' + deal.campaignName : ''}
+        {deal.brandName ?? wf('brand')}{deal.campaignName ? ' · ' + deal.campaignName : ''}
       </strong>
       <div style={{ display: 'flex', alignItems: 'center', gap: 6, flexWrap: 'wrap' }}>
-        <Tag color="purple" style={{ margin: 0, fontWeight: 600 }}>Bản đề xuất {deal.proposal.revision}</Tag>
-        {counter && <Tag color="purple">Đang chỉnh sửa</Tag>}
-        {deal.invitationExpirationReason && <Tag>Hết hạn</Tag>}
-        {deal.proposalDraft && <Tag>Đang cập nhật đề xuất</Tag>}
-        {deal.status === 'DECLINED' && <Tag color="red">Đã từ chối</Tag>}
-        {deal.status === 'CONFIRMED' ? <Tag color="green">Đã xác nhận</Tag> : accepted && <Tag color="cyan">Đã đồng ý</Tag>}
+        <Tag color="purple" style={{ margin: 0, fontWeight: 600 }}>{wf('proposalVersion')} {deal.proposal.revision}</Tag>
+        {counter && <Tag color="purple">{wf('editing')}</Tag>}
+        {deal.invitationExpirationReason && <Tag>{wf('expired')}</Tag>}
+        {deal.proposalDraft && <Tag>{wf('updatingProposal')}</Tag>}
+        {deal.status === 'DECLINED' && <Tag color="red">{wf('declined')}</Tag>}
+        {deal.status === 'CONFIRMED' ? <Tag color="green">{wf('confirmed')}</Tag> : accepted && <Tag color="cyan">{wf('acceptedLabel494')}</Tag>}
         {!counter && deal.status === 'NEGOTIATING' && !accepted && !deal.proposalDraft && !deal.invitationExpirationReason && (
           <Tag color="gold" style={{ margin: 0, fontWeight: 600 }}>
-            {deal.proposal.kind === 'COUNTEROFFER' ? 'Chờ Thương hiệu phản hồi' : 'Chờ bạn phản hồi'}
+            {deal.proposal.kind === 'COUNTEROFFER' ? wf('awaitingBrandResponse') : wf('awaitingYourResponseLabel804')}
           </Tag>
         )}
       </div>
     </div>
     <NegotiationSummary deal={deal} />
-    {deal.invitationExpirationReason === 'TIMEOUT' && <Alert type="warning" title="Đã hết hạn phản hồi. Hãy liên hệ thương hiệu để nhận lời mời mới." />}
-    {budgetExpired && <Alert type="warning" showIcon title={budgetExpirationMessage} description="Hãy liên hệ nhãn hàng nếu bạn vẫn muốn hợp tác." />}
+    {deal.invitationExpirationReason === 'TIMEOUT' && <Alert type="warning" title={wf('deadlinePassedContactBrandForANew')} />}
+    {budgetExpired && <Alert type="warning" showIcon title={wf('expiredBudget')} description={wf('contactTheBrandIfYouAreStill')} />}
     {history.data && (() => {
       const prior = history.data.proposals.filter(p => p.revision < deal.proposal!.revision);
       const prev = deal.previousSentProposal ?? (prior.length ? prior[prior.length - 1] : null);
       return prev ? <ProposalComparison current={deal.proposal!} previous={prev} /> : null;
     })()}
-    {error && <div ref={errorRef}><Alert type="error" showIcon title={error} action={<Button onClick={onSaved}>Tải lại</Button>} /></div>}
+    {error && <div ref={errorRef}><Alert type="error" showIcon title={error} action={<Button onClick={onSaved}>{wf('reload')}</Button>} /></div>}
       <ProposalFields form={form} deal={deal} initialValues={{ fee: deal.proposal.fee, terms: deal.proposal.terms, kpiType: deal.proposal.kpiType ?? undefined, kpiTarget: deal.proposal.kpiTarget ?? null, units: deal.proposal.deliverables.map(unit => ({ ...unit, dueAt: localDate(unit.dueAt), checklist: unit.acceptanceChecklist.join('\n') })) }} mutable={counter && !!mutable && !accepted} busy={busy} onDirty={() => { }} onFinish={values => void perform('counteroffers', values)} />
     <ContractPolicyNotice />
     {history.data && <ProposalHistory history={history.data} />}
     {mutable && !accepted && <div className="contact-proposal-footer">{counter ? <>
-      {!changes.changed && <small>Bạn chưa thay đổi nội dung đề xuất.</small>}
-      {changes.changed && !changes.valid && <small role="status">Hãy kiểm tra phí, KPI, điều khoản và ấn phẩm trước khi gửi.</small>}
-      <Button disabled={busy} onClick={() => { form.resetFields(); setCounter(false); setError(''); message.info('Đã khôi phục nội dung đề xuất trước đó.'); }}>Hủy chỉnh sửa</Button>
-      <Button type="primary" loading={busy} disabled={stale || !changes.changed || !changes.valid} onClick={() => form.submit()}>Gửi đề xuất mới</Button>
+      {!changes.changed && <small>{wf('noProposalChangesYet')}</small>}
+      {changes.changed && !changes.valid && <small role="status">{wf('checkFeeKPITermsAndDeliverablesBefore')}</small>}
+      <Button disabled={busy} onClick={() => { form.resetFields(); setCounter(false); setError(''); message.info(wf('previousProposalRestored')); }}>{wf('cancelEditing')}</Button>
+      <Button type="primary" loading={busy} disabled={stale || !changes.changed || !changes.valid} onClick={() => form.submit()}>{wf('sendRevisedProposalLabel363')}</Button>
     </> : <>
-      <Button disabled={busy} onClick={() => Modal.confirm({ title: 'Từ chối lời mời này?', okText: 'Từ chối', cancelText: 'Để sau', onOk: () => perform('decline') })}>Từ chối</Button><Button disabled={busy} onClick={() => setCounter(true)}>Chỉnh sửa đề xuất</Button>
-      {(deal.econtractInvitation || handSignedFlow === false) && !deal.handSignatureRequired && <Button type="primary" disabled={busy} onClick={() => Modal.confirm({ title: 'Đồng ý với bản đề xuất ' + deal.proposal!.revision + '?', content: deal.econtractInvitation ? 'Bạn đồng ý phí, công việc, hạn bàn giao và điều khoản của bản đang xem để mở bước ký hợp đồng điện tử.' : 'Bạn đồng ý phí, công việc, hạn bàn giao và điều khoản của bản đang xem.', okText: 'Đồng ý đề xuất', cancelText: 'Kiểm tra lại', onOk: () => perform('accept') })}>Đồng ý đề xuất</Button>}
+      <Button disabled={busy} onClick={() => Modal.confirm({ title: wf('declineInvitation'), okText: wf('decline'), cancelText: wf('later'), onOk: () => perform('decline') })}>{wf('decline')}</Button><Button disabled={busy} onClick={() => setCounter(true)}>{wf('editProposal')}</Button>
+      {(deal.econtractInvitation || handSignedFlow === false) && !deal.handSignatureRequired && <Button type="primary" disabled={busy} onClick={() => Modal.confirm({ title: wf('acceptProposalVersion') + deal.proposal!.revision + '?', content: deal.econtractInvitation ? wf('acceptTheDisplayedFeeTasksDeadlinesAnd') : wf('acceptTheDisplayedFeeTasksDeadlinesAndLabel809'), okText: wf('acceptProposalLabel583'), cancelText: wf('review'), onOk: () => perform('accept') })}>{wf('acceptProposalLabel583')}</Button>}
     </>}</div>}
   </div>;
 }

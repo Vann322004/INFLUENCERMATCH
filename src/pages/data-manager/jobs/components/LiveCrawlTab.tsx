@@ -10,6 +10,7 @@ import type { CrawlPlatform, LiveCrawlResult } from '../../../../types/api/crawl
 import LiveCrawlInputBar from './live/LiveCrawlInputBar';
 import LiveCrawlProfileCard from './live/LiveCrawlProfileCard';
 import LiveCrawlVideoGrid from './live/LiveCrawlVideoGrid';
+import { useLanguage } from '../../../../contexts/languageHooks';
 
 const { Text } = Typography;
 
@@ -38,6 +39,8 @@ interface LiveCrawlTabProps {
 }
 
 export default function LiveCrawlTab({ onImportSuccess, onDismiss, defaultInput = '', initialResult }: LiveCrawlTabProps) {
+  const { language } = useLanguage();
+  const en = language === 'en';
   const [inputUrl, setInputUrl] = useCollectionState(`live.${defaultInput}.input`, defaultInput);
   const [platform, setPlatform] = useCollectionState<CrawlPlatform>(`live.${defaultInput}.platform`, (initialResult?.platform as CrawlPlatform) || 'TIKTOK');
   const [loading, setLoading] = useCollectionState(`live.${defaultInput}.loading`, false, false);
@@ -56,7 +59,7 @@ export default function LiveCrawlTab({ onImportSuccess, onDismiss, defaultInput 
     (result.followers != null ||
       (result.recent_posts && result.recent_posts.length > 0))
   );
-  const writeReceipt = result ? collectionWriteReceipt(result) : null;
+  const writeReceipt = result ? collectionWriteReceipt(result, en) : null;
 
   const handleInputChange = (val: string) => {
     setInputUrl(val);
@@ -64,34 +67,33 @@ export default function LiveCrawlTab({ onImportSuccess, onDismiss, defaultInput 
     if (lower.includes('tiktok.com')) setPlatform('TIKTOK');
     else if (lower.includes('instagram.com')) setPlatform('INSTAGRAM');
     else if (lower.includes('facebook.com')) setPlatform('FACEBOOK');
-    else if (lower.includes('youtube.com') || lower.includes('youtu.be')) setPlatform('YOUTUBE');
   };
 
   const handleCrawl = async (crawlTarget?: string) => {
     if (loading) return;
     const target = (crawlTarget || inputUrl || defaultInput || initialResult?.username || '').trim();
     if (!target) {
-      message.warning('Vui lòng nhập đường dẫn kênh hoặc tên nhà sáng tạo để thu thập dữ liệu.');
+      message.warning(en ? 'Enter a channel link or creator username to collect data.' : 'Vui lòng nhập đường dẫn kênh hoặc tên nhà sáng tạo để thu thập dữ liệu.');
       return;
     }
 
     setLoading(true);
-    setCurrentStep('Đang kết nối tới dịch vụ thu thập dữ liệu...');
+    setCurrentStep(en ? 'Connecting to the data collection service…' : 'Đang kết nối tới dịch vụ thu thập dữ liệu...');
 
     try {
-      setTimeout(() => setCurrentStep('Đang bóc tách thông tin hồ sơ nhà sáng tạo...'), 400);
-      setTimeout(() => setCurrentStep('Đang trích xuất bài đăng gần nhất...'), 900);
+      setTimeout(() => setCurrentStep(en ? 'Reading creator profile details…' : 'Đang bóc tách thông tin hồ sơ nhà sáng tạo...'), 400);
+      setTimeout(() => setCurrentStep(en ? 'Collecting recent posts…' : 'Đang trích xuất bài đăng gần nhất...'), 900);
 
       const res = await crawlerService.testScrape(target, platform);
       setResult(previous => mergeCrawledAvatar(res, previous));
       saveCollectionResults([res], 'manual');
       const latencySec = res.latency_ms ? (res.latency_ms / 1000).toFixed(1) : '0.5';
-      const receipt = collectionWriteReceipt(res);
-      if (res.status === 'error') message.error(res.error || 'Không thu thập được dữ liệu');
+      const receipt = collectionWriteReceipt(res, en);
+      if (res.status === 'error') message.error(res.error || (en ? 'Could not collect data.' : 'Không thu thập được dữ liệu'));
       else message.success(receipt ? `${receipt.title}${receipt.fresh ? ' · Fresh' : ''}`
-        : `Thu thập thành công @${res.username}! (${latencySec} giây)`);
+        : (en ? `Data collected for @${res.username} in ${latencySec}s.` : `Thu thập thành công @${res.username}! (${latencySec} giây)`));
     } catch (err: any) {
-      message.error(err.message || 'Lỗi khi thu thập dữ liệu từ máy chủ');
+      message.error(err.message || (en ? 'A server error occurred while collecting data.' : 'Lỗi khi thu thập dữ liệu từ máy chủ'));
     } finally {
       setLoading(false);
       setCurrentStep('');
@@ -157,7 +159,8 @@ export default function LiveCrawlTab({ onImportSuccess, onDismiss, defaultInput 
 
   const getDecisionTag = (dec?: string, primaryType?: string) => {
     const outcome = collectionOutcome(dec, primaryType);
-    return <Tag color={outcome === 'accepted' ? 'success' : outcome === 'rejected' ? 'error' : 'warning'}>{collectionOutcomeLabel(outcome)}</Tag>;
+    const label = collectionOutcomeLabel(outcome, en);
+    return <Tag color={outcome === 'accepted' ? 'success' : outcome === 'rejected' ? 'error' : 'warning'}>{label}</Tag>;
   };
 
   // Nút loại bỏ hồ sơ — mở Modal có lý do
@@ -178,9 +181,9 @@ export default function LiveCrawlTab({ onImportSuccess, onDismiss, defaultInput 
       {/* Modal nhập lý do loại bỏ */}
       <Modal
         open={dismissModalOpen}
-        title={<span style={{ color: '#DC2626', fontWeight: 700 }}>Loại bỏ hồ sơ @{result?.username}</span>}
-        okText="Xác nhận loại bỏ"
-        cancelText="Hủy"
+        title={<span style={{ color: '#DC2626', fontWeight: 700 }}>{en ? 'Remove profile' : 'Loại bỏ hồ sơ'} @{result?.username}</span>}
+        okText={en ? 'Confirm removal' : 'Xác nhận loại bỏ'}
+        cancelText={en ? 'Cancel' : 'Hủy'}
         okButtonProps={{ danger: true, disabled: !dismissReason }}
         onCancel={() => { setDismissModalOpen(false); setDismissReason(''); setDismissReasonNote(''); }}
         onOk={handleDismissConfirm}
@@ -235,10 +238,10 @@ export default function LiveCrawlTab({ onImportSuccess, onDismiss, defaultInput 
         <Card style={{ borderRadius: 12, textAlign: 'center', padding: '36px 20px', marginBottom: 20 }}>
           <Spin size="large" />
           <div style={{ marginTop: 16, fontSize: 14, fontWeight: 700, color: '#6D28D9' }}>
-            {currentStep || `Đang trích xuất dữ liệu trực tiếp của @${inputUrl || defaultInput}...`}
+            {currentStep || (en ? `Collecting data for @${inputUrl || defaultInput}…` : `Đang trích xuất dữ liệu trực tiếp của @${inputUrl || defaultInput}...`)}
           </div>
           <div style={{ fontSize: 12, color: '#94A3B8', marginTop: 4 }}>
-            Quá trình trích xuất trực tiếp bài đăng và thông số diễn ra trong khoảng 5 - 15 giây
+            {en ? 'Collecting recent posts and channel metrics usually takes 5–15 seconds.' : 'Quá trình trích xuất trực tiếp bài đăng và thông số diễn ra trong khoảng 5 - 15 giây'}
           </div>
         </Card>
       )}
@@ -250,10 +253,10 @@ export default function LiveCrawlTab({ onImportSuccess, onDismiss, defaultInput 
             description={
               <div>
                 <p style={{ fontWeight: 600, color: '#334155', marginBottom: 6 }}>
-                  Chưa có dữ liệu bài viết và thông số kênh cho @{inputUrl || defaultInput || 'tài khoản này'}
+                  {en ? <>No post or channel data found for @{inputUrl || defaultInput || 'this account'}</> : <>Chưa có dữ liệu bài viết và thông số kênh cho @{inputUrl || defaultInput || 'tài khoản này'}</>}
                 </p>
                 <p style={{ color: '#64748B', fontSize: 13, margin: 0 }}>
-                  Hồ sơ mới chỉ được ghi nhận tên kênh từ quét tự động. Bấm nút dưới đây để trích xuất trực tiếp thông tin và bài đăng để đối chiếu.
+                  {en ? 'Only the channel name has been recorded so far. Collect profile details and recent posts to review this creator.' : 'Hồ sơ mới chỉ được ghi nhận tên kênh từ quét tự động. Bấm nút dưới đây để trích xuất trực tiếp thông tin và bài đăng để đối chiếu.'}
                 </p>
               </div>
             }
@@ -264,7 +267,7 @@ export default function LiveCrawlTab({ onImportSuccess, onDismiss, defaultInput 
                 onClick={() => handleCrawl()}
                 style={{ background: '#7C3AED', borderColor: '#7C3AED', fontWeight: 600 }}
               >
-                Thu thập dữ liệu kênh
+                {en ? 'Collect channel data' : 'Thu thập dữ liệu kênh'}
               </Button>
               {onDismiss && result && <DismissButton />}
             </Space>
@@ -298,7 +301,7 @@ export default function LiveCrawlTab({ onImportSuccess, onDismiss, defaultInput 
           >
             <Space align="center" wrap>
               <Text strong style={{ fontSize: 14, color: '#0F172A' }}>
-                Đối chiếu kênh: @{result.username}
+                {en ? 'Review channel:' : 'Đối chiếu kênh:'} @{result.username}
               </Text>
               <Tag color="geekblue" style={{ fontWeight: 600, borderRadius: 4 }}>
                 {result.platform}
@@ -308,20 +311,20 @@ export default function LiveCrawlTab({ onImportSuccess, onDismiss, defaultInput 
                   {PRIMARY_TYPE_LABELS[result.primary_type.toUpperCase()] || result.primary_type}
                 </Tag>
               )}
-              <Tooltip title="Đánh giá sơ bộ tự động từ AI / Hệ thống quét">
+              <Tooltip title={en ? 'Preliminary result from automated analysis' : 'Đánh giá sơ bộ tự động từ AI / Hệ thống quét'}>
                 {getDecisionTag(result.decision, result.primary_type)}
               </Tooltip>
             </Space>
 
             <Space size={8} wrap>
-              <Tooltip title="Thu thập lại dữ liệu kênh nếu thông tin chưa đầy đủ">
+              <Tooltip title={en ? 'Collect channel data again if details are incomplete' : 'Thu thập lại dữ liệu kênh nếu thông tin chưa đầy đủ'}>
                 <Button
                   icon={<ReloadOutlined />}
                   onClick={() => handleCrawl()}
                   loading={loading}
                   disabled={approving}
                 >
-                  Thu thập lại
+                  {en ? 'Collect again' : 'Thu thập lại'}
                 </Button>
               </Tooltip>
 

@@ -1,3 +1,4 @@
+import { messages as workflow } from './workflow.en';
 export const enResources = {
   common: {
     brandName: 'InfluencerMatch',
@@ -45,7 +46,7 @@ export const enResources = {
       discovery: 'Creator Discovery',
       shortlist: 'Shortlist',
       aiRecommendation: 'AI Recommendations',
-      outreach: 'Outreach & Deals',
+      outreach: 'Outreach & Negotiation',
       collaboration: 'Collaborations',
       performance: 'Performance & Reports',
       history: 'Campaign History',
@@ -460,7 +461,8 @@ export const enResources = {
     create: 'Create Campaign',
   },
   outreach: {
-    title: 'Outreach & Deals',
+    workflow,
+    title: 'Outreach & Negotiation',
     counterofferAdvisor: 'Counteroffer Advisor',
   },
   collaboration: {

@@ -1,6 +1,8 @@
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { Alert, App, Button, Form, Input, List, Modal, Select, Space, Tag, Typography } from 'antd';
 import { creatorService, type CreatorCollectionRequest } from '../../../services/api/creatorService';
+import { useRealtimePageSync } from '../../../hooks/useRealtimePageSync';
+import './CreatorCollectionRequestModal.css';
 
 const statusText: Record<string, string> = {
   QUEUED: 'Đang chờ thu thập',
@@ -28,30 +30,38 @@ export default function CreatorCollectionRequestModal({
   const [saving, setSaving] = useState(false);
   const [loadingRequests, setLoadingRequests] = useState(false);
   const [requests, setRequests] = useState<CreatorCollectionRequest[]>([]);
+  const hasLoadedRequests = useRef(false);
   const campaignLimit = requests[0]?.campaignLimit ?? 5;
   const campaignUsed = requests[0]?.campaignUsed
     ?? requests.filter(request => ['RESERVED', 'QUEUED', 'COLLECTING', 'FOUND'].includes(request.status)).length;
 
   const loadRequests = useCallback(async () => {
     if (!campaignId) return;
-    setLoadingRequests(true);
     try {
       setRequests(await creatorService.listCreatorCollectionRequests(campaignId));
+      hasLoadedRequests.current = true;
     } catch (error) {
-      message.error(error instanceof Error ? error.message : 'Không tải được yêu cầu thu thập.');
+      if (!hasLoadedRequests.current) {
+        message.error(error instanceof Error ? error.message : 'Không tải được yêu cầu thu thập.');
+      }
     } finally {
       setLoadingRequests(false);
     }
   }, [campaignId, message]);
 
   useEffect(() => {
-    if (!open) return;
+    if (!open || !campaignId) return;
+    hasLoadedRequests.current = false;
+    setLoadingRequests(true);
     form.setFieldsValue({ platform: ['TIKTOK', 'INSTAGRAM', 'FACEBOOK'].includes(defaultPlatform.toUpperCase())
       ? defaultPlatform.toUpperCase() : 'TIKTOK' });
     void loadRequests();
-    const timer = window.setInterval(() => void loadRequests(), 15000);
-    return () => window.clearInterval(timer);
-  }, [open, defaultPlatform, form, loadRequests]);
+  }, [open, campaignId, defaultPlatform, form, loadRequests]);
+
+  useRealtimePageSync(() => { void loadRequests(); }, open, {
+    syncOnFocus: true,
+    pollIntervalMs: 60_000,
+  });
 
   const submit = async () => {
     if (!campaignId) {
@@ -82,7 +92,7 @@ export default function CreatorCollectionRequestModal({
   };
 
   return (
-    <Modal open={open} onCancel={onClose} title="Thêm nhà sáng tạo ngoài hệ thống" footer={null} width={620} destroyOnClose>
+    <Modal className="creator-collection-request-modal" open={open} onCancel={onClose} title="Thêm nhà sáng tạo ngoài hệ thống" footer={null} width={620} destroyOnClose>
       <Typography.Paragraph type="secondary">
         Nhập tên tài khoản hoặc đường dẫn kênh bạn muốn thêm. Nếu chưa có trong hệ thống, chúng tôi sẽ thu thập dữ liệu và tự thêm vào danh sách chiến dịch khi kênh đủ điều kiện.
       </Typography.Paragraph>

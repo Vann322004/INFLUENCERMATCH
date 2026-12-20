@@ -8,10 +8,7 @@ import type { BrandCampaignItem } from './types';
 const platformLabels: Record<string, string> = {
   tiktok: 'TikTok',
   instagram: 'Instagram',
-  youtube: 'YouTube',
   facebook: 'Facebook',
-  threads: 'Threads',
-  x: 'X',
 };
 
 interface CampaignMatchBannerProps {
@@ -52,7 +49,7 @@ export const CampaignMatchBanner: React.FC<CampaignMatchBannerProps> = ({
             <div className="cdiscovery-campaign-eyebrow-row">
               <span className="cdiscovery-campaign-eyebrow">CHIẾN DỊCH ĐANG KHÁM PHÁ</span>
               {(matchedCampaign.channels ?? []).map((ch) => (
-                <Tag key={ch} className="cdiscovery-campaign-chip">{platformLabels[ch] || ch}</Tag>
+                <Tag key={ch} className="cdiscovery-campaign-chip">{platformLabels[ch] || 'Khác'}</Tag>
               ))}
             </div>
             <h2>{matchedCampaign.name}</h2>

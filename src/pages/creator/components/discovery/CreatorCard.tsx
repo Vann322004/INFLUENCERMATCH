@@ -32,7 +32,6 @@ const getSocialProfileUrl = (platform: string, username: string): string | null 
   if (p === 'tiktok') return `https://www.tiktok.com/@${encodeURIComponent(clean)}`;
   if (p === 'instagram') return `https://www.instagram.com/${encodeURIComponent(clean)}/`;
   if (p === 'facebook') return `https://www.facebook.com/${encodeURIComponent(clean)}`;
-  if (p === 'youtube') return `https://www.youtube.com/@${encodeURIComponent(clean)}`;
   return null;
 };
 

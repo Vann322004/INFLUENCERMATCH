@@ -1,3 +1,5 @@
+import { wf } from '../../i18n/workflow';
+import { useTranslation } from 'react-i18next';
 import React, { useState, useEffect } from 'react';
 import { useNavigate, useLocation } from 'react-router-dom';
 import { Layout, Dropdown } from 'antd';
@@ -18,10 +20,10 @@ import { SidebarToggleIcon, ChatGptTooltip } from '../admin/sidebar/AdminSidebar
 const { Sider } = Layout;
 
 export const CREATOR_MENU_ITEMS = [
-  { key: 'dashboard', icon: <LineChartOutlined style={{ fontSize: 18 }} />, label: 'Tổng quan' },
-  { key: 'rate-card', icon: <DollarOutlined style={{ fontSize: 18 }} />, label: 'Bảng giá dịch vụ' },
-  { key: 'social-accounts', icon: <ApiOutlined style={{ fontSize: 18 }} />, label: 'Kênh liên kết' },
-  { key: 'bookings', icon: <CalendarOutlined style={{ fontSize: 18 }} />, label: 'Hợp tác' },
+  { key: 'dashboard', icon: <LineChartOutlined style={{ fontSize: 18 }} />, get label() { return wf('overview'); } },
+  { key: 'rate-card', icon: <DollarOutlined style={{ fontSize: 18 }} />, get label() { return wf('rateCardLabel859'); } },
+  { key: 'social-accounts', icon: <ApiOutlined style={{ fontSize: 18 }} />, get label() { return wf('linkedChannels'); } },
+  { key: 'bookings', icon: <CalendarOutlined style={{ fontSize: 18 }} />, get label() { return wf('bookings'); } },
 ];
 
 /**
@@ -29,6 +31,7 @@ export const CREATOR_MENU_ITEMS = [
  * ChatGptTooltip và trạng thái chọn với Brand, Data Manager và Admin.
  */
 export default function CreatorSidebar() {
+  useTranslation('outreach');
   const navigate = useNavigate();
   const location = useLocation();
 
@@ -53,7 +56,7 @@ export default function CreatorSidebar() {
   }, []);
 
   const currentUser = authService.getCurrentUser();
-  const userName = currentUser?.fullName || currentUser?.email || 'Nhà sáng tạo';
+  const userName = currentUser?.fullName || currentUser?.email || wf('creatorLabel504');
 
   const initials = (() => {
     const parts = (currentUser?.fullName || '').trim().split(/\s+/).filter(Boolean);
@@ -79,10 +82,10 @@ export default function CreatorSidebar() {
 
   const userDropdown: MenuProps['items'] = [
     { key: 'user-profile', icon: <IdcardOutlined />, label: 'Thông tin cá nhân', onClick: () => navigate('/creator/profile') },
-    { key: 'profile', icon: <UserOutlined />, label: 'Tổng quan nhà sáng tạo', onClick: () => navigate('/creator/dashboard') },
-    { key: 'settings', icon: <SettingOutlined />, label: 'Kênh liên kết', onClick: () => navigate('/creator/social-accounts') },
+    { key: 'profile', icon: <UserOutlined />, get label() { return wf('creatorOverview'); }, onClick: () => navigate('/creator/dashboard') },
+    { key: 'settings', icon: <SettingOutlined />, get label() { return wf('linkedChannels'); }, onClick: () => navigate('/creator/social-accounts') },
     { type: 'divider' },
-    { key: 'logout', icon: <LogoutOutlined />, danger: true, label: 'Đăng xuất', onClick: handleLogout },
+    { key: 'logout', icon: <LogoutOutlined />, danger: true, get label() { return wf('logout'); }, onClick: handleLogout },
   ];
 
   return (
@@ -105,12 +108,12 @@ export default function CreatorSidebar() {
         >
           <div style={{ width: '100%', display: 'flex', flexDirection: 'column', alignItems: 'center' }}>
             <div style={{ marginBottom: 12 }}>
-              <ChatGptTooltip title="Mở thanh bên" shortcut="Ctrl+Shift+S">
+              <ChatGptTooltip title={wf('expandMenu')} shortcut="Ctrl+Shift+S">
                 <button
                   type="button"
                   className="sidebar-rail-logo-btn"
                   onClick={() => setCollapsed(false)}
-                  aria-label="Mở thanh bên"
+                  aria-label={wf('expandMenu')}
                 >
                   <div className="sidebar-logo-icon-box">
                     <img src="/logo.png" alt="InfluencerMatch Logo" className="sidebar-logo-img" />
@@ -150,7 +153,7 @@ export default function CreatorSidebar() {
           <div style={{ marginTop: 'auto', paddingTop: 8, display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 6 }}>
             <Dropdown menu={{ items: userDropdown }} placement="topRight" trigger={['click']}>
               <div>
-                <ChatGptTooltip title={`${userName} (Nhà sáng tạo)`}>
+                <ChatGptTooltip title={`${userName} (${wf('creatorLabel504')})`}>
                   <div className="sidebar-rail-avatar-btn">
                     <span style={{ color: '#FFFFFF', fontWeight: 800, fontSize: 12 }}>
                       {initials}
@@ -172,12 +175,12 @@ export default function CreatorSidebar() {
         >
           <div>
             <div className="sidebar-expanded-header">
-              <ChatGptTooltip title="Thu gọn thanh bên" shortcut="Ctrl+Shift+S" placement="bottom">
+              <ChatGptTooltip title={wf('collapseMenu')} shortcut="Ctrl+Shift+S" placement="bottom">
                 <button
                   type="button"
                   className="sidebar-brand-btn"
                   onClick={() => setCollapsed(true)}
-                  aria-label="Thu gọn thanh bên"
+                  aria-label={wf('collapseMenu')}
                 >
                   <div className="sidebar-logo-icon-box">
                     <img src="/logo.png" alt="InfluencerMatch Logo" className="sidebar-logo-img" />
@@ -210,7 +213,7 @@ export default function CreatorSidebar() {
                 <div className="sidebar-user-avatar">{initials}</div>
                 <div className="sidebar-user-details" style={{ flex: 1, minWidth: 0 }}>
                   <div className="sidebar-user-name">{userName}</div>
-                  <div className="sidebar-user-role">Nhà sáng tạo</div>
+                  <div className="sidebar-user-role">{wf('creatorLabel504')}</div>
                 </div>
                 <SettingOutlined style={{ fontSize: 14, color: '#94A3B8', marginLeft: 'auto', flexShrink: 0 }} />
               </div>

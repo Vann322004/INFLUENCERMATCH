@@ -1,7 +1,7 @@
 import type { CampaignObjective, CampaignStatus } from './campaign.types';
 import type { CollaborationStatus, ExecutionSnapshot, MetricName } from './collaboration.types';
 
-export const historyPlatforms = ['TIKTOK', 'INSTAGRAM', 'YOUTUBE'] as const;
+export const historyPlatforms = ['TIKTOK', 'INSTAGRAM', 'FACEBOOK'] as const;
 export type HistoryPlatform = typeof historyPlatforms[number];
 
 export interface HistoryFilters {

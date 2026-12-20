@@ -10,7 +10,7 @@ import type { AsyncResource } from '../../../hooks/useAsyncResource';
 import { auditTimestamp } from '../../admin/audit/auditDisplay';
 import { FormDateTimePicker } from '../../../components/common/FormDatePickers';
 import './CreatorCatalogPage.css';
-const platformOptions = ['FACEBOOK', 'INSTAGRAM', 'TIKTOK', 'YOUTUBE'].map(value => ({value,label:value}));
+const platformOptions = ['FACEBOOK', 'INSTAGRAM', 'TIKTOK'].map(value => ({value,label:value}));
 const verificationLabels: Record<VerificationStatus,string> = {
  VERIFIED:'Đã xác minh trên InfluencerMatch', UNVERIFIED:'Chưa xác minh',
  LEGACY_UNVERIFIED:'Dữ liệu cũ chưa xác minh', SIMULATED:'Mô phỏng · không phải xác minh thật',

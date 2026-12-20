@@ -1,3 +1,5 @@
+import { wf, workflowLocale, workflowMoney } from '../../../i18n/workflow.ts';
+import { useTranslation } from 'react-i18next';
 import ImageUploadButton from '../../../components/common/ImageUploadButton';
 import CreatorAvatar from '../components/discovery/CreatorAvatar';
 import { creatorService } from '../../../services/api/creatorService';
@@ -62,7 +64,7 @@ import {
   CreatorRateCardPackage,
 } from '../../../services/api/creatorPortalService';
 import { authService } from '../../../services/api/authService';
-import { getErrorMessage } from '../../../services/apiClient';
+import { getErrorMessage } from '../../../i18n/workflowErrors';
 import { channelVerificationService, type LinkedChannel } from '../../../services/api/channelVerificationService';
 import ChannelVerification from './ChannelVerification';
 import './CreatorPortalPage.css';
@@ -70,6 +72,7 @@ import './CreatorPortalPage.css';
 import CreatorCooperationPage from './CreatorCooperationPage';
 
 export default function CreatorPortalPage() {
+  useTranslation('outreach');
   const location = useLocation();
   const navigate = useNavigate();
 
@@ -155,7 +158,7 @@ export default function CreatorPortalPage() {
     } catch (error) {
       if (!signal?.aborted) {
         if (!peekCreatorCache('portal-linked-channels')) setLinked(null);
-        setLinkedError(getErrorMessage(error, 'Không tải được kênh đã liên kết.'));
+        setLinkedError(getErrorMessage(error, wf('cannotLoadLinkedChannels')));
       }
       return null;
     }
@@ -239,7 +242,7 @@ export default function CreatorPortalPage() {
       const values = await rateCardForm.validateFields();
       const deliverables = values.deliverablesText
         ? values.deliverablesText.split('\n').filter((d: string) => d.trim().length > 0)
-        : ['1 Video chất lượng cao', 'Bàn giao file gốc'];
+        : [wf('highQualityVideo'), wf('originalFileDelivery')];
 
       const payload: CreatorRateCardPackage = {
         id: editingRateCard ? editingRateCard.id : 'rc_' + Date.now(),
@@ -258,7 +261,7 @@ export default function CreatorPortalPage() {
       setRateCards(updated);
       const saved = await creatorPortalService.updateProfileApi({ rateCards: updated }, profileEtagRef.current);
       if (saved?.etag) profileEtagRef.current = saved.etag;
-      message.success(editingRateCard ? 'Đã cập nhật gói dịch vụ thành công!' : 'Đã thêm gói dịch vụ mới thành công!');
+      message.success(editingRateCard ? wf('packageUpdated') : wf('packageAdded'));
       setRateCardModalOpen(false);
     } catch {}
   };
@@ -268,7 +271,7 @@ export default function CreatorPortalPage() {
     setRateCards(updated);
     const saved = await creatorPortalService.updateProfileApi({ rateCards: updated }, profileEtagRef.current);
     if (saved?.etag) profileEtagRef.current = saved.etag;
-    message.success('Đã xóa gói báo giá khỏi Rate Card.');
+    message.success(wf('packageRemoved'));
   };
 
   // 4. Handlers cho Xác minh CCCD
@@ -288,7 +291,7 @@ export default function CreatorPortalPage() {
       const values = await verifyForm.validateFields();
       const updated = creatorPortalService.saveVerification(values);
       setVerification(updated);
-      message.success('Đã gửi hồ sơ định danh CCCD! Trạng thái chuyển sang "Chờ duyệt".');
+      message.success(wf('idSubmittedForReview'));
       setVerifyModalOpen(false);
     } catch {}
   };
@@ -340,7 +343,7 @@ export default function CreatorPortalPage() {
                 <CreatorAvatar size={78} src={channels[0]?.avatarUrl ?? undefined} name={channels[0]?.displayName || user?.fullName} />
                 <span
                   className={`creator-status-dot ${isVerified ? 'verified' : 'unverified'}`}
-                  title={isVerified ? 'Có kênh đã xác minh trên InfluencerMatch' : 'Chưa xác nhận được kênh đã xác minh'}
+                  title={isVerified ? wf('verifiedChannelOnInfluencerMatch') : wf('verificationUnconfirmed')}
                 />
               </div>
 
@@ -348,21 +351,21 @@ export default function CreatorPortalPage() {
                 <div className="creator-hero-status-row">
                   <span className="creator-live-pill">
                     <span className="creator-live-dot" />
-                    {isVerified ? 'Có kênh đã xác minh' : 'Hồ sơ nhà sáng tạo'}
+                    {isVerified ? wf('verifiedChannel') : wf('creatorProfile')}
                   </span>
                 </div>
 
                 <h1 className="creator-editorial-title">
-                  {user?.fullName || 'Nhà sáng tạo'} <span className="creator-editorial-italic">Creator Studio</span>
+                  {user?.fullName || wf('creatorLabel504')} <span className="creator-editorial-italic">Creator Studio</span>
                 </h1>
 
                 <p className="creator-hero-bio">
-                  Hồ sơ Nhà sáng tạo trên InfluencerMatch • Kết nối và xác minh kênh để đồng bộ số liệu hiển thị cho Thương hiệu.
+                  {wf('linkAndVerifyYourChannelsToDisplay')}
                 </p>
 
                 <div className="creator-hero-chips">
                   <span className="creator-meta-chip">
-                    <strong>Kênh đã liên kết:</strong> {connectedChannelsCount ?? '—'}
+                    <strong>{wf('linkedChannelsLabel822')}</strong> {connectedChannelsCount ?? '—'}
                   </span>
                 </div>
               </div>
@@ -374,14 +377,14 @@ export default function CreatorPortalPage() {
                 onClick={() => handleTabChange('bookings')}
                 className="creator-secondary-btn"
               >
-                Hợp tác của tôi
+                {wf('myCollaborations')}
               </Button>
               <Button
                 icon={<DollarOutlined />}
                 onClick={() => handleTabChange('ratecard')}
                 className="creator-secondary-btn"
               >
-                Bảng giá ({rateCards.length})
+                {wf('rateCard')}{rateCards.length})
               </Button>
               <Button
                 type="primary"
@@ -389,7 +392,7 @@ export default function CreatorPortalPage() {
                 onClick={handleOpenClaimModal}
                 className="creator-primary-btn"
               >
-                Nộp đơn Claim Tích Xanh
+                {wf('submitVerificationClaim')}
               </Button>
             </div>
           </header>
@@ -404,7 +407,7 @@ export default function CreatorPortalPage() {
             const fmtCount = (n: number) =>
               n >= 1_000_000 ? `${(n / 1_000_000).toFixed(2)}M`
               : n >= 1_000 ? `${(n / 1_000).toFixed(1)}K`
-              : n.toLocaleString('vi-VN');
+              : n.toLocaleString(workflowLocale());
             const breakdown = reach?.platformBreakdown ?? [];
             const chartData = breakdown.map(item => ({
               name: item.userName ? `@${item.userName.replace(/^@+/, '')}` : item.platform,
@@ -421,11 +424,11 @@ export default function CreatorPortalPage() {
                       <EyeOutlined />
                     </div>
                     <div className="creator-bento-body">
-                      <span className="creator-bento-label">Tổng người theo dõi</span>
+                      <span className="creator-bento-label">{wf('totalFollowers')}</span>
                       <p className="creator-bento-value">{fmtCount(totalFollowers)}</p>
                       <div>
                         <span className="creator-bento-badge neutral">
-                          Tổng hợp {channelTotal} kênh
+                          {wf('combined')} {channelTotal} {wf('channels')}
                         </span>
                       </div>
                     </div>
@@ -438,11 +441,11 @@ export default function CreatorPortalPage() {
                       <VideoCameraOutlined />
                     </div>
                     <div className="creator-bento-body">
-                      <span className="creator-bento-label">Lượt xem TB / Video</span>
+                      <span className="creator-bento-label">{wf('averageViewsPerVideo')}</span>
                       <p className="creator-bento-value">{fmtCount(totalAvgViews)}</p>
                       <div>
                         <span className="creator-bento-badge neutral">
-                          Theo dữ liệu kênh đã duyệt
+                          {wf('basedOnVerifiedData')}
                         </span>
                       </div>
                     </div>
@@ -455,13 +458,13 @@ export default function CreatorPortalPage() {
                       <FireOutlined />
                     </div>
                     <div className="creator-bento-body">
-                      <span className="creator-bento-label">Tỷ lệ tương tác (ER%)</span>
+                      <span className="creator-bento-label">{wf('engagementRateER')}</span>
                       <p className="creator-bento-value">
                         {erPct > 0 ? `${erPct.toFixed(2)}%` : '—'}
                       </p>
                       <div>
                         <span className="creator-growth-pill">
-                          {erPct > 0 ? 'Trung bình gia quyền' : 'Chưa có dữ liệu ER'}
+                          {erPct > 0 ? wf('weightedAverage') : wf('erUnavailable')}
                         </span>
                       </div>
                     </div>
@@ -474,11 +477,11 @@ export default function CreatorPortalPage() {
                       <GlobalOutlined />
                     </div>
                     <div className="creator-bento-body">
-                      <span className="creator-bento-label">Kênh đã liên kết</span>
-                      <p className="creator-bento-value">{channelTotal} kênh</p>
+                      <span className="creator-bento-label">{wf('linkedChannels')}</span>
+                      <p className="creator-bento-value">{channelTotal} {wf('channels')}</p>
                       <div>
                         <span className="creator-bento-badge">
-                          {reach?.platforms?.length ? reach.platforms.join(', ') : 'Chưa liên kết kênh'}
+                          {reach?.platforms?.length ? reach.platforms.join(', ') : wf('noLinkedChannelsLabel833')}
                         </span>
                       </div>
                     </div>
@@ -498,9 +501,9 @@ export default function CreatorPortalPage() {
                   marginBottom: 18,
                 }}
               >
-                <strong style={{ color: '#6D28D9' }}>Cơ chế AI đề xuất kênh (4-Memory &amp; Post-Campaign Learning):</strong>{' '}
-                Mỗi hợp tác hoàn tất đúng hạn, đạt KPI và nhận đánh giá tốt từ Thương hiệu sẽ trực tiếp cộng điểm vào{' '}
-                <strong>M1 (Uy tín lịch sử)</strong> và <strong>M4 (Độ phù hợp thương hiệu)</strong>, giúp kênh của bạn được ưu tiên xếp hạng cao hơn trong các lượt Đề xuất AI tiếp theo.
+                <strong style={{ color: '#6D28D9' }}>{wf('aiRecommendationsMemoryPostCampaignLearning')}</strong>{' '}
+                {wf('timelyCollaborationsMeetingKPIsWithPositiveReviews')}{' '}
+                <strong>{wf('mTrackRecord')}</strong> {wf('and')} <strong>{wf('mBrandFit')}</strong>{wf('helpingFutureRecommendations')}
               </div>
 
               {/* 3. Real Analytics Row: Channel Comparison BarChart + Linked Channel Breakdown */}
@@ -512,11 +515,11 @@ export default function CreatorPortalPage() {
                     title={
                       <div className="creator-card-header-inline">
                         <div>
-                          <div className="creator-card-title">Hiệu suất theo Kênh đã liên kết</div>
-                          <div className="creator-card-subtitle">So sánh lượng người theo dõi và lượt xem trung bình từ dữ liệu thực tế</div>
+                          <div className="creator-card-title">{wf('linkedChannelPerformance')}</div>
+                          <div className="creator-card-subtitle">{wf('compareFollowersAndAverageViews')}</div>
                         </div>
                         <Tag color="blue" style={{ borderRadius: 999, fontWeight: 600, margin: 0 }}>
-                          Dữ liệu thực tế
+                          {wf('actualData')}
                         </Tag>
                       </div>
                     }
@@ -535,12 +538,12 @@ export default function CreatorPortalPage() {
                             />
                             <RechartsTooltip
                               formatter={(val: unknown, name: unknown) => [
-                                Number(val).toLocaleString('vi-VN'),
-                                name === 'followers' ? 'Followers' : 'Lượt xem TB',
+                                Number(val).toLocaleString(workflowLocale()),
+                                name === 'followers' ? wf('followers') : wf('averageViews'),
                               ]}
                               contentStyle={{ borderRadius: 10, borderColor: '#E2E8F0', fontSize: 12.5 }}
                             />
-                            <Legend formatter={(value) => (value === 'followers' ? 'Followers' : 'Lượt xem TB')} />
+                            <Legend formatter={(value) => (value === 'followers' ? wf('followers') : wf('averageViews'))} />
                             <Bar dataKey="followers" fill="#2563EB" radius={[6, 6, 0, 0]} maxBarSize={42} />
                             <Bar dataKey="avgViews" fill="#7C3AED" radius={[6, 6, 0, 0]} maxBarSize={42} />
                           </BarChart>
@@ -548,9 +551,9 @@ export default function CreatorPortalPage() {
                       </div>
                     ) : (
                       <div style={{ textAlign: 'center', padding: '36px 16px', color: '#64748B' }}>
-                        <p style={{ marginBottom: 12 }}>Bạn chưa có kênh mạng xã hội nào được xác minh để tổng hợp số liệu.</p>
+                        <p style={{ marginBottom: 12 }}>{wf('verifyAChannelToViewMetrics')}</p>
                         <Button type="primary" className="creator-primary-btn" onClick={handleOpenClaimModal}>
-                          Liên kết & xác minh kênh ngay
+                          {wf('linkVerifyNow')}
                         </Button>
                       </div>
                     )}
@@ -563,8 +566,8 @@ export default function CreatorPortalPage() {
                     className="creator-section-card"
                     title={
                       <div>
-                        <div className="creator-card-title">Chi tiết từng Kênh</div>
-                        <div className="creator-card-subtitle">Số liệu đồng bộ cho từng kênh thuộc quyền quản lý của bạn</div>
+                        <div className="creator-card-title">{wf('channelDetails')}</div>
+                        <div className="creator-card-subtitle">{wf('syncedMetricsByChannel')}</div>
                       </div>
                     }
                   >
@@ -598,7 +601,7 @@ export default function CreatorPortalPage() {
                       </div>
                     ) : (
                       <div style={{ textAlign: 'center', padding: '36px 16px', color: '#64748B' }}>
-                        Chưa có dữ liệu phân tích kênh.
+                        {wf('noAnalyticsAvailable')}
                       </div>
                     )}
                   </Card>
@@ -613,10 +616,10 @@ export default function CreatorPortalPage() {
               <Card
                 bordered={false}
                 className="creator-section-card"
-                title={<span className="creator-card-title">Kênh mạng xã hội đang liên kết ({connectedChannelsCount ?? '—'})</span>}
+                title={<span className="creator-card-title">{wf('linkedSocialChannels')}{connectedChannelsCount ?? '—'})</span>}
                 extra={
                   <Button type="link" size="small" onClick={() => handleTabChange('social')} style={{ fontWeight: 700, color: '#7C3AED', padding: 0 }}>
-                    Quản lý kênh →
+                    {wf('manageChannels')}
                   </Button>
                 }
               >
@@ -625,7 +628,7 @@ export default function CreatorPortalPage() {
                     <div key={ch.id} className="creator-mini-row">
                       <div style={{ display: 'flex', alignItems: 'center', gap: 12 }}>
                         <CreatorAvatar size={40} src={ch.avatarUrl ?? undefined} name={ch.displayName || ch.userName || ch.externalId} />
-                        <ImageUploadButton label="Đổi ảnh" disabled={!activeCreator || avatarUploading}
+                        <ImageUploadButton label={wf('changePhoto')} disabled={!activeCreator || avatarUploading}
                           onBusyChange={setAvatarUploading}
                           upload={(file, signal) => changeAvatar(ch.id, file, signal)} />
                         <div>
@@ -641,7 +644,7 @@ export default function CreatorPortalPage() {
                         </div>
                       </div>
                       <Tag color={ch.verifiedByInfluencerMatch ? 'success' : 'default'} style={{ borderRadius: 999, fontWeight: 600, margin: 0 }}>
-                        {ch.verifiedByInfluencerMatch ? 'Đã xác minh' : 'Đã liên kết'}
+                        {ch.verifiedByInfluencerMatch ? wf('verifiedLabel852') : wf('linked')}
                       </Tag>
                     </div>
                   ))}
@@ -653,10 +656,10 @@ export default function CreatorPortalPage() {
               <Card
                 bordered={false}
                 className="creator-section-card"
-                title={<span className="creator-card-title">Gói dịch vụ Rate Card nổi bật ({rateCards.length} gói)</span>}
+                title={<span className="creator-card-title">{wf('featuredPackages')}{rateCards.length} {wf('packages')}</span>}
                 extra={
                   <Button type="link" size="small" onClick={() => handleTabChange('ratecard')} style={{ fontWeight: 700, color: '#7C3AED', padding: 0 }}>
-                    Chỉnh sửa bảng giá →
+                    {wf('editRateCard')}
                   </Button>
                 }
               >
@@ -668,11 +671,11 @@ export default function CreatorPortalPage() {
                           {pkg.name}
                         </div>
                         <div style={{ fontSize: 12, color: '#6B7280' }}>
-                          {pkg.platform} • {pkg.format} • Bàn giao {pkg.turnaroundDays} ngày
+                          {pkg.platform} • {pkg.format} {wf('delivery')} {pkg.turnaroundDays} {wf('days')}
                         </div>
                       </div>
                       <div style={{ fontWeight: 800, color: '#6D28D9', fontSize: 14, whiteSpace: 'nowrap' }}>
-                        {pkg.priceVnd.toLocaleString('vi-VN')} ₫
+                        {workflowMoney(pkg.priceVnd)}
                       </div>
                     </div>
                   ))}
@@ -690,8 +693,8 @@ export default function CreatorPortalPage() {
         <div className="creator-admin-rate-page">
           <header className="creator-admin-rate-header">
             <div>
-              <h1>Bảng giá dịch vụ</h1>
-              <p>Quản lý các gói sản xuất nội dung, mức giá niêm yết và điều khoản bàn giao cho Thương hiệu.</p>
+              <h1>{wf('rateCardLabel859')}</h1>
+              <p>{wf('manageProductionPackagesPricesAndDeliveryTerms')}</p>
             </div>
             <Button
               type="primary"
@@ -699,25 +702,25 @@ export default function CreatorPortalPage() {
               onClick={handleOpenAddRateCard}
               style={{ background: '#7C3AED', borderColor: '#7C3AED', fontWeight: 600, borderRadius: 8 }}
             >
-              Thêm gói dịch vụ mới
+              {wf('addPackage')}
             </Button>
           </header>
 
           <div className="creator-admin-rate-stats">
             <section>
-              <span>Tổng số gói đang niêm yết</span>
-              <strong>{rateCards.length} gói</strong>
-              <small>Hiển thị công khai cho Thương hiệu tham khảo</small>
+              <span>{wf('listedPackages')}</span>
+              <strong>{rateCards.length} {wf('packagesLabel863')}</strong>
+              <small>{wf('visibleToBrands')}</small>
             </section>
             <section>
-              <span>Mức báo giá trung bình</span>
-              <strong>{avgRateCardPrice.toLocaleString('vi-VN')} ₫</strong>
-              <small>Tính trung bình trên {rateCards.length} gói hiện có</small>
+              <span>{wf('averagePrice')}</span>
+              <strong>{workflowMoney(avgRateCardPrice)}</strong>
+              <small>{wf('basedOn')} {rateCards.length} {wf('currentPackages')}</small>
             </section>
             <section>
-              <span>Trạng thái nhận hợp tác</span>
-              <strong>Đang mở</strong>
-              <small>Sẵn sàng nhận lời mời hợp tác từ Thương hiệu</small>
+              <span>{wf('availability')}</span>
+              <strong>{wf('openLabel869')}</strong>
+              <small>{wf('acceptingInvitations')}</small>
             </section>
           </div>
 
@@ -728,7 +731,7 @@ export default function CreatorPortalPage() {
                   allowClear
                   value={rateCardSearch}
                   onChange={e => setRateCardSearch(e.target.value)}
-                  placeholder="Tìm theo tên gói, mô tả hoặc hạng mục bàn giao..."
+                  placeholder={wf('searchPackagesDescriptionsOrDeliverables')}
                   style={{ maxWidth: 340 }}
                 />
                 <Select
@@ -736,11 +739,11 @@ export default function CreatorPortalPage() {
                   onChange={setRateCardPlatform}
                   style={{ width: 170 }}
                   options={[
-                    { value: 'ALL', label: 'Tất cả nền tảng' },
+                    { value: 'ALL', label: wf('allPlatforms') },
                     { value: 'TIKTOK', label: 'TikTok' },
                     { value: 'INSTAGRAM', label: 'Instagram' },
-                    { value: 'YOUTUBE', label: 'YouTube' },
-                    { value: 'MULTI_PLATFORM', label: 'Đa nền tảng' },
+                    { value: 'FACEBOOK', label: 'Facebook' },
+                    { value: 'MULTI_PLATFORM', label: wf('crossPlatform') },
                   ]}
                 />
               </div>
@@ -754,7 +757,7 @@ export default function CreatorPortalPage() {
                       .filter(Boolean)
                       .some(v => String(v).toLowerCase().includes(q));
                   }).length;
-                  return `${count} gói dịch vụ`;
+                  return wf('packagesLabel874', { v0: count });
                 })()}
               </span>
             </div>
@@ -771,24 +774,24 @@ export default function CreatorPortalPage() {
               })}
               pagination={{ pageSize: 5, hideOnSinglePage: true, showSizeChanger: false }}
               scroll={{ x: 960 }}
-              locale={{ emptyText: 'Chưa có gói dịch vụ phù hợp. Bấm "Thêm gói dịch vụ mới" để tạo.' }}
+              locale={{ emptyText: wf('noMatchingPackagesSelectAddPackageTo') }}
               columns={[
                 {
-                  title: 'Gói dịch vụ',
+                  title: wf('package'),
                   key: 'name',
                   width: 235,
                   render: (_, pkg) => (
                     <div className="creator-rate-table-name">
                       <div style={{ display: 'flex', alignItems: 'center', gap: 6, flexWrap: 'wrap' }}>
                         <strong>{pkg.name}</strong>
-                        {pkg.isPopular && <Tag color="purple" style={{ margin: 0, fontSize: 11 }}>Phổ biến</Tag>}
+                        {pkg.isPopular && <Tag color="purple" style={{ margin: 0, fontSize: 11 }}>{wf('popular')}</Tag>}
                       </div>
-                      <p title={pkg.description}>{pkg.description || 'Chưa có mô tả'}</p>
+                      <p title={pkg.description}>{pkg.description || wf('noDescription')}</p>
                     </div>
                   ),
                 },
                 {
-                  title: 'Nền tảng / Định dạng',
+                  title: wf('platformFormat'),
                   key: 'platform',
                   width: 155,
                   render: (_, pkg) => (
@@ -798,25 +801,25 @@ export default function CreatorPortalPage() {
                   ),
                 },
                 {
-                  title: 'Mức giá niêm yết',
+                  title: wf('listPrice'),
                   key: 'price',
                   width: 145,
                   render: (_, pkg) => (
                     <div className="creator-rate-table-price">
-                      <strong>{pkg.priceVnd.toLocaleString('vi-VN')} ₫</strong>
-                      <span>Giao bài: {pkg.turnaroundDays} ngày</span>
+                      <strong>{workflowMoney(pkg.priceVnd)}</strong>
+                      <span>{wf('deliveryLabel881')} {pkg.turnaroundDays} {wf('days')}</span>
                     </div>
                   ),
                 },
                 {
-                  title: <span style={{ whiteSpace: 'nowrap' }}>Bản quyền</span>,
+                  title: <span style={{ whiteSpace: 'nowrap' }}>{wf('usageRights')}</span>,
                   dataIndex: 'usageRightsDays',
                   key: 'usageRightsDays',
                   width: 105,
-                  render: (days: number) => <span style={{ whiteSpace: 'nowrap' }}>{days} ngày</span>,
+                  render: (days: number) => <span style={{ whiteSpace: 'nowrap' }}>{days} {wf('days')}</span>,
                 },
                 {
-                  title: 'Hạng mục bàn giao',
+                  title: wf('deliverablesLabel883'),
                   key: 'deliverables',
                   width: 245,
                   render: (_, pkg) => (
@@ -834,9 +837,9 @@ export default function CreatorPortalPage() {
                   align: 'right',
                   render: (_, pkg) => (
                     <Space size={6}>
-                      <Button size="small" onClick={() => handleOpenEditRateCard(pkg)}>Chỉnh sửa</Button>
-                      <Popconfirm title="Xóa gói báo giá này?" okText="Xóa" cancelText="Hủy" onConfirm={() => handleDeleteRateCard(pkg.id)}>
-                        <Button size="small" danger>Xóa</Button>
+                      <Button size="small" onClick={() => handleOpenEditRateCard(pkg)}>{wf('edit')}</Button>
+                      <Popconfirm title={wf('deleteThisPackage')} okText={wf('delete')} cancelText={wf('cancel')} onConfirm={() => handleDeleteRateCard(pkg.id)}>
+                        <Button size="small" danger>{wf('delete')}</Button>
                       </Popconfirm>
                     </Space>
                   ),
@@ -856,10 +859,10 @@ export default function CreatorPortalPage() {
       {/* ========================================================================= */}
       {/* VIEW 4: ĐỊNH DANH PHÁP LÝ eKYC (/creator/verification)                    */}
       {/* ========================================================================= */}
-      {activeTab === 'verification' && <Card className="creator-section-card" title="Định danh pháp lý">
-        <Alert type="info" showIcon title="Xác minh CCCD hiện chưa khả dụng"
-          description="Để xác nhận quyền quản lý kênh, hãy xác minh qua nền tảng hoặc gửi bằng chứng thủ công tại Kênh liên kết." />
-        <Button style={{ marginTop: 16 }} onClick={() => handleTabChange('social')}>Đến Kênh liên kết</Button>
+      {activeTab === 'verification' && <Card className="creator-section-card" title={wf('legalIdentity')}>
+        <Alert type="info" showIcon title={wf('idVerificationUnavailable')}
+          description={wf('verifyViaPlatformOrSubmitManualEvidence')} />
+        <Button style={{ marginTop: 16 }} onClick={() => handleTabChange('social')}>{wf('goToLinkedChannels')}</Button>
       </Card>}
 
       {/* ========================================================================= */}
@@ -874,44 +877,44 @@ export default function CreatorPortalPage() {
         title={
           <div style={{ display: 'flex', alignItems: 'center', gap: 8, fontSize: 15.5, fontWeight: 700, color: '#0F172A' }}>
             <DollarOutlined style={{ color: '#7C3AED' }} />
-            <span>{editingRateCard ? 'Chỉnh sửa gói dịch vụ' : 'Thêm gói dịch vụ mới'}</span>
+            <span>{editingRateCard ? wf('editPackage') : wf('addPackage')}</span>
           </div>
         }
         open={rateCardModalOpen}
         onCancel={() => setRateCardModalOpen(false)}
         onOk={() => void handleSaveRateCard()}
-        okText="Lưu gói dịch vụ"
-        cancelText="Hủy"
+        okText={wf('savePackage')}
+        cancelText={wf('cancel')}
         width={660}
         destroyOnClose
       >
         <Form form={rateCardForm} layout="vertical" className="rate-card-modal-form">
-          <Form.Item name="name" label="Tên gói dịch vụ" rules={[{ required: true, message: 'Vui lòng nhập tên gói!' }]}>
-            <Input placeholder="VD: 1 Video TikTok đánh giá chuyên sâu (60s)" />
+          <Form.Item name="name" label={wf('packageName')} rules={[{ required: true, message: wf('enterPackageName') }]}>
+            <Input placeholder={wf('exampleInDepthTikTokReviewS')} />
           </Form.Item>
 
           <Row gutter={12}>
             <Col xs={24} sm={12}>
-              <Form.Item name="platform" label="Nền tảng" rules={[{ required: true }]}>
+              <Form.Item name="platform" label={wf('platform')} rules={[{ required: true }]}>
                 <Select
                   options={[
                     { value: 'TIKTOK', label: 'TikTok' },
                     { value: 'INSTAGRAM', label: 'Instagram' },
-                    { value: 'YOUTUBE', label: 'YouTube' },
-                    { value: 'MULTI_PLATFORM', label: 'Đa nền tảng' },
+                    { value: 'FACEBOOK', label: 'Facebook' },
+                    { value: 'MULTI_PLATFORM', label: wf('crossPlatform') },
                   ]}
                 />
               </Form.Item>
             </Col>
             <Col xs={24} sm={12}>
-              <Form.Item name="format" label="Định dạng" rules={[{ required: true }]}>
+              <Form.Item name="format" label={wf('format')} rules={[{ required: true }]}>
                 <Select
                   options={[
-                    { value: 'VIDEO', label: 'Video ngắn (60s)' },
-                    { value: 'REEL', label: 'Video ngắn dọc (Reel)' },
-                    { value: 'STORY', label: 'Tin 24 giờ (Story)' },
-                    { value: 'REVIEW', label: 'Video dài / Đánh giá' },
-                    { value: 'COMBO', label: 'Gói kết hợp' },
+                    { value: 'VIDEO', label: wf('shortVideoS') },
+                    { value: 'REEL', label: wf('verticalVideoReel') },
+                    { value: 'STORY', label: wf('hourStory') },
+                    { value: 'REVIEW', label: wf('longVideoReview') },
+                    { value: 'COMBO', label: wf('bundle') },
                   ]}
                 />
               </Form.Item>
@@ -920,11 +923,11 @@ export default function CreatorPortalPage() {
 
           <Row gutter={12}>
             <Col xs={24} sm={10}>
-              <Form.Item name="priceVnd" label="Mức giá niêm yết (VNĐ)" rules={[{ required: true, message: 'Nhập giá tiền!' }]}>
-                <InputNumber
+              <Form.Item name="priceVnd" label={wf('listPriceVND')} rules={[{ required: true, message: wf('enterPrice') }]}>
+                <InputNumber<number>
                   style={{ width: '100%' }}
-                  formatter={(val) => `${val}`.replace(/\B(?=(\d{3})+(?!\d))/g, ',')}
-                  parser={(val) => val!.replace(/\$\s?|(,*)/g, '') as any}
+                  formatter={(val) => val == null ? '' : `${val}`.replace(/\B(?=(\d{3})+(?!\d))/g, workflowLocale() === 'en-US' ? ',' : '.')}
+                  parser={(val) => Number((val ?? '').replace(/[.,]/g, ''))}
                   addonAfter="₫"
                   min={1000000}
                   step={1000000}
@@ -932,23 +935,23 @@ export default function CreatorPortalPage() {
               </Form.Item>
             </Col>
             <Col xs={12} sm={7}>
-              <Form.Item name="turnaroundDays" label="Bàn giao (ngày)" rules={[{ required: true }]}>
+              <Form.Item name="turnaroundDays" label={wf('deliveryDays')} rules={[{ required: true }]}>
                 <InputNumber min={1} max={30} style={{ width: '100%' }} />
               </Form.Item>
             </Col>
             <Col xs={12} sm={7}>
-              <Form.Item name="usageRightsDays" label="Bản quyền (ngày)" rules={[{ required: true }]}>
+              <Form.Item name="usageRightsDays" label={wf('usageRightsDays')} rules={[{ required: true }]}>
                 <InputNumber min={7} max={365} style={{ width: '100%' }} />
               </Form.Item>
             </Col>
           </Row>
 
-          <Form.Item name="description" label="Mô tả quyền lợi">
-            <Input.TextArea autoSize={{ minRows: 2 }} style={{ overflow: 'hidden', resize: 'none' }} placeholder="Mô tả phong cách làm video, kịch bản, cam kết tương tác..." />
+          <Form.Item name="description" label={wf('benefits')}>
+            <Input.TextArea autoSize={{ minRows: 2 }} style={{ overflow: 'hidden', resize: 'none' }} placeholder={wf('describeStyleScriptAndEngagementTargets')} />
           </Form.Item>
 
-          <Form.Item name="deliverablesText" label="Các hạng mục bàn giao (mỗi dòng một ý)" style={{ marginBottom: 0 }}>
-            <Input.TextArea autoSize={{ minRows: 3 }} style={{ overflow: 'hidden', resize: 'none' }} placeholder="1 Video TikTok HD (60s)&#10;Gắn liên kết tiểu sử 7 ngày&#10;Bàn giao tệp MP4 sạch" />
+          <Form.Item name="deliverablesText" label={wf('deliverablesOnePerLine')} style={{ marginBottom: 0 }}>
+            <Input.TextArea autoSize={{ minRows: 3 }} style={{ overflow: 'hidden', resize: 'none' }} placeholder={wf('hdTikTokVideoSBioLinkFor')} />
           </Form.Item>
         </Form>
       </Modal>
@@ -958,41 +961,41 @@ export default function CreatorPortalPage() {
         title={
           <div style={{ display: 'flex', alignItems: 'center', gap: 8, fontSize: 15, fontWeight: 800 }}>
             <IdcardOutlined style={{ color: '#7C3AED' }} />
-            <span>Cập nhật Hồ sơ Căn Cước Công Dân (eKYC)</span>
+            <span>{wf('updateIdentityProfileEKYC')}</span>
           </div>
         }
         open={verifyModalOpen}
         onCancel={() => setVerifyModalOpen(false)}
         onOk={() => void handleSubmitVerification()}
-        okText="Gửi hồ sơ thẩm định"
-        cancelText="Hủy"
+        okText={wf('submitForReview')}
+        cancelText={wf('cancel')}
         width={520}
         destroyOnClose
       >
         <Form form={verifyForm} layout="vertical" style={{ marginTop: 14 }}>
-          <Form.Item name="fullName" label="Họ và tên theo CCCD" rules={[{ required: true }]}>
+          <Form.Item name="fullName" label={wf('fullLegalName')} rules={[{ required: true }]}>
             <Input />
           </Form.Item>
           <Row gutter={12}>
             <Col span={12}>
-              <Form.Item name="idNumber" label="Số thẻ CCCD (12 số)" rules={[{ required: true }]}>
+              <Form.Item name="idNumber" label={wf('idNumberDigits')} rules={[{ required: true }]}>
                 <Input maxLength={12} />
               </Form.Item>
             </Col>
             <Col span={12}>
-              <Form.Item name="dateOfBirth" label="Ngày sinh (YYYY-MM-DD)" rules={[{ required: true }]}>
+              <Form.Item name="dateOfBirth" label={wf('dateOfBirthYYYYMMDD')} rules={[{ required: true }]}>
                 <Input placeholder="1997-11-13" />
               </Form.Item>
             </Col>
           </Row>
           <Row gutter={12}>
             <Col span={12}>
-              <Form.Item name="phone" label="Số điện thoại chính chủ" rules={[{ required: true }]}>
+              <Form.Item name="phone" label={wf('registeredPhone')} rules={[{ required: true }]}>
                 <Input />
               </Form.Item>
             </Col>
             <Col span={12}>
-              <Form.Item name="email" label="Email nhận thông báo" rules={[{ required: true, type: 'email' }]}>
+              <Form.Item name="email" label={wf('notificationEmail')} rules={[{ required: true, type: 'email' }]}>
                 <Input />
               </Form.Item>
             </Col>
