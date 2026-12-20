@@ -70,9 +70,9 @@ export default function QuotaTab({ quotas, subInfo, loading, onGoToPlans }: Quot
           const isHighUsage = percent >= 80;
 
           return (
-            <Col xs={24} sm={12} lg={6} key={quota.id}>
+            <Col xs={24} sm={12} lg={8} key={quota.id} className="quota-column">
               <div className="quota-card">
-                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', marginBottom: 10 }}>
+                <div className="quota-card-header" style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start' }}>
                   <span style={{ fontWeight: 700, fontSize: 13.5, color: '#1E293B' }}>
                     {quota.title}
                   </span>
