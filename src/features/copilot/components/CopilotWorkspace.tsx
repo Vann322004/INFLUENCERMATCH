@@ -28,7 +28,8 @@ import {
   type CopilotDomainDescriptor,
 } from '../domains/domainMetadata';
 import { useCopilotContext } from '../hooks/useCopilotHooks';
-import { CopilotResponseRenderer } from '../renderers/CopilotResponseRenderer';
+import { CopilotResponseRenderer, displayFact } from '../renderers/CopilotResponseRenderer';
+import { presentCopilotText, presentFactLabel } from '../renderers/copilotPresentation';
 import { supportService, type SupportRequestItem } from '../services/supportService';
 import { askCopilot } from '../services/copilotService';
 import {
@@ -448,7 +449,7 @@ function CopilotDrawerSession({
           {messages.map(m => (
             <article key={m.id} className={`im-copilot-message is-${m.role}`}>
               <small>{m.role === 'user' ? (en ? 'You' : 'Bạn') : brandTitle}</small>
-              <p>{m.text}</p>
+              <p>{m.role === 'assistant' ? presentCopilotText(m.text, en) : m.text}</p>
               {m.result && (
                 <CopilotResponseRenderer
                   result={m.result}
@@ -459,16 +460,15 @@ function CopilotDrawerSession({
                   }}
                   onCopy={() => {
                     const copyText = [
-                      m.text,
+                      presentCopilotText(m.text, en),
                       ...m.result!.facts.map(
-                        f =>
-                          `${f.label}: ${f.value ?? (en ? 'Not available' : 'Chưa có dữ liệu')} ${f.unit ?? ''} (${f.sourceRef})`,
+                        f => `${presentFactLabel(f, en)}: ${displayFact(f, en)}`,
                       ),
                       ...m.result!.sections.flatMap(section => section.type === 'TABLE'
                         ? [section.title, section.columns?.join(' | '), ...(section.rows ?? []).map(row => row.join(' | '))]
                         : []),
-                      ...m.result!.limitations,
-                    ].join('\n');
+                      ...m.result!.limitations.map(lim => presentCopilotText(lim, en)),
+                    ].filter(Boolean).join('\n');
                     void navigator.clipboard
                       .writeText(copyText)
                       .then(() => message.success(en ? 'Copied' : 'Đã sao chép'))

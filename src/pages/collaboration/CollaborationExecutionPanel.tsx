@@ -1049,8 +1049,8 @@ export default function CollaborationExecutionPanel({ summary, brand, permission
     entityType: selectedUnit ? 'DELIVERABLE' : 'COLLABORATION',
     entityId: selectedUnit ? `${id}:${selectedUnit.id}` : id,
     label: summary.campaignName
-      ? `Hợp tác & Nghiệm thu · ${summary.campaignName} (WF-03)`
-      : 'Chi tiết Hợp tác & Nghiệm thu (WF-03)',
+      ? `Hợp tác & Nghiệm thu · ${summary.campaignName}`
+      : 'Chi tiết Hợp tác & Nghiệm thu',
   });
   const financeButtonLabel = readiness?.hasPositiveCost ? 'Xác nhận chi phí' : 'Ghi tài chính';
   const openFinance = () => startAction({ kind: 'finance', outcomeRevision: latest?.revision, editing: hasFinance(latest?.payload) });

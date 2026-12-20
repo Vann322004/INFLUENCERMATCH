@@ -489,7 +489,7 @@ function BrandCollaborations({ campaigns }: { campaigns: CampaignResponse[] }) {
     campaignId: primaryBrandCampaignId,
     entityType: primaryBrandCollab ? 'COLLABORATION' : (primaryBrandCampaignId ? 'CAMPAIGN_REPORT' : undefined),
     entityId: primaryBrandCollab?.id ?? primaryBrandCampaignId,
-    label: 'Quản lý Hợp tác & Nghiệm thu (WF-03)',
+    label: 'Quản lý Hợp tác & Nghiệm thu',
   });
 
   useEffect(() => {
@@ -898,7 +898,7 @@ export function CreatorCollaborations() {
     campaignId: primaryCreatorCollab?.campaignId,
     entityType: primaryCreatorCollab ? 'COLLABORATION' : undefined,
     entityId: primaryCreatorCollab?.id,
-    label: 'Hợp tác của Creator (WF-03)',
+    label: 'Hợp tác của Nhà sáng tạo',
   });
 
   if (!canView) return <Alert type="warning" showIcon title={wf('collaborationAccessDenied')} />;

@@ -101,7 +101,7 @@ export default function CampaignHistoryDetail({ campaignId, canDuplicate, canRec
     campaignId: isUuid(campaignId) ? campaignId : undefined,
     entityType: isUuid(campaignId) ? 'CAMPAIGN_REPORT' : undefined,
     entityId: isUuid(campaignId) ? campaignId : undefined,
-    label: 'Lịch sử & Báo cáo Chiến dịch (WF-03)',
+    label: 'Lịch sử & Báo cáo Chiến dịch',
   });
   return <>
     <Link to={{ pathname: '/campaign-history', search }} className="history-back"><ArrowLeftOutlined aria-hidden /> Quay lại danh sách</Link>

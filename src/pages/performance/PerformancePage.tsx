@@ -476,7 +476,7 @@ export default function PerformancePage() {
     campaignId: fallbackCampaignId,
     entityType: fallbackCampaignId ? 'CAMPAIGN_REPORT' : undefined,
     entityId: fallbackCampaignId,
-    label: campaign ? `Báo cáo Hiệu quả · ${campaign.name} (WF-03)` : 'Báo cáo Hiệu quả & ROI (WF-03)',
+    label: campaign ? `Báo cáo Hiệu quả · ${campaign.name}` : 'Báo cáo Hiệu quả & ROI',
   });
 
   useEffect(() => {

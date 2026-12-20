@@ -130,3 +130,35 @@ test('Copilot domainMetadata: routes map to expected domains and unimplemented d
   assert.equal(COPILOT_DOMAIN_METADATA.DATA_OPERATIONS.implemented, false);
   assert.equal(COPILOT_DOMAIN_METADATA.ACCOUNT_SUBSCRIPTION.implemented, false);
 });
+
+const {
+  presentCopilotText,
+  presentFactSource,
+  presentFactValue,
+} = loadTsModule('../src/features/copilot/renderers/copilotPresentation.ts', [
+  'presentCopilotText',
+  'presentFactSource',
+  'presentFactValue',
+]);
+
+test('Copilot presentation: strips NULL_UNAVAILABLE, enum codes, and raw sourceRef identifiers for end users', () => {
+  const rawAiText =
+    'Nguồn số liệu kết quả hiện tại chưa có dữ liệu (NULL_UNAVAILABLE). Trạng thái IN_PROGRESS với nguồn PUBLIC_POST_CRAWL và SELF_REPORTED.';
+  const cleanedVi = presentCopilotText(rawAiText, false);
+  assert.equal(cleanedVi.includes('NULL_UNAVAILABLE'), false);
+  assert.equal(cleanedVi.includes('IN_PROGRESS'), false);
+  assert.equal(cleanedVi.includes('PUBLIC_POST_CRAWL'), false);
+  assert.equal(cleanedVi.includes('SELF_REPORTED'), false);
+  assert.equal(cleanedVi.includes('đang thực hiện'), true);
+
+  assert.equal(presentFactSource('cooperation.collaboration_execution', false), 'Thông tin hợp tác');
+  assert.equal(presentFactSource('cooperation.collaboration_execution', true), 'Collaboration progress');
+  assert.equal(presentFactSource('cooperation.post_metric_collections', false), 'Số liệu từ bài đăng');
+  assert.equal(
+    presentFactValue(
+      { id: 'outcome_metric_source', label: 'Nguồn', value: 'MIXED', sourceRef: 'cooperation.collaboration_execution' },
+      false,
+    ),
+    'Kết hợp lấy tự động & nhập bổ sung',
+  );
+});
