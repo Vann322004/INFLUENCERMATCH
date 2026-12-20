@@ -39,6 +39,7 @@ export interface LiveCrawlResult {
     creator_id?: string | null; metric_id?: string | null;
     operation?: 'CREATED' | 'UPDATED' | 'UNCHANGED' | null; freshness_status?: string | null };
   reason_codes?: string[];
+  search_keyword?: string;
   latency_ms?: number;
   recent_posts?: CrawledRecentPost[];
   collected_at?: string;
