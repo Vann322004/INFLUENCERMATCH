@@ -129,6 +129,31 @@ interface AppSiderProps {
   inDrawer?: boolean;
 }
 
+function BrandAvatar({ name, initials }: { name: string; initials: string }) {
+  const [logo, setLogo] = useState<string | null>(null);
+
+  useEffect(() => {
+    let active = true;
+    brandService.getMyBrandForEdit()
+      .then(profile => {
+        if (active) setLogo(profile?.brand.logoUrl?.trim() || null);
+      })
+      .catch(() => {
+        // Keep the initials when the brand profile is unavailable.
+      });
+    return () => { active = false; };
+  }, []);
+
+  return logo ? (
+    <img
+      src={logo}
+      alt={name}
+      onError={() => setLogo(null)}
+      style={{ width: '100%', height: '100%', objectFit: 'cover', borderRadius: '50%' }}
+    />
+  ) : initials;
+}
+
 export default function AppSider({ collapsed: initialCollapsed = false, inDrawer = false }: AppSiderProps) {
   const { t } = useTranslation('common');
   const navigate = useNavigate();
@@ -171,25 +196,6 @@ export default function AppSider({ collapsed: initialCollapsed = false, inDrawer
     return 'AM';
   };
 
-  const [brandLogoUrl, setBrandLogoUrl] = useState<string | null>(null);
-
-  useEffect(() => {
-    if (currentUser?.role !== 'BRAND' || currentUser?.avatarUrl) return;
-    let active = true;
-    brandService
-      .getMyBrandForEdit()
-      .then(res => {
-        if (active && res?.brand?.logoUrl) {
-          setBrandLogoUrl(res.brand.logoUrl);
-        }
-      })
-      .catch(() => {});
-    return () => {
-      active = false;
-    };
-  }, [currentUser?.role, currentUser?.avatarUrl]);
-
-  const avatarSrc = currentUser?.avatarUrl || brandLogoUrl;
   const initials = getInitials();
   const userName = currentUser?.fullName || t('actions.brandWorkspace');
   const userSubline = currentUser?.email || t('actions.brandWorkspace');
@@ -430,12 +436,8 @@ export default function AppSider({ collapsed: initialCollapsed = false, inDrawer
             <Dropdown menu={{ items: userDropdownItems }} placement="topRight" trigger={['click']}>
               <button type="button" className="sidebar-user-info-row" style={{ cursor: 'pointer', width: '100%', textAlign: 'left', border: 0 }}>
                 <div className="sidebar-user-avatar" style={{ overflow: 'hidden' }}>
-                  {avatarSrc ? (
-                    <img
-                      src={avatarSrc}
-                      alt={userName}
-                      style={{ width: '100%', height: '100%', objectFit: 'cover', borderRadius: '50%' }}
-                    />
+                  {currentUser?.role === 'BRAND' ? (
+                    <BrandAvatar key={currentUser.id} name={userName} initials={initials} />
                   ) : (
                     initials
                   )}
