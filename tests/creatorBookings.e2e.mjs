@@ -113,6 +113,8 @@ try {
     const ask=async(type,id=null)=>{
       const drawer=page.locator('.im-copilot-drawer:visible');
       const input=drawer.locator('.im-copilot-composer-box textarea');
+      // Ant Design moves focus after the drawer finishes opening.
+      await page.waitForFunction(el => document.activeElement === el, await input.elementHandle());
       await input.fill('QA');
       assert.ok(await input.evaluate(el=>el===document.activeElement), 'Copilot input focus '+type);
       await input.press('Enter');

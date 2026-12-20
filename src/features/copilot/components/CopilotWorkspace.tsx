@@ -675,6 +675,20 @@ function CopilotDrawer() {
   const descriptor = COPILOT_DOMAIN_METADATA[domainKey];
   const key = contextIdentity(context, session, language, route);
 
+  // Nested invitation and contract dialogs also listen for Escape.
+  const close = host?.close;
+  useEffect(() => {
+    if (!open || !close || context.domain !== 'COMMERCIAL') return;
+    const onEscape = (event: KeyboardEvent) => {
+      if (event.key !== 'Escape' || event.isComposing) return;
+      if (document.querySelector('.im-copilot-drawer [aria-expanded="true"][role="combobox"]')) return;
+      event.stopPropagation();
+      close();
+    };
+    window.addEventListener('keydown', onEscape, true);
+    return () => window.removeEventListener('keydown', onEscape, true);
+  }, [open, close, context.domain]);
+
   const hasToken = Boolean(getAccessToken());
   if (!host || !isCopilotEntryAllowed(location.pathname, hasToken)) {
     return null;
