@@ -5,7 +5,8 @@ import HandSignedContract from '../../crm/HandSignedContract';
 import EContractPanel from '../../collaboration/EContractPanel';
 import { useCallback, useMemo, useRef, useState, useSyncExternalStore } from 'react';
 import { Alert, App, Button, Drawer, Empty, Form, Input, Modal, Pagination, Skeleton, Tag } from 'antd';
-import { CarryOutOutlined, CheckCircleOutlined, MailOutlined, ReloadOutlined, SearchOutlined } from '@ant-design/icons';
+import { BookingActions, BookingIdentity, BookingMetric, BookingRow, BookingStatus, BookingTable } from '../../collaboration/BookingUi';
+import { ArrowRightOutlined, ClockCircleOutlined, InboxOutlined, ThunderboltFilled, WalletOutlined, CarryOutOutlined, CheckCircleOutlined, MailOutlined, ReloadOutlined, SearchOutlined } from '@ant-design/icons';
 import { useLocation, useNavigate, useSearchParams } from 'react-router-dom';
 import { dealService } from '../../../services/api/dealService';
 import { type Deal } from '../../../services/api/dealService';
@@ -27,13 +28,13 @@ import ContractPolicyNotice from '../../crm/ContractPolicyNotice';
 import '../../crm/CampaignOutreachPage.css';
 import './CreatorPortalPage.css';
 
-const STATUS_TAG_COLORS: Record<string, string> = {
-  CONTACTED: 'blue',
-  NEGOTIATING: 'purple',
-  CONFIRMED: 'success',
-  DECLINED: 'error',
-  CANCELLED: 'default',
-};
+function earliest(deal: Deal) {
+  return deal.proposal?.deliverables.map(item => item.dueAt).filter(date => date && Number.isFinite(Date.parse(date)))
+    .sort((left, right) => Date.parse(left) - Date.parse(right))[0];
+}
+function quantity(deal: Deal) {
+  return deal.proposal?.deliverables.reduce((sum, item) => sum + item.quantity, 0) ?? 0;
+}
 
 export default function CreatorCooperationPage() {
   useTranslation('outreach');
@@ -105,10 +106,27 @@ function CreatorOffers() {
   const [contract, setContract] = useState<{ id: string; readOnly?: boolean }>();
   const [selected, setSelected] = useState<string | null>(null);
   const [dismissedLocation, setDismissedLocation] = useState('');
-  const [filterTab, setFilterTab] = useState<'open' | 'pending' | 'confirmed' | 'archived'>('open');
-  const [search, setSearch] = useState('');
-  const [page, setPage] = useState(1);
-  const pageSize = 5;
+  const [params, setParams] = useSearchParams();
+  const filterTab = params.get('offers_filter') ?? 'open';
+  const search = params.get('offers_query') ?? '';
+  const page = Math.max(1, Number.parseInt(params.get('offers_page') ?? '', 10) || 1);
+  const size = Number(params.get('offers_size'));
+  const pageSize = [10, 20].includes(size) ? size : 5;
+  const update = (changes: Record<string, string>) => {
+    const next = new URLSearchParams(params);
+    next.delete('offers_page');
+    for (const [key, value] of Object.entries(changes)) {
+      if (value) next.set('offers_' + key, value);
+      else next.delete('offers_' + key);
+    }
+    setParams(next, { replace: true, preventScrollReset: true });
+  };
+  const [historyId, setHistoryId] = useState<string>();
+  const historyQuery = useCallback(() => dealService.portalHistory(historyId!), [historyId]);
+  const history = useWorkflowResource(historyQuery, !!historyId);
+  const delivery = (collaborationId: string) => navigate('/creator/bookings/detail', {
+    state: { collaborationId, bookingSearch: location.search, bookingTab: 'offers' },
+  });
   const requested = typeof location.state?.cooperationDealId === 'string' ? location.state.cooperationDealId : null;
   function closeInvitation() {
     setSelected(null);
@@ -121,7 +139,7 @@ function CreatorOffers() {
   // The detail API verifies ownership, including invitations beyond the first list page.
   const id = selected ?? (dismissedLocation !== location.key && requested && /^[a-f0-9-]{36}$/i.test(requested) ? requested : null);
 
-  const deals = resource.data ?? [];
+  const deals = useMemo(() => resource.data ?? [], [resource.data]);
   const openDeals = useMemo(
     () => deals.filter(d => !['DECLINED', 'CANCELLED'].includes(d.status) && !d.invitationExpirationReason),
     [deals],
@@ -142,9 +160,10 @@ function CreatorOffers() {
   const activeValue = confirmedDeals.reduce((sum, d) => sum + (d.proposal?.fee ?? 0), 0);
   const pendingValue = pendingDeals.reduce((sum, d) => sum + (d.proposal?.fee ?? 0), 0);
   const totalOpenValue = activeValue + pendingValue;
-  const activePct = totalOpenValue > 0 ? Math.round((activeValue / totalOpenValue) * 100) : 0;
-  const pendingPct = totalOpenValue > 0 ? Math.max(0, 100 - activePct) : 0;
-  const spotlightDeal = pendingDeals[0] ?? null;
+  const actionable = pendingDeals.filter(deal => !deal.proposalDraft &&
+    (deal.proposal ? deal.proposal.kind !== 'COUNTEROFFER' : deal.connectRequest?.status === 'SENT'))
+    .sort((a, b) => (Date.parse(earliest(a) ?? '') || Infinity) - (Date.parse(earliest(b) ?? '') || Infinity));
+  const spotlightDeal = actionable[0];
 
   const filteredDeals = useMemo(() => {
     const base =
@@ -162,7 +181,7 @@ function CreatorOffers() {
   const pagedDeals = useMemo(() => {
     const safePage = Math.min(page, Math.max(1, Math.ceil(filteredDeals.length / pageSize)));
     return filteredDeals.slice((safePage - 1) * pageSize, safePage * pageSize);
-  }, [filteredDeals, page]);
+  }, [filteredDeals, page, pageSize]);
 
   if (!canRespond) return <Alert type="warning" showIcon title={wf('youCannotRespondToInvitations')} />;
 
@@ -181,115 +200,58 @@ function CreatorOffers() {
     }
   };
 
+  const tabs = [
+    { key: 'open', label: wf('bkOpen'), count: openDeals.length },
+    { key: 'pending', label: wf('bkPending'), count: pendingDeals.length },
+    { key: 'confirmed', label: wf('bkConfirmed'), count: confirmedDeals.length },
+    { key: 'archived', label: wf('bkArchived'), count: archivedDeals.length },
+  ];
+  const metric = (key: string) => ({
+    active: filterTab === key, onClick: () => update({ filter: key, query: '' }),
+  });
+  const due = spotlightDeal && earliest(spotlightDeal);
+
   return (
-    <div className="creator-studio-stack">
-      <div className="cp-bookings-hero-grid">
-        <section className="cp-bookings-value-card">
-          <div className="cp-bookings-value-label">{wf('totalOPENVALUE')}</div>
-          <div className="cp-bookings-value-row">
-            <strong>{workflowMoney(totalOpenValue)}</strong>
-            <span className="cp-bookings-count-pill">· {openDeals.length} {wf('openInvitations')}</span>
-          </div>
-          <p className="cp-bookings-value-sub">
-            {pendingDeals.length > 0
-              ? wf('includesFromNewInvitationsAwaitingYourResponse', { v0: pendingValue.toLocaleString(workflowLocale()), v1: pendingDeals.length })
-              : wf('allOpenInvitationsAnswered')}
-          </p>
-          <div className="cp-bookings-progress-bar" aria-hidden="true">
-            <span className="is-confirmed" style={{ width: `${activePct}%` }} />
-            <span className="is-pending" style={{ width: `${pendingPct}%` }} />
-          </div>
-          <div className="cp-bookings-breakdown">
-            <div>
-              <span><i className="cp-dot is-confirmed" /> {wf('acceptedLabel733')}{confirmedDeals.length})</span>
-              <strong>{workflowMoney(activeValue)}</strong>
-            </div>
-            <div>
-              <span><i className="cp-dot is-pending" /> {wf('pendingLabel734')}{pendingDeals.length})</span>
-              <strong>{workflowMoney(pendingValue)}</strong>
-            </div>
-            <div>
-              <span><i className="cp-dot is-archived" /> {wf('archived')}{archivedDeals.length})</span>
-              <strong>{archivedDeals.length} {wf('proposals')}</strong>
-            </div>
-          </div>
-        </section>
-
-        <section className="cp-bookings-spotlight-card">
-          {spotlightDeal ? (
-            <>
-              <div className="cp-spotlight-head">
-                <span className="cp-spotlight-badge">{wf('newInvitationAwaitingResponse')}</span>
-                <span className="cp-spotlight-meta">
-                  {spotlightDeal.brandName ?? wf('brand')} {wf('versionLabel738')} {spotlightDeal.proposal?.revision ?? spotlightDeal.revision}
-                </span>
-                <span className="cp-spotlight-due">
-                  {wf('due')} {formatShortDate(spotlightDeal.proposal?.deliverables[0]?.dueAt)}
-                </span>
-              </div>
-              <div className="cp-spotlight-body">
-                <div>
-                  <h3>{spotlightDeal.campaignName ?? wf('campaignLabel740')}</h3>
-                  <p>
-                    {spotlightDeal.proposal
-                      ? wf('deliverablesLabel741', { v0: spotlightDeal.proposal.deliverables.reduce((s, u) => s + u.quantity, 0), v1: spotlightDeal.channels.map(c => c.platform).join(', ') })
-                      : wf('noDeliverableDetails')}
-                  </p>
-                </div>
-                <strong className="cp-spotlight-fee">
-                  {workflowMoney((spotlightDeal.proposal?.fee ?? 0))}
-                </strong>
-              </div>
-              <div className="cp-spotlight-actions">
-                <Button type="primary" icon={<CheckCircleOutlined />} onClick={() => setSelected(spotlightDeal.id)}>
-                  {wf('viewRespond')}
-                </Button>
-                <Button onClick={() => openDealAction(spotlightDeal)}>{wf('viewDetails')}</Button>
-                <span className="cp-spotlight-hint">{wf('replyEarlyToSecurePostingDates')}</span>
-              </div>
-            </>
-          ) : (
-            <div className="cp-spotlight-empty">
-              <span className="cp-spotlight-badge">{wf('responseStatus')}</span>
-              <h3>{wf('allInvitationsAnswered')}</h3>
-              <p>{wf('checkDeliveryProgressOrReviewConfirmedContracts')}</p>
-              <Button size="small" icon={<ReloadOutlined />} onClick={() => void resource.reload()}>
-                {wf('refreshList')}
-              </Button>
-            </div>
-          )}
-        </section>
+    <div className="bk-stack">
+      <div className="bk-metrics">
+        <BookingMetric {...metric('open')} label={wf('bkValue')} value={workflowMoney(totalOpenValue)}
+          caption={wf('bkCount', { v0: openDeals.length })} icon={<WalletOutlined />} tone="purple" />
+        <BookingMetric {...metric('pending')} label={wf('bkPending')} value={pendingDeals.length}
+          caption={workflowMoney(pendingValue)} icon={<ClockCircleOutlined />} tone="orange" />
+        <BookingMetric {...metric('confirmed')} label={wf('bkConfirmed')} value={confirmedDeals.length}
+          caption={workflowMoney(activeValue)} icon={<CheckCircleOutlined />} tone="green" />
+        <BookingMetric {...metric('archived')} label={wf('bkArchived')} value={archivedDeals.length}
+          caption={wf('bkHistory')} icon={<InboxOutlined />} tone="gray" />
       </div>
 
-      <div className="cp-bookings-toolbar">
-        <div className="cp-filter-pills">
-          <button type="button" className={`cp-filter-pill${filterTab === 'open' ? ' is-active' : ''}`} onClick={() => { setFilterTab('open'); setPage(1); }}>
-            {wf('open')}{openDeals.length})
-          </button>
-          <button type="button" className={`cp-filter-pill${filterTab === 'pending' ? ' is-active' : ''}`} onClick={() => { setFilterTab('pending'); setPage(1); }}>
-            {wf('needsResponse')}{pendingDeals.length})
-          </button>
-          <button type="button" className={`cp-filter-pill${filterTab === 'confirmed' ? ' is-active' : ''}`} onClick={() => { setFilterTab('confirmed'); setPage(1); }}>
-            {wf('confirmedLabel751')}{confirmedDeals.length})
-          </button>
-          <button type="button" className={`cp-filter-pill${filterTab === 'archived' ? ' is-active' : ''}`} onClick={() => { setFilterTab('archived'); setPage(1); }}>
-            {wf('archive')}{archivedDeals.length})
-          </button>
+      {spotlightDeal && <section className="bk-banner">
+        <div>
+          <div className="bk-kicker"><ThunderboltFilled />{wf('bkPending')}
+            {actionable.length > 1 && <Button type="link" onClick={metric('pending').onClick}>{wf('bkAll')} ({actionable.length})</Button>}
+          </div>
+          <BookingIdentity title={spotlightDeal.campaignName || wf('campaign')} brand={spotlightDeal.brandName || wf('brand')}
+            image={spotlightDeal.campaignImageUrl} platform={spotlightDeal.channels[0]?.platform}
+            meta={' · ' + [...new Set(spotlightDeal.channels.map(c => c.platform))].join(', ') +
+              (spotlightDeal.proposal ? ' · ' + wf('deliverablesLabel765', { v0: quantity(spotlightDeal) }) : '')} />
         </div>
-        <div className="cp-bookings-search-wrap">
-          <Input
-            allowClear
-            prefix={<SearchOutlined style={{ color: '#94a3b8' }} />}
-            placeholder={wf('searchBrandOrCampaign')}
-            value={search}
-            onChange={e => { setSearch(e.target.value); setPage(1); }}
-            aria-label={wf('searchBrandOrCampaign')}
-          />
+        <div className="bk-highlight">
+          {spotlightDeal.proposal && <strong>{workflowMoney(spotlightDeal.proposal.fee)}</strong>}
+          {due && <small>{wf('bkDue', { v0: formatShortDate(due) })}</small>}
+        </div>
+        <Button type="primary" onClick={() => setSelected(spotlightDeal.id)}>{wf('respondNow')} <ArrowRightOutlined /></Button>
+      </section>}
+      <section className="bk-panel">
+        <header><h3>{wf('bkList')}</h3>
           <Button icon={<ReloadOutlined />} onClick={() => void resource.reload()}>{wf('refreshLabel754')}</Button>
+        </header>
+        <div className="bk-tools">
+          <div className="bk-tabs">{tabs.map(tab => <button type="button" key={tab.key}
+            aria-pressed={filterTab === tab.key} onClick={() => update({ filter: tab.key })}>
+            {tab.label}<span>{tab.count}</span>
+          </button>)}</div>
+          <Input allowClear prefix={<SearchOutlined />} aria-label={wf('bkSearch')} placeholder={wf('bkSearchHint')}
+            value={search} onChange={e => update({ query: e.target.value })} />
         </div>
-      </div>
-
-      <section className="cp-bookings-list-card">
         {resource.status === 'loading' ? (
           <div style={{ padding: 20 }}><Skeleton active /></div>
         ) : resource.status === 'error' ? (
@@ -301,7 +263,7 @@ function CreatorOffers() {
             <Empty image={Empty.PRESENTED_IMAGE_SIMPLE} description={wf('noMatchingInvitations')} />
           </div>
         ) : (
-          <div className="cp-bookings-rows">
+          <BookingTable>
             {pagedDeals.map(deal => {
               const budgetExpired = deal.invitationExpirationReason === 'BUDGET_EXCEEDED';
               const acceptedThisRevision = !budgetExpired && deal.acceptedRevision === deal.proposal?.revision && !!deal.proposal;
@@ -328,85 +290,56 @@ function CreatorOffers() {
                           : isConnectOnly && connectStatus === 'EXPIRED' ? wf('connectionExpiredLabel763')
                             : isConnectOnly && connectStatus === 'WITHDRAWN' ? wf('requestWithdrawn')
                               : dealLabel(deal.status);
-              const totalQty = deal.proposal?.deliverables.reduce((s, u) => s + u.quantity, 0) ?? 0;
+              const totalQty = quantity(deal);
               const brandLabel = deal.brandName ?? wf('brand');
-              const monogram = brandLabel
-                .split(/\s+/)
-                .filter(Boolean)
-                .slice(0, 2)
-                .map(w => w[0]?.toUpperCase() ?? '')
-                .join('') || 'TH';
-              const toneIndex = Array.from(brandLabel).reduce((acc, ch) => acc + ch.charCodeAt(0), 0) % 4;
-              const platformLabel = deal.channels[0]?.platform ?? 'Campaign';
-              return (
-                <div key={deal.id} className="cp-booking-row">
-                  <div className="cp-booking-row-left">
-                    <div className={`cp-booking-thumb is-tone-${toneIndex}`} aria-hidden="true">
-                      {deal.campaignImageUrl ? (
-                        <img
-                          className="cp-booking-thumb-img"
-                          src={deal.campaignImageUrl}
-                          alt=""
-                          onError={e => { e.currentTarget.style.display = 'none'; }}
-                        />
-                      ) : null}
-                      <span className="cp-booking-thumb-mono">{monogram}</span>
-                      <span className="cp-booking-thumb-plat">{platformLabel.slice(0, 2).toUpperCase()}</span>
-                    </div>
-                    <div className="cp-booking-row-info">
-                      <div className="cp-booking-row-head">
-                        <strong className="cp-booking-row-title">{deal.campaignName ?? deal.channels.map(c => `@${c.username}`).join(', ')}</strong>
-                        <Tag color={budgetExpired ? 'orange' : STATUS_TAG_COLORS[deal.status] ?? 'default'} style={{ margin: 0, fontWeight: 600 }}>
-                          {statusText}
-                        </Tag>
-                        {acceptedThisRevision && !isConfirmed && <Tag color="success" style={{ margin: 0 }}>{wf('acceptedLabel494')}</Tag>}
-                      </div>
-                      <div className="cp-booking-row-meta">
-                        <span>{brandLabel} {wf('versionLabel738')} {deal.proposal?.revision ?? deal.revision}</span>
-                      </div>
-                    </div>
-                  </div>
-
-                  <div className="cp-booking-row-mid">
-                    <span className="cp-booking-due">{wf('due')} {formatShortDate(deal.proposal?.deliverables[0]?.dueAt)}</span>
-                    <span className="cp-booking-qty">{totalQty > 0 ? wf('deliverablesLabel765', { v0: totalQty }) : '—'}</span>
-                  </div>
-
-                  <div className="cp-booking-row-right">
-                    <strong className="cp-booking-fee">
-                      {deal.proposal ? `${workflowMoney(deal.proposal.fee)}` : '—'}
-                    </strong>
-                    <div className="cp-booking-actions">
-                      {canDeliver && <Button type="primary" onClick={() => navigate('/creator/bookings/detail', { state: { collaborationId: deal.collaborationId } })}>
-                        {deal.collaborationStatus === 'COMPLETED' ? wf('collaborationDetails') : wf('deliverableManagement')}
-                      </Button>}
-                      <Button type={actionLabel === wf('signContract') || actionLabel === wf('respondNow') ? 'primary' : 'default'} onClick={() => openDealAction(deal)}>
-                        {actionLabel}
-                      </Button>
-                    </div>
-                  </div>
-                </div>
-              );
+              const waiting = !isConfirmed && !acceptedThisRevision && deal.proposal?.kind === 'COUNTEROFFER'
+                && !deal.invitationExpirationReason && deal.status === 'NEGOTIATING';
+              const closed = archivedDeals.includes(deal);
+              const label = canDeliver ? (deal.collaborationStatus === 'COMPLETED' ? wf('collaborationDetails') : wf('deliverableManagement'))
+                : waiting ? wf('bkViewOffer') : actionLabel;
+              const more = [];
+              if (canDeliver) more.push({ label: wf('viewContract'), onClick: () => openDealAction(deal) });
+              else if (isConfirmed && deal.collaborationId && ['WAITING_CREATOR', 'SIGNED'].includes(deal.contractStatus ?? ''))
+                more.push({ label: wf('bkAgreement'), onClick: () => setSelected(deal.id) });
+              else if (isConnectOnly && connectStatus === 'SENT')
+                more.push({ label: wf('viewDetails'), onClick: () => setSelected(deal.id) });
+              if (deal.proposal) more.push({ label: wf('bkHistory'), onClick: () => setHistoryId(deal.id) });
+              const tone = closed ? 'gray' : deal.contractStatus === 'DECLINED' ? 'red'
+                : deal.contractStatus === 'WAITING_CREATOR' ? 'orange' : isConfirmed || acceptedThisRevision ? 'green'
+                : waiting ? 'blue' : 'purple';
+              return <BookingRow key={deal.id}
+                identity={<BookingIdentity title={deal.campaignName || deal.channels.map(c => '@' + c.username).join(', ')}
+                  brand={brandLabel} image={deal.campaignImageUrl} platform={deal.channels[0]?.platform}
+                  meta={' ' + wf('versionLabel738') + ' ' + (deal.proposal?.revision ?? deal.revision)} />}
+                second={<BookingStatus tone={tone}>{waiting ? wf('bkWatch')
+                  : !closed && acceptedThisRevision && !isConfirmed ? wf('acceptedLabel494') : statusText}</BookingStatus>}
+                third={<div className="bk-due"><span>{formatShortDate(earliest(deal))}</span>
+                  {totalQty > 0 && <small>{wf('deliverablesLabel765', { v0: totalQty })}</small>}</div>}
+                fee={deal.proposal ? workflowMoney(deal.proposal.fee) : '—'}
+                actions={<BookingActions label={label} more={more}
+                  primary={canDeliver ? deal.collaborationStatus !== 'COMPLETED' : !readOnlyOffer && (!isConfirmed && (!isConnectOnly || connectStatus === 'SENT') || deal.contractStatus === 'WAITING_CREATOR')}
+                  onClick={() => canDeliver && deal.collaborationId ? delivery(deal.collaborationId) : openDealAction(deal)} />}
+              />;
             })}
-          </div>
+          </BookingTable>
         )}
-        <div className="cp-bookings-footer">
+        <footer>
           <span>{wf('showing')} {pagedDeals.length}/{filteredDeals.length} {wf('items')}</span>
-          <Pagination
-            size="small"
-            current={Math.min(page, Math.max(1, Math.ceil(filteredDeals.length / pageSize)))}
-            pageSize={pageSize}
-            total={filteredDeals.length}
-            onChange={setPage}
-            showSizeChanger={false}
-          />
-        </div>
+          <Pagination size="small" responsive locale={{ items_per_page: wf('bkPerPage') }}
+            current={Math.min(page, Math.ceil(filteredDeals.length / pageSize) || 1)}
+            pageSize={pageSize} total={filteredDeals.length} pageSizeOptions={[5, 10, 20]} showSizeChanger
+            onChange={(n, s) => update({ size: String(s), page: String(s === pageSize ? n : 1) })} />
+        </footer>
       </section>
+      <Modal title={wf('bkHistory')} open={!!historyId} onCancel={() => setHistoryId(undefined)} footer={null} destroyOnHidden>
+        {history.status === 'error' ? <Alert type="error" title={history.error} /> :
+          history.status === 'success' && history.data ? <ProposalHistory history={history.data} /> : <Skeleton active />}
+      </Modal>
 
       {contract ? <EContractPanel key={contract.id} id={contract.id} brand={false} readOnly={contract.readOnly}
         onClose={() => { setContract(undefined); void resource.reload(); }} onChange={() => void resource.reload()}
         onProfile={() => navigate('/creator/profile')}
-        onDelivery={() => navigate('/creator/bookings/detail', { state: { collaborationId: contract.id } })} />
+        onDelivery={() => delivery(contract.id)} />
         : <Drawer title={wf('invitationDetailsLabel770')} open={!!id} onClose={() => proposalClose.close(closeInvitation)} destroyOnHidden size="min(700px, 100vw)" rootClassName="contact-proposal-drawer">
           <ProposalGuard.Provider value={proposalClose.pending}>{id && <CreatorOffer key={session + id} id={id} onResolved={() => {
             closeInvitation();

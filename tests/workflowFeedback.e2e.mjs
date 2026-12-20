@@ -213,12 +213,12 @@ try {
           const errors = await page.evaluate(async () => {
             await document.fonts.ready;
             const problems = [];
-            const rows = document.querySelectorAll('.cp-booking-row');
+            const rows = document.querySelectorAll('.bk-row:not(.bk-columns)');
             if (rows.length !== 3) problems.push('missing rows');
             for (const row of rows) {
               const area = row.getBoundingClientRect();
               const boxes = [];
-              for (const el of row.querySelectorAll('.cp-booking-fee, button')) {
+              for (const el of row.querySelectorAll('.bk-fee, button')) {
                 const r = el.getBoundingClientRect();
                 if (r.left < area.left || r.right > area.right + 1 || el.scrollWidth > el.clientWidth + 1)
                   problems.push(el.textContent + ' overflows');
@@ -226,10 +226,10 @@ try {
                   if (r.top < prev.bottom && r.bottom > prev.top && r.left < prev.right + (prev.fee ? 15 : 0))
                     problems.push(el.textContent + ' overlaps');
                 }
-                boxes.push({right:r.right, top:r.top, bottom:r.bottom, fee:el.tagName === 'STRONG'});
+                boxes.push({right:r.right, top:r.top, bottom:r.bottom, fee:el.classList.contains('bk-fee')});
               }
             }
-            const input = document.querySelector('.cp-bookings-search-wrap input');
+            const input = document.querySelector('.bk-tools input');
             const ctx = document.createElement('canvas').getContext('2d');
             ctx.font = getComputedStyle(input).font;
             if (ctx.measureText(input.placeholder).width > input.clientWidth + 1) problems.push('placeholder clipped');

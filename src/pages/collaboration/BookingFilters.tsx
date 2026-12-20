@@ -1,3 +1,4 @@
+import { wf } from '../../i18n/workflow';
 import { Button, Input, Pagination, Select } from 'antd';
 import { ReloadOutlined, SearchOutlined } from '@ant-design/icons';
 import { useEffect, useRef } from 'react';
@@ -10,10 +11,10 @@ const offers = {
   discussion: 'Đang trao đổi', accepted: 'Đã đồng ý', CONFIRMED: 'Đã xác nhận',
   DECLINED: 'Đã từ chối', CANCELLED: 'Đã hủy', EXPIRED: 'Hết hạn',
 };
-const work = {
-  active: 'Đang triển khai', PLANNED: 'Đã lên kế hoạch', IN_PROGRESS: 'Đang thực hiện',
-  AWAITING_REVIEW: 'Chờ nghiệm thu', COMPLETED: 'Hoàn thành', CANCELLED: 'Đã hủy', TERMINATED: 'Đã chấm dứt',
-};
+export const workStatuses = () => ({
+  active: wf('bkRunning'), PLANNED: wf('bkPlanned'), IN_PROGRESS: wf('bkActive'),
+  AWAITING_REVIEW: wf('bkReview'), COMPLETED: wf('bkDone'), CANCELLED: wf('bkCancelled'), TERMINATED: wf('bkTerminated'),
+});
 type Fields = {
   text: string; platforms: (string | undefined)[]; status: string; contract?: string;
   fee?: number | null; date?: string; quick?: string;
@@ -94,14 +95,14 @@ export function useBookingFilters<T>(tab: 'offers' | 'work', rows: T[], fields: 
   return {
     open, quick, rows: filtered.slice((page - 1) * 10, page * 10).map(item => item.row),
     toolbar: <div className="booking-tools" ref={anchor}>
-      <Input prefix={<SearchOutlined />} allowClear aria-label="Tìm kiếm" placeholder="Chiến dịch, thương hiệu, kênh"
+      <Input prefix={<SearchOutlined />} allowClear aria-label={wf('bkSearch')} placeholder={wf('bkSearchHint')}
         value={value('query')} onChange={e => change('query', e.target.value)} />
-      {select('status', 'Trạng thái', tab === 'offers' ? offers : work)}
+      {select('status', wf('status'), tab === 'offers' ? offers : workStatuses())}
       {tab === 'offers' && select('contract', 'Hợp đồng', { none: 'Chưa có', waiting: 'Chờ ký', SIGNED: 'Đã ký', DECLINED: 'Bị từ chối' })}
-      {select('platform', 'Nền tảng', { TIKTOK: 'TikTok', INSTAGRAM: 'Instagram', FACEBOOK: 'Facebook' })}
-      {select('sort', 'Sắp xếp', { latest: 'Mới nhất', ...(tab === 'offers' ? { old: 'Cũ nhất' } : {}), high: 'Phí cao nhất', low: 'Phí thấp nhất' })}
-      <Button type="text" icon={<ReloadOutlined />} onClick={() => change('reset')}>Xóa bộ lọc</Button>
-      <small aria-live="polite">{filtered.length} kết quả</small>
+      {select('platform', wf('bkPlatform'), { TIKTOK: 'TikTok', INSTAGRAM: 'Instagram', FACEBOOK: 'Facebook' })}
+      {select('sort', wf('bkSort'), { latest: wf('bkNew'), ...(tab === 'offers' ? { old: wf('bkOld') } : {}), high: wf('bkHigh'), low: wf('bkLow') })}
+      <Button type="text" icon={<ReloadOutlined />} onClick={() => change('reset')}>{wf('bkReset')}</Button>
+      <small aria-live="polite">{wf('bkResults', { v0: filtered.length })}</small>
     </div>,
     pagination: <Pagination className="booking-pager" current={page} pageSize={10} hideOnSinglePage
       showSizeChanger={false} total={filtered.length} onChange={n => change('page', String(n))} />,
