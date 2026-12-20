@@ -200,10 +200,11 @@ try {
     { ...offer, id: 'new' },
   ];
   await page.goto(url + '?role=creator');
-  await button('Chi tiết hợp tác').waitFor();
+  await button('Chi tiết hợp tác').nth(1).waitFor();
   for (const lang of ['en', 'vi']) {
     await page.evaluate(lang => window.testLanguage(lang), lang);
-    await button(lang === 'en' ? 'Manage Delivery' : 'Quản lý bàn giao').waitFor();
+    await button(lang === 'en' ? 'View Collaboration' : 'Chi tiết hợp tác').nth(1).waitFor();
+    assert.equal(await button(lang === 'en' ? 'Manage Delivery' : 'Quản lý bàn giao').count(), 0);
     for (const theme of ['light', 'dark']) {
       await page.evaluate(theme => { document.documentElement.dataset.theme = theme; }, theme);
       for (const [w,h] of [[1920,1080],[1366,768],[768,1024],[390,844]]) {
@@ -240,7 +241,7 @@ try {
       }
     }
   }
-  await button('Chi tiết hợp tác').click();
+  await button('Chi tiết hợp tác').first().click();
   await page.waitForURL('**/creator/bookings/detail');
   assert.equal(await page.evaluate(() => history.state.usr.collaborationId), 'finished');
   await page.route('**/reach', route => route.fulfill({ json: { data: {} } }));

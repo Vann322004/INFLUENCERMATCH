@@ -34,12 +34,14 @@ export function BookingStatus({ tone, children }: { tone: Tone; children: ReactN
   return <span className="bk-status" data-tone={tone}>{children}</span>;
 }
 
-export function BookingActions({ label, onClick, primary, more = [] }: {
+export function BookingActions({ label, onClick, primary, onViewContract, more = [] }: {
   label: string; onClick: () => void; primary?: boolean;
+  onViewContract?: () => void;
   more?: { label: string; onClick: () => void }[];
 }) {
   return <div className="bk-actions">
     <Button type={primary ? 'primary' : 'default'} onClick={onClick}>{label}</Button>
+    {onViewContract && <Button className="bk-contract" onClick={onViewContract}>{wf('viewContract')}</Button>}
     {more.length > 0 && <Dropdown trigger={['click']} menu={{
       items: more.map(item => ({ ...item, key: item.label })),
     }}>

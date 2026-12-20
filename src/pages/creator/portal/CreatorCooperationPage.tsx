@@ -5,8 +5,8 @@ import HandSignedContract from '../../crm/HandSignedContract';
 import EContractPanel from '../../collaboration/EContractPanel';
 import { useCallback, useMemo, useRef, useState, useSyncExternalStore } from 'react';
 import { Alert, App, Button, Drawer, Empty, Form, Input, Modal, Pagination, Skeleton, Tag } from 'antd';
-import { BookingActions, BookingIdentity, BookingMetric, BookingRow, BookingStatus, BookingTable } from '../../collaboration/BookingUi';
-import { ArrowRightOutlined, ClockCircleOutlined, InboxOutlined, ThunderboltFilled, WalletOutlined, CarryOutOutlined, CheckCircleOutlined, MailOutlined, ReloadOutlined, SearchOutlined } from '@ant-design/icons';
+import { BookingActions, BookingIdentity, BookingRow, BookingStatus, BookingTable } from '../../collaboration/BookingUi';
+import { CarryOutOutlined, CheckCircleOutlined, MailOutlined, ReloadOutlined, SearchOutlined } from '@ant-design/icons';
 import { useLocation, useNavigate, useSearchParams } from 'react-router-dom';
 import { dealService } from '../../../services/api/dealService';
 import { type Deal } from '../../../services/api/dealService';
@@ -206,40 +206,89 @@ function CreatorOffers() {
     { key: 'confirmed', label: wf('bkConfirmed'), count: confirmedDeals.length },
     { key: 'archived', label: wf('bkArchived'), count: archivedDeals.length },
   ];
-  const metric = (key: string) => ({
-    active: filterTab === key, onClick: () => update({ filter: key, query: '' }),
-  });
-  const due = spotlightDeal && earliest(spotlightDeal);
+  const activePct = totalOpenValue > 0 ? Math.round(activeValue / totalOpenValue * 100) : 0;
+  const pendingPct = totalOpenValue > 0 ? 100 - activePct : 0;
 
   return (
     <div className="bk-stack">
-      <div className="bk-metrics">
-        <BookingMetric {...metric('open')} label={wf('bkValue')} value={workflowMoney(totalOpenValue)}
-          caption={wf('bkCount', { v0: openDeals.length })} icon={<WalletOutlined />} tone="purple" />
-        <BookingMetric {...metric('pending')} label={wf('bkPending')} value={pendingDeals.length}
-          caption={workflowMoney(pendingValue)} icon={<ClockCircleOutlined />} tone="orange" />
-        <BookingMetric {...metric('confirmed')} label={wf('bkConfirmed')} value={confirmedDeals.length}
-          caption={workflowMoney(activeValue)} icon={<CheckCircleOutlined />} tone="green" />
-        <BookingMetric {...metric('archived')} label={wf('bkArchived')} value={archivedDeals.length}
-          caption={wf('bkHistory')} icon={<InboxOutlined />} tone="gray" />
+      <div className="cp-bookings-hero-grid">
+        <section className="cp-bookings-value-card">
+          <div className="cp-bookings-value-label">{wf('totalOPENVALUE')}</div>
+          <div className="cp-bookings-value-row">
+            <strong>{workflowMoney(totalOpenValue)}</strong>
+            <span className="cp-bookings-count-pill">· {openDeals.length} {wf('openInvitations')}</span>
+          </div>
+          <p className="cp-bookings-value-sub">
+            {pendingDeals.length > 0
+              ? wf('includesFromNewInvitationsAwaitingYourResponse', { v0: pendingValue.toLocaleString(workflowLocale()), v1: pendingDeals.length })
+              : wf('allOpenInvitationsAnswered')}
+          </p>
+          <div className="cp-bookings-progress-bar" aria-hidden="true">
+            <span className="is-confirmed" style={{ width: `${activePct}%` }} />
+            <span className="is-pending" style={{ width: `${pendingPct}%` }} />
+          </div>
+          <div className="cp-bookings-breakdown">
+            <div>
+              <span><i className="cp-dot is-confirmed" /> {wf('acceptedLabel733')}{confirmedDeals.length})</span>
+              <strong>{workflowMoney(activeValue)}</strong>
+            </div>
+            <div>
+              <span><i className="cp-dot is-pending" /> {wf('pendingLabel734')}{pendingDeals.length})</span>
+              <strong>{workflowMoney(pendingValue)}</strong>
+            </div>
+            <div>
+              <span><i className="cp-dot is-archived" /> {wf('archived')}{archivedDeals.length})</span>
+              <strong>{archivedDeals.length} {wf('proposals')}</strong>
+            </div>
+          </div>
+        </section>
+
+        <section className="cp-bookings-spotlight-card">
+          {spotlightDeal ? (
+            <>
+              <div className="cp-spotlight-head">
+                <span className="cp-spotlight-badge">{wf('newInvitationAwaitingResponse')}</span>
+                <span className="cp-spotlight-meta">
+                  {spotlightDeal.brandName ?? wf('brand')} {wf('versionLabel738')} {spotlightDeal.proposal?.revision ?? spotlightDeal.revision}
+                </span>
+                <span className="cp-spotlight-due">
+                  {wf('due')} {formatShortDate(earliest(spotlightDeal))}
+                </span>
+              </div>
+              <div className="cp-spotlight-body">
+                <div>
+                  <h3>{spotlightDeal.campaignName ?? wf('campaignLabel740')}</h3>
+                  <p>
+                    {spotlightDeal.proposal
+                      ? wf('deliverablesLabel741', { v0: quantity(spotlightDeal), v1: spotlightDeal.channels.map(c => c.platform).join(', ') })
+                      : wf('noDeliverableDetails')}
+                  </p>
+                </div>
+                <strong className="cp-spotlight-fee">
+                  {spotlightDeal.proposal ? workflowMoney(spotlightDeal.proposal.fee) : '—'}
+                </strong>
+              </div>
+              <div className="cp-spotlight-actions">
+                <Button type="primary" icon={<CheckCircleOutlined />} onClick={() => setSelected(spotlightDeal.id)}>
+                  {wf('viewRespond')}
+                </Button>
+                <Button onClick={() => openDealAction(spotlightDeal)}>{wf('viewDetails')}</Button>
+                <span className="cp-spotlight-hint">{wf('replyEarlyToSecurePostingDates')}</span>
+              </div>
+            </>
+          ) : (
+            <div className="cp-spotlight-empty">
+              <span className="cp-spotlight-badge">{wf('responseStatus')}</span>
+              <h3>{wf('allInvitationsAnswered')}</h3>
+              <p>{wf('checkDeliveryProgressOrReviewConfirmedContracts')}</p>
+              <Button size="small" icon={<ReloadOutlined />} onClick={() => void resource.reload()}>
+                {wf('refreshList')}
+              </Button>
+            </div>
+          )}
+        </section>
       </div>
 
-      {spotlightDeal && <section className="bk-banner">
-        <div>
-          <div className="bk-kicker"><ThunderboltFilled />{wf('bkPending')}
-            {actionable.length > 1 && <Button type="link" onClick={metric('pending').onClick}>{wf('bkAll')} ({actionable.length})</Button>}
-          </div>
-          <BookingIdentity title={spotlightDeal.campaignName || wf('campaign')} brand={spotlightDeal.brandName || wf('brand')}
-            image={spotlightDeal.campaignImageUrl} platform={spotlightDeal.channels[0]?.platform}
-            meta={' · ' + [...new Set(spotlightDeal.channels.map(c => c.platform))].join(', ') +
-              (spotlightDeal.proposal ? ' · ' + wf('deliverablesLabel765', { v0: quantity(spotlightDeal) }) : '')} />
-        </div>
-        <div className="bk-highlight">
-          {spotlightDeal.proposal && <strong>{workflowMoney(spotlightDeal.proposal.fee)}</strong>}
-          {due && <small>{wf('bkDue', { v0: formatShortDate(due) })}</small>}
-        </div>
-        <Button type="primary" onClick={() => setSelected(spotlightDeal.id)}>{wf('respondNow')} <ArrowRightOutlined /></Button>
-      </section>}
       <section className="bk-panel">
         <header><h3>{wf('bkList')}</h3>
           <Button icon={<ReloadOutlined />} onClick={() => void resource.reload()}>{wf('refreshLabel754')}</Button>
@@ -274,13 +323,11 @@ function CreatorOffers() {
                 (!isConfirmed && !isConnectOnly && (deal.proposal?.kind === 'COUNTEROFFER' ||
                   acceptedThisRevision || ['DECLINED', 'CANCELLED'].includes(deal.status)));
               const canDeliver = isConfirmed && deal.collaborationId && deal.hasFinalContract && deal.contractStatus === 'SIGNED';
-              const actionLabel = readOnlyOffer ? wf('viewDetails') : deal.collaborationId && ['WAITING_CREATOR', 'SIGNED'].includes(deal.contractStatus ?? '')
-                ? (deal.contractStatus === 'SIGNED' ? wf('viewContract') : wf('signContract'))
-                : isConfirmed || (isConnectOnly && connectStatus !== 'SENT')
-                  ? wf('viewDetails')
-                  : isConnectOnly && connectStatus === 'SENT'
-                    ? wf('respondToRequest')
-                    : wf('respondNow');
+              const needsSignature = !readOnlyOffer && !!deal.collaborationId && deal.contractStatus === 'WAITING_CREATOR';
+              const needsResponse = !readOnlyOffer && !isConfirmed && (!isConnectOnly || connectStatus === 'SENT');
+              const label = needsSignature ? wf('signContract')
+                : needsResponse ? (isConnectOnly ? wf('respondToRequest') : wf('respondNow'))
+                  : wf('collaborationDetails');
               const statusText = deal.invitationExpirationReason === 'TIMEOUT' ? wf('responseExpired') : budgetExpired ? wf('expiredDueToBudgetLabel758')
                 : deal.contractStatus === 'WAITING_BRAND' && isConfirmed ? wf('noContract')
                   : deal.contractStatus === 'WAITING_CREATOR' ? wf('unsigned')
@@ -295,11 +342,8 @@ function CreatorOffers() {
               const waiting = !isConfirmed && !acceptedThisRevision && deal.proposal?.kind === 'COUNTEROFFER'
                 && !deal.invitationExpirationReason && deal.status === 'NEGOTIATING';
               const closed = archivedDeals.includes(deal);
-              const label = canDeliver ? (deal.collaborationStatus === 'COMPLETED' ? wf('collaborationDetails') : wf('deliverableManagement'))
-                : waiting ? wf('bkViewOffer') : actionLabel;
               const more = [];
-              if (canDeliver) more.push({ label: wf('viewContract'), onClick: () => openDealAction(deal) });
-              else if (isConfirmed && deal.collaborationId && ['WAITING_CREATOR', 'SIGNED'].includes(deal.contractStatus ?? ''))
+              if (needsSignature)
                 more.push({ label: wf('bkAgreement'), onClick: () => setSelected(deal.id) });
               else if (isConnectOnly && connectStatus === 'SENT')
                 more.push({ label: wf('viewDetails'), onClick: () => setSelected(deal.id) });
@@ -317,8 +361,13 @@ function CreatorOffers() {
                   {totalQty > 0 && <small>{wf('deliverablesLabel765', { v0: totalQty })}</small>}</div>}
                 fee={deal.proposal ? workflowMoney(deal.proposal.fee) : '—'}
                 actions={<BookingActions label={label} more={more}
-                  primary={canDeliver ? deal.collaborationStatus !== 'COMPLETED' : !readOnlyOffer && (!isConfirmed && (!isConnectOnly || connectStatus === 'SENT') || deal.contractStatus === 'WAITING_CREATOR')}
-                  onClick={() => canDeliver && deal.collaborationId ? delivery(deal.collaborationId) : openDealAction(deal)} />}
+                  onViewContract={isConfirmed && deal.collaborationId && deal.contractStatus === 'SIGNED' ? () => openDealAction(deal) : undefined}
+                  primary={needsSignature || needsResponse}
+                  onClick={() => {
+                    if (canDeliver && deal.collaborationId) delivery(deal.collaborationId);
+                    else if (needsSignature) openDealAction(deal);
+                    else setSelected(deal.id);
+                  }} />}
               />;
             })}
           </BookingTable>

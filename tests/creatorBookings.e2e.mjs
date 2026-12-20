@@ -68,7 +68,17 @@ try {
     const metrics=page.locator('.bk-metric');
     const check=async name=>{
       await rows.first().waitFor();
-      assert.equal(await metrics.count(),4);
+      if (name === 'work') assert.equal(await metrics.count(),4);
+      else {
+        assert.equal(await page.locator('.cp-bookings-hero-grid > section').count(),2);
+        assert.equal(await page.locator('.cp-spotlight-body h3').innerText(),'Summer collection 2');
+        if (width >= 1366) {
+          const fee = await rows.first().locator('.bk-fee').boundingBox();
+          const heading = await page.locator('.bk-columns > div:nth-child(4)').boundingBox();
+          assert.equal(fee.x,heading.x);
+          assert.ok(await rows.first().locator('.bk-fee').evaluate(el=>parseFloat(getComputedStyle(el).paddingRight)>40));
+        }
+      }
       await page.screenshot({path:join(tmpdir(),'bookings-'+name+'-'+width+'.png'),fullPage:true});
       assert.ok(await page.evaluate(()=>document.body.scrollWidth<=innerWidth+1),'page overflow '+width);
       const overflow=await page.locator('.bk-fee,.bk-actions button,.bk-metric strong').evaluateAll(nodes=>
@@ -91,13 +101,29 @@ try {
       await rows.nth(9).waitFor();
       assert.equal(await rows.count(),10);
     }
+    const contractLabel = locale === 'vi-VN' ? 'Xem hợp đồng' : 'View Contract';
+    const detailsLabel = locale === 'vi-VN' ? 'Chi tiết hợp tác' : 'View Collaboration';
+    for (const index of [0, 3, 4]) {
+      assert.equal(await rows.nth(index).getByRole('button', { name: detailsLabel, exact: true }).count(), 1);
+    }
+    assert.equal(await rows.nth(1).getByRole('button', { name: /Ký hợp đồng|Sign contract/ }).count(), 1);
+    assert.equal(await rows.nth(2).getByRole('button', { name: /Phản hồi ngay|Respond Now/ }).count(), 1);
+    const viewContract = rows.first().getByRole('button', { name: contractLabel, exact: true });
+    await viewContract.waitFor();
+    assert.equal(await rows.nth(1).getByRole('button', { name: contractLabel }).count(), 0);
+    const loadContract = page.waitForRequest(req => req.url().endsWith('/collaborations/work-0/econtract'));
+    await viewContract.click();
+    await loadContract;
+    await page.locator('.contract-reader .ant-modal-close').click();
+    await page.locator('.contract-reader').waitFor({ state: 'hidden' });
     await rows.first().locator('.ant-btn-icon-only').click();
     await page.locator('.ant-dropdown-menu-item').first().waitFor();
+    assert.equal(await page.locator('.ant-dropdown-menu-item').getByText(contractLabel).count(), 0);
     await page.keyboard.press('Escape');
-    await metrics.nth(3).click();
+    await page.locator('.bk-tabs button').nth(3).click();
     await rows.nth(1).waitFor({state:'detached'});
     assert.equal(await rows.count(),1);
-    await metrics.first().click();
+    await page.locator('.bk-tabs button').first().click();
     await rows.nth(1).waitFor();
     await page.locator('.bk-tools input').fill('Ocean');
     await page.locator('.cp-view-pill').last().click();
