@@ -463,7 +463,10 @@ function CopilotDrawerSession({
           {messages.map(m => (
             <article key={m.id} className={`im-copilot-message is-${m.role}`}>
               <small>{m.role === 'user' ? (en ? 'You' : 'Bạn') : brandTitle}</small>
-              <p>{m.text}</p>
+              <p>{m.result?.domain === 'COMMERCIAL' && m.result.detailDisplay
+                ? m.text.split(/(₫[\d,.-]+|[\d.-]+ ₫|[+-]?[\d.,]+%|Đủ ngân sách|Bạn còn thiếu|Insufficient budget|short by)/g)
+                  .map((part, i) => i % 2 ? <strong key={i}>{part}</strong> : part)
+                : m.text}</p>
               {m.result && (
                 <CopilotResponseRenderer
                   result={m.result}

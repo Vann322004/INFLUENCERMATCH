@@ -70,7 +70,8 @@ try {
           if (page.isClosed()) return;
         }
         data={domain:'COMMERCIAL',requestId:body.requestId,contextKey:'qa',mode:'DETERMINISTIC',status:'SUCCESS',
-          answer:'CRM QA',sections:[{type:'TABLE',columns:['Creator','Fee','Status'],rows:[['A'.repeat(90),'7.000.000 ₫','Pending']]}],
+          detailDisplay:body.question==='QA none'?'NONE':body.context.entityType==='CAMPAIGN'?'COLLAPSED':'EXPANDED',
+          answer:body.question==='QA none'?'No fees pending (₫0).':'CRM QA',sections:[{type:'TABLE',columns:['Creator','Fee','Status'],rows:[['A'.repeat(90),'7.000.000 ₫','Pending']]}],
           facts:[{id:'total_budget',label:'Budget',unit:'VND',sourceRef:'crm',value:'6500000'},{id:'missing',label:'Unknown',sourceRef:'crm'}],
           limitations:[],suggestedQuestions:[],actions:[],asOf:'2026-12-21T12:00:00Z'};
       } else if(path.endsWith('/'+campaignId)) data={id:campaignId,status:'ACTIVE',name:'QA campaign'};
@@ -91,10 +92,24 @@ try {
     await page.locator('.im-copilot-launch').click();
     await drawer.getByText('QA campaign',{exact:true}).waitFor();
     await sendStarter();
+    const details=drawer.locator('.im-crm-details');
+    await details.waitFor();
+    assert.equal(await details.evaluate(el=>el.open),false);
+    await details.locator('summary').click();
     await drawer.getByText(locale==='en-US'?'₫6,500,000':'6.500.000 ₫',{exact:true}).waitFor();
+    assert.equal(await details.locator('.im-copilot-mode-row').count(),1);
+    assert.equal(await details.locator('dd small').count(),0);
     assert.equal(requests[0].context.entityType,'CAMPAIGN');
     assert.equal(requests[0].locale,locale.slice(0,2));
     assert.ok(await drawer.locator('.im-copilot-table').evaluate(el=>el.scrollWidth<=el.clientWidth+1));
+    await details.locator('summary').click();
+    assert.equal(await details.evaluate(el=>el.open),false);
+    const composer=drawer.locator('.im-copilot-composer-box textarea');
+    await composer.fill('QA none');
+    await composer.press('Enter');
+    await drawer.getByText('No fees pending (₫0).',{exact:true}).waitFor();
+    assert.equal(await details.count(),1);
+    assert.equal(await drawer.locator('.im-copilot-message.is-assistant').last().locator('strong').first().innerText(),'₫0');
     await drawer.getByRole('button',{name:locale==='en-US'?'Close':'Đóng',exact:true}).click();
     await page.locator('.contact-invitation-buttons button').first().click();
     const field=page.locator('.contact-compose-body textarea').first();
@@ -118,6 +133,7 @@ try {
       if(trigger===ask) await send.click();
       else await page.keyboard.press('Enter');
       await drawer.getByText('CRM QA',{exact:true}).waitFor();
+      assert.equal(await details.evaluate(el=>el.open),true);
       assert.equal(requests.length,before+1);
       assert.equal(requests.at(-1).question,'Tôi còn\nbao nhiêu ngân sách?');
       assert.equal(requests.at(-1).context.entityId,id);

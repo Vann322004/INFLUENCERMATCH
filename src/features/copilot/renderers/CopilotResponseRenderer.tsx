@@ -23,7 +23,7 @@ function displayFact(f: CopilotFact, en: boolean) {
   return [f.value, f.unit].filter(Boolean).join(' ');
 }
 
-function renderFactsList(facts: CopilotFact[], en: boolean, title?: string | null) {
+function renderFactsList(facts: CopilotFact[], en: boolean, title?: string | null, compact = false) {
   if (!facts.length) return null;
   return (
     <section className="im-copilot-facts-block">
@@ -36,10 +36,10 @@ function renderFactsList(facts: CopilotFact[], en: boolean, title?: string | nul
               <span>
                 {displayFact(f, en)}
               </span>
-              <small>
+              {!compact && <small>
                 {f.sourceRef === 'cooperation.budget_summary' ? (en ? 'Campaign budget' : 'Ngân sách chiến dịch') : f.sourceRef}
                 {f.observedAt ? ` · ${f.observedAt}` : ''}
-              </small>
+              </small>}
             </dd>
           </div>
         ))}
@@ -48,7 +48,7 @@ function renderFactsList(facts: CopilotFact[], en: boolean, title?: string | nul
   );
 }
 
-function renderSection(section: CopilotSection, index: number, factsById: Map<string, CopilotFact>, en: boolean) {
+function renderSection(section: CopilotSection, index: number, factsById: Map<string, CopilotFact>, en: boolean, compact = false) {
   const type = section.type.toUpperCase();
 
   if (type === 'WARNING') {
@@ -80,7 +80,7 @@ function renderSection(section: CopilotSection, index: number, factsById: Map<st
   if (type === 'FACTS') {
     const ids = section.factIds ?? [];
     const matched = ids.map(id => factsById.get(id)).filter((f): f is CopilotFact => Boolean(f));
-    return <div key={index}>{renderFactsList(matched, en, section.title)}</div>;
+    return <div key={index}>{renderFactsList(matched, en, section.title, compact)}</div>;
   }
 
   if (type === 'TABLE' && section.columns?.length) {
@@ -131,17 +131,37 @@ export function CopilotResponseRenderer({ result, en, onNavigate, onCopy }: Prop
   const hasFactsSection = result.sections.some(s => s.type.toUpperCase() === 'FACTS');
   const safeActions = result.actions.filter(a => safeActionPath(a.path));
 
+  const display = result.domain === 'COMMERCIAL' ? result.detailDisplay : undefined;
+  const compact = Boolean(display);
+  const warnings = compact ? result.sections.filter(s => s.type.toUpperCase() === 'WARNING') : [];
+  const sections = result.sections.filter(s => !warnings.includes(s));
+  const timestamp = result.asOf && (
+    <div className="im-copilot-mode-row">
+      <small>{en ? 'Updated' : 'Cập nhật'}: {new Date(result.asOf).toLocaleString(en ? 'en-US' : 'vi-VN', {
+        timeZone: 'Asia/Ho_Chi_Minh',
+        ...(compact ? { dateStyle: 'short', timeStyle: 'short' } as const : {}),
+      })}</small>
+    </div>
+  );
+  const content = <>
+    {!compact && timestamp}
+    {sections.map((section, idx) => renderSection(section, idx, factsById, en, compact))}
+    {!hasFactsSection && result.facts.length > 0 &&
+      renderFactsList(result.facts, en, en ? 'Verified Facts' : 'Số liệu xác thực', compact)}
+    {compact && timestamp}
+  </>;
   return (
     <div className="im-copilot-structured">
-      {result.asOf && (
-        <div className="im-copilot-mode-row">
-          <small>{en ? 'Updated' : 'Cập nhật'}: {new Date(result.asOf).toLocaleString(en ? 'en-US' : 'vi-VN', { timeZone: 'Asia/Ho_Chi_Minh' })}</small>
-        </div>
+      {warnings.map((section, idx) => renderSection(section, idx, factsById, en))}
+      {!compact ? content : display !== 'NONE' && (sections.length > 0 || result.facts.length > 0) && (
+        <details className="im-crm-details" open={display === 'EXPANDED'}>
+          <summary>
+            <span>{en ? 'View details' : 'Xem chi tiết'}</span>
+            <span>{en ? 'Collapse' : 'Thu gọn'}</span>
+          </summary>
+          {content}
+        </details>
       )}
-
-      {result.sections.map((section, idx) => renderSection(section, idx, factsById, en))}
-
-      {!hasFactsSection && result.facts.length > 0 && renderFactsList(result.facts, en, en ? 'Verified Facts' : 'Số liệu xác thực')}
 
       {result.limitations.length > 0 && (
         <ul className="im-copilot-limitations">

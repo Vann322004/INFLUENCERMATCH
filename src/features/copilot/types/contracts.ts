@@ -60,6 +60,7 @@ export interface CopilotResponse {
   sections: CopilotSection[];
   limitations: string[];
   suggestedQuestions: string[];
+  detailDisplay?: 'NONE' | 'COLLAPSED' | 'EXPANDED';
   actions: CopilotAction[];
   asOf: string;
 }
@@ -160,6 +161,7 @@ export function parseCopilotResponse(value: unknown, requestId: string, domain: 
         (f.unit == null || typeof f.unit === 'string') &&
         typeof f.sourceRef === 'string',
     ) ||
+    (r.detailDisplay != null && !['NONE', 'COLLAPSED', 'EXPANDED'].includes(r.detailDisplay)) ||
     !isStringArray(r.limitations) ||
     !isStringArray(r.suggestedQuestions) ||
     !Array.isArray(r.actions) ||
