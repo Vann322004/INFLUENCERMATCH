@@ -356,9 +356,9 @@
 
 .im-cc-camp-row {
   display: grid;
-  grid-template-columns: 42px minmax(0, 1.3fr) auto 112px 124px 14px;
+  grid-template-columns: 42px minmax(0, 1.3fr) auto max-content 118px 14px;
   align-items: center;
-  gap: 12px;
+  gap: 10px;
   padding: 10px 14px;
   border: 0;
   border-bottom: 1px solid var(--im-border);
@@ -421,9 +421,9 @@
   align-items: center;
   justify-content: center;
   gap: 5px;
-  width: 100%;
-  min-width: 106px;
-  padding: 4px 10px;
+  width: max-content;
+  min-width: 120px;
+  padding: 4px 12px;
   border-radius: var(--im-radius-pill);
   font-size: 11.5px;
   font-weight: 600;
@@ -716,7 +716,7 @@
   display: inline-flex;
   align-items: center;
   gap: 6px;
-  padding: 4px 10px;
+  padding: 4px 12px;
   border-radius: var(--im-radius-pill);
   background: var(--im-accent-soft);
   border: 1px solid var(--im-accent-soft-border);
@@ -765,7 +765,7 @@
 /* ── Responsive Breakpoints (Container + Viewport) ── */
 @container brand (max-width: 1020px) {
   .im-cc-camp-row {
-    grid-template-columns: 38px minmax(0, 1.2fr) auto 106px 116px 14px;
+    grid-template-columns: 38px minmax(0, 1.2fr) auto max-content 116px 14px;
     gap: 8px;
     padding: 10px 12px;
   }
@@ -785,12 +785,16 @@
     grid-template-columns: minmax(0, 1fr);
   }
   .im-cc-camp-row {
-    grid-template-columns: 40px minmax(0, 1fr) auto;
+    grid-template-columns: 40px minmax(0, 1fr);
     gap: 8px 10px;
   }
   .im-cc-camp-date,
+  .im-cc-status-pill,
   .im-cc-camp-progress-col {
     grid-column: 2 / -1;
+  }
+  .im-cc-status-pill {
+    justify-self: start;
   }
   .im-cc-camp-chevron {
     display: none;
