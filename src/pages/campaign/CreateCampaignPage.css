@@ -838,6 +838,11 @@
   justify-content: space-between;
 }
 
+/* Keep the assistant separate from the sticky campaign actions. */
+body:has(.ccreate-bottom-actions) .im-copilot-launch {
+  bottom: calc(var(--ccreate-actions-top-offset, 72px) + 16px);
+}
+
 .ccreate-btn-cancel {
   color: #64748B !important;
   font-weight: 600 !important;

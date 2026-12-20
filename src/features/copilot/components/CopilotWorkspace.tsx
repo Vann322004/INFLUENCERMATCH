@@ -170,7 +170,13 @@ function CopilotDrawerSession({
     const abort = new AbortController();
     controllerRef.current = abort;
 
-    const historySnapshot = messages.map(m => ({ role: m.role, content: m.text }));
+    // The failed question is already visible in the chat. On retry it becomes
+    // the new question, so do not also send it as a previous conversation turn.
+    const lastMessage = messages[messages.length - 1];
+    const previousMessages = isRetry && lastMessage?.role === 'user' && lastMessage.text === text
+      ? messages.slice(0, -1)
+      : messages;
+    const historySnapshot = previousMessages.map(m => ({ role: m.role, content: m.text }));
     if (!isRetry) {
       setMessages(old => [...old, { id: crypto.randomUUID(), role: 'user', text }]);
     }
