@@ -17,6 +17,7 @@ import { dataQualityService } from '../../../../../services/api/dataQualityServi
 import { DATA_MANAGER_ROUTES } from '../../../../../constants/adminRoutes';
 import type { BatchCrawlProgress, CrawlPlatform } from '../../../../../types/api/crawler.types';
 import { useLanguage } from '../../../../../contexts/languageHooks';
+import { formatCrawlReason } from './formatCrawlReason';
 
 export default function AutoHunterTab({ mode = 'category' }: { mode?: 'category' | 'custom' }) {
   const { language } = useLanguage();
@@ -418,8 +419,8 @@ export default function AutoHunterTab({ mode = 'category' }: { mode?: 'category'
                 return <Tag color={state === 'INGESTED' ? 'green' : state === 'FAILED' ? 'red' : 'orange'}>{collectionDatabaseLabel(state, en)}</Tag>;
               } },
               { title: en ? 'Reason / details' : 'Lý do / chi tiết', key: 'reason', render: (_, row) =>
-                <div>{row.error || row.sync_error || (row.reason_codes?.length ? row.reason_codes.join(', ') :
-                  row.decision === 'SKIP_INSUFFICIENT' ? (en ? 'Not enough data to verify' : 'Chưa đủ dữ liệu xác minh') : row.decision || (en ? 'No collection details returned' : 'Chưa có lý do từ dịch vụ thu thập dữ liệu'))}
+                <div>{formatCrawlReason(row.error || row.sync_error || (row.reason_codes?.length ? row.reason_codes.join(', ') :
+                  row.decision === 'SKIP_INSUFFICIENT' ? (en ? 'Not enough data to verify' : 'Chưa đủ dữ liệu xác minh') : row.decision || (en ? 'No collection details returned' : 'Chưa có lý do từ dịch vụ thu thập dữ liệu')))}
                   {row.crawl_run_id && <div>{en ? 'Collection run:' : 'Mã lượt thu thập:'} {row.crawl_run_id}</div>}</div> },
               { title: en ? 'Actions' : 'Thao tác', key: 'details', width: 120, render: (_, row) => <Button size="small"
                 disabled={row.status === 'error'} onClick={() => { setInspectUsername(row.username); setInspectModalOpen(true); }}>{en ? 'View details' : 'Xem chi tiết'}</Button> },
