@@ -14,20 +14,25 @@ const server = await createServer({
           import React from 'react';
           import {createRoot} from 'react-dom/client';
           import {App,ConfigProvider} from 'antd';
-          import {BrowserRouter} from 'react-router-dom';
+          import {BrowserRouter,useNavigate} from 'react-router-dom';
           import {CopilotWorkspace} from '/src/features/copilot';
           import Page from '/src/pages/crm/CampaignOutreachPage.tsx';
           import {LanguageContext} from '/src/contexts/languageHooks.ts';
           import {createEditorialTheme} from '/src/theme/themeConfig.ts';
           import '/src/styles/tokens.css';
           import '/src/i18n/index.ts';
+          function Fixture() {
+            const navigate=useNavigate();
+            React.useEffect(()=>{window.switchCampaign=id=>navigate('/crm',{replace:true,state:{campaignId:id}});},[navigate]);
+            return React.createElement(Page);
+          }
           const h=React.createElement;
           const lang=navigator.language.startsWith('en')?'en':'vi';
           const mode=matchMedia('(prefers-color-scheme: dark)').matches?'dark':'light';
           document.documentElement.dataset.theme=mode;
           createRoot(document.getElementById('root')).render(
             h(ConfigProvider,{theme:createEditorialTheme(mode)},h(BrowserRouter,null,
-              h(LanguageContext.Provider,{value:{language:lang}},h(App,null,h(CopilotWorkspace,null,h(Page)))))));
+              h(LanguageContext.Provider,{value:{language:lang}},h(App,null,h(CopilotWorkspace,null,h(Fixture)))))));
         </script>`));
     });
   }}],
@@ -54,6 +59,9 @@ try {
       channels:[{creatorId:'y',platform:'TIKTOK',username:'second_creator'}],status:'NEGOTIATING',
       revision:4,proposal:counter,lastSentProposal:counter,previousSentProposal:{...counter,
         kind:'OFFER',revision:3,fee:1000000},econtractInvitation:true};
+    const third={...second,id:'dddddddd-dddd-4ddd-8ddd-dddddddddddd',
+      channels:[{creatorId:'z',platform:'TIKTOK',username:'third_creator'}]};
+    const otherCampaign='eeeeeeee-eeee-4eee-8eee-eeeeeeeeeeee';
     await page.route('**/api/v1/**',async route=>{
       const req=route.request(),path=new URL(req.url()).pathname;
       let data=path.includes(second.id)?second:deal;
@@ -75,7 +83,10 @@ try {
           facts:[{id:'total_budget',label:'Budget',unit:'VND',sourceRef:'crm',value:'6500000'},{id:'missing',label:'Unknown',sourceRef:'crm'}],
           limitations:[],suggestedQuestions:[],actions:[],asOf:'2026-12-21T12:00:00Z'};
       } else if(path.endsWith('/'+campaignId)) data={id:campaignId,status:'ACTIVE',name:'QA campaign'};
-      else if(path.endsWith('/deals')) data=width===1366?[deal,second]:[deal];
+      else if(path.endsWith('/'+otherCampaign)) data={id:otherCampaign,status:'ACTIVE',name:'Other QA campaign'};
+      else if(path.endsWith('/deals')) data=path.includes(otherCampaign)
+        ? [{...second,id:'ffffffff-ffff-4fff-8fff-ffffffffffff',campaignId:otherCampaign}]
+        : [deal,second,third];
       else if(path.endsWith('/history')) data={events:[],proposals:[]};
       else if(path.includes('budget')) data={status:'AVAILABLE',currency:'VND',totalBudget:11000000,remainingBudget:11000000,availableToInvite:11000000};
       await route.fulfill({json:{success:true,data}});
@@ -179,6 +190,18 @@ try {
     await drawer.getByText('QA campaign',{exact:true}).waitFor();
     await page.waitForTimeout(900);
     assert.equal(await drawer.getByText('CRM QA').count(),0);
+    await drawer.getByRole('button',{name:locale==='en-US'?'Close':'Đóng',exact:true}).click();
+    const picks=page.locator('.crm-match-choice input');
+    assert.equal(await picks.count(),2);
+    await picks.first().check();
+    await picks.last().check();
+    const bar=page.locator('.crm-match-group');
+    assert.ok(await bar.evaluate(el=>el.scrollWidth<=el.clientWidth+1));
+    await bar.locator('.ant-btn-primary').click();
+    await sendStarter();
+    await drawer.getByText('CRM QA',{exact:true}).waitFor();
+    assert.deepEqual(requests.at(-1).context.selectedDealIds,[second.id,third.id]);
+    assert.match(requests.at(-1).question,/tất cả|confirm all/);
     if(width===1366){
       await drawer.getByRole('button',{name:locale==='en-US'?'Close':'Đóng',exact:true}).click();
       const fields=()=>page.locator('.contact-compose-body input, .contact-compose-body textarea')
@@ -199,6 +222,7 @@ try {
         await sendStarter();
         await drawer.getByText('CRM QA',{exact:true}).waitFor();
         assert.equal(requests.at(-1).context.entityId,current.id);
+        assert.equal(requests.at(-1).context.selectedDealIds,undefined);
         assert.ok(!JSON.stringify(requests).includes('QA private edits'));
         await page.keyboard.press('Escape');
         await focused(ask);
@@ -208,6 +232,24 @@ try {
           await page.locator('.contact-compose-modal .ant-modal-close').click();
         }
       }
+    }
+    if(width!==1366) {
+      await page.keyboard.press('Escape');
+      await drawer.waitFor({state:'hidden'});
+      await page.evaluate(id=>window.switchCampaign(id),otherCampaign);
+      await bar.waitFor({state:'detached'});
+      await picks.first().waitFor({state:'attached'}).catch(async error=>{
+        console.error(await page.locator('body').innerText().then(text=>text.slice(0,550)));
+        throw error;
+      });
+      assert.equal(await bar.count(),0);
+      assert.equal(await picks.first().isChecked(),false);
+      await page.locator('.im-copilot-launch').click();
+      await drawer.getByText('Other QA campaign',{exact:true}).waitFor();
+      await sendStarter();
+      await drawer.getByText('CRM QA',{exact:true}).waitFor();
+      assert.equal(requests.at(-1).context.campaignId,otherCampaign);
+      assert.equal(requests.at(-1).context.selectedDealIds,undefined);
     }
     await page.close();
     console.log('CRM Copilot passed',width,locale,colorScheme);

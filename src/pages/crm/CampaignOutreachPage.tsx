@@ -171,23 +171,38 @@ function OutreachWorkspace({ campaignId, initialIds, assessment, campaignSelecto
     onClick={event => copilot.launch(event.currentTarget)}>
     {en ? 'Ask Match' : 'Hỏi Match'}
   </Button>;
+  const [analysisIds, setAnalysisIds] = useState<string[]>([]);
+  const canAnalyze = (deal: Deal) => canManage && !!deal.lastSentProposal && !deal.invitationExpirationReason &&
+    (['CONTACTED', 'NEGOTIATING'].includes(deal.status) ||
+      (deal.status === 'CONFIRMED' && permissions.includes('MANAGE_OWN_COLLABORATION') &&
+        !['COMPLETED', 'CANCELLED', 'TERMINATED'].includes(deal.collaborationStatus ?? '')));
+  const analysisGroup = (resource.data?.deals ?? []).filter(deal => canAnalyze(deal) && analysisIds.includes(deal.id));
+  const selectedDealIds = !edit && !contract && workspaceTab === 'invitations'
+    ? analysisGroup.map(deal => deal.id).sort() : [];
+  const selectedLabel = selectedDealIds.length
+    ? (en ? 'Selected deals' : 'Lời mời đã chọn') + ' · ' + selectedDealIds.length : '';
   const questions = contract
-    ? ['Hợp đồng đang chờ ai ký?', 'Tại sao chưa thể bàn giao?', 'Tôi cần làm gì tiếp theo?']
+    ? ['Điều gì đang cản trở việc bàn giao?', 'Hợp đồng đang chờ ai ký?', 'Tôi cần làm gì tiếp theo?']
     : focusDeal?.lastSentProposal
-      ? ['Creator vừa thay đổi những gì?', 'Tôi có đủ ngân sách để chốt không?', 'Xem lịch sử thương lượng', 'Tôi cần làm gì tiếp theo?']
+      ? ['Đề xuất mới có lợi hơn không?', 'Những thay đổi nào đáng cân nhắc nhất?', 'Chi phí trên mỗi KPI thay đổi thế nào?']
       : edit ? ['Ngân sách tối đa để gửi lời mời là bao nhiêu?', 'Nếu gửi lời mời 8 triệu thì còn bao nhiêu?', 'Tôi cần làm gì tiếp theo?']
-      : ['Tôi còn bao nhiêu ngân sách?', 'Bao nhiêu tiền đang chờ ký?', 'Lời mời nào có nguy cơ hết hạn?', 'Tôi cần làm gì tiếp theo?'];
+      : selectedDealIds.length
+        ? ['Nếu chốt tất cả thì ngân sách còn bao nhiêu?', 'Nếu ký với nhóm đã chọn thì ảnh hưởng đến ai?', 'Có phương án nào cho nhóm đã chọn?']
+        : ['Hôm nay tôi cần ưu tiên việc gì?', 'Chiến dịch đang có rủi ro nào?', 'Tôi có thể chốt những Creator nào trong ngân sách?'];
   const english = contract
     ? ['Who needs to sign next?', 'Why is delivery unavailable?', 'What should I do next?']
     : focusDeal?.lastSentProposal
-      ? ['What changed?', 'Can I afford this deal?', 'Show negotiation history', 'What should I do next?']
+      ? ['Is this offer better?', 'Which are the most important changes?', 'How has cost per KPI changed?']
       : edit ? ['What is the available budget to invite?', 'Can I invite for 8 million?', 'What should I do next?']
-      : ['How much budget is left?', 'How much is pending signature?', 'Which invitations may expire?', 'What should I do next?'];
+      : selectedDealIds.length
+        ? ['What remains if I confirm all selected deals?', 'Which invitations would be affected if I sign with these creators?', 'Compare combinations of selected deals']
+        : ['What should I prioritize today?', 'What are the campaign risks?', 'Which creators can I afford?'];
   useRegisterCopilotContext({
     domain: 'COMMERCIAL', workflow: 'WF-02', pageKey: '/crm', campaignId,
     entityType: contract ? 'COLLABORATION' : edit ? 'DEAL' : 'CAMPAIGN',
     entityId: contract?.id ?? edit?.id ?? campaignId,
-    contextTitle: [resource.data?.campaign.name, channel].filter(Boolean).join(' · '),
+    selectedDealIds,
+    contextTitle: [resource.data?.campaign.name, channel, selectedLabel].filter(Boolean).join(' · '),
     label: en ? 'Outreach & negotiation' : 'Tiếp cận & thỏa thuận',
     welcome: en ? 'Ask about this campaign, published offers or next steps.' : 'Bạn muốn kiểm tra ngân sách, đề xuất đã gửi hay bước tiếp theo?',
     suggestedQuestions: en ? english : questions,
@@ -535,7 +550,26 @@ function OutreachWorkspace({ campaignId, initialIds, assessment, campaignSelecto
           </>}
           {workspaceTab === 'invitations' && <section className="contact-panel"><div className="contact-section-heading"><h2>{wf('invitationsDealsLabel78')} {deals.length}</h2><div className="contact-channel-tools"><Select aria-label={wf('filterInvitationStatus')} value={group} onChange={setGroup} options={[['all', wf('all')], ['draft', wf('draft')], ['discussion', wf('negotiating')], ['confirmed', wf('confirmed')], ['closed', wf('stoppedDeclinedExpired')]].map(([value, label]) => ({ value, label: `${label} · ${value === 'all' ? deals.length : deals.filter(deal => grouped(deal) === value).length}` }))} /><Button icon={<ReloadOutlined />} disabled={busy} onClick={refresh}>{wf('refresh')}</Button></div></div>
             {prepared && <div className="contact-batch-results">{prepared.items.map(item => <p key={item.shortlistItemId}><strong>{item.creatorName || wf('channel')}</strong> · {outreachLabel(item.contactStatus)}</p>)}</div>}
-            {!visibleDeals.length ? <Empty image={Empty.PRESENTED_IMAGE_SIMPLE} description={wf('noInvitationsInThisGroup')} /> : <div className="contact-deal-list">{visibleDeals.map(deal => <InvitationListItem key={deal.id} deal={deal} name={deal.channels.map(channel => records.find(item => item.creatorId === channel.creatorId)?.creatorName || channel.username || channel.platform).join(' · ')} readOnly={terminal} onOpen={() => setEdit(deal)} onOpenContract={(id, readOnly) => setContract({ id, readOnly })} />)}</div>}
+            {selectedDealIds.length > 0 && copilot && <div className="crm-match-group">
+              <strong>{selectedLabel}</strong>
+              <span>{analysisGroup.flatMap(deal => deal.channels.map(c => '@' + (c.username ?? '').replace(/^@/, ''))).join(', ')}</span>
+              <Button onClick={() => setAnalysisIds([])}>{en ? 'Clear selection' : 'Bỏ chọn'}</Button>
+              <Button type="primary" icon={<RobotOutlined />} onClick={event => copilot.launch(event.currentTarget)}>
+                {en ? 'Analyze with Match' : 'Phân tích với Match'}
+              </Button>
+            </div>}
+            {!visibleDeals.length ? <Empty image={Empty.PRESENTED_IMAGE_SIMPLE} description={wf('noInvitationsInThisGroup')} /> : <div className="contact-deal-list">{visibleDeals.map(deal => <InvitationListItem key={deal.id} deal={deal}
+              analysisControl={copilot && !terminal && canAnalyze(deal) && <Checkbox
+                className="crm-match-choice"
+                checked={analysisIds.includes(deal.id)}
+                aria-label={(en ? 'Analyze ' : 'Phân tích ') + deal.channels.map(c => c.username).join(', ')}
+                onChange={event => {
+                  const checked = event.target.checked;
+                  setAnalysisIds(old => checked ? [...old, deal.id] : old.filter(id => id !== deal.id));
+                }}>
+                {en ? 'Select for analysis' : 'Chọn để phân tích'}
+              </Checkbox>}
+              name={deal.channels.map(channel => records.find(item => item.creatorId === channel.creatorId)?.creatorName || channel.username || channel.platform).join(' · ')} readOnly={terminal} onOpen={() => setEdit(deal)} onOpenContract={(id, readOnly) => setContract({ id, readOnly })} />)}</div>}
           </section>}
         </div>
       </div>

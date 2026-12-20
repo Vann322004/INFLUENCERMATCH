@@ -16,6 +16,7 @@ export interface CopilotPageContext {
   campaignId?: string;
   entityType?: string;
   entityId?: string;
+  selectedDealIds?: string[];
   recommendationRunId?: string;
   contextTitle?: string;
   label?: string;
@@ -93,6 +94,7 @@ export function contextIdentity(
     context.campaignId ?? null,
     context.entityType ?? null,
     context.entityId ?? null,
+    ...(context.selectedDealIds?.length ? [context.selectedDealIds] : []),
     context.recommendationRunId ?? null,
   ]);
 }
