@@ -23,6 +23,7 @@ import { channelLabel, formatDate, formatMoney, formatNumber } from './Execution
 import { OperationsTable } from './OperationsTables';
 import { rememberCampaign } from '../../services/campaignContext';
 import { buildCampaignSelectOptions, filterCampaignOption } from '../../utils/campaignSelect';
+import { useRegisterCopilotContext } from '../../features/copilot';
 import './CollaborationPage.css';
 
 const pageSize = 10;
@@ -474,6 +475,18 @@ function BrandCollaborations({ campaigns }: { campaigns: CampaignResponse[] }) {
   else returnParams.delete('page');
   const returnTo = '/collaboration' + (returnParams.size ? '?' + returnParams : '');
   const returnToState = { campaignId: campaignId || undefined };
+  const primaryBrandCollab = visible[0] ?? rows[0];
+  const primaryBrandCampaignId = campaignId || primaryBrandCollab?.campaignId || campaigns[0]?.id;
+
+  useRegisterCopilotContext({
+    domain: 'COLLABORATION_PERFORMANCE',
+    workflow: 'WF-03',
+    pageKey: '/collaboration',
+    campaignId: primaryBrandCampaignId,
+    entityType: primaryBrandCollab ? 'COLLABORATION' : (primaryBrandCampaignId ? 'CAMPAIGN_REPORT' : undefined),
+    entityId: primaryBrandCollab?.id ?? primaryBrandCampaignId,
+    label: 'Quản lý Hợp tác & Nghiệm thu (WF-03)',
+  });
 
   useEffect(() => {
     const controller = new AbortController();
@@ -867,6 +880,18 @@ export function CreatorCollaborations() {
       ),
     },
   ];
+
+  const primaryCreatorCollab = list.rows[0] ?? rows?.[0];
+
+  useRegisterCopilotContext({
+    domain: 'COLLABORATION_PERFORMANCE',
+    workflow: 'WF-03',
+    pageKey: '/creator/bookings',
+    campaignId: primaryCreatorCollab?.campaignId,
+    entityType: primaryCreatorCollab ? 'COLLABORATION' : undefined,
+    entityId: primaryCreatorCollab?.id,
+    label: 'Hợp tác của Creator (WF-03)',
+  });
 
   if (!canView) return <Alert type="warning" showIcon title="Bạn chưa có quyền xem hợp tác." />;
 

@@ -11,6 +11,7 @@ import { campaignStates, collaborationStates, historyDate, historyMoney,
 import DuplicateBriefModal from './DuplicateBriefModal';
 import HistoryCollaboration from './HistoryCollaboration';
 import CampaignOutcomeReport from './CampaignOutcomeReport';
+import { useRegisterCopilotContext } from '../../features/copilot';
 
 export function CampaignBriefContexts({ detail, duplicate }: { detail: HistoryDetail; duplicate?: (context: HistoryContext) => void }) {
   const [page, setPage] = useState(0);
@@ -93,6 +94,15 @@ export default function CampaignHistoryDetail({ campaignId, canDuplicate, canRec
 }) {
   const { search } = useLocation();
   const load = useCallback((signal: AbortSignal) => campaignHistoryService.detail(campaignId, signal), [campaignId]);
+  useRegisterCopilotContext({
+    domain: 'COLLABORATION_PERFORMANCE',
+    workflow: 'WF-03',
+    pageKey: '/campaign-history/detail',
+    campaignId: isUuid(campaignId) ? campaignId : undefined,
+    entityType: isUuid(campaignId) ? 'CAMPAIGN_REPORT' : undefined,
+    entityId: isUuid(campaignId) ? campaignId : undefined,
+    label: 'Lịch sử & Báo cáo Chiến dịch (WF-03)',
+  });
   return <>
     <Link to={{ pathname: '/campaign-history', search }} className="history-back"><ArrowLeftOutlined aria-hidden /> Quay lại danh sách</Link>
     {isUuid(campaignId) ? <DetailContent load={load} canDuplicate={canDuplicate}

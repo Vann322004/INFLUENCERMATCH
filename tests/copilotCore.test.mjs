@@ -106,6 +106,9 @@ test('Copilot domainMetadata: routes map to expected domains and unimplemented d
   assert.equal(inferDomainFromRoute('/crm'), 'COMMERCIAL');
   assert.equal(inferDomainFromRoute('/campaigns'), 'MARKETING_RECOMMENDATION');
   assert.equal(inferDomainFromRoute('/collaboration'), 'COLLABORATION_PERFORMANCE');
+  assert.equal(inferDomainFromRoute('/creator/bookings'), 'COLLABORATION_PERFORMANCE');
+  assert.equal(inferDomainFromRoute('/creator/bookings/detail'), 'COLLABORATION_PERFORMANCE');
+  assert.equal(inferDomainFromRoute('/creator/dashboard'), 'ACCOUNT_SUBSCRIPTION');
   assert.equal(inferDomainFromRoute('/data-manager/dashboard'), 'DATA_OPERATIONS');
   assert.equal(inferDomainFromRoute('/subscription'), 'ACCOUNT_SUBSCRIPTION');
   assert.equal(inferDomainFromRoute('/unknown-page'), 'UNSUPPORTED');
@@ -117,5 +120,7 @@ test('Copilot domainMetadata: routes map to expected domains and unimplemented d
 
   assert.equal(COPILOT_DOMAIN_METADATA.COMMERCIAL.implemented, true);
   assert.equal(COPILOT_DOMAIN_METADATA.MARKETING_RECOMMENDATION.implemented, true);
-  assert.equal(COPILOT_DOMAIN_METADATA.COLLABORATION_PERFORMANCE.implemented, false);
+  assert.equal(COPILOT_DOMAIN_METADATA.COLLABORATION_PERFORMANCE.implemented, true);
+  assert.equal(COPILOT_DOMAIN_METADATA.DATA_OPERATIONS.implemented, false);
+  assert.equal(COPILOT_DOMAIN_METADATA.ACCOUNT_SUBSCRIPTION.implemented, false);
 });
