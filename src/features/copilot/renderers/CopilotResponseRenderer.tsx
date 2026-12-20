@@ -1,3 +1,4 @@
+import { presentFactValue, presentFactLabel } from './copilotPresentation';
 import { Alert, Button } from 'antd';
 import {
   safeActionPath,
@@ -63,20 +64,40 @@ function isVisibleFact(fact: CopilotFact): boolean {
   return !HIDDEN_FACT_LABELS.has(fact.label.trim().toLowerCase());
 }
 
-function formatFriendlyTime(raw: string | undefined, en: boolean): string {
-  if (!raw) return '';
-  const date = new Date(raw);
-  if (Number.isNaN(date.getTime())) return raw;
-  return date.toLocaleString(en ? 'en-US' : 'vi-VN', {
-    day: '2-digit',
-    month: '2-digit',
-    year: 'numeric',
-    hour: '2-digit',
-    minute: '2-digit',
-  });
+export function displayFact(f: CopilotFact, en: boolean): string {
+  if (f.value == null) return en ? 'No data yet' : 'Chưa có dữ liệu';
+  const raw = f.value.trim();
+
+  if (f.unit === 'VND' && /^-?\d+$/.test(raw)) {
+    const number = BigInt(raw).toLocaleString(en ? 'en-US' : 'vi-VN');
+    return en ? '₫' + number : number + ' ₫';
+  }
+  if (f.unit === 'VND' && /^-?\d+\.\d+$/.test(raw)) {
+    const num = Number(raw);
+    if (Number.isFinite(num)) {
+      const formatted = num.toLocaleString(en ? 'en-US' : 'vi-VN', { maximumFractionDigits: 2 });
+      return en ? '₫' + formatted : formatted + ' ₫';
+    }
+  }
+  if (f.unit === 'RATIO' && /^-?\d+(?:\.\d+)?$/.test(raw)) {
+    const num = Number(raw);
+    if (Number.isFinite(num)) {
+      if (f.id.endsWith('_roi')) {
+        return `${(num * 100).toLocaleString(en ? 'en-US' : 'vi-VN', { maximumFractionDigits: 1 })}%`;
+      }
+      return `${num.toLocaleString(en ? 'en-US' : 'vi-VN', { maximumFractionDigits: 2 })}×`;
+    }
+  }
+  if ((!f.unit || f.unit === 'COUNT') && /^\d+$/.test(raw)) {
+    return BigInt(raw).toLocaleString(en ? 'en-US' : 'vi-VN');
+  }
+
+  const presented = presentFactValue(f, en) ?? raw;
+  const displayUnit = f.unit && !['COUNT', 'RATIO', 'VND'].includes(f.unit) ? f.unit : undefined;
+  return [presented, displayUnit].filter(Boolean).join(' ');
 }
 
-function renderFactsList(facts: CopilotFact[], en: boolean, title?: string | null) {
+function renderFactsList(facts: CopilotFact[], en: boolean, title?: string | null, commercial = false) {
   const visible = facts.filter(isVisibleFact);
   if (!visible.length) return null;
   return (
@@ -85,11 +106,11 @@ function renderFactsList(facts: CopilotFact[], en: boolean, title?: string | nul
       <dl>
         {visible.map(f => (
           <div key={f.id}>
-            <dt>{en ? f.label : sanitizeFriendlyText(f.label, en)}</dt>
+            <dt>{commercial ? presentFactLabel(f, en) : en ? f.label : sanitizeFriendlyText(f.label, en)}</dt>
             <dd>
               <span>
-                {formatFriendlyValue(f.value, en)}
-                {f.value != null && f.unit ? ` ${f.unit}` : ''}
+                {commercial ? displayFact(f, en) : formatFriendlyValue(f.value, en)}
+                {!commercial && f.value != null && f.unit ? ` ${f.unit}` : ''}
               </span>
             </dd>
           </div>
@@ -99,7 +120,7 @@ function renderFactsList(facts: CopilotFact[], en: boolean, title?: string | nul
   );
 }
 
-function renderSection(section: CopilotSection, index: number, factsById: Map<string, CopilotFact>, en: boolean) {
+function renderSection(section: CopilotSection, index: number, factsById: Map<string, CopilotFact>, en: boolean, commercial = false) {
   const type = section.type.toUpperCase();
 
   if (type === 'WARNING') {
@@ -127,7 +148,7 @@ function renderSection(section: CopilotSection, index: number, factsById: Map<st
   if (type === 'FACTS') {
     const ids = section.factIds ?? [];
     const matched = ids.map(id => factsById.get(id)).filter((f): f is CopilotFact => Boolean(f));
-    return <div key={index}>{renderFactsList(matched, en, section.title)}</div>;
+    return <div key={index}>{renderFactsList(matched, en, section.title, commercial)}</div>;
   }
 
   if (type === 'TABLE' && section.columns?.length) {
@@ -178,14 +199,16 @@ export function CopilotResponseRenderer({ result, en, onNavigate, onCopy }: Prop
   const hasFactsSection = result.sections.some(s => s.type.toUpperCase() === 'FACTS');
   const safeActions = result.actions.filter(a => safeActionPath(a.path));
 
+  const display = result.domain === 'COMMERCIAL' ? result.detailDisplay : undefined;
   const visibleSections = result.sections.filter(s => {
     const type = s.type.toUpperCase();
     if (type === 'TEXT' && s.text?.trim() === result.answer.trim()) return false;
-    if (type === 'FACTS' && result.answer.trim().length > 0) return false;
+    if (!display && type === 'FACTS' && result.answer.trim().length > 0) return false;
     return true;
   });
 
-  const visibleLimitations = Array.from(
+  const details = visibleSections.filter(s => s.type.toUpperCase() !== 'WARNING');
+  const visibleLimitations = display ? result.limitations : Array.from(
     new Set(
       result.limitations
         .map(l => l.trim())
@@ -201,9 +224,32 @@ export function CopilotResponseRenderer({ result, en, onNavigate, onCopy }: Prop
 
   return (
     <div className="im-copilot-structured">
-      {visibleSections.map((section, idx) => renderSection(section, idx, factsById, en))}
+      {display ? (
+        <>
+          {visibleSections.filter(s => !details.includes(s)).map((s, i) => renderSection(s, i, factsById, en))}
+          {display !== 'NONE' && (details.length > 0 || result.facts.length > 0) && (
+            <details className="im-crm-details" open={display === 'EXPANDED'}>
+              <summary>
+                <span>{en ? 'View details' : 'Xem chi tiết'}</span>
+                <span>{en ? 'Collapse' : 'Thu gọn'}</span>
+              </summary>
+              {details.map((s, i) => renderSection(s, i, factsById, en, true))}
+              {!hasFactsSection && renderFactsList(result.facts, en, null, true)}
+              {result.asOf && <div className="im-copilot-mode-row">
+                <small>{en ? 'Updated' : 'Cập nhật'} · {new Date(result.asOf).toLocaleString(en ? 'en-US' : 'vi-VN', {
+                  timeZone: 'Asia/Ho_Chi_Minh', dateStyle: 'short', timeStyle: 'short',
+                })}</small>
+              </div>}
+            </details>
+          )}
+        </>
+      ) : (
+        <>
+          {visibleSections.map((section, idx) => renderSection(section, idx, factsById, en))}
 
-      {visibleSections.length === 0 && !hasFactsSection && result.facts.length > 0 && renderFactsList(result.facts.slice(0, 4), en, en ? 'Key details' : 'Thông tin chính')}
+          {visibleSections.length === 0 && !hasFactsSection && result.facts.length > 0 && renderFactsList(result.facts.slice(0, 4), en, en ? 'Key details' : 'Thông tin chính')}
+        </>
+      )}
 
       {visibleLimitations.length > 0 && (
         <ul className="im-copilot-limitations">

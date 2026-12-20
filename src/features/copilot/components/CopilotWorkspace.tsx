@@ -1,3 +1,5 @@
+import { createPortal } from 'react-dom';
+import { presentCopilotText } from '../renderers/copilotPresentation';
 import { useCallback, useEffect, useRef, useState, useSyncExternalStore, type ReactNode } from 'react';
 import { Alert, App, Button, Checkbox, Drawer, Grid, Input, Select, Tabs, Tag, Tooltip } from 'antd';
 import {
@@ -86,6 +88,8 @@ function CopilotDrawerSession({
   const [messages, setMessages] = useState<CopilotChatMessage[]>([]);
   const [input, setInput] = useState('');
   const [busy, setBusy] = useState(false);
+  const host = useCopilotContext();
+  const inputRef = useRef<import('antd/es/input/TextArea').TextAreaRef>(null);
   const [error, setError] = useState('');
   const [retryText, setRetryText] = useState('');
   const [activeTab, setActiveTab] = useState<'assistant' | 'support'>('assistant');
@@ -133,6 +137,11 @@ function CopilotDrawerSession({
     const text = rawQuestion.trim();
     if (!text || text.length > 2000 || busy) return;
 
+    if (context.domain === 'COMMERCIAL' && !context.campaignId &&
+        (!context.entityType || ['CAMPAIGN', 'DEAL'].includes(context.entityType))) {
+      setError(en ? 'Select a campaign to ask about outreach.' : 'Hãy chọn chiến dịch trước khi hỏi về tiếp cận và thỏa thuận.');
+      return;
+    }
     const reqSeq = ++sequenceRef.current;
     const abort = new AbortController();
     controllerRef.current = abort;
@@ -289,6 +298,12 @@ function getLocalGuardReply(text: string, en: boolean): string | null {
 
   return (
     <Drawer
+      zIndex={1600}
+      closable={false}
+      afterOpenChange={visible => {
+        if (visible) inputRef.current?.focus({ preventScroll: true });
+        else host?.restoreFocus();
+      }}
       title={
         <div className="im-copilot-title">
           <span className="im-copilot-title-icon">
@@ -329,12 +344,13 @@ function getLocalGuardReply(text: string, en: boolean): string | null {
               aria-label={expanded ? (en ? 'Minimize' : 'Thu gọn') : en ? 'Expand' : 'Mở rộng'}
             />
           </Tooltip>
+          <Button size="small" icon={<CloseOutlined />} onClick={onClose} aria-label={en ? 'Close' : 'Đóng'} />
         </div>
       }
       footer={
         activeTab === 'assistant' ? (
           <div className="im-copilot-composer-box">
-            <Input.TextArea
+            <Input.TextArea ref={inputRef}
               variant="borderless"
               value={input}
               maxLength={2000}
@@ -375,6 +391,7 @@ function getLocalGuardReply(text: string, en: boolean): string | null {
         <span className="im-copilot-context-dot" />
         <span className="im-copilot-context-text">
           {en ? 'Supporting:' : 'Đang hỗ trợ:'} <strong>{domainLabel}</strong>
+          {context.contextTitle && <strong className="im-copilot-record">{context.contextTitle}</strong>}
           {context.campaignId ? ` · ${en ? 'Campaign selected' : 'Đã chọn chiến dịch'}` : ''}
         </span>
       </div>
@@ -417,7 +434,11 @@ function getLocalGuardReply(text: string, en: boolean): string | null {
                   {messages.map(m => (
                     <article key={m.id} className={`im-copilot-message is-${m.role}`}>
                       <small>{m.role === 'user' ? (en ? 'You' : 'Bạn') : brandTitle}</small>
-                      <p>{m.role === 'assistant' ? sanitizeFriendlyText(m.text, en) : m.text}</p>
+                      <p>{m.role !== 'assistant' ? m.text : m.result?.domain === 'COMMERCIAL'
+                        ? presentCopilotText(m.text, en)
+                            .split(/(₫[\d,.-]+|[\d.-]+ ₫|[+-]?[\d.,]+%|Đủ ngân sách|Bạn còn thiếu|Insufficient budget|short by)/g)
+                            .map((part, i) => i % 2 ? <strong key={i}>{part}</strong> : part)
+                        : sanitizeFriendlyText(m.text, en)}</p>
                       {m.result && (
                         <CopilotResponseRenderer
                           result={m.result}
@@ -611,10 +632,9 @@ function CopilotDrawer() {
   const session = useSyncExternalStore(subscribeAuthSession, getAuthSessionId);
   const host = useCopilotContext();
   const screens = Grid.useBreakpoint();
-  const launchBtnRef = useRef<HTMLButtonElement>(null);
   const launchWrapRef = useRef<HTMLDivElement>(null);
 
-  const [open, setOpen] = useState(false);
+  const open = Boolean(host?.open);
   const [expanded, setExpanded] = useState(false);
   const [launcherHidden, setLauncherHidden] = useState(false);
   const [offset, setOffset] = useState<{ x: number; y: number }>({ x: 0, y: 0 });
@@ -656,13 +676,19 @@ function CopilotDrawer() {
   const key = contextIdentity(context, session, language, route);
 
   const hasToken = Boolean(getAccessToken());
-  if (!isCopilotEntryAllowed(location.pathname, hasToken)) {
+  if (!host || !isCopilotEntryAllowed(location.pathname, hasToken)) {
     return null;
   }
 
   return (
     <>
-      {launcherHidden ? (
+      {host.launcherSlot ? createPortal(
+        <Button className="im-copilot-launch im-copilot-launch--compose" type="primary"
+          icon={<CommentOutlined />} onClick={event => host.launch(event.currentTarget)}
+          aria-label={en ? 'Open Match Assistant' : 'Mở Trợ lý Match'}>
+          <span className="im-copilot-launch-label">{en ? 'Match Assistant' : 'Trợ lý Match'}</span>
+        </Button>, host.launcherSlot
+      ) : launcherHidden ? (
         <Tooltip title={en ? 'Show Match Assistant' : 'Hiện Trợ lý Match'} placement="left">
           <Button
             className="im-copilot-launch-mini"
@@ -725,14 +751,13 @@ function CopilotDrawer() {
           }}
         >
           <Button
-            ref={launchBtnRef}
             className="im-copilot-launch"
             type="primary"
             icon={<CommentOutlined />}
             style={{ position: 'relative', right: 'auto', bottom: 'auto' }}
-            onClick={() => {
+            onClick={event => {
               if (dragRef.current?.moved) return;
-              setOpen(true);
+              host.launch(event.currentTarget);
             }}
             aria-label={en ? 'Open Match Assistant' : 'Mở Trợ lý Match'}
           >
@@ -763,12 +788,17 @@ function CopilotDrawer() {
         open={open}
         expanded={expanded}
         isMobile={!screens.md}
-        onClose={() => {
-          setOpen(false);
-          window.setTimeout(() => launchBtnRef.current?.focus(), 0);
-        }}
+        onClose={host.close}
         onToggleExpand={() => setExpanded(v => !v)}
-        onNavigate={path => navigate(path)}
+        onNavigate={path => {
+          const url = new URL(path, window.location.origin);
+          if (context.domain === 'COMMERCIAL' && url.pathname === '/crm' &&
+            url.searchParams.get('campaignId') === context.campaignId) {
+            window.dispatchEvent(new CustomEvent('crm:inspect', { detail: url.searchParams }));
+            return;
+          }
+          navigate(path);
+        }}
       />
     </>
   );

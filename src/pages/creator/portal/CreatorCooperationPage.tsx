@@ -1,3 +1,5 @@
+import { AskMatch, CreatorMatch } from './CreatorMatch';
+import { useCopilotContext } from '../../../features/copilot';
 import { wf, workflowLocale, workflowMoney } from '../../../i18n/workflow.ts';
 import { useTranslation } from 'react-i18next';
 import NegotiationSummary from '../../crm/NegotiationSummary';
@@ -84,6 +86,7 @@ export default function CreatorCooperationPage() {
 }
 
 function CreatorOffers() {
+  const match = useCopilotContext();
   useTranslation('outreach');
   const proposalClose = useProposalClose();
   const navigate = useNavigate();
@@ -211,6 +214,9 @@ function CreatorOffers() {
 
   return (
     <div className="bk-stack">
+      {canRespond && <CreatorMatch type={contract ? 'COLLABORATION' : id ? 'CREATOR_DEAL' : 'CREATOR_OFFERS'}
+        id={contract?.id ?? id ?? undefined}
+        title={deals.find(row => contract ? row.collaborationId === contract.id : row.id === id)?.campaignName ?? undefined} />}
       <div className="cp-bookings-hero-grid">
         <section className="cp-bookings-value-card">
           <div className="cp-bookings-value-label">{wf('totalOPENVALUE')}</div>
@@ -385,11 +391,11 @@ function CreatorOffers() {
           history.status === 'success' && history.data ? <ProposalHistory history={history.data} /> : <Skeleton active />}
       </Modal>
 
-      {contract ? <EContractPanel key={contract.id} id={contract.id} brand={false} readOnly={contract.readOnly}
+      {contract ? <EContractPanel titleAction={<AskMatch />} key={contract.id} id={contract.id} brand={false} readOnly={contract.readOnly}
         onClose={() => setContract(undefined)} onChange={() => void resource.silentReload()}
         onProfile={() => navigate('/creator/profile')}
         onDelivery={() => delivery(contract.id)} />
-        : <Drawer title={wf('invitationDetailsLabel770')} open={!!id} onClose={() => proposalClose.close(closeInvitation)} destroyOnHidden size="min(700px, 100vw)" rootClassName="contact-proposal-drawer">
+        : <Drawer focusable={{ trap: !match?.open }} keyboard={!match?.open} extra={<AskMatch />} title={wf('invitationDetailsLabel770')} open={!!id} onClose={() => proposalClose.close(closeInvitation)} destroyOnHidden size="min(700px, 100vw)" rootClassName="contact-proposal-drawer">
           <ProposalGuard.Provider value={proposalClose.pending}>{id && <CreatorOffer key={session + id} id={id} onResolved={() => {
             closeInvitation();
             void resource.reload();

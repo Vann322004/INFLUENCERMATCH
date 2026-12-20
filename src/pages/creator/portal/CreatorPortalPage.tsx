@@ -1,3 +1,4 @@
+import { CreatorMatch } from './CreatorMatch';
 import { wf, workflowLocale, workflowMoney } from '../../../i18n/workflow.ts';
 import { useTranslation } from 'react-i18next';
 import ImageUploadButton from '../../../components/common/ImageUploadButton';
@@ -691,6 +692,7 @@ export default function CreatorPortalPage() {
       {/* ========================================================================= */}
       {activeTab === 'ratecard' && (
         <div className="creator-admin-rate-page">
+          <CreatorMatch type="RATE_CARD" />
           <header className="creator-admin-rate-header">
             <div>
               <h1>{wf('rateCardLabel859')}</h1>

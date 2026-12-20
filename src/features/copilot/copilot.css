@@ -703,3 +703,46 @@
   border-color: #5b21b6 !important;
   color: #ffffff !important;
 }
+
+/* Above the invitation mask, below the assistant drawer. */
+.im-copilot-launch.im-copilot-launch--compose {
+  pointer-events: auto;
+  z-index: 1150;
+  right: 16px;
+  bottom: 16px;
+}
+@media (max-width: 1440px) {
+  .im-copilot-launch--compose.ant-btn {
+    width: 44px;
+    height: 44px;
+    padding: 0;
+  }
+  .im-copilot-launch--compose .im-copilot-launch-label { display: none; }
+}
+@media (max-width: 1219px) {
+  .im-copilot-launch--compose.ant-btn { display: none; }
+}
+.im-crm-details {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.im-crm-details summary {
+  cursor: pointer;
+  color: var(--im-accent-action);
+  font-weight: 600;
+  padding-block: 6px;
+}
+.im-crm-details[open] summary span:first-child,
+.im-crm-details:not([open]) summary span:last-child { display: none; }
+.im-crm-details .im-copilot-facts-block dl > div {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: 4px 12px;
+}
+.im-crm-details .im-copilot-facts-block dd { margin: 0; }
+.im-crm-details .im-copilot-mode-row { margin-top: 8px; }
+.im-copilot-launch.im-copilot-launch--compose { position: fixed; }
+.im-copilot-record { display: block; overflow-wrap: anywhere; }
+.im-crm-details .im-copilot-table table { width: 100%; min-width: 0; table-layout: fixed; }
+.im-crm-details .im-copilot-table :is(td, th) { white-space: normal; overflow-wrap: anywhere; }

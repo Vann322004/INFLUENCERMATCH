@@ -1,3 +1,4 @@
+import { useCopilotContext } from '../../features/copilot';
 import { wf } from '../../i18n/workflow.ts';
 import { useTranslation } from 'react-i18next';
 import { CheckCircleFilled, FileProtectOutlined } from '@ant-design/icons';
@@ -97,6 +98,7 @@ export default function EContractPanel({ id, titleAction, inspectOnly, brand, re
     void prepare();
   }, [draftKey, busy]);
 
+  const match = useCopilotContext();
   const attempt = state?.attemptId;
   const signing = state?.state === 'SIGNING';
   const finalReady = state?.finalReady === true;
@@ -175,7 +177,7 @@ export default function EContractPanel({ id, titleAction, inspectOnly, brand, re
   const canVoid = !readOnly && brand && state && ['DRAFT', 'SUBMITTING', 'SIGNING'].includes(state.state) && !finalReady;
   const canDecline = !readOnly && !brand && signing && state?.released && !state.creatorSigned;
 
-  return <Modal open centered rootClassName="contract-reader" width={1040}
+  return <Modal open centered keyboard={!match?.open} focusable={{ trap: !match?.open }} rootClassName="contract-reader" width={1040}
     title={<span className="reader-title"><FileProtectOutlined /> {wf('collaborationContract')}{finalReady && <small>{wf('signedContract')}</small>}{titleAction}</span>}
     styles={{
       wrapper: { overflow: 'hidden' },

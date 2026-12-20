@@ -184,7 +184,7 @@ function OutreachWorkspace({ campaignId, initialIds, assessment, campaignSelecto
   const questions = contract
     ? ['Điều gì đang cản trở việc bàn giao?', 'Hợp đồng đang chờ ai ký?', 'Tôi cần làm gì tiếp theo?']
     : focusDeal?.lastSentProposal
-      ? ['Đề xuất mới có lợi hơn không?', 'Những thay đổi nào đáng cân nhắc nhất?', 'Chi phí trên mỗi KPI thay đổi thế nào?']
+      ? ['Đề xuất mới có lợi hơn không?', 'Những thay đổi nào đáng cân nhắc nhất?', 'Chi phí trên mỗi KPI thay đổi thế nào?', 'So sánh với bảng giá Creator']
       : edit ? ['Ngân sách tối đa để gửi lời mời là bao nhiêu?', 'Nếu gửi lời mời 8 triệu thì còn bao nhiêu?', 'Tôi cần làm gì tiếp theo?']
       : selectedDealIds.length
         ? ['Nếu chốt tất cả thì ngân sách còn bao nhiêu?', 'Nếu ký với nhóm đã chọn thì ảnh hưởng đến ai?', 'Có phương án nào cho nhóm đã chọn?']
@@ -192,7 +192,7 @@ function OutreachWorkspace({ campaignId, initialIds, assessment, campaignSelecto
   const english = contract
     ? ['Who needs to sign next?', 'Why is delivery unavailable?', 'What should I do next?']
     : focusDeal?.lastSentProposal
-      ? ['Is this offer better?', 'Which are the most important changes?', 'How has cost per KPI changed?']
+      ? ['Is this offer better?', 'Which are the most important changes?', 'How has cost per KPI changed?', 'Compare with the creator rate card']
       : edit ? ['What is the available budget to invite?', 'Can I invite for 8 million?', 'What should I do next?']
       : selectedDealIds.length
         ? ['What remains if I confirm all selected deals?', 'Which invitations would be affected if I sign with these creators?', 'Compare combinations of selected deals']
