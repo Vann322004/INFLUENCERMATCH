@@ -386,7 +386,7 @@ function CreatorOffers() {
       </Modal>
 
       {contract ? <EContractPanel key={contract.id} id={contract.id} brand={false} readOnly={contract.readOnly}
-        onClose={() => { setContract(undefined); void resource.reload(); }} onChange={() => void resource.reload()}
+        onClose={() => setContract(undefined)} onChange={() => void resource.silentReload()}
         onProfile={() => navigate('/creator/profile')}
         onDelivery={() => delivery(contract.id)} />
         : <Drawer title={wf('invitationDetailsLabel770')} open={!!id} onClose={() => proposalClose.close(closeInvitation)} destroyOnHidden size="min(700px, 100vw)" rootClassName="contact-proposal-drawer">

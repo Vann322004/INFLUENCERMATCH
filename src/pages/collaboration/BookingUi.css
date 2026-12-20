@@ -284,6 +284,21 @@
   .cp-bookings-hero-grid + .bk-panel .bk-row > div:nth-child(4) { padding-right: var(--fee-shift); }
 }
 .bk-columns > div:last-child { text-align: center; padding-right: 44px; }
+@container (min-width: 821px) {
+  .bk-work .bk-unavailable {
+    display: block;
+    margin-right: 44px;
+    text-align: center;
+    color: var(--im-text-2);
+  }
+}
+@container (min-width: 1021px) {
+  .bk-work .bk-row {
+    --action-inset: clamp(44px, 5cqi, 76px);
+    grid-template-columns: minmax(0,1fr) 15% 14% minmax(146px,12%) calc(218px + var(--action-inset));
+  }
+  .bk-work .bk-row > div:last-child { padding-left: var(--action-inset); }
+}
 .bk-fee { font-weight: 650; font-variant-numeric: tabular-nums; white-space: nowrap; }
 .bk-actions { display: grid; grid-template-columns: minmax(0,1fr) 36px; align-items: center; gap: 8px; }
 .bk-actions .ant-btn { padding: 6px; line-height: 1.3; overflow-wrap: anywhere; }

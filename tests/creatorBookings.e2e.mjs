@@ -56,6 +56,10 @@ try {
     page.setDefaultTimeout(10000);
     page.on('pageerror',e=>console.error(e.message));
     await page.addInitScript(u=>localStorage.setItem('im_browser_auth_session',JSON.stringify({id:'session',accessToken:'local-test',user:u})),user);
+    let listRequests = 0;
+    page.on('request', request => {
+      if (new URL(request.url()).pathname.endsWith('/cooperation-deals')) listRequests++;
+    });
     await page.route('**/api/v1/**',route=>{
       const path=new URL(route.request().url()).pathname;
       const data=path.endsWith('/cooperation-deals')?deals:path.endsWith('/collaborations')?work:
@@ -111,11 +115,17 @@ try {
     const viewContract = rows.first().getByRole('button', { name: contractLabel, exact: true });
     await viewContract.waitFor();
     assert.equal(await rows.nth(1).getByRole('button', { name: contractLabel }).count(), 0);
+    const originalRow = await rows.first().elementHandle();
+    const beforeContract = listRequests;
     const loadContract = page.waitForRequest(req => req.url().endsWith('/collaborations/work-0/econtract'));
     await viewContract.click();
     await loadContract;
-    await page.locator('.contract-reader .ant-modal-close').click();
+    if (width === 1366) await page.keyboard.press('Escape');
+    else if (width === 1024) await page.locator('.contract-reader .ant-modal-footer button').first().click();
+    else await page.locator('.contract-reader .ant-modal-close').click();
     await page.locator('.contract-reader').waitFor({ state: 'hidden' });
+    assert.ok(await originalRow.evaluate(row => row.isConnected), 'Closing a contract must preserve the list');
+    assert.equal(listRequests, beforeContract, 'Viewing a contract must not reload invitations');
     await rows.first().locator('.ant-btn-icon-only').click();
     await page.locator('.ant-dropdown-menu-item').first().waitFor();
     assert.equal(await page.locator('.ant-dropdown-menu-item').getByText(contractLabel).count(), 0);
@@ -129,6 +139,15 @@ try {
     await page.locator('.cp-view-pill').last().click();
     await page.locator('.booking-tools').waitFor();
     await check('work');
+    if (width >= 1366) {
+      const fee = await rows.first().locator('.bk-fee').boundingBox();
+      const heading = await page.locator('.bk-columns > div:nth-child(4)').boundingBox();
+      const button = await rows.locator('.bk-actions button').first().boundingBox();
+      const empty = await rows.locator('.bk-unavailable').first().boundingBox();
+      assert.equal(fee.x + fee.width, heading.x + heading.width);
+      assert.ok(button.x - fee.x - fee.width >= 60);
+      assert.equal(empty.x + empty.width / 2, button.x + button.width / 2);
+    }
     await metrics.last().click();
     await rows.nth(1).waitFor({state:'detached'});
     assert.equal(await rows.count(),1);

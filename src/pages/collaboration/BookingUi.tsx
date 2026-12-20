@@ -51,7 +51,7 @@ export function BookingActions({ label, onClick, primary, onViewContract, more =
 }
 
 export function BookingTable({ work, children }: { work?: boolean; children: ReactNode }) {
-  return <div className="bk-table" role="table" aria-label={work ? wf('brandCollaborations') : wf('bkList')}>
+  return <div className={work ? "bk-table bk-work" : "bk-table"} role="table" aria-label={work ? wf('brandCollaborations') : wf('bkList')}>
     <div className="bk-row bk-columns" role="row">
       {[wf('campaign'), work ? wf('channel') : wf('status'), work ? wf('status') : wf('bkDelivery'),
         wf('bkFee'), wf('actions')].map(label => <div role="columnheader" key={label}>{label}</div>)}
