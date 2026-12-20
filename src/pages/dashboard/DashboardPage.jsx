@@ -58,7 +58,9 @@ const fmtNum = (n) => {
 
 function formatRelativeTime(dateStr, isEn) {
   if (!dateStr) return isEn ? 'Recently' : 'Gần đây';
-  const diff = Date.now() - new Date(dateStr).getTime();
+  const raw = String(dateStr).trim();
+  const normalized = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(\.\d+)?$/.test(raw) ? `${raw}Z` : raw;
+  const diff = Date.now() - new Date(normalized).getTime();
   if (Number.isNaN(diff) || diff < 0) return isEn ? 'Recently' : 'Gần đây';
   const mins = Math.floor(diff / 60000);
   if (mins < 1) return isEn ? 'Just now' : 'Vừa xong';
@@ -412,18 +414,20 @@ export default function DashboardPage() {
     return [...campaigns].sort((a, b) => {
       const createdDiff = parseMs(b?.createdAt) - parseMs(a?.createdAt);
       if (createdDiff !== 0) return createdDiff;
-      const startDiff = parseMs(b?.startDate) - parseMs(a?.startDate);
-      if (startDiff !== 0) return startDiff;
-      return parseMs(b?.updatedAt) - parseMs(a?.updatedAt);
+      const updatedDiff = parseMs(b?.updatedAt) - parseMs(a?.updatedAt);
+      if (updatedDiff !== 0) return updatedDiff;
+      return parseMs(b?.startDate) - parseMs(a?.startDate);
     });
   }, [campaigns]);
 
   const mappedCampaigns = useMemo(() => {
     const now = Date.now();
     const list = sortedCampaigns.map((c, idx) => {
-      const isRunning = c.status === 'ACTIVE' || c.status === 'RUNNING';
-      const isCompleted = c.status === 'COMPLETED';
-      const isDraft = c.status === 'DRAFT';
+      const statusUpper = String(c.status || '').toUpperCase();
+      const isRunning = ['ACTIVE', 'RUNNING', 'IN_PROGRESS', 'OPEN'].includes(statusUpper);
+      const isCompleted = statusUpper === 'COMPLETED' || statusUpper === 'CLOSED';
+      const isDraft = statusUpper === 'DRAFT';
+      const isReady = statusUpper === 'READY_FOR_DISCOVERY';
       const status = isRunning ? 'running' : isCompleted ? 'completed' : isDraft ? 'draft' : 'pending';
       const statusText = isRunning
         ? t('brand:dashboard.campaigns.statusRunning')
@@ -431,25 +435,32 @@ export default function DashboardPage() {
           ? t('brand:dashboard.campaigns.statusCompleted')
           : isDraft
             ? t('brand:dashboard.campaigns.statusDraft')
-            : t('brand:dashboard.campaigns.statusPending');
+            : isReady
+              ? t('brand:campaignsPage.statusReady')
+              : t('brand:dashboard.campaigns.statusPending');
 
-      let progress = 0;
-      let progressLabel = t('brand:dashboard.campaigns.progressPending');
+      let progress = 20;
+      let progressLabel = t('brand:dashboard.campaigns.progressTime');
       if (isCompleted) {
         progress = 100;
         progressLabel = t('brand:dashboard.campaigns.progressCompleted');
-      } else if (c.startDate && c.endDate) {
+      } else if (isDraft) {
+        progress = 0;
+        progressLabel = t('brand:dashboard.campaigns.progressPending');
+      } else if (isReady) {
+        progress = 30;
+      } else if (isRunning && c.startDate && c.endDate) {
         const start = new Date(c.startDate).getTime();
         const end = new Date(c.endDate).getTime();
         if (end > start) {
-          if (now >= end) progress = 100;
-          else if (now <= start) progress = 0;
-          else progress = Math.min(99, Math.max(5, Math.round(((now - start) / (end - start)) * 100)));
+          if (now >= end) progress = 95;
+          else if (now > start) progress = Math.min(95, Math.max(50, Math.round(50 + ((now - start) / (end - start)) * 45)));
+          else progress = 50;
+        } else {
+          progress = 50;
         }
-        progressLabel = t('brand:dashboard.campaigns.progressTime');
       } else if (isRunning) {
-        progress = null;
-        progressLabel = t('brand:dashboard.campaigns.statusRunning');
+        progress = 50;
       }
 
       return {
@@ -518,7 +529,7 @@ export default function DashboardPage() {
 
     if (latestCampaign && latestCampaign.status !== 'COMPLETED') {
       const statusUpper = String(latestCampaign.status || '').toUpperCase();
-      const isRunning = ['ACTIVE', 'RUNNING', 'IN_PROGRESS', 'OPEN'].includes(statusUpper);
+      const isRunning = ['ACTIVE', 'RUNNING', 'IN_PROGRESS', 'OPEN', 'READY_FOR_DISCOVERY'].includes(statusUpper);
       if (isRunning) {
         items.push({
           id: 'act-latest-ai',
@@ -607,14 +618,43 @@ export default function DashboardPage() {
 
   const featuredCreators = useMemo(() => {
     if (!creators.length) return [];
-    const sorted = [...creators].sort((a, b) => {
-      const fDiff = (b.followers || 0) - (a.followers || 0);
-      if (fDiff !== 0) return fDiff;
-      return (b.engagementRate || 0) - (a.engagementRate || 0);
+    const getErPct = (cr) => {
+      const raw = Number(cr.engagementRate || 0);
+      return raw > 0 && raw < 1 ? raw * 100 : raw;
+    };
+    const getCrawledTs = (cr) => {
+      const raw = cr.collectedAt || cr.observedAt || cr.authorizedAt || '';
+      const ts = raw ? Date.parse(raw) : NaN;
+      return Number.isFinite(ts) ? ts : 0;
+    };
+    const isPlatformBrandAccount = (cr) => {
+      const name = String(cr.displayName || '').trim().toLowerCase();
+      const handle = String(cr.userName || '').trim().toLowerCase();
+      return /^(tiktok|youtube|instagram|facebook)$/.test(name) || /^(tiktok|youtube|instagram|facebook)$/.test(handle);
+    };
+
+    const qualityPool = creators.filter(
+      (cr) => !isPlatformBrandAccount(cr) && (cr.followers || 0) >= 1000 && getErPct(cr) > 0,
+    );
+    const basePool = qualityPool.length >= 3 ? qualityPool : creators.filter((cr) => !isPlatformBrandAccount(cr));
+    const pool = basePool.length > 0 ? basePool : creators;
+
+    const recentPool = [...pool]
+      .sort((a, b) => getCrawledTs(b) - getCrawledTs(a))
+      .slice(0, 20);
+
+    const sorted = recentPool.sort((a, b) => {
+      const erDiff = getErPct(b) - getErPct(a);
+      if (Math.abs(erDiff) > 0.05) return erDiff;
+      const tsDiff = getCrawledTs(b) - getCrawledTs(a);
+      if (tsDiff !== 0) return tsDiff;
+      return (b.followers || 0) - (a.followers || 0);
     });
+
     return sorted.slice(0, 3).map((cr, idx) => {
-      const er = cr.engagementRate
-        ? `ER ${(cr.engagementRate * (cr.engagementRate < 1 ? 100 : 1)).toFixed(1)}%`
+      const erPct = getErPct(cr);
+      const er = erPct > 0
+        ? `ER ${erPct.toFixed(1)}%`
         : t('brand:dashboard.creators.erUnknown');
       return {
         id: cr.id || cr.creatorId || `cr-${idx}`,
@@ -626,7 +666,7 @@ export default function DashboardPage() {
         avatar: cr.avatarUrl || '',
       };
     });
-  }, [creators, t]);
+  }, [creators, isEn, t]);
 
   const kpiCards = [
     {

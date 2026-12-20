@@ -317,7 +317,7 @@ export const enResources = {
         pendingTitle: 'Activate campaign "{{campaign}}"',
         pendingDesc: 'Your latest campaign is pending activation to start matching creators.',
         aiTitle: 'Run AI Recommendations for "{{campaign}}"',
-        aiDesc: 'Evaluate TOPSIS + MMR candidates when campaign context is ready.',
+        aiDesc: 'Find the best-matching creators for your campaign.',
         aiCta: 'Open AI',
         activityHeading: 'Recent Activity',
         activityAll: 'All ({{count}})',
@@ -338,7 +338,7 @@ export const enResources = {
       creators: {
         title: 'Featured Creators',
         viewCatalog: 'Open catalog',
-        sortNote: 'Ordered by public follower count (secondary: engagement rate). Not a campaign Match Score.',
+        sortNote: 'Prioritizes recently crawled creators with high engagement rate. Not a campaign Match Score.',
         aiBannerTitle: 'Find Best-Fit Creators with AI',
         aiBannerDesc: 'Multi-criteria ranking and evidence confidence tailored to each campaign.',
         aiBannerCta: 'Run AI Matching',

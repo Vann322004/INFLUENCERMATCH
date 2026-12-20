@@ -1,5 +1,6 @@
 import { presentFactValue, presentFactLabel } from './copilotPresentation';
 import { Alert, Button } from 'antd';
+import { CustomerServiceOutlined } from '@ant-design/icons';
 import {
   safeActionPath,
   type CopilotFact,
@@ -12,6 +13,7 @@ interface Props {
   en: boolean;
   onNavigate: (path: string) => void;
   onCopy: () => void;
+  onOpenSupport?: () => void;
 }
 
 const VI_ENUM_LABELS: Record<string, string> = {
@@ -120,21 +122,24 @@ function renderFactsList(facts: CopilotFact[], en: boolean, title?: string | nul
   );
 }
 
+function isNoiseLine(line: string): boolean {
+  return (
+    line.includes('Phạm vi chỉ đọc') ||
+    line.toLowerCase().includes('read-only scope') ||
+    line.includes('AI diễn giải tạm thời không khả dụng') ||
+    line.includes('domain adapter') ||
+    line.includes('Lõi Copilot dùng chung') ||
+    line.includes('Lõi Trợ lý Match dùng chung')
+  );
+}
+
 function renderSection(section: CopilotSection, index: number, factsById: Map<string, CopilotFact>, en: boolean, commercial = false) {
   const type = section.type.toUpperCase();
 
   if (type === 'WARNING') {
-    const items = (section.items?.filter(Boolean) ?? []).filter(
-      item =>
-        !item.includes('Phạm vi chỉ đọc') &&
-        !item.toLowerCase().includes('read-only scope') &&
-        !item.includes('AI diễn giải tạm thời không khả dụng'),
-    );
+    const items = (section.items?.filter(Boolean) ?? []).filter(item => !isNoiseLine(item));
     const rawText = section.text?.trim() ?? '';
-    const isGenericReadOnly =
-      rawText.includes('Phạm vi chỉ đọc') ||
-      rawText.toLowerCase().includes('read-only scope') ||
-      rawText.includes('AI diễn giải tạm thời không khả dụng');
+    const isGenericReadOnly = rawText ? isNoiseLine(rawText) : false;
     const description = !isGenericReadOnly ? rawText : '';
     if (!description && items.length === 0) return null;
     const noteText = description || items.join(' · ');
@@ -179,13 +184,17 @@ function renderSection(section: CopilotSection, index: number, factsById: Map<st
     );
   }
 
+  const cleanText = section.text && !isNoiseLine(section.text) ? section.text : '';
+  const cleanItems = (section.items ?? []).filter(item => item && !isNoiseLine(item));
+  if (!cleanText && cleanItems.length === 0) return null;
+
   return (
     <section key={index} className="im-copilot-section">
       {section.title && <strong className="im-copilot-section-title">{sanitizeFriendlyText(section.title, en)}</strong>}
-      {section.text && <p>{sanitizeFriendlyText(section.text, en)}</p>}
-      {section.items?.length ? (
+      {cleanText && <p>{sanitizeFriendlyText(cleanText, en)}</p>}
+      {cleanItems.length ? (
         <ul>
-          {section.items.map((item, itemIdx) => (
+          {cleanItems.map((item, itemIdx) => (
             <li key={itemIdx}>{sanitizeFriendlyText(item, en)}</li>
           ))}
         </ul>
@@ -194,7 +203,7 @@ function renderSection(section: CopilotSection, index: number, factsById: Map<st
   );
 }
 
-export function CopilotResponseRenderer({ result, en, onNavigate, onCopy }: Props) {
+export function CopilotResponseRenderer({ result, en, onNavigate, onCopy, onOpenSupport }: Props) {
   const factsById = new Map(result.facts.map(f => [f.id, f]));
   const hasFactsSection = result.sections.some(s => s.type.toUpperCase() === 'FACTS');
   const safeActions = result.actions.filter(a => safeActionPath(a.path));
@@ -202,8 +211,10 @@ export function CopilotResponseRenderer({ result, en, onNavigate, onCopy }: Prop
   const display = result.domain === 'COMMERCIAL' ? result.detailDisplay : undefined;
   const visibleSections = result.sections.filter(s => {
     const type = s.type.toUpperCase();
-    if (type === 'TEXT' && s.text?.trim() === result.answer.trim()) return false;
+    const rawText = s.text?.trim() ?? '';
+    if (type === 'TEXT' && rawText === result.answer.trim()) return false;
     if (!display && type === 'FACTS' && result.answer.trim().length > 0) return false;
+    if (rawText.includes('domain adapter') || rawText.includes('Lõi Copilot dùng chung')) return false;
     return true;
   });
 
@@ -217,6 +228,8 @@ export function CopilotResponseRenderer({ result, en, onNavigate, onCopy }: Prop
             Boolean(l) &&
             !l.includes('AI diễn giải tạm thời không khả dụng') &&
             !l.includes('Phạm vi chỉ đọc') &&
+            !l.includes('domain adapter') &&
+            !l.includes('Lõi Copilot dùng chung') &&
             !l.toLowerCase().includes('read-only scope'),
         ),
     ),
@@ -259,8 +272,18 @@ export function CopilotResponseRenderer({ result, en, onNavigate, onCopy }: Prop
         </ul>
       )}
 
-      {safeActions.length > 0 && (
+      {(safeActions.length > 0 || ((result.status === 'UNSUPPORTED' || result.status === 'UNAVAILABLE') && onOpenSupport)) && (
         <div className="im-copilot-actions">
+          {(result.status === 'UNSUPPORTED' || result.status === 'UNAVAILABLE') && onOpenSupport && (
+            <Button
+              type="primary"
+              size="small"
+              icon={<CustomerServiceOutlined />}
+              onClick={onOpenSupport}
+            >
+              {en ? 'Report to Admin' : 'Báo với Admin'}
+            </Button>
+          )}
           {safeActions.map(action => (
             <Button
               key={action.code}

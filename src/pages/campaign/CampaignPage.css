@@ -1288,7 +1288,7 @@
   }
 }
 
-@container brand (max-width: 760px) {
+@container brand (max-width: 960px) {
   .im-cs-overview-grid {
     grid-template-columns: 1fr;
   }
@@ -1307,6 +1307,13 @@
   }
   .im-cs-tabs {
     flex-wrap: wrap;
+  }
+  .im-cs-toolbar {
+    padding: 10px 12px;
+  }
+  .im-cs-search {
+    min-width: 0;
+    flex: 1 1 100%;
   }
   .im-cs-donut-layout {
     grid-template-columns: 1fr;
@@ -1330,5 +1337,18 @@
   }
   .im-cs-gallery {
     grid-template-columns: 1fr;
+  }
+}
+
+@container brand (max-width: 540px) {
+  .im-cs-header .im-cs-btn-primary {
+    width: 100%;
+  }
+  .im-cs-portfolio-body {
+    grid-template-columns: 1fr;
+    justify-items: center;
+  }
+  .im-cs-kpi-row {
+    grid-template-columns: minmax(0, 1fr);
   }
 }

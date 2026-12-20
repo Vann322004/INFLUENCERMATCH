@@ -98,7 +98,7 @@ export const COPILOT_DOMAIN_METADATA: Record<CopilotDomain, CopilotDomainDescrip
     suggestedQuestionsVi: [],
     suggestedQuestionsEn: [],
     limitationsVi: ['Adapter WF-05 chưa được kích hoạt.'],
-    limitationsEn: ['WF-05 domain adapter is not yet implemented.'],
+    limitationsEn: ['This section is not yet supported by the assistant.'],
   },
   ACCOUNT_SUBSCRIPTION: {
     domain: 'ACCOUNT_SUBSCRIPTION',
@@ -112,7 +112,7 @@ export const COPILOT_DOMAIN_METADATA: Record<CopilotDomain, CopilotDomainDescrip
     suggestedQuestionsVi: [],
     suggestedQuestionsEn: [],
     limitationsVi: ['Adapter WF-06 chưa được kích hoạt.'],
-    limitationsEn: ['WF-06 domain adapter is not yet implemented.'],
+    limitationsEn: ['This section is not yet supported by the assistant.'],
   },
   UNSUPPORTED: {
     domain: 'UNSUPPORTED',
@@ -121,12 +121,20 @@ export const COPILOT_DOMAIN_METADATA: Record<CopilotDomain, CopilotDomainDescrip
     implemented: false,
     labelVi: 'Ngữ cảnh chưa hỗ trợ',
     labelEn: 'Unsupported Context',
-    welcomeVi: 'Trang hiện tại chưa có hướng dẫn riêng cho trợ lý AI.',
-    welcomeEn: 'This page does not have dedicated AI assistant guidance yet.',
-    suggestedQuestionsVi: [],
-    suggestedQuestionsEn: [],
-    limitationsVi: ['Ngữ cảnh chưa được hỗ trợ; hệ thống sẽ trả về thông báo rõ ràng.'],
-    limitationsEn: ['Context is unsupported; responses will explicitly state this limitation.'],
+    welcomeVi: 'Mở một chiến dịch để hỏi về số liệu và tiến độ cụ thể nhé.',
+    welcomeEn: 'Open a campaign to ask about specific metrics and progress.',
+    suggestedQuestionsVi: [
+      'Tôi nên bắt đầu từ đâu?',
+      'Giúp tôi lên kế hoạch chiến dịch',
+      'Làm sao tìm nhà sáng tạo phù hợp?',
+    ],
+    suggestedQuestionsEn: [
+      'Where should I start?',
+      'Help me plan a campaign',
+      'How do I find the right creators?',
+    ],
+    limitationsVi: [],
+    limitationsEn: [],
   },
 };
 
