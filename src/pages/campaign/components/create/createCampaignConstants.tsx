@@ -3,7 +3,9 @@ import React from 'react';
 export const AI_SAMPLE_PROMPTS = [
   {
     label: 'Cấu trúc gợi ý',
+    labelEn: 'Suggested template',
     prompt: 'Quảng bá [sản phẩm] cho [khách hàng], nhằm [mục tiêu], trên [nền tảng], với tổng ngân sách [số tiền], trong [thời gian].',
+    promptEn: 'Promote [product] to [audience], aiming for [objective], on [platform], with total budget [amount], over [duration].',
   },
 ];
 
@@ -28,24 +30,44 @@ export const FacebookBrandIcon: React.FC<{ size?: number; color?: string }> = ({
 export const AGE_GROUPS = ['13-17', '18-24', '25-34', '35-44', '45+'];
 
 export const GENDERS = [
-  { key: 'all', label: 'Tất cả' },
-  { key: 'male', label: 'Nam' },
-  { key: 'female', label: 'Nữ' },
-  { key: 'other', label: 'Khác' },
+  { key: 'all', label: 'Tất cả', labelEn: 'All' },
+  { key: 'male', label: 'Nam', labelEn: 'Male' },
+  { key: 'female', label: 'Nữ', labelEn: 'Female' },
+  { key: 'other', label: 'Khác', labelEn: 'Other' },
 ];
 
-export const getStatusBadge = (st: string) => {
+export const getStatusBadge = (st: string, isEn = false) => {
   switch (st) {
     case 'ACTIVE':
-      return { label: 'Đang triển khai', color: '#059669', bg: '#ECFDF5', border: '#A7F3D0', text: 'Chiến dịch đang chạy thực tế' };
+      return {
+        label: isEn ? 'Active' : 'Đang triển khai',
+        color: '#059669', bg: '#ECFDF5', border: '#A7F3D0',
+        text: isEn ? 'Campaign is live' : 'Chiến dịch đang chạy thực tế',
+      };
     case 'READY_FOR_DISCOVERY':
-      return { label: 'Sẵn sàng đề xuất', color: '#0284C7', bg: '#F0F9FF', border: '#BAE6FD', text: 'Đang tìm kiếm & kết nối Nhà sáng tạo' };
+      return {
+        label: isEn ? 'Ready for Discovery' : 'Sẵn sàng đề xuất',
+        color: '#0284C7', bg: '#F0F9FF', border: '#BAE6FD',
+        text: isEn ? 'Discovering & matching creators' : 'Đang tìm kiếm & kết nối Nhà sáng tạo',
+      };
     case 'COMPLETED':
-      return { label: 'Đã hoàn thành', color: '#6D28D9', bg: '#F5F3FF', border: '#DDD6FE', text: 'Chiến dịch đã kết thúc' };
+      return {
+        label: isEn ? 'Completed' : 'Đã hoàn thành',
+        color: '#6D28D9', bg: '#F5F3FF', border: '#DDD6FE',
+        text: isEn ? 'Campaign has ended' : 'Chiến dịch đã kết thúc',
+      };
     case 'ARCHIVED':
-      return { label: 'Đã lưu trữ', color: '#64748B', bg: '#F8FAFC', border: '#E2E8F0', text: 'Chiến dịch đã lưu trữ' };
+      return {
+        label: isEn ? 'Archived' : 'Đã lưu trữ',
+        color: '#64748B', bg: '#F8FAFC', border: '#E2E8F0',
+        text: isEn ? 'Campaign is archived' : 'Chiến dịch đã lưu trữ',
+      };
     default:
-      return { label: 'Bản nháp', color: '#D97706', bg: '#FFFBEB', border: '#FDE68A', text: 'Chưa khởi chạy chính thức' };
+      return {
+        label: isEn ? 'Draft' : 'Bản nháp',
+        color: '#D97706', bg: '#FFFBEB', border: '#FDE68A',
+        text: isEn ? 'Not launched yet' : 'Chưa khởi chạy chính thức',
+      };
   }
 };
 

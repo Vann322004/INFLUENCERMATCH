@@ -7,6 +7,7 @@ import {
   SaveOutlined,
 } from '@ant-design/icons';
 import { useNavigate } from 'react-router-dom';
+import { useTranslation } from 'react-i18next';
 
 interface CreateCampaignBottomBarProps {
   isEditMode: boolean;
@@ -34,6 +35,8 @@ export const CreateCampaignBottomBar: React.FC<CreateCampaignBottomBarProps> = (
   isSavingDraft,
 }) => {
   const navigate = useNavigate();
+  const { i18n } = useTranslation();
+  const isEn = i18n.language?.startsWith('en');
   const barRef = useRef<HTMLDivElement>(null);
 
   useLayoutEffect(() => {
@@ -63,18 +66,24 @@ export const CreateCampaignBottomBar: React.FC<CreateCampaignBottomBarProps> = (
         onClick={() => navigate(isEditMode && resolvedCampaignId ? `/campaigns/${resolvedCampaignId}` : '/campaigns')}
         className="ccreate-btn-cancel"
       >
-        {isEditMode ? '✕ Hủy & Quay lại' : '✕ Hủy'}
+        {isEditMode
+          ? (isEn ? '✕ Cancel & Back' : '✕ Hủy & Quay lại')
+          : (isEn ? '✕ Cancel' : '✕ Hủy')}
       </Button>
 
       <Space size={12} wrap>
         <Button icon={<EyeOutlined />} onClick={onPreview} disabled={isSubmitting}>
-          Xem trước
+          {isEn ? 'Preview' : 'Xem trước'}
         </Button>
         {/* Ở Edit Mode: Luôn có nút Lưu thay đổi tức thì */}
-        <Button icon={<SaveOutlined />} onClick={isEditMode ? handleUpdateCampaign : handleSaveDraft} loading={isSavingDraft} disabled={isSubmitting}>Lưu bản nháp</Button>
-        {currentStep > 1 && <Button icon={<LeftOutlined />} onClick={handlePrevStep}>Quay lại</Button>}
+        <Button icon={<SaveOutlined />} onClick={isEditMode ? handleUpdateCampaign : handleSaveDraft} loading={isSavingDraft} disabled={isSubmitting}>
+          {isEn ? 'Save draft' : 'Lưu bản nháp'}
+        </Button>
+        {currentStep > 1 && <Button icon={<LeftOutlined />} onClick={handlePrevStep}>{isEn ? 'Back' : 'Quay lại'}</Button>}
         <Button type="primary" className="ccreate-btn-next" onClick={handleNextStep} loading={isSubmitting} disabled={isSavingDraft}>
-          {currentStep === 3 ? 'Sẵn sàng khám phá' : 'Lưu và tiếp tục'}<RightOutlined />
+          {currentStep === 3
+            ? (isEn ? 'Ready for Discovery' : 'Sẵn sàng khám phá')
+            : (isEn ? 'Save & Continue' : 'Lưu và tiếp tục')}<RightOutlined />
         </Button>
       </Space>
     </div>

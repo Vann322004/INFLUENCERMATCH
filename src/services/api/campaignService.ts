@@ -208,8 +208,8 @@ export const campaignService = {
    * POST /ai/campaign-autofill
    * Chỉ sử dụng kết quả thật từ Backend; không tự thử lại khi lỗi.
    */
-  async autofillCampaign(prompt: string, signal?: AbortSignal): Promise<CampaignAutofillResponse> {
-    const response = await apiClient.post<ApiResponse<CampaignAutofillResponse>>('/ai/campaign-autofill', { prompt }, {
+  async autofillCampaign(prompt: string, signal?: AbortSignal, lang = 'vi'): Promise<CampaignAutofillResponse> {
+    const response = await apiClient.post<ApiResponse<CampaignAutofillResponse>>('/ai/campaign-autofill', { prompt, lang }, {
       timeout: 60_000,
       signal,
     });

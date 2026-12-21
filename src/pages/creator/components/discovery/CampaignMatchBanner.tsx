@@ -1,4 +1,5 @@
 import React from 'react';
+import { useTranslation } from 'react-i18next';
 import { Select, Tag } from 'antd';
 import { CompassOutlined } from '@ant-design/icons';
 import { DOWNWARD_SELECT_PLACEMENTS } from '../../../../utils/selectPlacements';
@@ -26,6 +27,8 @@ export const CampaignMatchBanner: React.FC<CampaignMatchBannerProps> = ({
   onSelectCampaign,
   savedCount,
 }) => {
+  const { i18n } = useTranslation();
+  const isEn = i18n.language?.toLowerCase().startsWith('en') ?? false;
   if (matchedCampaign) {
     const targetCount = matchedCampaign.targetCreatorCount;
     const hasSavedCount = typeof savedCount === 'number';
@@ -33,10 +36,10 @@ export const CampaignMatchBanner: React.FC<CampaignMatchBannerProps> = ({
       hasSavedCount && typeof targetCount === 'number' && targetCount > 0 && savedCount >= targetCount;
     const savedPillLabel = hasSavedCount
       ? typeof targetCount === 'number' && targetCount > 0
-        ? `Đã lưu ${savedCount}/${targetCount} kênh`
-        : `Đã lưu ${savedCount} kênh`
+        ? (isEn ? `Saved ${savedCount}/${targetCount} channels` : `Đã lưu ${savedCount}/${targetCount} kênh`)
+        : (isEn ? `Saved ${savedCount} channels` : `Đã lưu ${savedCount} kênh`)
       : typeof targetCount === 'number' && targetCount > 0
-        ? `Mục tiêu: ${targetCount} kênh`
+        ? (isEn ? `Target: ${targetCount} channels` : `Mục tiêu: ${targetCount} kênh`)
         : null;
 
     return (
@@ -47,15 +50,15 @@ export const CampaignMatchBanner: React.FC<CampaignMatchBannerProps> = ({
           </div>
           <div className="cdiscovery-campaign-summary-copy">
             <div className="cdiscovery-campaign-eyebrow-row">
-              <span className="cdiscovery-campaign-eyebrow">CHIẾN DỊCH ĐANG KHÁM PHÁ</span>
+              <span className="cdiscovery-campaign-eyebrow">{isEn ? 'DISCOVERING FOR CAMPAIGN' : 'CHIẾN DỊCH ĐANG KHÁM PHÁ'}</span>
               {(matchedCampaign.channels ?? []).map((ch) => (
-                <Tag key={ch} className="cdiscovery-campaign-chip">{platformLabels[ch] || 'Khác'}</Tag>
+                <Tag key={ch} className="cdiscovery-campaign-chip">{platformLabels[ch] || (isEn ? 'Other' : 'Khác')}</Tag>
               ))}
             </div>
             <h2>{matchedCampaign.name}</h2>
             <p className="cdiscovery-campaign-meta-line">
               {matchedCampaign.budget && (
-                <span>Ngân sách: <strong>{matchedCampaign.budget}</strong></span>
+                <span>{isEn ? 'Budget:' : 'Ngân sách:'} <strong>{matchedCampaign.budget}</strong></span>
               )}
               {matchedCampaign.budget && savedPillLabel && <span aria-hidden="true"> · </span>}
               {savedPillLabel && (
@@ -68,7 +71,7 @@ export const CampaignMatchBanner: React.FC<CampaignMatchBannerProps> = ({
         </div>
         {campaignsList.length > 1 && (
           <div className="cdiscovery-campaign-switcher">
-            <span>Đổi chiến dịch</span>
+            <span>{isEn ? 'Switch campaign' : 'Đổi chiến dịch'}</span>
             <Select
               value={selectedCampaignId || undefined}
               onChange={onSelectCampaign}
@@ -103,14 +106,14 @@ export const CampaignMatchBanner: React.FC<CampaignMatchBannerProps> = ({
       <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
         <CompassOutlined style={{ fontSize: 18, color: '#7C3AED' }} />
         <div style={{ fontSize: 13, color: '#475569' }}>
-          Chọn chiến dịch để khám phá và lưu các kênh phù hợp với yêu cầu.
+          {isEn ? 'Select a campaign to discover and save matching channels.' : 'Chọn chiến dịch để khám phá và lưu các kênh phù hợp với yêu cầu.'}
         </div>
       </div>
       {campaignsList.length > 0 && (
         <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
-          <span style={{ fontSize: 12.5, color: '#64748B', fontWeight: 500 }}>Chiến dịch mục tiêu:</span>
+          <span style={{ fontSize: 12.5, color: '#64748B', fontWeight: 500 }}>{isEn ? 'Target campaign:' : 'Chiến dịch mục tiêu:'}</span>
           <Select
-            placeholder="Chọn chiến dịch..."
+            placeholder={isEn ? 'Select campaign...' : 'Chọn chiến dịch...'}
             placement="bottomLeft"
             builtinPlacements={DOWNWARD_SELECT_PLACEMENTS}
             style={{ width: 230 }}

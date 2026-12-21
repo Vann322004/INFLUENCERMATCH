@@ -2,6 +2,7 @@ import React from 'react';
 import { Button, Tag } from 'antd';
 import { ArrowLeftOutlined } from '@ant-design/icons';
 import { useNavigate } from 'react-router-dom';
+import { useTranslation } from 'react-i18next';
 import { getStatusBadge } from './createCampaignConstants';
 
 interface CreateCampaignHeaderProps {
@@ -18,6 +19,9 @@ export const CreateCampaignHeader: React.FC<CreateCampaignHeaderProps> = ({
   campaignName,
 }) => {
   const navigate = useNavigate();
+  const { i18n } = useTranslation();
+  const isEn = i18n.language?.startsWith('en');
+  const badge = getStatusBadge(campaignStatus, isEn);
 
   return (
     <div className="ccreate-header">
@@ -30,32 +34,38 @@ export const CreateCampaignHeader: React.FC<CreateCampaignHeaderProps> = ({
               onClick={() => navigate(resolvedCampaignId ? `/campaigns/${resolvedCampaignId}` : '/campaigns')}
               style={{ padding: '4px 8px', borderRadius: 8, color: '#6D28D9', fontWeight: 600, fontSize: 13 }}
             >
-              Quay lại chi tiết
+              {isEn ? 'Back to details' : 'Quay lại chi tiết'}
             </Button>
           )}
           <h1 style={{ margin: 0 }}>
-            {isEditMode ? 'Chỉnh sửa thông tin chiến dịch' : 'Tạo chiến dịch mới'}
+            {isEditMode
+              ? (isEn ? 'Edit campaign' : 'Chỉnh sửa thông tin chiến dịch')
+              : (isEn ? 'Create new campaign' : 'Tạo chiến dịch mới')}
           </h1>
           {isEditMode && (
             <Tag
               style={{
-                backgroundColor: getStatusBadge(campaignStatus).bg,
-                borderColor: getStatusBadge(campaignStatus).border,
-                color: getStatusBadge(campaignStatus).color,
+                backgroundColor: badge.bg,
+                borderColor: badge.border,
+                color: badge.color,
                 fontWeight: 700,
                 fontSize: 12,
                 padding: '2px 10px',
                 borderRadius: 8,
               }}
             >
-              {getStatusBadge(campaignStatus).label}
+              {badge.label}
             </Tag>
           )}
         </div>
         <p>
           {isEditMode
-            ? `Cập nhật thông số chiến lược, mục tiêu và ngân sách cho chiến dịch: ${campaignName}`
-            : 'Thiết lập thông tin chiến dịch để AI gợi ý chiến lược, đối tượng và tối ưu hóa hiệu quả thực thi.'}
+            ? (isEn
+                ? `Update strategy, objectives, and budget for campaign: ${campaignName}`
+                : `Cập nhật thông số chiến lược, mục tiêu và ngân sách cho chiến dịch: ${campaignName}`)
+            : (isEn
+                ? 'Set up your campaign details so AI can suggest strategy, target audience, and optimize execution.'
+                : 'Thiết lập thông tin chiến dịch để AI gợi ý chiến lược, đối tượng và tối ưu hóa hiệu quả thực thi.')}
         </p>
       </div>
     </div>

@@ -1,5 +1,7 @@
 import { useCallback, useMemo, useState } from 'react';
+import { useTranslation } from 'react-i18next';
 import { Alert, Button, ConfigProvider, Empty, Skeleton, message } from 'antd';
+import enUS from 'antd/locale/en_US';
 import viVN from 'antd/locale/vi_VN';
 import { ArrowLeftOutlined, ArrowRightOutlined, SwapOutlined } from '@ant-design/icons';
 import { useLocation, useNavigate } from 'react-router-dom';
@@ -17,6 +19,8 @@ import './CreatorShortlistPage.css';
 const COMPARE_STORAGE_KEY = 'shortlist_compare_context';
 
 export default function ShortlistComparePage() {
+  const { i18n } = useTranslation();
+  const isEn = i18n.language?.toLowerCase().startsWith('en') ?? false;
   const location = useLocation();
   const navigate = useNavigate();
   const sessionId = getAuthSessionId();
@@ -74,14 +78,14 @@ export default function ShortlistComparePage() {
       const preflight = await aiRecommendationService.preflightCheck(compareCtx.campaignId, compareCtx.creatorIds);
       setPreflightData(preflight);
     } catch (error) {
-      message.error(getErrorMessage(error, 'Chưa kiểm tra được điều kiện chạy AI. Không có lượt AI nào được chạy.'));
+      message.error(getErrorMessage(error, isEn ? 'Unable to verify AI preflight conditions. No AI credit was used.' : 'Chưa kiểm tra được điều kiện chạy AI. Không có lượt AI nào được chạy.'));
     } finally {
       setCheckingPreflight(false);
     }
   };
 
   return (
-    <ConfigProvider locale={viVN}>
+    <ConfigProvider locale={isEn ? enUS : viVN}>
       <div className="sl-page sl-compare-page">
         <header className="sl-panel sl-compare-header">
           <div className="sl-compare-header-left">
@@ -89,28 +93,28 @@ export default function ShortlistComparePage() {
               <SwapOutlined />
             </div>
             <div>
-              <h1>So sánh nhà sáng tạo ({compareCtx.creatorIds.length} kênh)</h1>
-              <p className="sl-muted">Đối chiếu trực tiếp hiệu suất công khai, độ tin cậy dữ liệu và trạng thái báo giá để chọn ứng viên phù hợp.</p>
+              <h1>{isEn ? `Compare creators (${compareCtx.creatorIds.length} channels)` : `So sánh nhà sáng tạo (${compareCtx.creatorIds.length} kênh)`}</h1>
+              <p className="sl-muted">{isEn ? 'Compare public performance, data confidence, and pricing status side by side to choose the best fit.' : 'Đối chiếu trực tiếp hiệu suất công khai, độ tin cậy dữ liệu và trạng thái báo giá để chọn ứng viên phù hợp.'}</p>
             </div>
           </div>
           <div className="sl-compare-header-actions">
             <Button icon={<ArrowLeftOutlined />} onClick={goBack}>
-              Quay lại danh sách chọn
+              {isEn ? 'Back to shortlist' : 'Quay lại danh sách chọn'}
             </Button>
             {valid && canRunAi && (
               <Button type="primary" loading={checkingPreflight} icon={<ArrowRightOutlined />} iconPlacement="end" onClick={() => void runAi()}>
-                Chạy Gợi ý AI ({compareCtx.creatorIds.length} kênh)
+                {isEn ? `Run AI Recommendations (${compareCtx.creatorIds.length})` : `Chạy Gợi ý AI (${compareCtx.creatorIds.length} kênh)`}
               </Button>
             )}
           </div>
         </header>
 
         {!canManage ? (
-          <Alert type="warning" showIcon title="Bạn chưa có quyền xem so sánh danh sách." />
+          <Alert type="warning" showIcon title={isEn ? 'You do not have permission to view shortlist comparison.' : 'Bạn chưa có quyền xem so sánh danh sách.'} />
         ) : !valid ? (
           <section className="sl-panel">
-            <Empty description="Cần chọn từ 2 đến 5 kênh trong Danh sách chọn lọc để so sánh.">
-              <Button type="primary" onClick={goBack}>Về Danh sách chọn lọc</Button>
+            <Empty description={isEn ? 'Select 2 to 5 channels in Shortlist to compare.' : 'Cần chọn từ 2 đến 5 kênh trong Danh sách chọn lọc để so sánh.'}>
+              <Button type="primary" onClick={goBack}>{isEn ? 'Go to Shortlist' : 'Về Danh sách chọn lọc'}</Button>
             </Empty>
           </section>
         ) : comparison.status === 'loading' ? (
@@ -119,8 +123,8 @@ export default function ShortlistComparePage() {
           <Alert
             type="error"
             showIcon
-            title="Không thể tải dữ liệu so sánh."
-            action={<Button onClick={() => void comparison.reload()}>Thử lại</Button>}
+            title={isEn ? 'Unable to load comparison data.' : 'Không thể tải dữ liệu so sánh.'}
+            action={<Button onClick={() => void comparison.reload()}>{isEn ? 'Retry' : 'Thử lại'}</Button>}
           />
         ) : comparison.data ? (
           <ShortlistComparison data={comparison.data} />

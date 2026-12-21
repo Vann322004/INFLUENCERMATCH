@@ -3,8 +3,10 @@ import CampaignImage from '../../components/common/CampaignImage';
 import { useCallback, useEffect, useRef, useState, useSyncExternalStore } from 'react';
 import { Alert, Button, Checkbox, ConfigProvider, Empty, Form, Input, Modal, Pagination, Select, Skeleton, message } from 'antd';
 import viVN from 'antd/locale/vi_VN';
+import enUS from 'antd/locale/en_US';
 import { ArrowLeftOutlined, ArrowRightOutlined, SearchOutlined } from '@ant-design/icons';
 import { useLocation, useNavigate } from 'react-router-dom';
+import { useTranslation } from 'react-i18next';
 import { activeCampaignId, rememberCampaign } from '../../services/campaignContext';
 import { shortlistService } from '../../services/api/shortlistService';
 import { campaignService } from '../../services/api/campaignService';
@@ -25,14 +27,23 @@ import './CreatorDiscoveryPage.css';
 import './CreatorShortlistPage.css';
 
 const authScope = () => { const user = getStoredUser(); return JSON.stringify([getAuthSessionId(), user?.id, user?.role, user?.authVersion, user?.permissions]); };
-const errorText = (error: unknown) => {
+const errorText = (error: unknown, isEn = false) => {
   const err = error as { response?: { status?: number }; message?: string };
+  if (isEn) {
+    return err.response?.status === 403 ? 'You do not have permission for this action.' : err.response?.status === 404 ? 'Resource not found for current account.' : err.response?.status === 409 ? 'Data has changed. Please reload and try again.' : 'Unable to complete request. Please try again.';
+  }
   return err.response?.status === 403 ? 'Bạn không có quyền thực hiện thao tác này.' : err.response?.status === 404 ? 'Không tìm thấy dữ liệu thuộc tài khoản hiện tại.' : err.response?.status === 409 ? 'Dữ liệu đã thay đổi. Vui lòng tải lại và thử lại.' : 'Không thể thực hiện yêu cầu. Vui lòng thử lại.';
 };
-const priorities = [{ value: 'HIGH', label: 'Cao' }, { value: 'MEDIUM', label: 'Trung bình' }, { value: 'LOW', label: 'Thấp' }];
-const statuses: Record<ShortlistStatus, string> = { SAVED: 'Mới lưu', READY_TO_CONTACT: 'Chờ gửi lời mời', CONTACTED: 'Đã gửi lời mời', REMOVED: 'Đã bỏ khỏi danh sách' };
+const getPriorities = (isEn: boolean) => [{ value: 'HIGH', label: isEn ? 'High' : 'Cao' }, { value: 'MEDIUM', label: isEn ? 'Medium' : 'Trung bình' }, { value: 'LOW', label: isEn ? 'Low' : 'Thấp' }];
+const getStatuses = (isEn: boolean): Record<ShortlistStatus, string> => isEn
+  ? { SAVED: 'Saved', READY_TO_CONTACT: 'Ready to invite', CONTACTED: 'Invited', REMOVED: 'Removed' }
+  : { SAVED: 'Mới lưu', READY_TO_CONTACT: 'Chờ gửi lời mời', CONTACTED: 'Đã gửi lời mời', REMOVED: 'Đã bỏ khỏi danh sách' };
 
 export default function CreatorShortlistPage() {
+  const { i18n } = useTranslation();
+  const isEn = i18n.language?.toLowerCase().startsWith('en') ?? false;
+  const priorities = getPriorities(isEn);
+  const statuses = getStatuses(isEn);
   const location = useLocation(), navigate = useNavigate();
   const session = useSyncExternalStore(subscribeAuthSession, authScope);
   const sessionId = getAuthSessionId();
@@ -87,7 +98,9 @@ export default function CreatorShortlistPage() {
   const quotaRes = useAsyncResource(quotaQuery, canViewQuota);
   const activeSub = quotaRes.data?.find(item => item.status === 'ACTIVE');
   const quotaText = activeSub
-    ? `Còn ${Math.max(0, activeSub.plan.recommendationQuota - activeSub.usedRecommendationQuota)} lượt đến ${new Date(activeSub.expirationDate).toLocaleDateString('vi-VN')}`
+    ? (isEn
+      ? `${Math.max(0, activeSub.plan.recommendationQuota - activeSub.usedRecommendationQuota)} runs left until ${new Date(activeSub.expirationDate).toLocaleDateString('en-US')}`
+      : `Còn ${Math.max(0, activeSub.plan.recommendationQuota - activeSub.usedRecommendationQuota)} lượt đến ${new Date(activeSub.expirationDate).toLocaleDateString('vi-VN')}`)
     : null;
   const evaluationQuery = useCallback(async () => { if (authScope() !== session) throw new Error('Phiên đăng nhập đã thay đổi.'); return { records: await shortlistService.all(campaignId), runs: await aiRecommendationService.getRecommendationRuns(campaignId) }; }, [campaignId, session]);
   const evaluation = useAsyncResource(evaluationQuery, !!campaignId && canManage && canViewRecommendations);
@@ -128,11 +141,11 @@ export default function CreatorShortlistPage() {
       if (live.current !== context) return;
       const activeIds = records.filter(item => item.status !== 'REMOVED').map(item => item.creatorId);
       const requested = ids.length ? ids : activeIds;
-      if (!requested.length || requested.some(id => !activeIds.includes(id))) { message.warning('Chọn kênh đang lưu trước khi đánh giá.'); return; }
+      if (!requested.length || requested.some(id => !activeIds.includes(id))) { message.warning(isEn ? 'Select saved channels before evaluating.' : 'Chọn kênh đang lưu trước khi đánh giá.'); return; }
       const preflight = await aiRecommendationService.preflightCheck(campaign.id, requested);
       if (live.current !== context) return;
       setPreflightState({ data: preflight, ids: requested });
-    } catch (error) { message.error(getErrorMessage(error, 'Chưa kiểm tra được điều kiện chạy AI. Không có lượt AI nào được chạy.')); }
+    } catch (error) { message.error(getErrorMessage(error, isEn ? 'Unable to verify AI preflight conditions. No AI credit was used.' : 'Chưa kiểm tra được điều kiện chạy AI. Không có lượt AI nào được chạy.')); }
     finally {
       setCheckingPreflight(false);
       recommendationNavigationLock.current = false;
@@ -142,7 +155,7 @@ export default function CreatorShortlistPage() {
 
 
   const toggle = (item: ShortlistRecord, checked: boolean) => {
-    if (checked && selected.length >= 100) { message.warning('Mỗi lần chỉ xử lý tối đa 100 kênh. Bỏ chọn một kênh trước.'); return; }
+    if (checked && selected.length >= 100) { message.warning(isEn ? 'You can process up to 100 channels at once. Deselect one first.' : 'Mỗi lần chỉ xử lý tối đa 100 kênh. Bỏ chọn một kênh trước.'); return; }
     setSelection(previous => ({ context, items: checked ? [...(previous.context === context ? previous.items : []), item]
       : previous.items.filter(row => row.creatorId !== item.creatorId) }));
   };
@@ -150,7 +163,7 @@ export default function CreatorShortlistPage() {
   const mutate = async (key: string, work: () => Promise<unknown>, success: string) => {
     const active = context; setBusy(key);
     try { await work(); if (live.current !== active) return; message.success(success); setEdit(null); await list.reload(); if (compareOpen && selected.length >= 2) await comparison.reload(); return true; }
-    catch (error) { if (live.current === active) message.error(errorText(error)); return false; }
+    catch (error) { if (live.current === active) message.error(errorText(error, isEn)); return false; }
     finally { if (live.current === active) setBusy(null); }
   };
 
@@ -159,8 +172,8 @@ export default function CreatorShortlistPage() {
     try {
       const result = await shortlistService.add(campaignId, { creatorId: item.creatorId, priority: item.priority, note: item.note ?? undefined });
       if (live.current !== active) return;
-      message.info(result.action === 'RESTORED' ? 'Đã khôi phục kênh vào danh sách.' : result.action === 'ALREADY_EXISTS' ? 'Kênh đã có trong danh sách.' : 'Đã thêm kênh vào danh sách.'); await list.reload();
-    } catch (error) { if (live.current === active) message.error(errorText(error)); }
+      message.info(result.action === 'RESTORED' ? (isEn ? 'Channel restored to shortlist.' : 'Đã khôi phục kênh vào danh sách.') : result.action === 'ALREADY_EXISTS' ? (isEn ? 'Channel is already in shortlist.' : 'Kênh đã có trong danh sách.') : (isEn ? 'Channel added to shortlist.' : 'Đã thêm kênh vào danh sách.')); await list.reload();
+    } catch (error) { if (live.current === active) message.error(errorText(error, isEn)); }
     finally { if (live.current === active) setBusy(null); }
   };
 
@@ -176,24 +189,25 @@ export default function CreatorShortlistPage() {
     });
   };
 
-  if (!canManage) return <div className="sl-page"><Alert type="info" title="Bạn không có quyền quản lý danh sách đã chọn." /></div>;
+  if (!canManage) return <div className="sl-page"><Alert type="info" title={isEn ? 'You do not have permission to manage shortlist.' : 'Bạn không có quyền quản lý danh sách đã chọn.'} /></div>;
   return (
-    <ConfigProvider locale={viVN}>
+    <ConfigProvider locale={isEn ? enUS : viVN}>
       <div className="sl-page">
+            <>
         <header className="sl-heading">
           <div>
-            <h1>Danh sách đã chọn</h1>
+            <h1>{isEn ? 'Shortlist' : 'Danh sách đã chọn'}</h1>
           </div>
         </header>
         {campaigns.status === 'loading' ? (
           <Skeleton active />
         ) : campaigns.status === 'error' ? (
-          <Alert type="error" title="Không thể tải chiến dịch." action={<Button onClick={() => void campaigns.reload()}>Thử lại</Button>} />
+          <Alert type="error" title={isEn ? 'Could not load campaigns.' : 'Không thể tải chiến dịch.'} action={<Button onClick={() => void campaigns.reload()}>{isEn ? 'Retry' : 'Thử lại'}</Button>} />
         ) : campaigns.data?.length === 0 ? (
-          <Empty description="Chưa có chiến dịch" />
+          <Empty description={isEn ? 'No campaigns yet' : 'Chưa có chiến dịch'} />
         ) : !campaign ? (
-          <section className="sl-panel"><Empty description={campaignId ? 'Không tìm thấy chiến dịch hiện tại hoặc bạn không có quyền truy cập.' : 'Chọn chiến dịch trước khi xem danh sách đã lưu.'} />
-            <Button onClick={() => navigate('/campaigns')}>Về danh sách chiến dịch</Button>
+          <section className="sl-panel"><Empty description={campaignId ? (isEn ? 'Campaign not found or you do not have access.' : 'Không tìm thấy chiến dịch hiện tại hoặc bạn không có quyền truy cập.') : (isEn ? 'Select a campaign before viewing its shortlist.' : 'Chọn chiến dịch trước khi xem danh sách đã lưu.')} />
+            <Button onClick={() => navigate('/campaigns')}>{isEn ? 'Back to campaigns' : 'Về danh sách chiến dịch'}</Button>
           </section>
         ) : (
           <>
@@ -201,11 +215,11 @@ export default function CreatorShortlistPage() {
               <div className="sl-campaign-context-main">
                 <CampaignImage src={campaign.imageUrl} className="sl-campaign-thumb" />
                 <div>
-                  <span className="sl-campaign-label">CHIẾN DỊCH HIỆN TẠI</span>
+                  <span className="sl-campaign-label">{isEn ? 'CURRENT CAMPAIGN' : 'CHIẾN DỊCH HIỆN TẠI'}</span>
                   <h2>{campaign.name}</h2>
                 </div>
               </div>
-              <Button icon={<ArrowLeftOutlined />} onClick={backToDiscovery}>Thêm từ Khám phá</Button>
+              <Button icon={<ArrowLeftOutlined />} onClick={backToDiscovery}>{isEn ? 'Add from Discovery' : 'Thêm từ Khám phá'}</Button>
             </section>
             {(() => {
               const activeRecords = (evaluation.data?.records ?? list.data?.items ?? []).filter(r => r.status !== 'REMOVED');
@@ -229,32 +243,38 @@ export default function CreatorShortlistPage() {
               const avgFee = feeValues.length > 0 ? Math.round(totalEstimatedCost / feeValues.length) : 0;
 
               return (
-                <section className="sl-kpi-strip" aria-label="Tổng quan danh sách đã chọn">
+                <section className="sl-kpi-strip" aria-label={isEn ? 'Shortlist overview' : 'Tổng quan danh sách đã chọn'}>
                   <div className={`sl-kpi-tile ${isTargetMet ? 'is-emerald' : ''}`}>
-                    <span className="sl-kpi-lbl">ỨNG VIÊN ĐÃ LƯU</span>
+                    <span className="sl-kpi-lbl">{isEn ? 'SAVED CANDIDATES' : 'ỨNG VIÊN ĐÃ LƯU'}</span>
                     <strong className="sl-kpi-val">
-                      {savedCount} kênh
+                      {savedCount} {isEn ? 'channels' : 'kênh'}
                     </strong>
                     <span className="sl-kpi-sub">
                       {isTargetMet
-                        ? `Đạt chỉ tiêu tuyển (${targetCount} kênh)`
+                        ? (isEn ? `Target met (${targetCount} channels)` : `Đạt chỉ tiêu tuyển (${targetCount} kênh)`)
                         : targetCount
-                          ? `Mục tiêu: ${targetCount} kênh · Cần thêm ${remainingToTarget}`
-                          : 'Đang thu thập ứng viên'}
+                          ? (isEn ? `Target: ${targetCount} · Need ${remainingToTarget} more` : `Mục tiêu: ${targetCount} kênh · Cần thêm ${remainingToTarget}`)
+                          : (isEn ? 'Collecting candidates' : 'Đang thu thập ứng viên')}
                     </span>
                   </div>
                   <div className="sl-kpi-tile is-violet">
-                    <span className="sl-kpi-lbl">TƯƠNG TÁC TRUNG BÌNH</span>
+                    <span className="sl-kpi-lbl">{isEn ? 'AVERAGE ENGAGEMENT' : 'TƯƠNG TÁC TRUNG BÌNH'}</span>
                     <strong className="sl-kpi-val">{avgErText}</strong>
                     <span className="sl-kpi-sub">
-                      {erValues.length > 0 ? `Tính trên ${erValues.length} kênh có dữ liệu` : 'Chưa có dữ liệu ER'}
+                      {erValues.length > 0
+                        ? (isEn ? `Across ${erValues.length} channels with data` : `Tính trên ${erValues.length} kênh có dữ liệu`)
+                        : (isEn ? 'No ER data yet' : 'Chưa có dữ liệu ER')}
                     </span>
                   </div>
                   <div className={`sl-kpi-tile ${!isCandidatePool && isOverBudget ? 'is-warning' : ''}`}>
-                    <span className="sl-kpi-lbl">{isCandidatePool ? 'CHI PHÍ THAM KHẢO TB / KÊNH' : 'TỔNG CHI PHÍ THAM KHẢO'}</span>
+                    <span className="sl-kpi-lbl">
+                      {isCandidatePool
+                        ? (isEn ? 'AVG REF. COST / CHANNEL' : 'CHI PHÍ THAM KHẢO TB / KÊNH')
+                        : (isEn ? 'TOTAL REF. COST' : 'TỔNG CHI PHÍ THAM KHẢO')}
+                    </span>
                     <strong className={`sl-kpi-val ${feeValues.length === 0 ? 'is-muted' : ''}`}>
                       {feeValues.length === 0
-                        ? 'Chưa có báo giá'
+                        ? (isEn ? 'No quote yet' : 'Chưa có báo giá')
                         : isCandidatePool
                           ? `~${avgFee.toLocaleString('vi-VN')} ₫`
                           : `~${totalEstimatedCost.toLocaleString('vi-VN')} ₫`}
@@ -262,22 +282,28 @@ export default function CreatorShortlistPage() {
                     <span className="sl-kpi-sub">
                       {isCandidatePool
                         ? (campaignBudget
-                            ? `Ngân sách: ${campaignBudget.toLocaleString('vi-VN')} ₫ (tuyển ${targetCount} kênh)`
-                            : `Tham khảo từ ${feeValues.length} kênh (chưa phải giá chốt)`)
+                            ? (isEn ? `Budget: ${campaignBudget.toLocaleString('vi-VN')} ₫ (target ${targetCount})` : `Ngân sách: ${campaignBudget.toLocaleString('vi-VN')} ₫ (tuyển ${targetCount} kênh)`)
+                            : (isEn ? `Ref. from ${feeValues.length} channels (not final)` : `Tham khảo từ ${feeValues.length} kênh (chưa phải giá chốt)`))
                         : isOverBudget && campaignBudget
-                          ? `Tham khảo vượt ngân sách (${campaignBudget.toLocaleString('vi-VN')} ₫)`
+                          ? (isEn ? `Ref. exceeds budget (${campaignBudget.toLocaleString('vi-VN')} ₫)` : `Tham khảo vượt ngân sách (${campaignBudget.toLocaleString('vi-VN')} ₫)`)
                           : campaignBudget
-                            ? `Ngân sách: ${campaignBudget.toLocaleString('vi-VN')} ₫`
-                            : 'Mức tham khảo thị trường, chưa phải báo giá chốt'}
+                            ? (isEn ? `Budget: ${campaignBudget.toLocaleString('vi-VN')} ₫` : `Ngân sách: ${campaignBudget.toLocaleString('vi-VN')} ₫`)
+                            : (isEn ? 'Market reference, not final quote' : 'Mức tham khảo thị trường, chưa phải báo giá chốt')}
                     </span>
                   </div>
                   <div className={`sl-kpi-tile ${isReadyForAi ? 'is-emerald' : ''}`}>
-                    <span className="sl-kpi-lbl">TRẠNG THÁI SẴN SÀNG</span>
+                    <span className="sl-kpi-lbl">{isEn ? 'READINESS STATUS' : 'TRẠNG THÁI SẴN SÀNG'}</span>
                     <strong className="sl-kpi-val">
-                      {isReadyForAi ? 'Đủ điều kiện AI' : savedCount > 0 ? 'Có thể đánh giá AI' : 'Chưa có kênh'}
+                      {isReadyForAi
+                        ? (isEn ? 'AI Ready' : 'Đủ điều kiện AI')
+                        : savedCount > 0
+                          ? (isEn ? 'AI Evaluable' : 'Có thể đánh giá AI')
+                          : (isEn ? 'No channels' : 'Chưa có kênh')}
                     </strong>
                     <span className="sl-kpi-sub">
-                      {isReadyForAi ? 'Sẵn sàng chạy gợi ý & so sánh' : 'Lưu thêm kênh để tối ưu kết quả'}
+                      {isReadyForAi
+                        ? (isEn ? 'Ready for AI picks & comparison' : 'Sẵn sàng chạy gợi ý & so sánh')
+                        : (isEn ? 'Save more channels for better results' : 'Lưu thêm kênh để tối ưu kết quả')}
                     </span>
                   </div>
                 </section>
@@ -286,7 +312,7 @@ export default function CreatorShortlistPage() {
             <div className="sl-workspace-card">
             <div className="sl-list-header">
               <div className="sl-list-header-top">
-                <h2>Kênh đã lưu {list.status === 'success' && <span>{list.data?.totalElements.toLocaleString('vi-VN')}</span>}</h2>
+                <h2>{isEn ? 'Saved channels' : 'Kênh đã lưu'} {list.status === 'success' && <span>{list.data?.totalElements.toLocaleString(isEn ? 'en-US' : 'vi-VN')}</span>}</h2>
                 {(() => {
                   const pageSelectable = (list.data?.items ?? []).filter(item => item.status !== 'REMOVED');
                   const allPageSelected = pageSelectable.length > 0 && pageSelectable.every(item => selected.some(row => row.creatorId === item.creatorId));
@@ -314,7 +340,7 @@ export default function CreatorShortlistPage() {
                             });
                           }}
                         >
-                          Chọn trang này ({pageSelectable.length})
+                          {isEn ? `Select page (${pageSelectable.length})` : `Chọn trang này (${pageSelectable.length})`}
                         </Checkbox>
                       )}
                       {pool.length > 0 && (
@@ -335,7 +361,7 @@ export default function CreatorShortlistPage() {
                         />
                       )}
                       {selected.length > 0 && (
-                        <span className="cdiscovery-selected-badge">Đã chọn {selected.length} kênh</span>
+                        <span className="cdiscovery-selected-badge">{isEn ? `Selected ${selected.length} channels` : `Đã chọn ${selected.length} kênh`}</span>
                       )}
                     </div>
                   );
@@ -345,17 +371,17 @@ export default function CreatorShortlistPage() {
                 <Input
                   allowClear
                   prefix={<SearchOutlined style={{ color: '#94A3B8' }} />}
-                  placeholder="Tìm tên kênh, @username, ghi chú..."
+                  placeholder={isEn ? 'Search channel, @username, notes...' : 'Tìm tên kênh, @username, ghi chú...'}
                   value={searchTerm}
                   onChange={e => setSearchTerm(e.target.value)}
                 />
                 <Select
-                  aria-label="Lọc nền tảng"
+                  aria-label={isEn ? 'Filter platform' : 'Lọc nền tảng'}
                   placement="bottomLeft"
                   getPopupContainer={trigger => trigger.parentElement || document.body}
                   value={platformFilter}
                   options={[
-                    { value: 'ALL', label: 'Mọi nền tảng' },
+                    { value: 'ALL', label: isEn ? 'All platforms' : 'Mọi nền tảng' },
                     { value: 'TIKTOK', label: 'TikTok' },
                     { value: 'INSTAGRAM', label: 'Instagram' },
                     { value: 'FACEBOOK', label: 'Facebook' },
@@ -363,33 +389,33 @@ export default function CreatorShortlistPage() {
                   onChange={setPlatformFilter}
                 />
                 <Select
-                  aria-label="Sắp xếp"
+                  aria-label={isEn ? 'Sort by' : 'Sắp xếp'}
                   placement="bottomLeft"
                   getPopupContainer={trigger => trigger.parentElement || document.body}
                   value={sortBy}
                   options={[
-                    { value: 'recent', label: 'Mới nhất' },
-                    { value: 'priority', label: 'Ưu tiên cao' },
-                    { value: 'er', label: 'Tương tác cao' },
-                    { value: 'fee_asc', label: 'Giá thấp → cao' },
-                    { value: 'followers', label: 'Follower cao' },
+                    { value: 'recent', label: isEn ? 'Newest' : 'Mới nhất' },
+                    { value: 'priority', label: isEn ? 'High priority' : 'Ưu tiên cao' },
+                    { value: 'er', label: isEn ? 'Top engagement' : 'Tương tác cao' },
+                    { value: 'fee_asc', label: isEn ? 'Price low → high' : 'Giá thấp → cao' },
+                    { value: 'followers', label: isEn ? 'Top followers' : 'Follower cao' },
                   ]}
                   onChange={setSortBy}
                 />
-                <Select aria-label="Lọc ưu tiên" placement="bottomLeft" getPopupContainer={trigger => trigger.parentElement || document.body} value={params.priority ?? 'ALL'} options={[{ value: 'ALL', label: 'Mọi ưu tiên' }, ...priorities]} onChange={value => setParams(previous => ({ ...previous, page: 0, priority: value === 'ALL' ? undefined : value as ShortlistPriority }))} />
-                <Select aria-label="Lọc trạng thái" placement="bottomLeft" getPopupContainer={trigger => trigger.parentElement || document.body} value={params.status ?? 'ALL'} options={[{ value: 'ALL', label: 'Tất cả trạng thái' }, ...Object.entries(statuses).map(([value, label]) => ({ value, label }))]} onChange={value => setParams(previous => ({ ...previous, page: 0, status: value === 'ALL' ? undefined : value as ShortlistStatus }))} />
+                <Select aria-label={isEn ? 'Filter priority' : 'Lọc ưu tiên'} placement="bottomLeft" getPopupContainer={trigger => trigger.parentElement || document.body} value={params.priority ?? 'ALL'} options={[{ value: 'ALL', label: isEn ? 'All priorities' : 'Mọi ưu tiên' }, ...priorities]} onChange={value => setParams(previous => ({ ...previous, page: 0, priority: value === 'ALL' ? undefined : value as ShortlistPriority }))} />
+                <Select aria-label={isEn ? 'Filter status' : 'Lọc trạng thái'} placement="bottomLeft" getPopupContainer={trigger => trigger.parentElement || document.body} value={params.status ?? 'ALL'} options={[{ value: 'ALL', label: isEn ? 'All statuses' : 'Tất cả trạng thái' }, ...Object.entries(statuses).map(([value, label]) => ({ value, label }))]} onChange={value => setParams(previous => ({ ...previous, page: 0, status: value === 'ALL' ? undefined : value as ShortlistStatus }))} />
               </div>
             </div>
             <div className="sl-workspace-body">
             {!campaignId ? (
-              <Empty description="Chọn chiến dịch để xem danh sách" />
+              <Empty description={isEn ? 'Select a campaign to view shortlist' : 'Chọn chiến dịch để xem danh sách'} />
             ) : list.status === 'loading' ? (
               <Skeleton active />
             ) : list.status === 'error' ? (
-              <Alert type="error" title="Không thể tải danh sách đã chọn." action={<Button onClick={() => void list.reload()}>Thử lại</Button>} />
+              <Alert type="error" title={isEn ? 'Could not load shortlist.' : 'Không thể tải danh sách đã chọn.'} action={<Button onClick={() => void list.reload()}>{isEn ? 'Retry' : 'Thử lại'}</Button>} />
             ) : !list.data?.items.length ? (
-              <Empty description="Chưa có kênh theo bộ lọc này">
-                <Button onClick={backToDiscovery}>Khám phá nhà sáng tạo</Button>
+              <Empty description={isEn ? 'No channels match this filter' : 'Chưa có kênh theo bộ lọc này'}>
+                <Button onClick={backToDiscovery}>{isEn ? 'Discover creators' : 'Khám phá nhà sáng tạo'}</Button>
               </Empty>
             ) : (() => {
               const totalShortlist = list.data.totalElements ?? list.data.items.length;
@@ -438,9 +464,9 @@ export default function CreatorShortlistPage() {
 
               if (visibleItems.length === 0) {
                 return (
-                  <Empty description="Không tìm thấy kênh nào khớp điều kiện lọc trên trang này">
+                  <Empty description={isEn ? 'No channels match your filters on this page' : 'Không tìm thấy kênh nào khớp điều kiện lọc trên trang này'}>
                     <Button onClick={() => { setSearchTerm(''); setPlatformFilter('ALL'); setSortBy('recent'); }}>
-                      Đặt lại bộ lọc
+                      {isEn ? 'Reset filters' : 'Đặt lại bộ lọc'}
                     </Button>
                   </Empty>
                 );
@@ -453,8 +479,8 @@ export default function CreatorShortlistPage() {
                     type="warning"
                     showIcon
                     style={{ marginBottom: 12 }}
-                    title={`Danh sách đang có ${totalShortlist} kênh (khuyến nghị giữ tối đa ~50 kênh/chiến dịch)`}
-                    description="Bạn có thể lọc bớt các kênh chưa phù hợp trước khi chạy Gợi ý AI để kết quả tập trung và xử lý nhanh hơn."
+                    title={isEn ? `Shortlist has ${totalShortlist} channels (recommended max ~50/campaign)` : `Danh sách đang có ${totalShortlist} kênh (khuyến nghị giữ tối đa ~50 kênh/chiến dịch)`}
+                    description={isEn ? 'You can trim unsuitable channels before running AI Recommendations for faster, more focused results.' : 'Bạn có thể lọc bớt các kênh chưa phù hợp trước khi chạy Gợi ý AI để kết quả tập trung và xử lý nhanh hơn.'}
                   />
                 )}
                 <div className="sl-channel-grid">
@@ -470,7 +496,7 @@ export default function CreatorShortlistPage() {
                       editForm.setFieldsValue({ priority: item.priority, note: item.note ?? '' });
                     }}
                     onRemove={async () => {
-                      const removed = await mutate(item.id, () => shortlistService.remove(campaignId, item.id), 'Đã bỏ kênh khỏi danh sách.');
+                      const removed = await mutate(item.id, () => shortlistService.remove(campaignId, item.id), isEn ? 'Channel removed from shortlist.' : 'Đã bỏ kênh khỏi danh sách.');
                       if (removed && live.current === context) {
                         setSelection(previous => ({
                           ...previous,
@@ -500,27 +526,27 @@ export default function CreatorShortlistPage() {
             </div>
             </div>
             {compareOpen && (
-              <section ref={compareSection} className="sl-panel sl-comparison" aria-label="So sánh các kênh">
+              <section ref={compareSection} className="sl-panel sl-comparison" aria-label={isEn ? 'Compare channels' : 'So sánh các kênh'}>
                 <div className="sl-heading">
-                  <h2>So sánh kênh · theo thứ tự đã chọn</h2>
-                  <Button onClick={() => setCompareOpen(false)}>Đóng so sánh</Button>
+                  <h2>{isEn ? 'Compare channels · in selected order' : 'So sánh kênh · theo thứ tự đã chọn'}</h2>
+                  <Button onClick={() => setCompareOpen(false)}>{isEn ? 'Close comparison' : 'Đóng so sánh'}</Button>
                 </div>
-                <p className="sl-muted">Các chỉ số phản ánh dữ liệu đã thu thập của từng kênh.</p>
+                <p className="sl-muted">{isEn ? 'Metrics reflect collected public data for each channel.' : 'Các chỉ số phản ánh dữ liệu đã thu thập của từng kênh.'}</p>
                 {selected.length < 2 || selected.length > 5 ? (
-                  <p>Chọn từ 2 đến 5 kênh để so sánh.</p>
+                  <p>{isEn ? 'Select 2 to 5 channels to compare.' : 'Chọn từ 2 đến 5 kênh để so sánh.'}</p>
                 ) : comparison.status === 'loading' ? (
                   <Skeleton active />
                 ) : comparison.status === 'error' ? (
-                  <Alert type="error" title="Không thể lấy dữ liệu so sánh." action={<Button onClick={() => void comparison.reload()}>Thử lại so sánh</Button>} />
+                  <Alert type="error" title={isEn ? 'Unable to load comparison data.' : 'Không thể lấy dữ liệu so sánh.'} action={<Button onClick={() => void comparison.reload()}>{isEn ? 'Retry' : 'Thử lại so sánh'}</Button>} />
                 ) : (
                   comparison.data && <ShortlistComparison data={comparison.data} />
                 )}
               </section>
             )}
-            <footer className={selected.length > 0 ? 'sl-action-bar is-floating' : 'sl-action-bar'} aria-label="Thao tác danh sách đã chọn">
+            <footer className={selected.length > 0 ? 'sl-action-bar is-floating' : 'sl-action-bar'} aria-label={isEn ? 'Shortlist actions' : 'Thao tác danh sách đã chọn'}>
               <div className="sl-action-summary">
                 {(() => {
-                  if (!selected.length) return <strong>Chưa đánh dấu kênh</strong>;
+                  if (!selected.length) return <strong>{isEn ? 'No channels selected' : 'Chưa đánh dấu kênh'}</strong>;
                   const selectedCost = selected
                     .map(r => r.actualFee ?? r.estimatedFeeMax ?? r.estimatedFeeMin ?? 0)
                     .reduce((sum, v) => sum + (Number.isFinite(v) ? v : 0), 0);
@@ -528,14 +554,14 @@ export default function CreatorShortlistPage() {
                   const over = typeof budget === 'number' && budget > 0 && selectedCost > budget;
                   return (
                     <div style={{ display: 'flex', alignItems: 'center', flexWrap: 'wrap', gap: 8 }}>
-                      <strong>Đã chọn {selected.length} kênh</strong>
+                      <strong>{isEn ? `Selected ${selected.length} channels` : `Đã chọn ${selected.length} kênh`}</strong>
                       {selectedCost > 0 && (
                         <span
                           style={{ fontSize: 13, color: over ? '#D97706' : '#059669', fontWeight: 600 }}
-                          title="Mức chi phí tham khảo theo khoảng giá thị trường; giá chính thức sẽ chốt khi gửi lời mời."
+                          title={isEn ? 'Reference estimate based on market range; final fee will be confirmed upon invitation.' : 'Mức chi phí tham khảo theo khoảng giá thị trường; giá chính thức sẽ chốt khi gửi lời mời.'}
                         >
-                          · Tham khảo: ~{selectedCost.toLocaleString('vi-VN')} ₫
-                          {budget ? ` / ${budget.toLocaleString('vi-VN')} ₫` : ''}
+                          · {isEn ? 'Ref:' : 'Tham khảo:'} ~{selectedCost.toLocaleString(isEn ? 'en-US' : 'vi-VN')} ₫
+                          {budget ? ` / ${budget.toLocaleString(isEn ? 'en-US' : 'vi-VN')} ₫` : ''}
                         </span>
                       )}
                     </div>
@@ -551,9 +577,9 @@ export default function CreatorShortlistPage() {
                         state: { campaignId, creatorIds: selected.map(row => row.creatorId) },
                       })}
                     >
-                      So sánh ({selected.length}/2–5 kênh)
+                      {isEn ? `Compare (${selected.length}/2–5)` : `So sánh (${selected.length}/2–5 kênh)`}
                     </Button>
-                    <Button disabled={!!busy} onClick={() => { setSelection({ context, items: [] }); setCompareOpen(false); }}>Bỏ chọn</Button>
+                    <Button disabled={!!busy} onClick={() => { setSelection({ context, items: [] }); setCompareOpen(false); }}>{isEn ? 'Clear' : 'Bỏ chọn'}</Button>
                   </>
                 )}
                 {((matchingEvaluation && canViewRecommendations) || canStartRecommendations) && (
@@ -567,10 +593,10 @@ export default function CreatorShortlistPage() {
                     }}
                   >
                     {matchingEvaluation && canViewRecommendations
-                      ? 'Xem kết quả AI đã có'
+                      ? (isEn ? 'View existing AI results' : 'Xem kết quả AI đã có')
                       : selected.length > 0
-                        ? `Chạy Gợi ý AI (${selected.length} kênh)`
-                        : `Chạy Gợi ý AI (${scopeIds.length} kênh)`}
+                        ? (isEn ? `Run AI Picks (${selected.length})` : `Chạy Gợi ý AI (${selected.length} kênh)`)
+                        : (isEn ? `Run AI Picks (${scopeIds.length})` : `Chạy Gợi ý AI (${scopeIds.length} kênh)`)}
                     <ArrowRightOutlined />
                   </Button>
                 )}
@@ -621,7 +647,7 @@ export default function CreatorShortlistPage() {
         />
 
         <Modal
-          title="Ghi chú và ưu tiên"
+          title={isEn ? 'Notes & priority' : 'Ghi chú và ưu tiên'}
           open={edit?.context === context}
           onCancel={() => { if (!busy) setEdit(null); }}
           footer={null}
@@ -632,15 +658,16 @@ export default function CreatorShortlistPage() {
             layout="vertical"
             onFinish={values => {
               if (edit?.context === context) {
-                void mutate(edit.item.id, () => shortlistService.update(campaignId, edit.item.id, { priority: values.priority, note: values.note }), 'Đã lưu ưu tiên và ghi chú vào hệ thống.');
+                void mutate(edit.item.id, () => shortlistService.update(campaignId, edit.item.id, { priority: values.priority, note: values.note }), isEn ? 'Priority and notes saved.' : 'Đã lưu ưu tiên và ghi chú vào hệ thống.');
               }
             }}
           >
-            <Form.Item name="priority" label="Ưu tiên" rules={[{ required: true }]}><Select options={priorities} /></Form.Item>
-            <Form.Item name="note" label="Ghi chú"><Input.TextArea rows={4} /></Form.Item>
-            <Button type="primary" htmlType="submit" loading={!!busy}>Lưu thay đổi</Button>
+            <Form.Item name="priority" label={isEn ? 'Priority' : 'Ưu tiên'} rules={[{ required: true }]}><Select options={priorities} /></Form.Item>
+            <Form.Item name="note" label={isEn ? 'Note' : 'Ghi chú'}><Input.TextArea rows={4} /></Form.Item>
+            <Button type="primary" htmlType="submit" loading={!!busy}>{isEn ? 'Save changes' : 'Lưu thay đổi'}</Button>
           </Form>
         </Modal>
+            </>
       </div>
     </ConfigProvider>
   );

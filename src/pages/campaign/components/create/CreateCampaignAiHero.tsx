@@ -2,6 +2,7 @@ import React from 'react';
 import { Input, Button, Spin, Popover } from 'antd';
 import { RotateCcw } from 'lucide-react';
 import { ThunderboltFilled } from '@ant-design/icons';
+import { useTranslation } from 'react-i18next';
 import { AI_SAMPLE_PROMPTS } from './createCampaignConstants';
 
 interface CreateCampaignAiHeroProps {
@@ -25,6 +26,9 @@ export const CreateCampaignAiHero: React.FC<CreateCampaignAiHeroProps> = ({
   canUndoAi = false,
   onUndoAi,
 }) => {
+  const { i18n } = useTranslation();
+  const isEn = i18n.language?.startsWith('en');
+
   return (
     <div className="ccreate-ai-hero-card">
       <div className="ccreate-ai-hero-header">
@@ -33,9 +37,9 @@ export const CreateCampaignAiHero: React.FC<CreateCampaignAiHeroProps> = ({
             <ThunderboltFilled />
           </div>
           <div>
-            <span className="ccreate-ai-hero-title">Trợ lý AI Chiến dịch</span>
+            <span className="ccreate-ai-hero-title">{isEn ? 'AI Campaign Assistant' : 'Trợ lý AI Chiến dịch'}</span>
             <span className="ccreate-ai-hero-sub" style={{ marginLeft: 8 }}>
-              Mô tả ý tưởng để nhận đề xuất cho chiến dịch
+              {isEn ? 'Describe your idea to get campaign suggestions' : 'Mô tả ý tưởng để nhận đề xuất cho chiến dịch'}
             </span>
           </div>
         </div>
@@ -44,12 +48,14 @@ export const CreateCampaignAiHero: React.FC<CreateCampaignAiHeroProps> = ({
       {/* AI Input Row */}
       <div className="ccreate-ai-input-wrap">
         <Input
-          aria-label="Mô tả chiến dịch cho AI"
+          aria-label={isEn ? 'Describe campaign for AI' : 'Mô tả chiến dịch cho AI'}
           disabled={isAiLoading}
           maxLength={1000}
           value={aiPrompt}
           onChange={(e) => setAiPrompt(e.target.value)}
-          placeholder="Quảng bá [sản phẩm] cho [khách hàng], mục tiêu [mục tiêu], ngân sách [số tiền]…"
+          placeholder={isEn
+            ? 'Promote [product] to [audience], goal [objective], budget [amount]…'
+            : 'Quảng bá [sản phẩm] cho [khách hàng], mục tiêu [mục tiêu], ngân sách [số tiền]…'}
           className="ccreate-ai-input-field"
         />
         <Button
@@ -59,26 +65,28 @@ export const CreateCampaignAiHero: React.FC<CreateCampaignAiHeroProps> = ({
           onClick={() => onAiSuggest()}
           className="ccreate-ai-action-btn"
         >
-          AI Tự động điền
+          {isEn ? 'AI Autofill' : 'AI Tự động điền'}
         </Button>
       </div>
 
       {/* Sample Prompt Chips */}
       <div className="ccreate-ai-samples-strip">
         <button type="button" className="ccreate-ai-sample-chip" disabled={isAiLoading}
-          onClick={() => setAiPrompt('Quảng bá kem chống nắng kiềm dầu giá dưới 200.000đ cho sinh viên, mục tiêu tăng nhận diện trên TikTok, tổng ngân sách 15 triệu đồng, hợp tác với 3 nhà sáng tạo để thực hiện tổng cộng 3 video đánh giá trong 4 tuần. Nhấn mạnh lớp nền tự nhiên, không cam kết điều trị da.')}>
-          Kem chống nắng cho sinh viên
+          onClick={() => setAiPrompt(isEn
+            ? 'Promote oil-control sunscreen under 200,000 VND for students, brand awareness goal on TikTok, total budget 15 million VND, collaborate with 3 creators for 3 review videos over 4 weeks. Emphasize natural finish, no medical claims.'
+            : 'Quảng bá kem chống nắng kiềm dầu giá dưới 200.000đ cho sinh viên, mục tiêu tăng nhận diện trên TikTok, tổng ngân sách 15 triệu đồng, hợp tác với 3 nhà sáng tạo để thực hiện tổng cộng 3 video đánh giá trong 4 tuần. Nhấn mạnh lớp nền tự nhiên, không cam kết điều trị da.')}>
+          {isEn ? 'Sunscreen for students' : 'Kem chống nắng cho sinh viên'}
         </button>
         {AI_SAMPLE_PROMPTS.map((item, idx) => (
-          <Popover key={idx} trigger="click" placement="bottomLeft" title="Cấu trúc một câu mô tả"
-            content={<p style={{ width: 'min(320px, calc(100vw - 64px))', margin: 0, lineHeight: 1.6 }}>{item.prompt}</p>}>
+          <Popover key={idx} trigger="click" placement="bottomLeft" title={isEn ? 'Prompt template' : 'Cấu trúc một câu mô tả'}
+            content={<p style={{ width: 'min(320px, calc(100vw - 64px))', margin: 0, lineHeight: 1.6 }}>{isEn ? item.promptEn : item.prompt}</p>}>
           <button
             type="button"
             key={idx}
             className="ccreate-ai-sample-chip"
             disabled={isAiLoading}
           >
-            {item.label}
+            {isEn ? item.labelEn : item.label}
           </button>
           </Popover>
         ))}
@@ -99,7 +107,9 @@ export const CreateCampaignAiHero: React.FC<CreateCampaignAiHeroProps> = ({
         >
           <Spin size="small" />
           <span style={{ fontSize: 12.5, color: '#6D28D9', fontWeight: 600 }}>
-            Trợ lý AI đang phân tích yêu cầu và tự động điền các thông số vào từng bước...
+            {isEn
+              ? 'AI Assistant is analyzing your prompt and filling campaign fields...'
+              : 'Trợ lý AI đang phân tích yêu cầu và tự động điền các thông số vào từng bước...'}
           </span>
         </div>
       )}
@@ -109,7 +119,9 @@ export const CreateCampaignAiHero: React.FC<CreateCampaignAiHeroProps> = ({
         <div className="ccreate-ai-summary-bar" role="status">
           <div className="ccreate-ai-summary-copy">
             <strong>
-              ✨ AI đã điền sẵn {aiFilledFields.length > 0 ? `${aiFilledFields.length} mục` : 'thông tin'}
+              {isEn
+                ? `✨ AI pre-filled ${aiFilledFields.length > 0 ? `${aiFilledFields.length} fields` : 'campaign details'}`
+                : `✨ AI đã điền sẵn ${aiFilledFields.length > 0 ? `${aiFilledFields.length} mục` : 'thông tin'}`}
             </strong>
             {aiFilledFields.length > 0 && (
               <span>: {aiFilledFields.slice(0, 6).join(', ')}{aiFilledFields.length > 6 ? ` (+${aiFilledFields.length - 6})` : ''}</span>
@@ -117,7 +129,7 @@ export const CreateCampaignAiHero: React.FC<CreateCampaignAiHeroProps> = ({
           </div>
           {canUndoAi && onUndoAi && (
             <Button size="small" icon={<RotateCcw size={13} />} onClick={onUndoAi}>
-              Hoàn tác AI
+              {isEn ? 'Undo AI' : 'Hoàn tác AI'}
             </Button>
           )}
         </div>

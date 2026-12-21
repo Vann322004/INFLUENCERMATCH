@@ -1,5 +1,6 @@
 import { useState, type ReactNode } from 'react';
 import { Button, InputNumber } from 'antd';
+import { useTranslation } from 'react-i18next';
 
 interface Props {
   budgetTotal: number;
@@ -14,6 +15,8 @@ export const CreateCampaignStep3 = ({
   isAiAutofilled,
   children,
 }: Props) => {
+  const { i18n } = useTranslation();
+  const isEn = i18n.language?.startsWith('en');
   const [budgetInputError, setBudgetInputError] = useState<string>('');
 
   return (
@@ -21,15 +24,17 @@ export const CreateCampaignStep3 = ({
     <div className="ccreate-card-header">
       <div className="ccreate-card-badge">3</div>
       <div>
-        <div className="ccreate-card-title">Ngân sách &amp; thời gian</div>
+        <div className="ccreate-card-title">{isEn ? 'Budget & Timeline' : 'Ngân sách & thời gian'}</div>
         <div className="ccreate-card-subtitle">
-          Thiết lập ngân sách dự kiến và khung thời gian triển khai chiến dịch.
+          {isEn
+            ? 'Set the estimated budget and campaign execution schedule.'
+            : 'Thiết lập ngân sách dự kiến và khung thời gian triển khai chiến dịch.'}
         </div>
       </div>
     </div>
 
     <label className="ccreate-field-label" htmlFor="campaign-total-budget">
-      Tổng ngân sách dự kiến (VND) <span className="req">*</span>
+      {isEn ? 'Total Estimated Budget (VND)' : 'Tổng ngân sách dự kiến (VND)'} <span className="req">*</span>
     </label>
     <InputNumber<number>
       id="campaign-total-budget"
@@ -38,7 +43,7 @@ export const CreateCampaignStep3 = ({
       controls={false}
       status={budgetInputError ? 'error' : undefined}
       value={budgetTotal > 0 ? budgetTotal : null}
-      placeholder="Nhập tổng ngân sách"
+      placeholder={isEn ? 'Enter total budget' : 'Nhập tổng ngân sách'}
       onChange={(value) => {
         if (value == null || Number.isNaN(value)) {
           setBudgetInputError('');
@@ -46,7 +51,7 @@ export const CreateCampaignStep3 = ({
           return;
         }
         if (!Number.isSafeInteger(value) || value <= 0) {
-          setBudgetInputError('Ngân sách phải là số nguyên lớn hơn 0.');
+          setBudgetInputError(isEn ? 'Budget must be a positive integer greater than 0.' : 'Ngân sách phải là số nguyên lớn hơn 0.');
           setBudgetTotal(0);
           return;
         }
@@ -64,7 +69,7 @@ export const CreateCampaignStep3 = ({
       </div>
     )}
     <div style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: 8, marginTop: 10 }}>
-      <span className="ad-note">Chọn nhanh:</span>
+      <span className="ad-note">{isEn ? 'Quick select:' : 'Chọn nhanh:'}</span>
       {[5_000_000, 10_000_000, 20_000_000, 50_000_000].map((value) => (
         <Button
           key={value}
@@ -76,7 +81,7 @@ export const CreateCampaignStep3 = ({
             setBudgetTotal(value);
           }}
         >
-          {value / 1_000_000} triệu
+          {isEn ? `${value / 1_000_000}M VND` : `${value / 1_000_000} triệu`}
         </Button>
       ))}
     </div>
