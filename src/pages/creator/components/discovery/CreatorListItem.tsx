@@ -1,4 +1,5 @@
 import React from 'react';
+import { useTranslation } from 'react-i18next';
 import { Card, Row, Col, Space, Button, Tag } from 'antd';
 import { CheckCircleFilled } from '@ant-design/icons';
 import type { Creator, BrandCampaignItem } from './types';
@@ -24,6 +25,8 @@ export const CreatorListItem: React.FC<CreatorListItemProps> = ({
   onOpenCreator,
   onOpenShortlist,
 }) => {
+  const { i18n } = useTranslation();
+  const isEn = i18n.language?.toLowerCase().startsWith('en') ?? false;
   return (
     <Card
       bordered={false}
@@ -36,7 +39,7 @@ export const CreatorListItem: React.FC<CreatorListItemProps> = ({
             {!creator.saved && (
               <input
                 type="checkbox"
-                title="Chọn kênh"
+                title={isEn ? 'Select channel' : 'Chọn kênh'}
                 checked={isSelected}
                 onChange={(e) => {
                   e.stopPropagation();
@@ -60,16 +63,16 @@ export const CreatorListItem: React.FC<CreatorListItemProps> = ({
                   )}
                   {creator.isSimilarFallback && creator.campaignEligibility !== 'OUTSIDE_REQUIREMENTS' && creator.campaignEligibility !== 'INSUFFICIENT_DATA' && (
                     <Tag color="orange" title={creator.matchReason} style={{ borderRadius: 999, fontSize: 10, padding: '0 6px', margin: '0 0 0 4px', lineHeight: '18px', fontWeight: 500 }}>
-                      Gần phù hợp
+                      {isEn ? 'Close match' : 'Gần phù hợp'}
                     </Tag>
                   )}
                   {(creator.campaignEligibility === 'OUTSIDE_REQUIREMENTS' || creator.campaignEligibility === 'INSUFFICIENT_DATA') && (
                     <Tag
                       color={creator.campaignEligibility === 'INSUFFICIENT_DATA' ? 'default' : 'volcano'}
-                      title={formatEligibilityReasons(creator.eligibilityReasons) || 'Ngoài yêu cầu chiến dịch hiện tại'}
+                      title={formatEligibilityReasons(creator.eligibilityReasons) || (isEn ? 'Outside current campaign requirements' : 'Ngoài yêu cầu chiến dịch hiện tại')}
                       style={{ borderRadius: 999, fontSize: 10, padding: '0 6px', margin: '0 0 0 4px', lineHeight: '18px', fontWeight: 600 }}
                     >
-                      {creator.campaignEligibility === 'INSUFFICIENT_DATA' ? 'Thiếu dữ liệu' : 'Ngoài yêu cầu'}
+                      {creator.campaignEligibility === 'INSUFFICIENT_DATA' ? (isEn ? 'Insufficient data' : 'Thiếu dữ liệu') : (isEn ? 'Outside criteria' : 'Ngoài yêu cầu')}
                     </Tag>
                   )}
                   {(creator.isSimilarFallback || creator.campaignEligibility === 'OUTSIDE_REQUIREMENTS' || creator.campaignEligibility === 'INSUFFICIENT_DATA') && (() => {
@@ -88,7 +91,7 @@ export const CreatorListItem: React.FC<CreatorListItemProps> = ({
                   })()}
                   {matchedCampaign && creator.matchRate > 0 ? (
                     <span className="cdiscovery-match-tag-pill">
-                      ✦ {creator.matchRate}% Phù hợp
+                      ✦ {creator.matchRate}% {isEn ? 'Match' : 'Phù hợp'}
                     </span>
                   ) : (
                     <Tag
@@ -123,19 +126,19 @@ export const CreatorListItem: React.FC<CreatorListItemProps> = ({
               <div style={{ fontWeight: 500, fontSize: 14, color: '#0F172A' }}>
                 {creator.followers}
               </div>
-              <div style={{ fontSize: 11, color: '#94A3B8' }}>Người theo dõi</div>
+              <div style={{ fontSize: 11, color: '#94A3B8' }}>{isEn ? 'Followers' : 'Người theo dõi'}</div>
             </div>
             <div>
               <div style={{ fontWeight: 500, fontSize: 14, color: '#0F172A' }}>
                 {creator.engagementRate}
               </div>
-              <div style={{ fontSize: 11, color: '#94A3B8' }}>Tương tác</div>
+              <div style={{ fontSize: 11, color: '#94A3B8' }}>{isEn ? 'Engagement' : 'Tương tác'}</div>
             </div>
             <div>
               <div style={{ fontWeight: 500, fontSize: 14, color: '#0F172A' }}>
                 {creator.avgPrice}
               </div>
-              <div style={{ fontSize: 11, color: '#94A3B8' }}>Báo giá tham khảo</div>
+              <div style={{ fontSize: 11, color: '#94A3B8' }}>{isEn ? 'Ref. price' : 'Báo giá tham khảo'}</div>
             </div>
           </div>
         </Col>
@@ -146,11 +149,11 @@ export const CreatorListItem: React.FC<CreatorListItemProps> = ({
               className="cdiscovery-btn-profile-card"
               onClick={() => onOpenCreator(creator)}
             >
-              Xem hồ sơ
+              {isEn ? 'View profile' : 'Xem hồ sơ'}
             </Button>
             {creator.saved ? (
               <Tag color="success" style={{ margin: 0, padding: '5px 12px', borderRadius: 8, fontWeight: 600 }}>
-                ✓ Đã lưu
+                {isEn ? '✓ Saved' : '✓ Đã lưu'}
               </Tag>
             ) : (
               <Button
@@ -158,7 +161,7 @@ export const CreatorListItem: React.FC<CreatorListItemProps> = ({
                 className="cdiscovery-btn-shortlist-card"
                 onClick={(e) => onOpenShortlist(creator, e)}
               >
-                + Lưu vào danh sách
+                {isEn ? '+ Save to shortlist' : '+ Lưu vào danh sách'}
               </Button>
             )}
           </Space>

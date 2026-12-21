@@ -65,7 +65,7 @@ export const CreatorCard: React.FC<CreatorCardProps> = ({
           {!creator.saved && (
             <input
               type="checkbox"
-              title="Chọn kênh"
+              title={isEn ? 'Select channel' : 'Chọn kênh'}
               checked={isSelected}
               onChange={(e) => {
                 e.stopPropagation();
@@ -91,16 +91,16 @@ export const CreatorCard: React.FC<CreatorCardProps> = ({
               )}
               {creator.isSimilarFallback && creator.campaignEligibility !== 'OUTSIDE_REQUIREMENTS' && creator.campaignEligibility !== 'INSUFFICIENT_DATA' && (
                 <Tag color="orange" title={creator.matchReason} style={{ borderRadius: 999, fontSize: 10, padding: '0 6px', margin: '0 0 0 4px', lineHeight: '18px', fontWeight: 500 }}>
-                  Gần phù hợp
+                  {isEn ? 'Close match' : 'Gần phù hợp'}
                 </Tag>
               )}
               {(creator.campaignEligibility === 'OUTSIDE_REQUIREMENTS' || creator.campaignEligibility === 'INSUFFICIENT_DATA') && (
                 <Tag
                   color={creator.campaignEligibility === 'INSUFFICIENT_DATA' ? 'default' : 'volcano'}
-                  title={formatEligibilityReasons(creator.eligibilityReasons) || 'Ngoài yêu cầu chiến dịch hiện tại'}
+                  title={formatEligibilityReasons(creator.eligibilityReasons) || (isEn ? 'Outside current campaign requirements' : 'Ngoài yêu cầu chiến dịch hiện tại')}
                   style={{ borderRadius: 999, fontSize: 10, padding: '0 6px', margin: '0 0 0 4px', lineHeight: '18px', fontWeight: 600 }}
                 >
-                  {creator.campaignEligibility === 'INSUFFICIENT_DATA' ? 'Thiếu dữ liệu' : 'Ngoài yêu cầu'}
+                  {creator.campaignEligibility === 'INSUFFICIENT_DATA' ? (isEn ? 'Insufficient data' : 'Thiếu dữ liệu') : (isEn ? 'Outside criteria' : 'Ngoài yêu cầu')}
                 </Tag>
               )}
             </div>
@@ -174,18 +174,18 @@ export const CreatorCard: React.FC<CreatorCardProps> = ({
                 creator.saved
                   ? {
                       key: 'shortlist',
-                      label: 'Mở trong Danh sách chọn lọc',
+                      label: isEn ? 'Open in Shortlist' : 'Mở trong Danh sách chọn lọc',
                       icon: <UnorderedListOutlined />,
                     }
                   : {
                       key: 'shortlist',
-                      label: 'Lưu vào danh sách',
+                      label: isEn ? 'Save to shortlist' : 'Lưu vào danh sách',
                       icon: <SaveOutlined />,
                     },
                 ...(getSocialProfileUrl(creator.platforms[0] || 'tiktok', creator.username)
                   ? [{
                       key: 'social',
-                      label: `Mở kênh ${(creator.platforms[0] || 'tiktok').toUpperCase()}`,
+                      label: `${isEn ? 'Open' : 'Mở kênh'} ${(creator.platforms[0] || 'tiktok').toUpperCase()}`,
                       icon: <ExportOutlined />,
                     }]
                   : []),
@@ -226,21 +226,21 @@ export const CreatorCard: React.FC<CreatorCardProps> = ({
       <div className="cdiscovery-card-kpi-grid">
         <div className="cdiscovery-kpi-tile">
           <span className="cdiscovery-kpi-val">{creator.followers}</span>
-          <span className="cdiscovery-kpi-lbl">Người theo dõi</span>
+          <span className="cdiscovery-kpi-lbl">{isEn ? 'Followers' : 'Người theo dõi'}</span>
         </div>
         <div className="cdiscovery-kpi-tile is-emerald">
           <span className="cdiscovery-kpi-val">{creator.engagementRate}</span>
-          <span className="cdiscovery-kpi-lbl">Tương tác</span>
+          <span className="cdiscovery-kpi-lbl">{isEn ? 'Engagement' : 'Tương tác'}</span>
         </div>
         {matchedCampaign && creator.matchRate > 0 ? (
           <div className="cdiscovery-kpi-tile is-violet">
             <span className="cdiscovery-kpi-val">{creator.matchRate}%</span>
-            <span className="cdiscovery-kpi-lbl">Độ phù hợp</span>
+            <span className="cdiscovery-kpi-lbl">{isEn ? 'Match' : 'Độ phù hợp'}</span>
           </div>
         ) : (
           <div className="cdiscovery-kpi-tile is-rose">
             <span className="cdiscovery-kpi-val">{creator.avgPrice}</span>
-            <span className="cdiscovery-kpi-lbl">Báo giá</span>
+            <span className="cdiscovery-kpi-lbl">{isEn ? 'Quote' : 'Báo giá'}</span>
           </div>
         )}
       </div>
@@ -274,11 +274,11 @@ export const CreatorCard: React.FC<CreatorCardProps> = ({
           className="cdiscovery-btn-profile-soft"
           onClick={() => onOpenCreator(creator)}
         >
-          Xem hồ sơ
+          {isEn ? 'View profile' : 'Xem hồ sơ'}
         </button>
         {creator.saved ? (
           <Tag color="success" style={{ margin: 0, padding: '6px 12px', borderRadius: 10, fontWeight: 600 }}>
-            ✓ Đã lưu
+            {isEn ? '✓ Saved' : '✓ Đã lưu'}
           </Tag>
         ) : (
           <button
@@ -286,7 +286,7 @@ export const CreatorCard: React.FC<CreatorCardProps> = ({
             className="cdiscovery-btn-shortlist-pill"
             onClick={(e) => onOpenShortlist(creator, e)}
           >
-            + Chọn lọc
+            {isEn ? '+ Shortlist' : '+ Chọn lọc'}
           </button>
         )}
       </div>

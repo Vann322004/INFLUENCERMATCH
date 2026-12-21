@@ -1,4 +1,5 @@
 import { useMemo } from 'react';
+import { useTranslation } from 'react-i18next';
 import { Button } from 'antd';
 import { Cell, Pie, PieChart, ResponsiveContainer, Tooltip as ChartTooltip } from 'recharts';
 import CreatorAvatar from '../../pages/creator/components/discovery/CreatorAvatar';
@@ -16,15 +17,16 @@ interface RecommendationVisualHubProps {
 
 const BAR_COLORS = ['#6D28D9', '#059669', '#D97706'];
 
-const formatEngagement = (value?: number | null) =>
+const formatEngagement = (value?: number | null, isEn = false) =>
   typeof value === 'number' && Number.isFinite(value)
-    ? `${(value * 100).toLocaleString('vi-VN', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}%`
+    ? `${(value * 100).toLocaleString(isEn ? 'en-US' : 'vi-VN', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}%`
     : '—';
 
-const formatCompactFollowers = (value?: number | null) => {
+const formatCompactFollowers = (value?: number | null, isEn = false) => {
   if (typeof value !== 'number' || !Number.isFinite(value)) return '—';
-  if (value >= 1_000_000) return `${(value / 1_000_000).toLocaleString('vi-VN', { maximumFractionDigits: 1 })}M`;
-  if (value >= 1_000) return `${Math.round(value / 1_000).toLocaleString('vi-VN')}K`;
+  const locale = isEn ? 'en-US' : 'vi-VN';
+  if (value >= 1_000_000) return `${(value / 1_000_000).toLocaleString(locale, { maximumFractionDigits: 1 })}M`;
+  if (value >= 1_000) return `${Math.round(value / 1_000).toLocaleString(locale)}K`;
   return `${Math.round(value)}`;
 };
 
@@ -37,6 +39,8 @@ export default function RecommendationVisualHub({
   onInspectCandidate,
   onQuickSelectTop,
 }: RecommendationVisualHubProps) {
+  const { i18n } = useTranslation();
+  const isEn = i18n.language?.toLowerCase().startsWith('en') ?? false;
   const allScored = useMemo(() => [...main, ...reference], [main, reference]);
   const totalAnalyzed = allScored.length + excludedCount;
   const hasOfficialMain = main.length > 0;
@@ -44,11 +48,11 @@ export default function RecommendationVisualHub({
   const pieData = useMemo(
     () =>
       [
-        { name: 'Đề xuất chính', value: main.length, color: '#6D28D9' },
-        { name: 'Tham khảo', value: reference.length, color: '#0EA5E9' },
-        { name: 'Loại', value: excludedCount, color: '#CBD5E1' },
+        { name: isEn ? 'Primary' : 'Đề xuất chính', value: main.length, color: '#6D28D9' },
+        { name: isEn ? 'Provisional' : 'Tham khảo', value: reference.length, color: '#0EA5E9' },
+        { name: isEn ? 'Excluded' : 'Loại', value: excludedCount, color: '#CBD5E1' },
       ].filter(d => d.value > 0),
-    [main.length, reference.length, excludedCount]
+    [main.length, reference.length, excludedCount, isEn]
   );
 
   const topList = useMemo(() => {
@@ -86,14 +90,14 @@ export default function RecommendationVisualHub({
   );
 
   return (
-    <section className="rec-visual-strip" aria-label="Tổng quan trực quan kết quả AI">
+    <section className="rec-visual-strip" aria-label={isEn ? 'AI Recommendation Overview' : 'Tổng quan trực quan kết quả AI'}>
       {/* Ô 1: Biểu đồ tròn phễu lọc */}
       <article className="rec-vis-cell rec-vis-donut-cell">
         <div className="rec-vis-donut-wrap">
           <ResponsiveContainer width={86} height={86}>
             <PieChart>
               <Pie
-                data={pieData.length > 0 ? pieData : [{ name: 'Trống', value: 1, color: '#E2E8F0' }]}
+                data={pieData.length > 0 ? pieData : [{ name: isEn ? 'Empty' : 'Trống', value: 1, color: '#E2E8F0' }]}
                 dataKey="value"
                 cx="50%"
                 cy="50%"
@@ -103,12 +107,12 @@ export default function RecommendationVisualHub({
                 stroke="none"
                 isAnimationActive={false}
               >
-                {(pieData.length > 0 ? pieData : [{ name: 'Trống', value: 1, color: '#E2E8F0' }]).map((entry, idx) => (
+                {(pieData.length > 0 ? pieData : [{ name: isEn ? 'Empty' : 'Trống', value: 1, color: '#E2E8F0' }]).map((entry, idx) => (
                   <Cell key={idx} fill={entry.color} />
                 ))}
               </Pie>
               <ChartTooltip
-                formatter={(value, name) => [`${value} kênh`, String(name)]}
+                formatter={(value, name) => [`${value} ${isEn ? 'channels' : 'kênh'}`, String(name)]}
                 contentStyle={{
                   borderRadius: 8,
                   border: '1px solid #DDD6FE',
@@ -120,15 +124,15 @@ export default function RecommendationVisualHub({
           </ResponsiveContainer>
           <div className="rec-vis-donut-center">
             <strong>{totalAnalyzed}</strong>
-            <span>kênh</span>
+            <span>{isEn ? 'channels' : 'kênh'}</span>
           </div>
         </div>
         <div className="rec-vis-donut-legend">
-          <span className="rec-vis-label">Phễu lọc AI</span>
+          <span className="rec-vis-label">{isEn ? 'AI Funnel' : 'Phễu lọc AI'}</span>
           <ul>
-            <li><i style={{ background: '#6D28D9' }} /><span>Chính</span><b>{main.length}</b></li>
-            <li><i style={{ background: '#0EA5E9' }} /><span>Tham khảo</span><b>{reference.length}</b></li>
-            <li><i style={{ background: '#CBD5E1' }} /><span>Loại</span><b>{excludedCount}</b></li>
+            <li><i style={{ background: '#6D28D9' }} /><span>{isEn ? 'Primary' : 'Chính'}</span><b>{main.length}</b></li>
+            <li><i style={{ background: '#0EA5E9' }} /><span>{isEn ? 'Provisional' : 'Tham khảo'}</span><b>{reference.length}</b></li>
+            <li><i style={{ background: '#CBD5E1' }} /><span>{isEn ? 'Excluded' : 'Loại'}</span><b>{excludedCount}</b></li>
           </ul>
         </div>
       </article>
@@ -137,13 +141,13 @@ export default function RecommendationVisualHub({
       <article
         className={`rec-vis-cell rec-vis-top1-cell${topOne ? ' is-clickable' : ''}`}
         onClick={() => topOne && onInspectCandidate(topOne)}
-        title={topOne ? 'Bấm để xem chi tiết' : undefined}
+        title={topOne ? (isEn ? 'Click to view details' : 'Bấm để xem chi tiết') : undefined}
       >
         <div className="rec-vis-cell-head">
-          <span className="rec-vis-label">{hasOfficialMain ? 'Phù hợp nhất' : 'Nổi bật'}</span>
+          <span className="rec-vis-label">{hasOfficialMain ? (isEn ? 'Best Match' : 'Phù hợp nhất') : (isEn ? 'Featured' : 'Nổi bật')}</span>
           {topOne && (
             <span className="rec-vis-pill-top">
-              {hasOfficialMain ? 'Top #1' : 'Tham khảo'}
+              {hasOfficialMain ? 'Top #1' : (isEn ? 'Provisional' : 'Tham khảo')}
             </span>
           )}
         </div>
@@ -161,22 +165,22 @@ export default function RecommendationVisualHub({
               <div className="rec-vis-top1-metrics">
                 {topOneScore != null ? (
                   <>
-                    <span className="is-score">{topOneScore.toLocaleString('vi-VN', { maximumFractionDigits: 1 })}/100</span>
+                    <span className="is-score">{topOneScore.toLocaleString(isEn ? 'en-US' : 'vi-VN', { maximumFractionDigits: 1 })}/100</span>
                     <span>·</span>
-                    <span className="is-er">ER {formatEngagement(topOne.engagementRate)}</span>
+                    <span className="is-er">ER {formatEngagement(topOne.engagementRate, isEn)}</span>
                   </>
                 ) : (
                   <>
-                    <span className="is-er">ER {formatEngagement(topOne.engagementRate)}</span>
+                    <span className="is-er">ER {formatEngagement(topOne.engagementRate, isEn)}</span>
                     <span>·</span>
-                    <span>{formatCompactFollowers(topOne.followers)} theo dõi</span>
+                    <span>{formatCompactFollowers(topOne.followers, isEn)} {isEn ? 'followers' : 'theo dõi'}</span>
                   </>
                 )}
               </div>
             </div>
           </div>
         ) : (
-          <p className="rec-vis-empty-note">Chưa có ứng viên</p>
+          <p className="rec-vis-empty-note">{isEn ? 'No candidates yet' : 'Chưa có ứng viên'}</p>
         )}
       </article>
 
@@ -184,9 +188,11 @@ export default function RecommendationVisualHub({
       <article className="rec-vis-cell rec-vis-bars-cell">
         <div className="rec-vis-cell-head">
           <span className="rec-vis-label">
-            {hasOfficialMain ? `Điểm Top ${topList.length || 3}` : `Tương tác Top ${topList.length || 3}`}
+            {hasOfficialMain
+              ? (isEn ? `Top ${topList.length || 3} Scores` : `Điểm Top ${topList.length || 3}`)
+              : (isEn ? `Top ${topList.length || 3} Engagement` : `Tương tác Top ${topList.length || 3}`)}
           </span>
-          <span className="rec-vis-sub-hint">Bấm để xem</span>
+          <span className="rec-vis-sub-hint">{isEn ? 'Click to view' : 'Bấm để xem'}</span>
         </div>
         {topList.length > 0 ? (
           <div className="rec-vis-bars-list">
@@ -217,30 +223,30 @@ export default function RecommendationVisualHub({
                   </span>
                   <strong className="rec-vis-bar-val" style={{ color }}>
                     {officialVal != null
-                      ? officialVal.toLocaleString('vi-VN', { maximumFractionDigits: 1 })
-                      : `${erPct.toLocaleString('vi-VN', { maximumFractionDigits: 2 })}%`}
+                      ? officialVal.toLocaleString(isEn ? 'en-US' : 'vi-VN', { maximumFractionDigits: 1 })
+                      : `${erPct.toLocaleString(isEn ? 'en-US' : 'vi-VN', { maximumFractionDigits: 2 })}%`}
                   </strong>
                 </button>
               );
             })}
           </div>
         ) : (
-          <p className="rec-vis-empty-note">Chưa có dữ liệu</p>
+          <p className="rec-vis-empty-note">{isEn ? 'No data yet' : 'Chưa có dữ liệu'}</p>
         )}
       </article>
 
       {/* Ô 4: Sẵn sàng mời & Chọn nhanh */}
       <article className="rec-vis-cell rec-vis-ready-cell">
         <div className="rec-vis-cell-head">
-          <span className="rec-vis-label">Sẵn sàng mời</span>
-          <strong className="rec-vis-ready-count">{budgetCovered}/{allScored.length} có giá</strong>
+          <span className="rec-vis-label">{isEn ? 'Ready to invite' : 'Sẵn sàng mời'}</span>
+          <strong className="rec-vis-ready-count">{budgetCovered}/{allScored.length} {isEn ? 'priced' : 'có giá'}</strong>
         </div>
         <div className="rec-vis-ready-bar">
           <div style={{ width: `${budgetPct}%` }} />
         </div>
         <div className="rec-vis-ready-foot">
           <span style={{ whiteSpace: 'nowrap' }}>
-            {main.length > 0 ? `${main.length} đạt chuẩn` : '0 đạt chuẩn'}
+            {main.length > 0 ? main.length : 0} {isEn ? 'eligible' : 'đạt chuẩn'}
           </span>
           {onQuickSelectTop && selectableTopIds.length > 0 && (
             <Button
@@ -250,7 +256,7 @@ export default function RecommendationVisualHub({
               style={{ padding: 0, height: 'auto', fontSize: 12, fontWeight: 700, color: '#6D28D9', whiteSpace: 'nowrap' }}
               onClick={() => onQuickSelectTop(selectableTopIds)}
             >
-              Chọn Top {selectableTopIds.length}
+              {isEn ? `Select Top ${selectableTopIds.length}` : `Chọn Top ${selectableTopIds.length}`}
             </Button>
           )}
         </div>

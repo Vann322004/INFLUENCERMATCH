@@ -2,6 +2,7 @@ import { useState, useEffect, useRef } from 'react';
 import { rememberCampaign, campaignEditor } from '../../../services/campaignContext';
 import { App } from 'antd';
 import { useNavigate } from 'react-router-dom';
+import { useTranslation } from 'react-i18next';
 import { campaignService } from '../../../services/api/campaignService';
 import { getErrorMessage } from '../../../services/apiClient';
 import type { CampaignObjective, CampaignPlatform, CampaignPlanningFields, CampaignResponse } from '../../../types/api/campaign.types';
@@ -25,6 +26,8 @@ export function useCreateCampaignForm({
   isEditMode,
 }: UseCreateCampaignFormProps) {
   const { message, modal } = App.useApp();
+  const { i18n } = useTranslation();
+  const isEn = i18n.language?.startsWith('en');
   const navigate = useNavigate();
   const navigateToEditor = (id: string, step: number) => {
     const target = campaignEditor(id, step);
@@ -386,7 +389,7 @@ export function useCreateCampaignForm({
   const handleAiSuggest = async (overridePrompt?: string) => {
     if (aiRequest.current || isAiLoading || isLoadingCampaign || loadError || (isEditMode && campaignStatus !== 'DRAFT')) return;
     const prompt = (typeof overridePrompt === 'string' ? overridePrompt : aiPrompt).trim();
-    if (prompt.length < 10) { message.warning('Nhập mô tả tối thiểu 10 ký tự.'); return; }
+    if (prompt.length < 10) { message.warning(isEn ? 'Enter a description of at least 10 characters.' : 'Nhập mô tả tối thiểu 10 ký tự.'); return; }
     const controller = new AbortController();
     aiRequest.current = controller;
     setIsAiLoading(true);
@@ -397,14 +400,16 @@ export function useCreateCampaignForm({
         || savedStartDate || savedEndDate || creatorFeeMin != null || creatorFeeMax != null);
       if (hasExistingContent) {
         const confirmed = await modal.confirm({
-          title: 'Áp dụng đề xuất AI mới?',
-          content: 'Đề xuất mới có thể thay thế thông tin bạn đã chỉnh ở cả ba bước, gồm yêu cầu nhà sáng tạo, ngân sách và thời gian. Dữ liệu chỉ được lưu khi bạn bấm lưu.',
-          okText: 'Tiếp tục với AI',
-          cancelText: 'Giữ nội dung hiện tại',
+          title: isEn ? 'Apply new AI suggestion?' : 'Áp dụng đề xuất AI mới?',
+          content: isEn
+            ? 'This may replace values you edited across all three steps, including creator requirements, budget, and timeline. Changes are only saved when you click Save.'
+            : 'Đề xuất mới có thể thay thế thông tin bạn đã chỉnh ở cả ba bước, gồm yêu cầu nhà sáng tạo, ngân sách và thời gian. Dữ liệu chỉ được lưu khi bạn bấm lưu.',
+          okText: isEn ? 'Continue with AI' : 'Tiếp tục với AI',
+          cancelText: isEn ? 'Keep current content' : 'Giữ nội dung hiện tại',
         });
         if (!confirmed || controller.signal.aborted) return;
       }
-      const result = await campaignService.autofillCampaign(prompt, controller.signal);
+      const result = await campaignService.autofillCampaign(prompt, controller.signal, isEn ? 'en' : 'vi');
       if (controller.signal.aborted) return;
       setPreAiSnapshot({
         campaignName,
@@ -430,46 +435,46 @@ export function useCreateCampaignForm({
         creatorFeeMax,
       });
       const filled: string[] = [];
-      if (result.name != null) { setCampaignName(result.name); filled.push('Tên chiến dịch'); }
-      if (result.productService != null) { setProduct(result.productService); filled.push('Sản phẩm'); }
-      if (result.objective) { setSelectedObjectives([({ CONVERSION: 'sales', ENGAGEMENT: 'engagement', TRAFFIC: 'traffic', AWARENESS: 'awareness' } as Record<string, string>)[result.objective]]); filled.push('Mục tiêu'); }
-      if (result.platforms) { setSelectedPlatforms(result.platforms.map(value => value.toLowerCase()).filter(value => ['tiktok', 'instagram', 'facebook'].includes(value))); filled.push('Nền tảng'); }
-      if (result.targetAudiences) { applyTargetAudiences(result.targetAudiences); filled.push('Khán giả'); }
-      if (result.niches) { setInterests(result.niches.join(', ')); filled.push('Ngành hàng'); }
-      if (result.locations) { setFormLocation(result.locations[0] ?? ''); filled.push('Khu vực'); }
+      if (result.name != null) { setCampaignName(result.name); filled.push(isEn ? 'Campaign name' : 'Tên chiến dịch'); }
+      if (result.productService != null) { setProduct(result.productService); filled.push(isEn ? 'Product' : 'Sản phẩm'); }
+      if (result.objective) { setSelectedObjectives([({ CONVERSION: 'sales', ENGAGEMENT: 'engagement', TRAFFIC: 'traffic', AWARENESS: 'awareness' } as Record<string, string>)[result.objective]]); filled.push(isEn ? 'Objective' : 'Mục tiêu'); }
+      if (result.platforms) { setSelectedPlatforms(result.platforms.map(value => value.toLowerCase()).filter(value => ['tiktok', 'instagram', 'facebook'].includes(value))); filled.push(isEn ? 'Platforms' : 'Nền tảng'); }
+      if (result.targetAudiences) { applyTargetAudiences(result.targetAudiences); filled.push(isEn ? 'Audience' : 'Khán giả'); }
+      if (result.niches) { setInterests(result.niches.join(', ')); filled.push(isEn ? 'Category' : 'Ngành hàng'); }
+      if (result.locations) { setFormLocation(result.locations[0] ?? ''); filled.push(isEn ? 'Region' : 'Khu vực'); }
       if (result.creatorMode || result.targetCreatorCount != null) {
         const nextMode = result.creatorMode ?? (result.targetCreatorCount! > 1 ? 'MULTI' : 'SINGLE');
         setCreatorMode(nextMode);
         setCreatorQuantity(result.targetCreatorCount ?? (nextMode === 'SINGLE' ? 1 : 2));
-        filled.push('Số lượng nhà sáng tạo');
+        filled.push(isEn ? 'Creator count' : 'Số lượng nhà sáng tạo');
       }
       if (result.followerMin != null || result.followerMax != null) {
         const { selection, tier } = matchStandardSelection(result.followerMin, result.followerMax);
         setCreatorTier(tier); setMinFollowers(selection);
         savedFollowerRange.current = null;
-        filled.push('Quy mô kênh');
+        filled.push(isEn ? 'Channel size' : 'Quy mô kênh');
       }
       const budget = result.totalBudget ?? result.budgetMax ?? result.budgetMin;
-      if (budget != null) { setBudgetTotal(budget); filled.push('Ngân sách'); }
-      if (result.startDate) { setSavedStartDate(result.startDate); filled.push('Ngày bắt đầu'); }
-      if (result.endDate) { setSavedEndDate(result.endDate); setCampaignDuration(''); filled.push('Ngày kết thúc'); }
-      if (result.brief != null) { setCreatorBrief(result.brief); filled.push('Brief chi tiết'); }
+      if (budget != null) { setBudgetTotal(budget); filled.push(isEn ? 'Budget' : 'Ngân sách'); }
+      if (result.startDate) { setSavedStartDate(result.startDate); filled.push(isEn ? 'Start date' : 'Ngày bắt đầu'); }
+      if (result.endDate) { setSavedEndDate(result.endDate); setCampaignDuration(''); filled.push(isEn ? 'End date' : 'Ngày kết thúc'); }
+      if (result.brief != null) { setCreatorBrief(result.brief); filled.push(isEn ? 'Creator brief' : 'Brief chi tiết'); }
       if (result.deliverables) {
         setDeliverables(result.deliverables.filter(item =>
           ['TIKTOK', 'INSTAGRAM', 'FACEBOOK'].includes(String(item.platform).toUpperCase())));
-        filled.push('Ấn phẩm bàn giao');
+        filled.push(isEn ? 'Deliverables' : 'Ấn phẩm bàn giao');
       }
       if (result.creatorFeeMin != null) setCreatorFeeMin(result.creatorFeeMin);
       if (result.creatorFeeMax != null) setCreatorFeeMax(result.creatorFeeMax);
       setAiFilledFields(filled);
       setAiExplanation(result.aiExplanation ?? null); setIsAiAutofilled(true);
-      message.info('Đã nhận gợi ý. Rà soát nội dung và lưu bản nháp để ghi nhận thay đổi.');
+      message.info(isEn ? 'Suggestions applied. Review the fields and save draft to keep changes.' : 'Đã nhận gợi ý. Rà soát nội dung và lưu bản nháp để ghi nhận thay đổi.');
       return true;
     } catch (error) {
       if (controller.signal.aborted) return;
       const code = (error as { code?: string })?.code;
       message.error(code === 'ECONNABORTED' || code === 'ETIMEDOUT'
-        ? 'AI phản hồi quá lâu. Bạn có thể tiếp tục điền thủ công hoặc thử lại sau.'
+        ? (isEn ? 'AI took too long to respond. You can fill in manually or try again.' : 'AI phản hồi quá lâu. Bạn có thể tiếp tục điền thủ công hoặc thử lại sau.')
         : getErrorMessage(error));
     } finally {
       if (aiRequest.current === controller) {
@@ -629,28 +634,28 @@ export function useCreateCampaignForm({
     setAiFilledFields([]);
     setAiExplanation(null);
     setIsAiAutofilled(false);
-    message.info('Đã hoàn tác các thông tin AI vừa điền.');
+    message.info(isEn ? 'Reverted AI-filled fields.' : 'Đã hoàn tác các thông tin AI vừa điền.');
   };
 
   const stepMissingItems: string[] = (() => {
     if (currentStep === 1) {
       const missing: string[] = [];
-      if (!campaignName.trim()) missing.push('Tên chiến dịch');
-      if (!product.trim()) missing.push('Sản phẩm / dịch vụ');
-      if (selectedObjectives.length === 0) missing.push('Mục tiêu chiến dịch');
+      if (!campaignName.trim()) missing.push(isEn ? 'Campaign name' : 'Tên chiến dịch');
+      if (!product.trim()) missing.push(isEn ? 'Product / Service' : 'Sản phẩm / dịch vụ');
+      if (selectedObjectives.length === 0) missing.push(isEn ? 'Campaign objectives' : 'Mục tiêu chiến dịch');
       return missing;
     }
     if (currentStep === 2) {
       const missing: string[] = [];
-      if (selectedPlatforms.length === 0) missing.push('Ít nhất 1 nền tảng');
-      if (!creatorQuantity || creatorQuantity < 1) missing.push('Số lượng nhà sáng tạo');
-      else if (creatorMode === 'MULTI' && creatorQuantity < 2) missing.push('Tối thiểu 2 nhà sáng tạo cho mô hình nhóm');
+      if (selectedPlatforms.length === 0) missing.push(isEn ? 'At least 1 platform' : 'Ít nhất 1 nền tảng');
+      if (!creatorQuantity || creatorQuantity < 1) missing.push(isEn ? 'Creator count' : 'Số lượng nhà sáng tạo');
+      else if (creatorMode === 'MULTI' && creatorQuantity < 2) missing.push(isEn ? 'Minimum 2 creators for MULTI mode' : 'Tối thiểu 2 nhà sáng tạo cho mô hình nhóm');
       return missing;
     }
     const missing: string[] = [];
-    if (budgetTotal !== 0 && (!Number.isSafeInteger(budgetTotal) || budgetTotal < 0)) missing.push('Ngân sách hợp lệ');
-    if (savedStartDate && savedEndDate && savedEndDate < savedStartDate) missing.push('Ngày kết thúc phải sau ngày bắt đầu');
-    if (creatorFeeMin != null && creatorFeeMax != null && creatorFeeMin > creatorFeeMax) missing.push('Phí tối đa >= phí tối thiểu');
+    if (budgetTotal !== 0 && (!Number.isSafeInteger(budgetTotal) || budgetTotal < 0)) missing.push(isEn ? 'Valid budget' : 'Ngân sách hợp lệ');
+    if (savedStartDate && savedEndDate && savedEndDate < savedStartDate) missing.push(isEn ? 'End date must be after start date' : 'Ngày kết thúc phải sau ngày bắt đầu');
+    if (creatorFeeMin != null && creatorFeeMax != null && creatorFeeMin > creatorFeeMax) missing.push(isEn ? 'Max fee >= min fee' : 'Phí tối đa >= phí tối thiểu');
     return missing;
   })();
 
@@ -658,78 +663,77 @@ export function useCreateCampaignForm({
     if (isLoadingCampaign || loadError || draftRequest.current || saving.current) return;
     if (currentStep === 1) {
       if (!campaignName.trim()) {
-        message.warning('Vui lòng nhập tên chiến dịch!');
+        message.warning(isEn ? 'Please enter a campaign name!' : 'Vui lòng nhập tên chiến dịch!');
         return;
       }
       if (!product.trim()) {
-        message.warning('Vui lòng nhập sản phẩm / dịch vụ quảng bá!');
+        message.warning(isEn ? 'Please enter the promoted product / service!' : 'Vui lòng nhập sản phẩm / dịch vụ quảng bá!');
         return;
       }
 
       if (selectedObjectives.length === 0) {
-        message.warning('Vui lòng chọn ít nhất 1 mục tiêu chiến dịch!');
+        message.warning(isEn ? 'Please select at least 1 campaign objective!' : 'Vui lòng chọn ít nhất 1 mục tiêu chiến dịch!');
         return;
       }
-      try { const result = await persistDraft(); navigateToEditor(result.id, 2); setCurrentStep(2); } catch (error) { message.error(getErrorMessage(error, 'Không thể lưu bước này.')); return; }
+      try { const result = await persistDraft(); navigateToEditor(result.id, 2); setCurrentStep(2); } catch (error) { message.error(getErrorMessage(error, isEn ? 'Could not save this step.' : 'Không thể lưu bước này.')); return; }
       scrollToTop();
-      message.success('Đã chuyển sang Bước 2: Yêu cầu creator!');
+      message.success(isEn ? 'Moved to Step 2: Creator requirements!' : 'Đã chuyển sang Bước 2: Yêu cầu creator!');
     } else if (currentStep === 2) {
       if (selectedPlatforms.length === 0) {
-        message.warning('Vui lòng chọn ít nhất 1 nền tảng quảng bá (TikTok, Instagram hoặc Facebook)!');
+        message.warning(isEn ? 'Please select at least 1 platform (TikTok, Instagram, or Facebook)!' : 'Vui lòng chọn ít nhất 1 nền tảng quảng bá (TikTok, Instagram hoặc Facebook)!');
         return;
       }
       if (!creatorQuantity || creatorQuantity < 1) {
-        message.warning('Vui lòng nhập số lượng Creator cần tuyển (tối thiểu 1)!');
+        message.warning(isEn ? 'Please enter the target creator count (minimum 1)!' : 'Vui lòng nhập số lượng Creator cần tuyển (tối thiểu 1)!');
         return;
       }
       if (creatorMode === 'MULTI' && creatorQuantity < 2) {
-        message.warning('Chiến dịch Đa Creator (MULTI) yêu cầu tuyển tối thiểu 2 Creator!');
+        message.warning(isEn ? 'Multi-creator mode (MULTI) requires at least 2 creators!' : 'Chiến dịch Đa Creator (MULTI) yêu cầu tuyển tối thiểu 2 Creator!');
         return;
       }
-
-
-
 
       if (!creatorBrief.trim()) {
-        message.warning('Vui lòng nhập tóm tắt yêu cầu sáng tạo (Creator Brief)!');
+        message.warning(isEn ? 'Please enter a Creator Brief!' : 'Vui lòng nhập tóm tắt yêu cầu sáng tạo (Creator Brief)!');
         return;
       }
-      try { const result = await persistDraft(); navigateToEditor(result.id, 3); setCurrentStep(3); } catch (error) { message.error(getErrorMessage(error, 'Không thể lưu bước này.')); return; }
+      try { const result = await persistDraft(); navigateToEditor(result.id, 3); setCurrentStep(3); } catch (error) { message.error(getErrorMessage(error, isEn ? 'Could not save this step.' : 'Không thể lưu bước này.')); return; }
       scrollToTop();
-      message.success('Đã chuyển sang Bước 3: Chỉ số & ngân sách!');
+      message.success(isEn ? 'Moved to Step 3: Metrics & budget!' : 'Đã chuyển sang Bước 3: Chỉ số & ngân sách!');
     } else if (currentStep === 3) {
       if (!budgetTotal || budgetTotal <= 0) {
-        message.warning('Vui lòng nhập tổng ngân sách hợp lệ cho chiến dịch!');
+        message.warning(isEn ? 'Please enter a valid total campaign budget!' : 'Vui lòng nhập tổng ngân sách hợp lệ cho chiến dịch!');
         return;
       }
       if (!savedEndDate) {
-        message.warning('Vui lòng chọn thời lượng chiến dịch!');
+        message.warning(isEn ? 'Please select a campaign end date / duration!' : 'Vui lòng chọn thời lượng chiến dịch!');
         return;
       }
 
-      if (!deliverables.length) { message.warning('Thêm ít nhất một ấn phẩm ở bước 2.'); return; }
+      if (!deliverables.length) { message.warning(isEn ? 'Add at least one deliverable in Step 2.' : 'Thêm ít nhất một ấn phẩm ở bước 2.'); return; }
       if (saving.current) return; saving.current = true; setIsSubmitting(true);
       try {
-        if (!creatorBrief.trim()) throw new Error('Bổ sung yêu cầu sáng tạo ở bước 2 trước khi chốt.');
+        if (!creatorBrief.trim()) throw new Error(isEn ? 'Add creator brief in Step 2 before finalizing.' : 'Bổ sung yêu cầu sáng tạo ở bước 2 trước khi chốt.');
         if (!interests.split(',').some(value => value.trim())) {
           setCurrentStep(1);
           if (savedId.current) navigateToEditor(savedId.current, 1);
-          throw new Error('Chọn ít nhất một ngành hàng ở bước 1 trước khi chốt chiến dịch. Bạn vẫn có thể lưu bản nháp khi chưa chọn.');
+          throw new Error(isEn ? 'Select at least one category in Step 1 before finalizing. You can still save as draft.' : 'Chọn ít nhất một ngành hàng ở bước 1 trước khi chốt chiến dịch. Bạn vẫn có thể lưu bản nháp khi chưa chọn.');
         }
         buildCampaignPayload();
         const confirmed = await modal.confirm({
-          title: 'Chốt yêu cầu để bắt đầu lựa chọn?',
-          content: 'Sau bước này, yêu cầu chiến dịch không thể chỉnh sửa. Bạn vẫn có thể tìm, thêm hoặc bỏ kênh trong danh sách đã chọn. Hãy kiểm tra brief, ngân sách, ngày và ấn phẩm trước khi tiếp tục.',
-          okText: 'Chốt và tiếp tục', cancelText: 'Kiểm tra yêu cầu',
+          title: isEn ? 'Finalize requirements to start discovery?' : 'Chốt yêu cầu để bắt đầu lựa chọn?',
+          content: isEn
+            ? 'After this step, campaign requirements cannot be edited. You can still search, add, or remove channels in your shortlist. Please review brief, budget, dates, and deliverables before continuing.'
+            : 'Sau bước này, yêu cầu chiến dịch không thể chỉnh sửa. Bạn vẫn có thể tìm, thêm hoặc bỏ kênh trong danh sách đã chọn. Hãy kiểm tra brief, ngân sách, ngày và ấn phẩm trước khi tiếp tục.',
+          okText: isEn ? 'Finalize & Continue' : 'Chốt và tiếp tục', cancelText: isEn ? 'Review requirements' : 'Kiểm tra yêu cầu',
           onCancel: () => { setCurrentStep(1); if (savedId.current) navigateToEditor(savedId.current, 1); },
         });
         if (!confirmed) return;
         const saved = await persistDraft();
         const ready = await campaignService.updateStatus(saved.id, 'READY_FOR_DISCOVERY', saved.campaignRevision);
         setCampaignStatus(ready.status); setCampaignRevision(ready.campaignRevision ?? null);
-        message.success('Đã chuyển chiến dịch sang sẵn sàng khám phá.');
+        message.success(isEn ? 'Campaign is now ready for discovery.' : 'Đã chuyển chiến dịch sang sẵn sàng khám phá.');
         navigate('/creators?campaignId=' + saved.id);
-      } catch (error) { message.error(getErrorMessage(error, 'Không thể chuẩn bị chiến dịch. Vui lòng kiểm tra các trường bắt buộc.')); }
+      } catch (error) { message.error(getErrorMessage(error, isEn ? 'Could not prepare campaign. Please check required fields.' : 'Không thể chuẩn bị chiến dịch. Vui lòng kiểm tra các trường bắt buộc.')); }
       finally { saving.current = false; setIsSubmitting(false); }
     }
   };

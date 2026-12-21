@@ -104,6 +104,10 @@ apiClient.interceptors.request.use(
     }
     if (config._sessionId && config._sessionId !== getAuthSessionId()) throw staleSession();
     config._sessionId = getAuthSessionId();
+    if (config.headers) {
+      const lang = (typeof localStorage !== 'undefined' && localStorage.getItem('i18nextLng')) || 'vi';
+      config.headers['Accept-Language'] = lang;
+    }
     const token = getAccessToken();
     if (token && !token.startsWith('mock_') && config.headers) {
       config.headers.Authorization = `Bearer ${token}`;

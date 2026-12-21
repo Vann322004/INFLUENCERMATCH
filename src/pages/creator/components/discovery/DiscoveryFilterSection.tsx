@@ -1,5 +1,6 @@
 import React, { useState } from 'react';
 import { Input, Button, Select } from 'antd';
+import { useTranslation } from 'react-i18next';
 import { DOWNWARD_SELECT_PLACEMENTS } from '../../../../utils/selectPlacements';
 import {
   SearchOutlined,
@@ -63,6 +64,8 @@ export const DiscoveryFilterSection: React.FC<DiscoveryFilterSectionProps> = ({
   activeFiltersCount,
   onResetFilters,
 }) => {
+  const { i18n } = useTranslation();
+  const isEn = i18n.language?.toLowerCase().startsWith('en');
   const [filtersOpen, setFiltersOpen] = useState(false);
 
   return (
@@ -71,7 +74,7 @@ export const DiscoveryFilterSection: React.FC<DiscoveryFilterSectionProps> = ({
       <div className="cdiscovery-filter-row-top">
         <div className="cdiscovery-search-input-group">
           <Input
-            placeholder="Tìm kiếm Nhà sáng tạo theo tên, kênh, chủ đề, từ khóa..."
+            placeholder={isEn ? 'Search creators by name, handle, topic, keyword...' : 'Tìm kiếm Nhà sáng tạo theo tên, kênh, chủ đề, từ khóa...'}
             value={searchTerm}
             onChange={(e) => onSearchChange(e.target.value)}
             onPressEnter={onSearchSubmit}
@@ -85,12 +88,12 @@ export const DiscoveryFilterSection: React.FC<DiscoveryFilterSectionProps> = ({
             onClick={onSearchSubmit}
             className="cdiscovery-btn-search"
           >
-            Tìm kiếm
+            {isEn ? 'Search' : 'Tìm kiếm'}
           </Button>
         </div>
 
         <div className="cdiscovery-sort-group">
-          <span className="cdiscovery-sort-label">Sắp xếp:</span>
+          <span className="cdiscovery-sort-label">{isEn ? 'Sort:' : 'Sắp xếp:'}</span>
           <Select
             value={sortBy}
             onChange={onSortChange}
@@ -98,10 +101,10 @@ export const DiscoveryFilterSection: React.FC<DiscoveryFilterSectionProps> = ({
             builtinPlacements={DOWNWARD_SELECT_PLACEMENTS}
             className="cdiscovery-sort-select"
             options={[
-              { value: 'crawledAt', label: 'Ngày thu thập gần nhất' },
-              { value: 'match', label: 'Độ liên quan' },
-              { value: 'followers', label: 'Lượt theo dõi' },
-              { value: 'engagement', label: 'Tỷ lệ tương tác' },
+              { value: 'crawledAt', label: isEn ? 'Latest crawled' : 'Ngày thu thập gần nhất' },
+              { value: 'match', label: isEn ? 'Relevance' : 'Độ liên quan' },
+              { value: 'followers', label: isEn ? 'Followers' : 'Lượt theo dõi' },
+              { value: 'engagement', label: isEn ? 'Engagement rate' : 'Tỷ lệ tương tác' },
             ]}
           />
         </div>
@@ -111,7 +114,7 @@ export const DiscoveryFilterSection: React.FC<DiscoveryFilterSectionProps> = ({
             type="button"
             className={`cdiscovery-view-btn ${viewMode === 'grid' ? 'active' : ''}`}
             onClick={() => onViewModeChange('grid')}
-            title="Dạng lưới"
+            title={isEn ? 'Grid view' : 'Dạng lưới'}
           >
             <AppstoreOutlined />
           </button>
@@ -119,7 +122,7 @@ export const DiscoveryFilterSection: React.FC<DiscoveryFilterSectionProps> = ({
             type="button"
             className={`cdiscovery-view-btn ${viewMode === 'list' ? 'active' : ''}`}
             onClick={() => onViewModeChange('list')}
-            title="Dạng danh sách"
+            title={isEn ? 'List view' : 'Dạng danh sách'}
           >
             <UnorderedListOutlined />
           </button>
@@ -132,14 +135,14 @@ export const DiscoveryFilterSection: React.FC<DiscoveryFilterSectionProps> = ({
           ghost={filtersOpen || activeFiltersCount > 0}
           style={{ borderRadius: 10, height: 38, fontWeight: 600, flexShrink: 0, whiteSpace: 'nowrap', width: 'auto' }}
         >
-          Bộ lọc{activeFiltersCount > 0 ? ` (${activeFiltersCount})` : ''}
+          {isEn ? 'Filters' : 'Bộ lọc'}{activeFiltersCount > 0 ? ` (${activeFiltersCount})` : ''}
         </Button>
       </div>
 
           {/* Dòng 2: Thanh bộ lọc tinh gọn 1 hàng (thu gọn mặc định, bấm Bộ lọc để mở) */}
           {filtersOpen && <div className="cdiscovery-filter-pills-row">
             {/* 1. Nền tảng */}
-            {campaignPlatforms?.length !== 1 && <div className="cdiscovery-filter-field"><span className="cdiscovery-filter-field-label">Nền tảng</span><Select
+            {campaignPlatforms?.length !== 1 && <div className="cdiscovery-filter-field"><span className="cdiscovery-filter-field-label">{isEn ? 'Platform' : 'Nền tảng'}</span><Select
               value={selectedPlatform}
               onChange={onPlatformChange}
               placement="bottomLeft"
@@ -148,7 +151,7 @@ export const DiscoveryFilterSection: React.FC<DiscoveryFilterSectionProps> = ({
               popupMatchSelectWidth
               suffixIcon={<DownOutlined style={{ fontSize: 10, color: selectedPlatform !== 'all' ? '#6D28D9' : '#94A3B8' }} />}
               options={[
-                { value: 'all', label: 'Tất cả' },
+                { value: 'all', label: isEn ? 'All' : 'Tất cả' },
                 { value: 'tiktok', label: 'TikTok' },
                 { value: 'instagram', label: 'Instagram' },
                 { value: 'facebook', label: 'Facebook' },
@@ -156,7 +159,7 @@ export const DiscoveryFilterSection: React.FC<DiscoveryFilterSectionProps> = ({
             /></div>}
 
             {/* 2. Ngành hàng */}
-            {!hideCategoryFilter && <div className="cdiscovery-filter-field"><span className="cdiscovery-filter-field-label">Ngành hàng</span><Select
+            {!hideCategoryFilter && <div className="cdiscovery-filter-field"><span className="cdiscovery-filter-field-label">{isEn ? 'Category' : 'Ngành hàng'}</span><Select
               value={selectedCategory}
               onChange={onCategoryChange}
               placement="bottomLeft"
@@ -165,14 +168,14 @@ export const DiscoveryFilterSection: React.FC<DiscoveryFilterSectionProps> = ({
               popupMatchSelectWidth={false}
               suffixIcon={<DownOutlined style={{ fontSize: 10, color: selectedCategory !== 'all' ? '#6D28D9' : '#94A3B8' }} />}
               options={[
-                { value: 'all', label: 'Tất cả' },
+                { value: 'all', label: isEn ? 'All' : 'Tất cả' },
                 ...categoriesList.map((c) => ({ value: c, label: c })),
               ]}
             /></div>}
 
             {/* 3. Lượt theo dõi / Quy mô */}
             {(!availableFollowerTiers || availableFollowerTiers.length > 0) && (
-            <div className="cdiscovery-filter-field"><span className="cdiscovery-filter-field-label">Người theo dõi</span><Select
+            <div className="cdiscovery-filter-field"><span className="cdiscovery-filter-field-label">{isEn ? 'Followers' : 'Người theo dõi'}</span><Select
               value={followerTier}
               onChange={onFollowerTierChange}
               placement="bottomLeft"
@@ -181,18 +184,18 @@ export const DiscoveryFilterSection: React.FC<DiscoveryFilterSectionProps> = ({
               popupMatchSelectWidth={false}
               suffixIcon={<DownOutlined style={{ fontSize: 10, color: followerTier !== 'all' ? '#6D28D9' : '#94A3B8' }} />}
               options={[
-                { value: 'all', label: 'Tất cả' },
-                { value: 'nano', label: 'Dưới 50 nghìn' },
-                { value: 'micro', label: '50 – dưới 200 nghìn' },
-                { value: 'macro', label: '200 – dưới 500 nghìn' },
-                { value: 'mega', label: 'Từ 500 nghìn' },
+                { value: 'all', label: isEn ? 'All' : 'Tất cả' },
+                { value: 'nano', label: isEn ? 'Under 50K' : 'Dưới 50 nghìn' },
+                { value: 'micro', label: isEn ? '50K – 200K' : '50 – dưới 200 nghìn' },
+                { value: 'macro', label: isEn ? '200K – 500K' : '200 – dưới 500 nghìn' },
+                { value: 'mega', label: isEn ? '500K+' : 'Từ 500 nghìn' },
               ].filter(option => option.value === 'all' || !availableFollowerTiers || availableFollowerTiers.includes(option.value))}
             /></div>
             )}
 
             {/* 4. Tỷ lệ tương tác */}
             {(!availableEngagementTiers || availableEngagementTiers.length > 0) && (
-            <div className="cdiscovery-filter-field"><span className="cdiscovery-filter-field-label">Tỷ lệ tương tác</span><Select
+            <div className="cdiscovery-filter-field"><span className="cdiscovery-filter-field-label">{isEn ? 'Engagement' : 'Tỷ lệ tương tác'}</span><Select
               value={engagementTier}
               onChange={onEngagementTierChange}
               placement="bottomLeft"
@@ -201,9 +204,9 @@ export const DiscoveryFilterSection: React.FC<DiscoveryFilterSectionProps> = ({
               popupMatchSelectWidth={false}
               suffixIcon={<DownOutlined style={{ fontSize: 10, color: engagementTier !== 'all' ? '#6D28D9' : '#94A3B8' }} />}
               options={[
-                { value: 'all', label: 'Tất cả' },
-                { value: 'high', label: 'Cao (≥ 5%)' },
-                { value: 'vhigh', label: 'Rất cao (≥ 8%)' },
+                { value: 'all', label: isEn ? 'All' : 'Tất cả' },
+                { value: 'high', label: isEn ? 'High (≥ 5%)' : 'Cao (≥ 5%)' },
+                { value: 'vhigh', label: isEn ? 'Very high (≥ 8%)' : 'Rất cao (≥ 8%)' },
               ].filter(option => option.value === 'all' || !availableEngagementTiers || availableEngagementTiers.includes(option.value))}
             /></div>
             )}
@@ -216,7 +219,7 @@ export const DiscoveryFilterSection: React.FC<DiscoveryFilterSectionProps> = ({
                 onClick={onResetFilters}
                 className="cdiscovery-filter-reset-btn"
               >
-                <CloseOutlined style={{ fontSize: 10 }} /> Đặt lại ({activeFiltersCount})
+                <CloseOutlined style={{ fontSize: 10 }} /> {isEn ? 'Reset' : 'Đặt lại'} ({activeFiltersCount})
               </Button>
             )}
           </div>}
