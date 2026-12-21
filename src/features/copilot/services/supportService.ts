@@ -59,4 +59,12 @@ export const supportService = {
     const res = await apiClient.patch(`/admin/support/requests/${id}`, payload);
     return res.data?.data ?? res.data;
   },
+
+  async adminReplyEmail(
+    id: string,
+    payload: { subject?: string; message: string },
+  ): Promise<SupportRequestItem> {
+    const res = await apiClient.post(`/admin/support/requests/${id}/reply-email`, payload);
+    return res.data?.data ?? res.data;
+  },
 };
