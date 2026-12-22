@@ -254,6 +254,19 @@ const DEFAULT_BOOKINGS: CreatorBookingItem[] = [
   },
 ];
 
+// Proxies can strip or weaken ETag. Use only the authenticated profile's server revision.
+function profileSnapshot(response: import('axios').AxiosResponse, userId: string) {
+  const data = response.data?.data ?? response.data;
+  const revision = data?.profileRevision;
+  const header = String(response.headers.etag ?? '').trim().replace(/^W\//, '');
+  const tag = Number.isSafeInteger(revision) && revision >= 0 && userId
+    ? '"creator-profile:' + userId + ':r' + revision + '"'
+    : header;
+  if (response.data?.success === false || !data?.profile || !/^"[^"]+"$/.test(tag)
+      || !Array.isArray(data.profile.rateCards ?? [])) throw new Error('INVALID_CREATOR_PROFILE');
+  return { etag: tag, cards: (data.profile.rateCards ?? []) as CreatorRateCardPackage[] };
+}
+
 export const creatorPortalService = {
   /** 1. Lấy thông tin xác minh hồ sơ */
   getVerification(): CreatorIdentityVerification {
@@ -303,31 +316,21 @@ export const creatorPortalService = {
   },
 
   /** 8. Backend API: Lấy thông tin Profile (GET /creators/portal/profile) */
-  async fetchProfileApi(signal?: AbortSignal): Promise<{ etag?: string; profile?: any } | null> {
-    try {
-      const response = await apiClient.get('/creators/portal/profile', { signal });
-      const etag = (response.headers?.etag as string | undefined) || undefined;
-      return { etag, profile: response.data?.data ?? response.data };
-    } catch (err) {
-      if ((err as { name?: string })?.name !== 'CanceledError') {
-        console.warn('[creatorPortalService.fetchProfileApi] API error or unauthorized:', err);
-      }
-      return null;
-    }
+  async fetchProfileApi(userId: string, signal: AbortSignal) {
+    const response = await apiClient.get('/creators/portal/profile', { signal });
+    return profileSnapshot(response, userId);
   },
 
-  /** 8b. Backend API: Cập nhật Profile & Rate Card (PATCH /creators/portal/profile) */
-  async updateProfileApi(data: any, etag?: string): Promise<{ etag?: string; data?: any } | null> {
-    try {
-      const response = await apiClient.patch('/creators/portal/profile', data, {
-        headers: { 'If-Match': etag || '*' },
-      });
-      const nextEtag = (response.headers?.etag as string | undefined) || undefined;
-      return { etag: nextEtag, data: response.data?.data ?? response.data };
-    } catch (err) {
-      console.warn('[creatorPortalService.updateProfileApi] API error or unauthorized:', err);
-      return null;
+  async updateProfileApi(userId: string, rateCards: CreatorRateCardPackage[], etag: string) {
+    const response = await apiClient.patch('/creators/portal/profile', { rateCards }, {
+      headers: { 'If-Match': etag },
+    });
+    const snapshot = profileSnapshot(response, userId);
+    if (snapshot.cards.length !== rateCards.length ||
+        rateCards.some(card => !snapshot.cards.some(saved => saved.id === card.id && saved.priceVnd === card.priceVnd))) {
+      throw new Error('INVALID_CREATOR_PROFILE');
     }
+    return snapshot;
   },
 
   /** 8c. Backend API: Lấy số liệu tổng hợp đa kênh thật (GET /creators/portal/analytics/reach) */

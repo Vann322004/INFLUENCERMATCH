@@ -1,3 +1,4 @@
+import { isAxiosError } from 'axios';
 import { CreatorMatch } from './CreatorMatch';
 import { wf, workflowLocale, workflowMoney } from '../../../i18n/workflow.ts';
 import { useTranslation } from 'react-i18next';
@@ -76,6 +77,18 @@ export default function CreatorPortalPage() {
   return <PortalContent key={authService.getCurrentUser()?.id} />;
 }
 
+function rateError(error: unknown, writing: boolean) {
+  if (isAxiosError(error)) {
+    switch (error.response?.status) {
+      case 401: case 403: return 'rcDenied';
+      case 409: case 412: case 428: return 'rcConflict';
+      case 400: case 422: return 'rcInvalid';
+      case undefined: return 'rcNetwork';
+    }
+  }
+  return writing ? 'rcSaveFailed' : 'rcProfileError';
+}
+
 function PortalContent() {
   const { message } = App.useApp();
   useTranslation('outreach');
@@ -125,6 +138,7 @@ function PortalContent() {
   const [selection, setSelection] = useState<string[]>([]);
   const [confirmPublish, setConfirmPublish] = useState(false);
   const [profileState, setProfileState] = useState<'loading'|'error'|'ready'>('loading');
+  const [profileError, setProfileError] = useState<'rcProfileError'|'rcConflict'|'rcDenied'|'rcNetwork'|'rcInvalid'|'rcSaveFailed'>('rcProfileError');
   const [reloadProfile, setReloadProfile] = useState(0);
   const [saving, setSaving] = useState(false);
   const savingRef = useRef(false);
@@ -213,24 +227,29 @@ function PortalContent() {
   useRealtimePageSync(() => { void reloadLinked(); }, canVerify, { syncOnFocus: true, pollIntervalMs: 30_000 });
 
   useEffect(() => {
-    if (!activeCreator) return;
+    if (!activeCreator || !user?.id) return;
     const controller = new AbortController();
-    void creatorPortalService.fetchProfileApi(controller.signal).then(res => {
+    void creatorPortalService.fetchProfileApi(user.id, controller.signal).then(snapshot => {
       if (controller.signal.aborted) return;
-      const profile = res?.profile?.profile;
-      if (!res?.etag || !profile || !Array.isArray(profile.rateCards ?? [])) {
-        setProfileState('error');
-        return;
-      }
-      profileEtagRef.current = res.etag;
-      setRateCards(profile.rateCards ?? []);
+      profileEtagRef.current = snapshot.etag;
+      setRateCards(snapshot.cards);
+      setSelection(ids => ids.filter(id => !snapshot.cards.some(card => card.id === id)));
       setProfileState('ready');
+    }).catch(error => {
+      if (controller.signal.aborted) return;
+      setProfileError(rateError(error, false));
+      setProfileState('error');
     });
     return () => controller.abort();
-  }, [activeCreator, reloadProfile]);
+  }, [activeCreator, user?.id, reloadProfile]);
+
+  const retryProfile = () => {
+    setProfileState('loading');
+    setReloadProfile(n => n + 1);
+  };
 
   const persistCards = async (updated: CreatorRateCardPackage[]) => {
-    if (!ready || savingRef.current || !profileEtagRef.current) return false;
+    if (!user?.id || !ready || savingRef.current || !profileEtagRef.current) return false;
     if (updated.length > 20) {
       message.error(wf('rcLimit'));
       return false;
@@ -238,18 +257,19 @@ function PortalContent() {
     savingRef.current = true;
     setSaving(true);
     try {
-      const result = await creatorPortalService.updateProfileApi({ rateCards: updated }, profileEtagRef.current);
-      if (authService.getCurrentUser()?.id !== user?.id) return false;
-      const saved = result?.data?.profile?.rateCards;
-      if (!result?.etag || !Array.isArray(saved)) {
-        message.error(wf('rcSaveFailed'));
-        setProfileState('error');
-        return false;
-      }
+      const result = await creatorPortalService.updateProfileApi(user.id, updated, profileEtagRef.current);
+      if (authService.getCurrentUser()?.id !== user.id) return false;
       profileEtagRef.current = result.etag;
       invalidateCreatorKey('portal-profile');
-      setRateCards(saved);
+      setRateCards(result.cards);
       return true;
+    } catch (error) {
+      const reason = rateError(error, true);
+      message.error(wf(reason));
+      setConfirmPublish(false);
+      setProfileError(reason);
+      if (reason !== 'rcInvalid') setProfileState('error');
+      return false;
     } finally {
       savingRef.current = false;
       setSaving(false);
@@ -761,7 +781,7 @@ function PortalContent() {
               type="primary"
               icon={<PlusOutlined />}
               disabled={!ready} onClick={handleOpenAddRateCard}
-              style={{ background: '#7C3AED', borderColor: '#7C3AED', fontWeight: 600, borderRadius: 8 }}
+              style={{ fontWeight: 600, borderRadius: 8 }}
             >
               {wf('addPackage')}
             </Button>
@@ -785,8 +805,8 @@ function PortalContent() {
             </section>
           </div>
 
-          {profileState === 'error' && <Alert type="error" showIcon title={wf('rcProfileError')}
-            action={<Button onClick={() => {setProfileState('loading');setReloadProfile(n => n+1);}}>{wf('retry')}</Button>}/>}
+          {profileState === 'error' && <Alert type="error" showIcon title={wf(profileError)}
+            action={<Button onClick={retryProfile}>{wf('retry')}</Button>}/>}
           <div className="creator-admin-rate-table">
             <div style={{paddingInline:16}}>
               <Tabs activeKey={samples ? 'samples' : 'live'} onChange={tab => {
@@ -967,6 +987,10 @@ function PortalContent() {
             <span>{editingRateCard ? wf('editPackage') : wf('addPackage')}</span>
           </div>
         }
+        footer={(_, {OkBtn, CancelBtn}) => <>
+          {profileState === 'error' && <Button onClick={retryProfile}>{wf('retry')}</Button>}
+          <CancelBtn/><OkBtn/>
+        </>}
         open={rateCardModalOpen} confirmLoading={saving} okButtonProps={{disabled:!ready}}
         onCancel={() => setRateCardModalOpen(false)}
         onOk={() => void handleSaveRateCard()}

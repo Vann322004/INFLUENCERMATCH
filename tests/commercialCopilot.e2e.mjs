@@ -60,17 +60,22 @@ try {
         }));
         localStorage.setItem('im_creator_portal_rate_cards', JSON.stringify([{id:'private'}]));
       });
-      let cards=[],revision=0;
+      let cards=[],revision=0,conflict=true;
+      const tag=()=>'"creator-profile:creator:r'+revision+'"';
       await page.route('**/api/v1/**',async route=>{
         const req=route.request();
         if(!req.url().endsWith('/creators/portal/profile')) return route.fulfill({json:{success:true,data:[]}});
         if(req.method()==='PATCH'){
-          assert.equal(req.headers()['if-match'],'"r'+revision+'"');
-          if(revision) return route.fulfill({status:409,json:{success:false}});
+          assert.equal(req.headers()['if-match'],tag());
+          if(revision && conflict) {
+            conflict=false;
+            revision++;
+            return route.fulfill({status:409,json:{success:false}});
+          }
           cards=req.postDataJSON().rateCards;
           revision++;
         }
-        await route.fulfill({headers:{etag:'"r'+revision+'"'},json:{success:true,data:{profile:{rateCards:cards}}}});
+        await route.fulfill({headers:width===390?{}:{etag:'W/'+tag()},json:{success:true,data:{profileRevision:revision,profile:{rateCards:cards}}}});
       });
       await page.goto('http://127.0.0.1:'+server.httpServer.address().port+'/creator/rate-card');
       const tabs=page.locator('.creator-admin-rate-table [role=tab]');
@@ -94,6 +99,11 @@ try {
       await page.locator('.ant-modal-footer .ant-btn-primary').click();
       await page.locator('.creator-admin-rate-page .ant-alert-error').waitFor();
       assert.equal(cards.length,2);
+      await page.locator('.creator-admin-rate-page .ant-alert-error button').click();
+      await publish.click();
+      await page.locator('.ant-modal-footer .ant-btn-primary').click();
+      await tabs.first().getByText(/\(3\)/).waitFor();
+      assert.equal(cards.length,3);
       await page.close();
       console.log('Publish passed',width,locale);
       continue;
