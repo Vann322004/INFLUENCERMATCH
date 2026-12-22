@@ -12,9 +12,9 @@ import './ProposalRateCards.css';
 
 type Unit = ProposalForm['units'][number];
 
-function useCatalog(deal: Deal, enabled: boolean) {
+function useCatalog(deal: Deal, enabled: boolean, version?: string) {
   const [reload, refresh] = useState(0);
-  const [result, setResult] = useState<{ cards: Rate[]; failed: boolean }>();
+  const [result, setResult] = useState<{ cards: Rate[]; failed: boolean; version?: string }>();
   useEffect(() => {
     if (!enabled) return;
     const controller = new AbortController();
@@ -33,11 +33,11 @@ function useCatalog(deal: Deal, enabled: boolean) {
             catalog.set(key, entry);
           }
         });
-        setResult({ cards: [...catalog.values()], failed: responses.some(r => r.status === 'rejected') });
+        setResult({ version, cards: [...catalog.values()], failed: responses.some(r => r.status === 'rejected') });
       });
     return () => controller.abort();
-  }, [deal.channels, enabled, reload]);
-  return { result, retry: () => { setResult(undefined); refresh(n => n + 1); } };
+  }, [deal.channels, enabled, reload, version]);
+  return { result: result?.version === version ? result : undefined, retry: () => { setResult(undefined); refresh(n => n + 1); } };
 }
 
 function difference(fee: number, base: number) {
@@ -46,8 +46,8 @@ function difference(fee: number, base: number) {
 }
 
 export function useProposalRates(deal: Deal, history: DealHistory, form: FormInstance<ProposalForm>,
-  values: ProposalForm | undefined, enabled: boolean, editable: boolean, dirty: () => void, budget: number | null) {
-  const { result, retry } = useCatalog(deal, enabled);
+  values: ProposalForm | undefined, enabled: boolean, editable: boolean, dirty: () => void, budget: number | null, version?: string) {
+  const { result, retry } = useCatalog(deal, enabled, version);
   const desktop = Grid.useBreakpoint().md;
   const [open, setOpen] = useState(false);
   const [filter, setFilter] = useState('');

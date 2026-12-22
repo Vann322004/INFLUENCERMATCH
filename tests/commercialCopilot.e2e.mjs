@@ -138,7 +138,7 @@ try {
       continue;
     }
     let control = '';
-    let rateFailed=false;
+    let rateFailed=false, changedOwner=false;
     const requests=[];
     const deal={id,campaignId,status:'CONTACTED',revision:1,proposal:null,acceptedRevision:null,collaborationId:null,
       availableDeliveryMethods:['PORTAL_ONLY'],channels:[{creatorId:id,platform:'TIKTOK',username:'qa_match'}]};
@@ -156,7 +156,10 @@ try {
     await page.route('**/api/v1/**',async route=>{
       const req=route.request(),path=new URL(req.url()).pathname;
       let data=path.includes(second.id)?second:deal;
-      if(path.endsWith('/rate-cards')){
+      if(path.endsWith('/ownership')) {
+        data={recipientVersion:changedOwner?'new':'initial',linked:!changedOwner,changed:changedOwner,
+          blocked:false,availableDeliveryMethods:changedOwner?['EMAIL_ONLY']:['PORTAL_ONLY']};
+      } else if(path.endsWith('/rate-cards')){
         if(process.env.RATE_ONLY && !rateFailed){ rateFailed=true; return route.fulfill({status:503,json:{}}); }
         const rate={id:'review',name:'Review QA',platform:'TIKTOK',format:'REVIEW',
           priceVnd:6000000,turnaroundDays:7,usageRightsDays:30,deliverables:['QA checklist']};
@@ -206,6 +209,20 @@ try {
     await avatar.waitFor();
     await steps.nth(1).click();
     assert.equal(await invitations.count(),4);
+    if(process.env.OWNERSHIP_ONLY){
+      await invitations.filter({hasText:'qa_match'}).first().locator('.contact-invitation-buttons button').first().click();
+      const input=page.locator('.ant-modal-content textarea:visible, .ant-modal-container textarea:visible').first();
+      await input.fill('QA unsaved note');
+      changedOwner=true;
+      await page.evaluate(()=>window.dispatchEvent(new Event('focus')));
+      const confirm=page.getByRole('button',{name:/Xác nhận cập nhật|Confirm update/});
+      await confirm.click();
+      assert.equal(await input.inputValue(),'QA unsaved note');
+      await confirm.waitFor({state:'hidden'});
+      await page.close();
+      console.log('Ownership passed',width,locale);
+      continue;
+    }
     if(process.env.RATE_ONLY){
       const row=page.locator('.contact-deal-list > *').filter({hasText:'second_creator'});
       await row.locator('.contact-invitation-buttons button').first().click();

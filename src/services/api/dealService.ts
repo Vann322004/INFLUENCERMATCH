@@ -39,7 +39,21 @@ export interface DealHistory { events: { action: string; revision: number; creat
 const base = (campaignId: string) => `/campaigns/${campaignId}`;
 function dataOf(response: any) { if (response.data?.success === false || response.data?.data == null) throw new Error('Máy chủ chưa xác nhận kết quả.'); return response.data.data; }
 function deal(raw: any, campaignId: string): Deal { if (!raw?.id || raw.campaignId !== campaignId || !Number.isSafeInteger(raw.revision) || raw.revision < 1 || !Array.isArray(raw.channels)) throw new Error('Thỏa thuận trả về không hợp lệ.'); return raw; }
+export interface DealOwnership {
+  recipientVersion: string;
+  changed: boolean;
+  blocked: boolean;
+  linked: boolean;
+  availableDeliveryMethods: string[];
+}
+
 export const dealService = {
+  async ownership(id: string, signal: AbortSignal): Promise<DealOwnership> {
+    const data = dataOf(await apiClient.get(`/cooperation/deals/${id}/ownership`, { signal }));
+    if (!data?.recipientVersion || !Array.isArray(data.availableDeliveryMethods)
+      || ['changed','blocked','linked'].some(key => typeof data[key] !== 'boolean')) throw new Error('Invalid recipient');
+    return data;
+  },
   async requestCreatorRegistration(token: string, email: string): Promise<{ status: 'EMAIL_SUBMITTED' | 'RECIPIENT_EMAIL_MISMATCH' | 'UNKNOWN'; retryAfterSeconds?: number }> {
     const response = await apiClient.post('/cooperation-invitations/registration', { token, email });
     const result = response.data?.data;

@@ -1,3 +1,4 @@
+import { useDealOwnership } from './useDealOwnership';
 import { wf, workflowLocale, workflowMoney } from '../../i18n/workflow.ts';
 import { useTranslation } from 'react-i18next';
 import NegotiationSummary from './NegotiationSummary';
@@ -88,13 +89,17 @@ function ProposalEditor({ campaignId, deal, initialDelivery, history, readOnly, 
     || (budgetExpiredRevision !== undefined && budgetExpiredRevision === deal.proposal?.revision);
   const overBudget = availableToInvite !== null && typeof fee === 'number' && fee > availableToInvite;
   const sendBlocked = availableToInvite === null || overBudget || (budgetExpired && !dirty);
-  const availableMethods = (deal.availableDeliveryMethods ?? []).filter(method => Object.prototype.hasOwnProperty.call(deliveryMethodLabels, method));
-  const [deliveryMethod, setDeliveryMethod] = useState<string | undefined>(initialDelivery?.deliveryMethod ?? availableMethods[0]);
   const [manualLink, setManualLink] = useState('');
   const [error, setError] = useState('');
   const lock = useRef(false);
   const sessionId = getAuthSessionId();
   const mutable = !readOnly && ['CONTACTED', 'NEGOTIATING'].includes(deal.status);
+  const owner = useDealOwnership(deal.id, mutable);
+  const recipientVersion = owner.current?.recipientVersion;
+  const availableMethods = ((mutable ? owner.current : deal)?.availableDeliveryMethods ?? [])
+    .filter(method => Object.prototype.hasOwnProperty.call(deliveryMethodLabels, method));
+  const [preferredMethod, setDeliveryMethod] = useState<string | undefined>(initialDelivery?.deliveryMethod);
+  const deliveryMethod = preferredMethod && availableMethods.includes(preferredMethod) ? preferredMethod : availableMethods[0];
   const connectStatus = deal.connectRequest?.status ?? 'NONE';
   const showConnectChoice = mutable && !deal.proposal && deal.status === 'CONTACTED';
   const [outreachMode, setOutreachMode] = useState<'connect' | 'offer'>(
@@ -111,8 +116,8 @@ function ProposalEditor({ campaignId, deal, initialDelivery, history, readOnly, 
   const connectMode = showConnectChoice && outreachMode === 'connect';
   useUnsavedProposal((dirty && (!published || proposalEditState(deal, values).changed))
     || (connectMode && connectMessage !== (deal.connectRequest?.message ?? '')));
-  const rates = useProposalRates(deal, history, form, values, !connectMode, editable && !busy && !newer,
-    () => setDirty(true), availableToInvite);
+  const rates = useProposalRates(deal, history, form, values, !connectMode && (!mutable || !!recipientVersion), editable && !busy && !newer,
+    () => setDirty(true), availableToInvite, recipientVersion);
   const cancelEdit = () => {
     form.resetFields();
     setDeliveryMethod(initialDelivery?.deliveryMethod ?? availableMethods[0]);
@@ -158,6 +163,10 @@ function ProposalEditor({ campaignId, deal, initialDelivery, history, readOnly, 
     try { await action(); }
     catch (error) {
       if (getAuthSessionId() === sessionId) {
+        if (isAxiosError(error) && error.response?.data?.code === 'DEAL_OWNERSHIP_CHANGED') {
+          void owner.refresh(true);
+          return;
+        }
         const reason = getErrorMessage(error, wf('actionIncompleteCheckStatusBeforeRetrying'));
         reportError(sending ? wf('deliveryUnconfirmed') + reason : reason);
         if (isAxiosError(error) && ['DEAL_BUDGET_EXCEEDED', 'DEAL_BUDGET_UNAVAILABLE'].includes(error.response?.data?.code)) {
@@ -169,7 +178,8 @@ function ProposalEditor({ campaignId, deal, initialDelivery, history, readOnly, 
   };
   const save = (values: ProposalForm) => perform(async () => {
     if (!editable || newer || (published && (!preparing || !changes.changed))) return;
-    const body = proposalPayload(values, deal);
+    if (!await owner.preflight()) return;
+    const body = { ...proposalPayload(values, deal), recipientVersion };
     const action = preparing ? 'proposals/prepare-signature' : 'proposals';
     await dealService.write(campaignId, deal.id, action, body, await writeKey(deal.id + ':' + action, body));
     if (getAuthSessionId() !== sessionId) return;
@@ -194,9 +204,10 @@ function ProposalEditor({ campaignId, deal, initialDelivery, history, readOnly, 
       if (newer || (published && !signedDocumentId && (!editing || !changes.changed || !changes.valid))) return;
       if (!deliveryMethod || !availableMethods.includes(deliveryMethod)) { setError(wf('selectAnAvailableDeliveryMethod')); return; }
       const values = await form.validateFields();
-      const proposal = proposalPayload(values, deal);
+      const proposal = { ...proposalPayload(values, deal), recipientVersion };
       if (availableToInvite == null || proposal.fee > availableToInvite || (budgetExpired && !dirty)) return;
       modal.confirm({ title: manual ? wf('createInvitationLink') : published ? wf('sendRevisedProposal') : wf('sendCollaborationInvitation'), content: <><p>{deal.channels.map(channel => '@' + channel.username).join(', ')}</p><p>{workflowMoney(proposal.fee)} · {proposal.deliverables.reduce((sum, item) => sum + item.quantity, 0)} {wf('deliverables')}</p><p>{channelDescription}</p><p>{wf('theInvitationShowsFeesTermsAndDeliverables')}</p></>, okText: manual ? wf('createInvitationLabel273') : wf('confirmSend'), cancelText: wf('review'), onOk: () => perform(async () => {
+        if (!await owner.preflight()) return;
         let result: Delivery;
         if (dirty || deal.proposal?.kind !== 'OFFER') {
           if (signedDocumentId || !deal.econtractAvailable) throw new Error(wf('saveAndSignTheCurrentProposalBefore'));
@@ -204,7 +215,7 @@ function ProposalEditor({ campaignId, deal, initialDelivery, history, readOnly, 
           result = (await dealService.proposeAndSend(campaignId, deal.id, payload,
             await writeKey(deal.id + ':propose-send:' + deal.revision, payload))).delivery;
         } else {
-          const body = { expectedRevision: deal.revision, deliveryMethod, signedDocumentId };
+          const body = { expectedRevision: deal.revision, deliveryMethod, signedDocumentId, recipientVersion };
           result = await dealService.write(campaignId, deal.id, 'invitations', body, await writeKey(deal.id + ':invitations:' + (delivery?.invitationId ?? 'first'), body)) as Delivery;
         }
         if (getAuthSessionId() !== sessionId) return;
@@ -249,7 +260,9 @@ function ProposalEditor({ campaignId, deal, initialDelivery, history, readOnly, 
   });
 
   const sendConnect = () => perform(async () => {
+    if (!await owner.preflight()) return;
     const body = {
+      recipientVersion,
       expectedRevision: deal.revision,
       deliveryMethod: deliveryMethod || undefined,
       message: connectMessage.trim() || undefined,
@@ -306,6 +319,13 @@ function ProposalEditor({ campaignId, deal, initialDelivery, history, readOnly, 
         </Tag>
       </div>
     </div>
+    {mutable && (owner.failed
+      ? <Alert type="error" showIcon title={wf('recipientFailed')} action={<Button onClick={() => void owner.refresh(true)}>{wf('retry')}</Button>} />
+      : owner.current?.blocked
+        ? <Alert type="warning" showIcon title={wf('recipientBlocked')} action={<Button onClick={() => void owner.refresh(true)}>{wf('retry')}</Button>} />
+        : owner.needsConfirmation && <Alert type="warning" showIcon title={wf('recipientChanged')}
+            description={deal.channels.map(c => '@' + c.username).join(', ') + ' · ' + wf(owner.current?.linked ? 'recipientLinked' : 'recipientUnlinked')}
+            action={<Button disabled={busy} onClick={owner.accept}>{wf('recipientConfirm')}</Button>} />)}
     {budgetExpired && <Alert type="warning" showIcon title={wf('expiredBudget')}
       description={mutable ? wf('updateTheFeeAndResendWhenBudget') : undefined} />}
     {deal.invitationExpirationReason === 'TIMEOUT' && <Alert type="warning" title={wf('responseDeadlinePassedSendANewInvitation')} />}
@@ -398,7 +418,7 @@ function ProposalEditor({ campaignId, deal, initialDelivery, history, readOnly, 
               <Button
                 type="primary"
                 loading={busy}
-                disabled={busy || !deliveryMethod || !availableMethods.includes(deliveryMethod)}
+                disabled={busy || !owner.ready || !deliveryMethod || !availableMethods.includes(deliveryMethod)}
                 onClick={() => void sendConnect()}
               >
                 {busy ? wf('sending') : manual ? wf('createInvitationLinkLabel320') : wf('sendConnectionRequest')}
@@ -514,11 +534,11 @@ function ProposalEditor({ campaignId, deal, initialDelivery, history, readOnly, 
     {(mutable || canCancel) && <div className="contact-proposal-footer">
       {!editing && canCancel && <span className="contact-proposal-footer-left"><Button danger disabled={busy} onClick={() => setCancelOpen(true)}>{cancelLabel}</Button></span>}
       {editing && <Button disabled={busy} onClick={cancelEdit}>{wf('cancelEditing')}</Button>}
-      {editable && !published && <Button loading={busy} disabled={!!newer || (!dirty && !!deal.proposal)} onClick={() => form.submit()}>{wf('saveDraft')}</Button>}
+      {editable && !published && <Button loading={busy} disabled={!owner.ready || !!newer || (!dirty && !!deal.proposal)} onClick={() => form.submit()}>{wf('saveDraft')}</Button>}
       {editing && !changed && <small>{wf('noProposalChangesYet')}</small>}
       {editing && changed && !changes.valid && <small role="status">{wf('checkFeeKPITermsAndDeliverablesBefore')}</small>}
       {editable && (deal.econtractAvailable || preparing) && <Button type="primary" loading={busy}
-        disabled={!!newer || sendBlocked || !deliveryMethod || !availableMethods.includes(deliveryMethod) || (published && (!changed || !changes.valid))}
+        disabled={!owner.ready || !!newer || sendBlocked || !deliveryMethod || !availableMethods.includes(deliveryMethod) || (published && (!changed || !changes.valid))}
         onClick={() => preparing ? form.submit() : void reviewAndSend()}>
         {preparing ? wf('preparePaperContract') : published ? wf('sendRevisedProposalLabel363') : wf('sendInvitation')}
       </Button>}
@@ -530,7 +550,7 @@ function ProposalEditor({ campaignId, deal, initialDelivery, history, readOnly, 
     </div>}
     {!editing && !deal.econtractAvailable && deal.proposal?.kind === 'OFFER' && (mutable || !!deal.collaborationId) &&
       <HandSignedContract deal={deal} brand disabled={!mutable || busy || dirty || !!newer}
-        canSend={!sendBlocked && !!deliveryMethod && availableMethods.includes(deliveryMethod)}
+        canSend={owner.ready && !sendBlocked && !!deliveryMethod && availableMethods.includes(deliveryMethod)}
         activeInvitation={!budgetExpired && !!delivery && delivery.active !== false}
         send={reviewAndSend} />}
     <Modal title={wf('confirmCollaboration')} open={confirmOpen} onCancel={() => { if (!busy) setConfirmOpen(false); }} okText={wf('confirmCollaboration')} cancelText={wf('later')} confirmLoading={busy} onOk={() => confirmForm.submit()} destroyOnHidden>
