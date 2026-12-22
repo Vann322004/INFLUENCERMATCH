@@ -6,6 +6,7 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { getErrorMessage } from '../../services/apiClient';
 import { campaignHistoryService } from '../../services/api/campaignHistoryService';
+import { campaignService } from '../../services/api/campaignService';
 import { historyPlatforms, type BriefPreview, type DuplicateBriefRequest, type HistoryBrief } from '../../types/api/campaignHistory.types';
 import { BriefFacts } from './HistoryFacts';
 import { HistoryReadState, problem, provenanceLabel, useHistoryRead } from './historyView';
@@ -58,6 +59,20 @@ function buildDraft(source: HistoryBrief, form: DraftForm): HistoryBrief {
   };
 }
 
+const vndInputProps = {
+  min: 0,
+  precision: 0,
+  controls: false,
+  formatter: (val?: string | number) =>
+    val != null && val !== ''
+      ? String(Math.round(Number(val))).replace(/\B(?=(\d{3})+(?!\d))/g, '.')
+      : '',
+  parser: (val?: string) => {
+    const digits = (val || '').replace(/\./g, '').replace(/[^\d]/g, '');
+    return digits ? Number(digits) : (undefined as unknown as number);
+  },
+};
+
 function Editor({ initial, campaignId, contextId, contextVersion, onClose }: {
   initial: BriefPreview; campaignId: string; contextId?: string; contextVersion?: number | null; onClose: () => void;
 }) {
@@ -71,6 +86,7 @@ function Editor({ initial, campaignId, contextId, contextVersion, onClose }: {
   const [uncertain, setUncertain] = useState<Submission>();
   const [error, setError] = useState<string>();
   const inFlight = useRef(false);
+  const afterCreateActionRef = useRef<'draft' | 'ready'>('ready');
   const changed = useRef(new Set<string>());
   const lifetime = useRef<AbortController | null>(null);
 
@@ -114,6 +130,23 @@ function Editor({ initial, campaignId, contextId, contextVersion, onClose }: {
       try {
         const created = await campaignHistoryService.duplicate(campaignId, submission.payload, submission.key);
         if (signal.aborted) return;
+        if (afterCreateActionRef.current === 'ready') {
+          try {
+            await campaignService.updateStatus(
+              created.campaign.id,
+              'READY_FOR_DISCOVERY',
+              (created.campaign as { campaignRevision?: number }).campaignRevision
+            );
+            if (signal.aborted) return;
+            message.success('Đã tạo chiến dịch và sẵn sàng tìm kênh.');
+            navigate(`/campaigns/${created.campaign.id}`);
+          } catch {
+            if (signal.aborted) return;
+            message.warning('Đã tạo bản nháp. Vui lòng bổ sung thông tin còn thiếu để xác nhận.');
+            navigate(`/campaigns/${created.campaign.id}/edit`);
+          }
+          return;
+        }
         message.success('Đã tạo bản nháp chiến dịch.');
         navigate(`/campaigns/${created.campaign.id}`);
       } catch (cause) {
@@ -160,12 +193,21 @@ function Editor({ initial, campaignId, contextId, contextVersion, onClose }: {
     }}
     closable={!busy} mask={{ closable: false }} keyboard={!busy} footer={[
       <Button key="close" onClick={onClose} disabled={busy}>Đóng</Button>,
+      ...(!uncertain && !sourceStale ? [
+        <Button key="draft" loading={busy} onClick={() => {
+          afterCreateActionRef.current = 'draft';
+          form.submit();
+        }}>{needsReview ? 'Xác nhận và lưu nháp' : 'Lưu bản nháp'}</Button>,
+      ] : []),
       <Button key="create" type="primary" loading={busy} onClick={() => {
         if (uncertain) void send(uncertain);
         else if (sourceStale) void run(refreshSource);
-        else form.submit();
+        else {
+          afterCreateActionRef.current = 'ready';
+          form.submit();
+        }
       }}>{uncertain ? 'Thử lại yêu cầu' : sourceStale ? 'Tải lại brief nguồn'
-        : needsReview ? 'Xác nhận và tạo bản nháp' : 'Tạo bản nháp'}</Button>,
+        : 'Tạo & Sẵn sàng tìm kênh'}</Button>,
     ]}>
     <div className="history-brief-editor">
       {error && <Alert showIcon type="error" title={error} />}
@@ -237,16 +279,16 @@ function Editor({ initial, campaignId, contextId, contextVersion, onClose }: {
             <Form.Item name="totalBudget" label="Tổng ngân sách (VND)" rules={[{
               validator: (_, value: number | null) => value == null || value > 0
                 ? Promise.resolve() : Promise.reject(new Error('Tổng ngân sách phải lớn hơn 0.')),
-            }]}><InputNumber min={0} precision={2} controls={false} /></Form.Item>
+            }]}><InputNumber {...vndInputProps} /></Form.Item>
             <Form.Item name="creatorFeeMin" label="Phí tối thiểu mỗi nhà sáng tạo (VND)" rules={[{ type: 'number', min: 0 }]}>
-              <InputNumber min={0} precision={2} controls={false} />
+              <InputNumber {...vndInputProps} />
             </Form.Item>
             <Form.Item name="creatorFeeMax" label="Phí tối đa mỗi nhà sáng tạo (VND)" dependencies={['creatorFeeMin']} rules={[
               { type: 'number', min: 0 }, ({ getFieldValue }) => ({
                 validator: (_, value: number | null) => value == null || getFieldValue('creatorFeeMin') == null || value >= getFieldValue('creatorFeeMin')
                   ? Promise.resolve() : Promise.reject(new Error('Phí tối đa phải từ phí tối thiểu trở lên.')),
               }),
-            ]}><InputNumber min={0} precision={2} controls={false} /></Form.Item>
+            ]}><InputNumber {...vndInputProps} /></Form.Item>
             <Form.Item name="creatorMode" label="Chế độ hợp tác">
               <Select allowClear options={[{ value: 'SINGLE', label: 'Một nhà sáng tạo' }, { value: 'MULTI', label: 'Nhiều nhà sáng tạo' }]} />
             </Form.Item>
