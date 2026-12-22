@@ -172,7 +172,10 @@ function OutreachWorkspace({ campaignId, initialIds, assessment, campaignSelecto
     (['CONTACTED', 'NEGOTIATING'].includes(deal.status) ||
       (deal.status === 'CONFIRMED' && permissions.includes('MANAGE_OWN_COLLABORATION') &&
         !['COMPLETED', 'CANCELLED', 'TERMINATED'].includes(deal.collaborationStatus ?? '')));
-  const analysisGroup = (resource.data?.deals ?? []).filter(deal => canAnalyze(deal) && analysisIds.includes(deal.id));
+  const grouped = (deal: Deal) => ['CONFIRMED', 'ACTIVE', 'COMPLETED'].includes(deal.status) ? 'confirmed'
+    : deal.invitationExpirationReason || ['DECLINED', 'CANCELLED'].includes(deal.status) ? 'closed'
+      : deal.proposal ? 'discussion' : 'draft';
+  const analysisGroup = (resource.data?.deals ?? []).filter(deal => (grouped(deal) === 'confirmed') === (group === 'confirmed') && canAnalyze(deal) && analysisIds.includes(deal.id));
   const selectedDealIds = !edit && !contract && workspaceTab === 'invitations'
     ? analysisGroup.map(deal => deal.id).sort() : [];
   const selectedLabel = selectedDealIds.length
@@ -249,10 +252,10 @@ function OutreachWorkspace({ campaignId, initialIds, assessment, campaignSelecto
   const ai = useWorkflowResource(loadAssessment, canViewAI && resource.status === 'success' && uuid.test(campaignId));
   const records = resource.data?.records ?? [];
   const deals = resource.data?.deals ?? [];
-  const grouped = (deal: Deal) => ['CONFIRMED', 'ACTIVE', 'COMPLETED'].includes(deal.status) ? 'confirmed'
-    : deal.invitationExpirationReason || ['DECLINED', 'CANCELLED'].includes(deal.status) ? 'closed'
-      : deal.proposal ? 'discussion' : 'draft';
-  const visibleDeals = deals.filter(deal => group === 'all' || grouped(deal) === group);
+  const confirmed = group === 'confirmed';
+  const stepDeals = deals.filter(deal => (grouped(deal) === 'confirmed') === confirmed);
+  const visibleDeals = stepDeals.filter(deal => group === 'all' || grouped(deal) === group);
+  const avatars = new Map(records.map(item => [item.creatorId, item.avatarUrl]));
   const savedIds = new Set(deals.flatMap(deal => deal.channels.map(channel => channel.creatorId)));
   const evaluatedIds = evaluatedCreatorIds(resource.data?.runs ?? [], campaignId);
   const completed = completedRuns(resource.data?.runs ?? [], campaignId);
@@ -399,7 +402,7 @@ function OutreachWorkspace({ campaignId, initialIds, assessment, campaignSelecto
     {resource.status === 'loading' ? <Skeleton active /> : resource.status === 'error' ? <Alert type="error" title={wf('couldNotLoadOutreachData')} description={resource.error} action={<Button onClick={() => void resource.reload()}>{wf('retry')}</Button>} /> : <>
       {terminal && <Alert type="info" title={wf('campaignEndedOrArchivedViewOnly')} />}
       {(() => {
-        const discussionCount = deals.filter(deal => grouped(deal) === 'discussion').length;
+        const discussionCount = deals.filter(deal => grouped(deal) !== 'confirmed').length;
         const waitingBrandConfirmCount = deals.filter(
           deal => !['CONFIRMED', 'ACTIVE', 'COMPLETED', 'DECLINED', 'CANCELLED'].includes(deal.status)
             && !deal.invitationExpirationReason && !!deal.proposal && deal.acceptedRevision === deal.proposal.revision
@@ -416,8 +419,8 @@ function OutreachWorkspace({ campaignId, initialIds, assessment, campaignSelecto
               </div>
               <span className="contact-pipe-count">{channels.length} {wf('channels')}</span>
             </button>
-            <button type="button" className={'contact-pipe-step' + (workspaceTab === 'invitations' && group === 'discussion' ? ' is-active' : '') + (waitingBrandConfirmCount > 0 ? ' is-attention' : '')}
-              onClick={() => { setWorkspaceTab('invitations'); setGroup('discussion'); }}>
+            <button type="button" className={'contact-pipe-step' + (workspaceTab === 'invitations' && !confirmed ? ' is-active' : '') + (waitingBrandConfirmCount > 0 ? ' is-attention' : '')}
+              onClick={() => { setWorkspaceTab('invitations'); setGroup('all'); }}>
               <span className="contact-pipe-num">2</span>
               <div className="contact-pipe-copy">
                 <strong>{wf('negotiation')}</strong>
@@ -544,7 +547,7 @@ function OutreachWorkspace({ campaignId, initialIds, assessment, campaignSelecto
               {prepared && <div className="contact-batch-results">{prepared.items.map(item => <p key={item.shortlistItemId}><strong>{item.creatorName || wf('channel')}</strong> · {outreachLabel(item.contactStatus)}</p>)}</div>}
             </section>
           </>}
-          {workspaceTab === 'invitations' && <section className="contact-panel"><div className="contact-section-heading"><h2>{wf('invitationsDealsLabel78')} {deals.length}</h2><div className="contact-channel-tools"><Select aria-label={wf('filterInvitationStatus')} value={group} onChange={setGroup} options={[['all', wf('all')], ['draft', wf('draft')], ['discussion', wf('negotiating')], ['confirmed', wf('confirmed')], ['closed', wf('stoppedDeclinedExpired')]].map(([value, label]) => ({ value, label: `${label} · ${value === 'all' ? deals.length : deals.filter(deal => grouped(deal) === value).length}` }))} /><Button icon={<ReloadOutlined />} disabled={busy} onClick={refresh}>{wf('refresh')}</Button></div></div>
+          {workspaceTab === 'invitations' && <section className="contact-panel"><div className="contact-section-heading"><h2>{wf('invitationsDealsLabel78')} {stepDeals.length}</h2><div className="contact-channel-tools">{!confirmed && <Select aria-label={wf('filterInvitationStatus')} value={group} onChange={setGroup} options={[['all', wf('all')], ['draft', wf('draft')], ['discussion', wf('negotiating')], ['closed', wf('stoppedDeclinedExpired')]].map(([value, label]) => ({ value, label: `${label} · ${value === 'all' ? stepDeals.length : stepDeals.filter(deal => grouped(deal) === value).length}` }))} />}<Button icon={<ReloadOutlined />} disabled={busy} onClick={refresh}>{wf('refresh')}</Button></div></div>
             {prepared && <div className="contact-batch-results">{prepared.items.map(item => <p key={item.shortlistItemId}><strong>{item.creatorName || wf('channel')}</strong> · {outreachLabel(item.contactStatus)}</p>)}</div>}
             {selectedDealIds.length > 0 && copilot && <div className="crm-match-group">
               <strong>{selectedLabel}</strong>
@@ -554,7 +557,7 @@ function OutreachWorkspace({ campaignId, initialIds, assessment, campaignSelecto
                 {en ? 'Analyze with Match' : 'Phân tích với Match'}
               </Button>
             </div>}
-            {!visibleDeals.length ? <Empty image={Empty.PRESENTED_IMAGE_SIMPLE} description={wf('noInvitationsInThisGroup')} /> : <div className="contact-deal-list">{visibleDeals.map(deal => <InvitationListItem key={deal.id} deal={deal}
+            {!visibleDeals.length ? <Empty image={Empty.PRESENTED_IMAGE_SIMPLE} description={wf('noInvitationsInThisGroup')} /> : <div className="contact-deal-list">{visibleDeals.map(deal => <InvitationListItem key={deal.id} deal={deal} avatar={avatars.get(deal.channels[0]?.creatorId) || undefined}
               analysisControl={copilot && !terminal && canAnalyze(deal) && <Checkbox
                 className="crm-match-choice"
                 checked={analysisIds.includes(deal.id)}
@@ -571,7 +574,7 @@ function OutreachWorkspace({ campaignId, initialIds, assessment, campaignSelecto
       </div>
     </>}
     <footer className={workspaceTab === 'channels' && selected.length > 0 ? 'contact-bottom-bar is-floating' : 'contact-bottom-bar'} aria-label={wf('outreachActions')}>
-      <strong>{workspaceTab === 'channels' ? selected.length ? wf('selectedChannels', { v0: selected.length }) : wf('noChannelsSelected') : wf('invitationsDealsLabel90', { v0: deals.length })}</strong>
+      <strong>{workspaceTab === 'channels' ? selected.length ? wf('selectedChannels', { v0: selected.length }) : wf('noChannelsSelected') : wf('invitationsDealsLabel90', { v0: stepDeals.length })}</strong>
       <div className="contact-bottom-buttons">
         <Button icon={<ArrowLeftOutlined />} disabled={busy} onClick={() => { rememberCampaign(campaignId); navigate('/campaign-management?tab=recommendation', { state: { recommendationContext: { sessionId: getAuthSessionId(), campaignId, creatorIds: [] }, recommendationViewRunId: ai.data?.runId } }); }}>{wf('aiResults')}</Button>
         {workspaceTab === 'channels' && <Button type="primary" loading={checking} disabled={resource.status !== 'success' || busy || terminal || stale || (selected.length > 0 && !evaluated)} onClick={() => void check()}>{wf('createInvitation')}{selected.length ? wf('channelsLabel93', { v0: selected.length }) : ''}</Button>}
@@ -594,7 +597,7 @@ function OutreachWorkspace({ campaignId, initialIds, assessment, campaignSelecto
           onSent={async (manualId, feedback) => {
             if (!live.current) return;
             setEdit(null);
-            setGroup('discussion');
+            setGroup('all');
             setWorkspaceTab('invitations');
             refresh();
             if (!manualId) { message.success(feedback || wf('collaborationInvitationSent')); return; }

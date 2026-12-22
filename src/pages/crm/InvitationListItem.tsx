@@ -13,9 +13,9 @@ import { getErrorMessage } from '../../i18n/workflowErrors';
 
 const deliveryCache = new Map<string, Delivery | null>();
 
-export default function InvitationListItem({ deal, name, readOnly, onOpen, onOpenContract, analysisControl }: {
+export default function InvitationListItem({ deal, name, avatar, readOnly, onOpen, onOpenContract, analysisControl }: {
   analysisControl?: import("react").ReactNode;
-  deal: Deal; name: string; readOnly: boolean; onOpen: () => void;
+  deal: Deal; name: string; avatar?: string; readOnly: boolean; onOpen: () => void;
   onOpenContract: (id: string, readOnly: boolean) => void;
 }) {
   useTranslation('outreach');
@@ -130,7 +130,7 @@ export default function InvitationListItem({ deal, name, readOnly, onOpen, onOpe
       {analysisControl}
       <div className="contact-inv-head">
         <div className="contact-inv-ident">
-          <CreatorAvatar size={38} name={name} />
+          <CreatorAvatar size={38} src={avatar} name={name} />
           <div style={{ minWidth: 0 }}>
             <strong>{name}</strong>
             {subMeta && <small>{subMeta}</small>}

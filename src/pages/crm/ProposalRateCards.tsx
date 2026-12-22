@@ -54,7 +54,9 @@ export function useProposalRates(deal: Deal, history: DealHistory, form: FormIns
   const [reference, select] = useState<string>();
   const [preview, setPreview] = useState<string>();
   const copilot = useCopilotContext();
-  const cards = result?.cards ?? [];
+  const currentChannel = deal.channels.find(channel => channel.creatorId === values?.units?.[0]?.creatorId) ?? deal.channels[0];
+  const preferred = (card: Rate) => card.platform === currentChannel?.platform && card.sources.includes(currentChannel.creatorId);
+  const cards = [...(result?.cards ?? [])].sort((a,b) => Number(preferred(b)) - Number(preferred(a)));
   const units = values?.units ?? [];
   const compatible = (items: Pick<Unit,'creatorId'|'quantity'|'contentType'>[], currency: string) =>
     matchingPackages(deal.channels, { currency, deliverables: items }, cards)
@@ -68,7 +70,7 @@ export function useProposalRates(deal: Deal, history: DealHistory, form: FormIns
     .filter(p => p && p.kind === 'OFFER' && p.currency === current.currency && p.revision < current.revision)
     .sort((a,b) => b!.revision - a!.revision)[0];
   const chosen = cards.find(c => c.key === reference);
-  const featured = base ?? chosen ?? matches[0] ?? cards.find(c => c.isPopular) ?? cards[0];
+  const featured = base ?? chosen ?? matches[0] ?? cards.find(c => preferred(c) && c.isPopular) ?? cards.find(preferred) ?? cards.find(c => c.isPopular) ?? cards[0];
   const pending = cards.find(c => c.key === preview);
   const show = () => { setFilter(''); setPreview(undefined); setOpen(true); retry(); };
   const close = () => { setOpen(false); setPreview(undefined); };

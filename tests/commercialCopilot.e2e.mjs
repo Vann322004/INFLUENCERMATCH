@@ -7,7 +7,9 @@ const id='bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb';
 const server = await createServer({
   server: {host:'127.0.0.1',port:0},
   plugins:[{name:'commercial-copilot-fixture',configureServer(vite){
-    vite.middlewares.use('/crm',async(req,res)=>{
+    vite.middlewares.use(async(req,res,next)=>{
+      const creatorPage=req.url.startsWith('/creator/rate-card');
+      if(!creatorPage && !req.url.startsWith('/crm')) return next();
       res.setHeader('Content-Type','text/html; charset=utf-8');
       res.end(await vite.transformIndexHtml(req.url,`<!doctype html><meta charset="utf-8">
         <main id="root"></main><script type="module">
@@ -16,7 +18,7 @@ const server = await createServer({
           import {App,ConfigProvider} from 'antd';
           import {BrowserRouter,useNavigate} from 'react-router-dom';
           import {CopilotWorkspace} from '/src/features/copilot';
-          import Page from '/src/pages/crm/CampaignOutreachPage.tsx';
+          import Page from '/src/pages/${creatorPage ? 'creator/portal/CreatorPortalPage' : 'crm/CampaignOutreachPage'}.tsx';
           import {LanguageContext} from '/src/contexts/languageHooks.ts';
           import {createEditorialTheme} from '/src/theme/themeConfig.ts';
           import '/src/styles/tokens.css';
@@ -43,18 +45,64 @@ try {
   browser=await chromium.launch(process.env.ECONTRACT_TEST_BROWSER ? {executablePath:process.env.ECONTRACT_TEST_BROWSER} : {channel:'msedge'});
   for(const [width,height,locale,colorScheme] of [[1366,768,'vi-VN','light'],[1920,1080,'en-US','dark'],[390,844,'vi-VN','dark'],[390,844,'en-US','light']]){
     const page=await browser.newPage({viewport:{width,height},locale,colorScheme});
-    page.setDefaultTimeout(12000);
+    page.setDefaultTimeout(15000);
+    page.setDefaultNavigationTimeout(60000);
     page.on('pageerror',e=>console.error(e.message));
     await page.addInitScript(()=>localStorage.setItem('im_browser_auth_session',JSON.stringify({
-      id:'brand-qa',accessToken:'local-test',refreshToken:null,user:{id:'brand',role:'BRAND',permissions:['MANAGE_OWN_RELATIONSHIP']},
+      id:'brand-qa',accessToken:'local-test',refreshToken:null,user:{id:'brand',role:'BRAND',permissions:['MANAGE_OWN_RELATIONSHIP','MANAGE_OWN_SHORTLIST']},
     })));
     if (process.env.RATE_ONLY) await page.addInitScript(() =>
       localStorage.setItem('im_language', navigator.language.startsWith('en') ? 'en' : 'vi'));
+    if (process.env.PUBLISH_ONLY) {
+      await page.addInitScript(() => {
+        localStorage.setItem('im_browser_auth_session', JSON.stringify({
+          id:'creator-qa',accessToken:'local-test',user:{id:'creator',role:'CREATOR',status:'ACTIVE',permissions:[]},
+        }));
+        localStorage.setItem('im_creator_portal_rate_cards', JSON.stringify([{id:'private'}]));
+      });
+      let cards=[],revision=0;
+      await page.route('**/api/v1/**',async route=>{
+        const req=route.request();
+        if(!req.url().endsWith('/creators/portal/profile')) return route.fulfill({json:{success:true,data:[]}});
+        if(req.method()==='PATCH'){
+          assert.equal(req.headers()['if-match'],'"r'+revision+'"');
+          if(revision) return route.fulfill({status:409,json:{success:false}});
+          cards=req.postDataJSON().rateCards;
+          revision++;
+        }
+        await route.fulfill({headers:{etag:'"r'+revision+'"'},json:{success:true,data:{profile:{rateCards:cards}}}});
+      });
+      await page.goto('http://127.0.0.1:'+server.httpServer.address().port+'/creator/rate-card');
+      const tabs=page.locator('.creator-admin-rate-table [role=tab]');
+      const rows=page.locator('.creator-admin-rate-table tr[data-row-key]');
+      await tabs.first().getByText(/\(0\)/).waitFor();
+      await tabs.last().click();
+      await rows.nth(4).waitFor();
+      for(const i of [0,1]) await rows.nth(i).locator('input[type=checkbox]').check();
+      const publish=page.locator('.creator-admin-rate-table button.ant-btn-primary');
+      await publish.click();
+      assert.equal(cards.length,0);
+      await page.locator('.ant-modal-footer .ant-btn-primary').click();
+      await tabs.first().getByText(/\(2\)/).waitFor();
+      assert.equal(cards.length,2);
+      await page.reload();
+      await rows.nth(1).waitFor();
+      assert.equal(await rows.count(),2);
+      await tabs.last().click();
+      await rows.nth(2).locator('input[type=checkbox]').check();
+      await publish.click();
+      await page.locator('.ant-modal-footer .ant-btn-primary').click();
+      await page.locator('.creator-admin-rate-page .ant-alert-error').waitFor();
+      assert.equal(cards.length,2);
+      await page.close();
+      console.log('Publish passed',width,locale);
+      continue;
+    }
     let control = '';
     let rateFailed=false;
     const requests=[];
     const deal={id,campaignId,status:'CONTACTED',revision:1,proposal:null,acceptedRevision:null,collaborationId:null,
-      availableDeliveryMethods:['PORTAL_ONLY'],channels:[{creatorId:'x',platform:'TIKTOK',username:'qa_match'}]};
+      availableDeliveryMethods:['PORTAL_ONLY'],channels:[{creatorId:id,platform:'TIKTOK',username:'qa_match'}]};
     const counter={revision:4,fee:1500000,terms:'QA terms',currency:'VND',kind:'COUNTEROFFER',
       kpiType:'VIEWS',kpiTarget:10000,deliverables:[{creatorId:'y',contentType:'Review',quantity:1,
         dueAt:'2030-12-25T10:00:00Z',acceptanceChecklist:['Review'],maxRevisionRounds:1}]};
@@ -64,6 +112,7 @@ try {
         kind:'OFFER',revision:3,fee:1000000},econtractInvitation:true};
     const third={...second,id:'dddddddd-dddd-4ddd-8ddd-dddddddddddd',
       channels:[{creatorId:'z',platform:'TIKTOK',username:'third_creator'}]};
+    await page.route('**/avatar-test.svg',route=>route.fulfill({contentType:'image/svg+xml',body:'<svg xmlns="http://www.w3.org/2000/svg" width="32" height="32"><circle cx="16" cy="16" r="16"/></svg>'}));
     const otherCampaign='eeeeeeee-eeee-4eee-8eee-eeeeeeeeeeee';
     await page.route('**/api/v1/**',async route=>{
       const req=route.request(),path=new URL(req.url()).pathname;
@@ -93,14 +142,31 @@ try {
           limitations:[],suggestedQuestions:[],actions:[],asOf:'2026-12-21T12:00:00Z'};
       } else if(path.endsWith('/'+campaignId)) data={id:campaignId,status:'ACTIVE',name:'QA campaign'};
       else if(path.endsWith('/'+otherCampaign)) data={id:otherCampaign,status:'ACTIVE',name:'Other QA campaign'};
+      else if(path.endsWith('/shortlist')) data={page:0,totalPages:1,size:100,totalElements:1,items:[{
+        ...deal.channels[0],id,campaignId:path.includes(otherCampaign)?otherCampaign:campaignId,
+        avatarUrl:'/avatar-test.svg',priority:'HIGH',status:'CONTACTED',creatorName:'QA Match',
+      }]};
       else if(path.endsWith('/deals')) data=path.includes(otherCampaign)
         ? [{...second,id:'ffffffff-ffff-4fff-8fff-ffffffffffff',campaignId:otherCampaign}]
-        : [deal,second,third];
+        : [deal,second,third,{...deal,id:'cancelled',status:'CANCELLED',channels:[{creatorId:'other',platform:'TIKTOK',username:'qa_cancelled'}]},{...third,id:'confirmed',status:'CONFIRMED',channels:deal.channels}];
       else if(path.endsWith('/history')) data={events:[],proposals:[]};
       else if(path.includes('budget')) data={status:'AVAILABLE',currency:'VND',totalBudget:11000000,remainingBudget:11000000,availableToInvite:11000000};
       await route.fulfill({json:{success:true,data}});
     });
     await page.goto('http://127.0.0.1:'+server.httpServer.address().port+'/crm?campaignId='+campaignId);
+    const steps=page.locator('.contact-pipe-step');
+    await steps.nth(1).click();
+    const invitations=page.locator('.contact-deal-list > *');
+    await invitations.nth(3).waitFor();
+    const avatar=page.locator('.contact-deal-list img[src*="avatar-test.svg"]');
+    await avatar.waitFor();
+    assert.equal(await invitations.filter({hasText:'qa_cancelled'}).count(),1);
+    assert.equal(await steps.nth(1).locator('.contact-pipe-count').textContent(),'4');
+    await steps.nth(2).click();
+    assert.equal(await invitations.count(),1);
+    await avatar.waitFor();
+    await steps.nth(1).click();
+    assert.equal(await invitations.count(),4);
     if(process.env.RATE_ONLY){
       const row=page.locator('.contact-deal-list > *').filter({hasText:'second_creator'});
       await row.locator('.contact-invitation-buttons button').first().click();
@@ -151,7 +217,7 @@ try {
         const confirm=catalog.locator('.rc-box .ant-btn-primary');
         assert.ok(await confirm.isDisabled());
         await catalog.locator('.ant-select').click();
-        await page.locator('.ant-select-item-option').last().click();
+        await page.locator('.ant-select-dropdown:visible .ant-select-item-option').last().click();
         await confirm.click();
         await catalog.waitFor({state:'hidden'});
         assert.equal(await page.locator('#units_0_quantity').inputValue(),'2');

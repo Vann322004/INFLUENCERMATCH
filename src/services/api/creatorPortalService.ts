@@ -112,7 +112,7 @@ const DEFAULT_VERIFICATION: CreatorIdentityVerification = {
   verifiedAt: '2026-10-15T14:30:00Z',
 };
 
-const DEFAULT_RATE_CARDS: CreatorRateCardPackage[] = [
+export const RATE_CARD_TEMPLATES: CreatorRateCardPackage[] = [
   {
     id: 'rc_1',
     platform: 'TIKTOK',
@@ -276,43 +276,6 @@ export const creatorPortalService = {
       localStorage.setItem(STORAGE_PREFIX + 'verification', JSON.stringify(updated));
     } catch {}
     return updated;
-  },
-
-  /** 3. Lấy bảng giá Rate Card */
-  getRateCards(): CreatorRateCardPackage[] {
-    try {
-      const saved = localStorage.getItem(STORAGE_PREFIX + 'rate_cards');
-      if (saved) return JSON.parse(saved);
-    } catch {}
-    return DEFAULT_RATE_CARDS;
-  },
-
-  /** 3b. Lưu toàn bộ bảng giá Rate Card */
-  saveRateCards(packages: CreatorRateCardPackage[]): CreatorRateCardPackage[] {
-    try {
-      localStorage.setItem(STORAGE_PREFIX + 'rate_cards', JSON.stringify(packages));
-    } catch {}
-    return packages;
-  },
-
-  /** 3c. Thêm hoặc cập nhật gói Rate Card */
-  upsertRateCard(pkg: CreatorRateCardPackage): CreatorRateCardPackage[] {
-    const current = this.getRateCards();
-    const index = current.findIndex((p) => p.id === pkg.id);
-    let updated: CreatorRateCardPackage[];
-    if (index >= 0) {
-      updated = [...current];
-      updated[index] = pkg;
-    } else {
-      updated = [pkg, ...current];
-    }
-    return this.saveRateCards(updated);
-  },
-
-  /** 3d. Xóa gói Rate Card */
-  deleteRateCard(id: string): CreatorRateCardPackage[] {
-    const updated = this.getRateCards().filter((p) => p.id !== id);
-    return this.saveRateCards(updated);
   },
 
   /** 4. Lấy chỉ số đo lường Reach & Audience */
