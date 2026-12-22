@@ -212,8 +212,8 @@ function formatExcludedReason(reason: string, isEn = false): string {
     upper.includes('LACKS FOLLOWERS OR INTERACTIONS')
   ) {
     return isEn
-      ? 'Insufficient follower or interaction data to compute engagement rate.'
-      : 'Chưa đủ dữ liệu lượt theo dõi hoặc tương tác để tính tỷ lệ tương tác.';
+      ? 'Missing recent follower or engagement data (ER), so this channel cannot be scored yet.'
+      : 'Thiếu dữ liệu người theo dõi hoặc tương tác gần đây (ER) nên chưa đủ điều kiện chấm điểm.';
   }
   if (upper.includes('EXTREME_OUTLIER_ER') || upper.includes('ENGAGEMENTRATE EXCEEDS')) {
     return isEn
@@ -319,7 +319,7 @@ function buildTailoredBrandReasons(
     lines.push(isEn
       ? `Highest channel performance in group (${m2.toLocaleString(locale, { maximumFractionDigits: 1 })}/100) — strong views and engagement.`
       : `Hiệu suất kênh cao nhất nhóm (${m2.toLocaleString(locale, { maximumFractionDigits: 1 })}/100) — lượt xem và tương tác tốt.`);
-  } else if (m4 != null && m4 >= 85) {
+  } else if (m4 != null && m4 >= 85 && hasVerifiedBrandAffinity(b)) {
     lines.push(isEn
       ? `Strong brand affinity (${m4.toLocaleString(locale, { maximumFractionDigits: 1 })}/100) — matches your preferred style.`
       : `Rất hợp gu thương hiệu (${m4.toLocaleString(locale, { maximumFractionDigits: 1 })}/100) — sát phong cách Brand ưu tiên.`);
@@ -344,7 +344,7 @@ function buildTailoredBrandReasons(
     lines.push(isEn
       ? 'Recommended as a balanced choice between collaboration reliability and content fit.'
       : 'Nên chọn làm phương án cân bằng giữa độ an toàn hợp tác và mức độ khớp nội dung.');
-  } else if (m4 != null && m4 >= 90) {
+  } else if (m4 != null && m4 >= 90 && hasVerifiedBrandAffinity(b)) {
     lines.push(isEn
       ? 'Recommended when prioritizing consistent brand tone and familiar style.'
       : 'Nên chọn nếu ưu tiên giữ đúng tông giọng và phong cách thương hiệu đã quen thuộc.');
@@ -354,6 +354,12 @@ function buildTailoredBrandReasons(
 
   return [...new Set(lines)].slice(0, 2);
 }
+
+const hasVerifiedBrandAffinity = (b?: CreatorRecommendationItemDto['scoreBreakdown'] | null) =>
+  b?.m4LearnedScore != null && (
+    b.m4Source === 'DIRECT_BRAND_CREATOR'
+    || (b.m4Source === 'COHORT_PLATFORM_NICHE' && (b.m4ExplicitScore ?? 0) >= 50)
+  );
 
 const m4SourceLabel = (value?: string | null, isEn = false) => ({
   DIRECT_BRAND_CREATOR: isEn ? 'Direct collaboration history between you and this creator' : 'Lịch sử hợp tác trực tiếp của bạn với nhà sáng tạo',
@@ -550,7 +556,7 @@ export default function AiRecommendationTab({
       if (!skipConfirm) {
         const confirmed = await modal.confirm({
           title: isEn ? 'Run a new evaluation?' : 'Chạy một lượt đánh giá mới?',
-          content: <><p>{selectedCreatorIds.length ? (isEn ? `${selectedCreatorIds.length} selected channels` : `${selectedCreatorIds.length} kênh đã chọn`) : (isEn ? 'All channels currently saved in Shortlist' : 'Toàn bộ kênh đang lưu trong Shortlist')}. {isEn ? 'A new run uses 1 evaluation credit from your plan.' : 'Lượt mới sử dụng 1 lượt đánh giá trong hạn mức gói.'} {quotaDescription}</p><p>{isEn ? 'Scores and rankings apply to this run’s candidate set.' : 'Điểm và thứ hạng thuộc riêng tập kênh của lượt này.'}</p>{campaign.status === 'DRAFT' && <p>{isEn ? 'Campaign brief will be locked after preparation, even if the run does not finish.' : 'Yêu cầu chiến dịch sẽ được chốt và không thể chỉnh sửa sau bước chuẩn bị, kể cả khi lượt đánh giá chưa hoàn tất.'}</p>}</>,
+          content: <><p>{selectedCreatorIds.length ? (isEn ? `${selectedCreatorIds.length} selected channels` : `${selectedCreatorIds.length} kênh đã chọn`) : (isEn ? 'All channels currently saved in Shortlist' : 'Toàn bộ kênh đang lưu trong danh sách chọn lọc')}. {isEn ? 'A new run uses 1 evaluation credit from your plan.' : 'Lượt mới sử dụng 1 lượt đánh giá trong hạn mức gói.'} {quotaDescription}</p><p>{isEn ? 'Scores and rankings apply to this run’s candidate set.' : 'Điểm và thứ hạng thuộc riêng tập kênh của lượt này.'}</p>{campaign.status === 'DRAFT' && <p>{isEn ? 'Campaign brief will be locked after preparation, even if the run does not finish.' : 'Yêu cầu chiến dịch sẽ được chốt và không thể chỉnh sửa sau bước chuẩn bị, kể cả khi lượt đánh giá chưa hoàn tất.'}</p>}</>,
           okText: isEn ? 'Run evaluation' : 'Chạy đánh giá', cancelText: isEn ? 'Later' : 'Để sau',
         });
         if (!confirmed || controller.signal.aborted) return;
@@ -753,7 +759,7 @@ export default function AiRecommendationTab({
       { code: 'M1', name: isEn ? 'M1 · Collab' : 'M1 · Hợp tác', color: '#CBD5E1', pct: Math.round(weights[0] * 100) },
       { code: 'M2', name: isEn ? 'M2 · Perf.' : 'M2 · Hiệu suất', color: '#059669', pct: Math.round(weights[1] * 100) },
       { code: 'M3', name: isEn ? 'M3 · Content' : 'M3 · Nội dung', color: '#6D28D9', pct: Math.round(weights[2] * 100) },
-      { code: 'M4', name: isEn ? 'M4 · Brand Fit' : 'M4 · Gu thương hiệu', color: '#78350F', pct: Math.round(weights[3] * 100) },
+      { code: 'M4', name: isEn ? 'M4 · Brand Fit' : 'M4 · Gu thương hiệu', color: '#D97706', pct: Math.round(weights[3] * 100) },
     ];
     const sortedWeights = [...memoryMeta].sort((a, b) => b.pct - a.pct);
     const topCode = sortedWeights[0]?.code;
@@ -1134,17 +1140,17 @@ export default function AiRecommendationTab({
                 {(() => {
                   const shortAxisLabel: Record<string, string> = isEn
                     ? {
-                        M1: 'M1 · Collab',
-                        M2: 'M2 · Perf.',
-                        M3: 'M3 · Content',
-                        M4: 'M4 · Brand Fit',
-                      }
+                      M1: 'M1 · Collab',
+                      M2: 'M2 · Perf.',
+                      M3: 'M3 · Content',
+                      M4: 'M4 · Brand Fit',
+                    }
                     : {
-                        M1: 'M1 · Hợp tác',
-                        M2: 'M2 · Hiệu suất',
-                        M3: 'M3 · Nội dung',
-                        M4: 'M4 · Gu thương hiệu',
-                      };
+                      M1: 'M1 · Hợp tác',
+                      M2: 'M2 · Hiệu suất',
+                      M3: 'M3 · Nội dung',
+                      M4: 'M4 · Gu thương hiệu',
+                    };
                   const radarData = memoryRows.map(row => ({
                     axis: shortAxisLabel[row.code] ?? row.code,
                     score: typeof row.score === 'number' && Number.isFinite(row.score)
@@ -1497,7 +1503,7 @@ export default function AiRecommendationTab({
                 {isEn ? 'Confidence:' : 'Tin cậy:'} {confidenceLabel(breakdown?.confidenceTier ?? item.reasoning?.confidenceTier, isEn)}
               </span>
             </div>
-            {breakdown?.m4LearnedScore != null && <span className="rec-compact-learned" title={isEn ? 'Learned brand affinity (M4)' : 'Đã học gu thương hiệu (M4)'}>{isEn ? 'Brand fit' : 'Hợp gu'}</span>}
+            {hasVerifiedBrandAffinity(breakdown) && <span className="rec-compact-learned" title={isEn ? 'Learned brand affinity (M4)' : 'Đã học gu thương hiệu (M4)'}>{isEn ? 'Brand fit' : 'Hợp gu'}</span>}
           </div>
         )}
         <header className="rec-identity">
@@ -1896,14 +1902,13 @@ export default function AiRecommendationTab({
                 key: 'excluded', label: isEn ? `Excluded · ${excludedCount}` : `Chưa phù hợp · ${excludedCount}`, children: <>
                   <p className="rec-pool-note">
                     {isEn
-                      ? 'These channels are not in the main ranking for this run. Open each channel to view the reason.'
-                      : 'Các kênh dưới đây chưa nằm trong bảng xếp hạng chính của lượt đánh giá. Mở từng kênh để xem lý do.'}
+                      ? 'These channels did not meet the scoring requirements for this run.'
+                      : 'Các kênh dưới đây không đủ điều kiện chấm điểm trong lượt đánh giá này.'}
                   </p>
                   {excluded ? excluded.length ? <div className="rec-cards-grid">{excluded.map(item => <article className="rec-creator-card rec-card-compact" key={item.creatorId}>
                     <header className="rec-identity"><CreatorAvatar size={44} src={item.avatarUrl} name={item.displayName || item.userName} /><div className="rec-author"><h3>{item.displayName || item.userName || (isEn ? 'Unnamed channel' : 'Kênh chưa có tên')}</h3><p>{item.userName ? '@' + item.userName.replace(/^@+/, '') : (isEn ? 'No handle' : 'Chưa có tên tài khoản')}</p></div></header>
                     {item.platform && <div className="rec-statuses"><Tag>{item.platform}</Tag></div>}
                     <div className="rec-reason-summary">
-                      <h4>{isEn ? 'Exclusion reason' : 'Lý do chưa đề xuất'}</h4>
                       <p>{item.message ? formatExcludedReason(item.message, isEn) : (isEn ? 'Channel data does not meet this run’s evaluation criteria.' : 'Dữ liệu kênh chưa đáp ứng tiêu chí đánh giá của lượt này.')}</p>
                     </div>
                     {!!item.reasons?.some(r => formatExcludedReason(r, isEn) !== (item.message ? formatExcludedReason(item.message, isEn) : '')) && (

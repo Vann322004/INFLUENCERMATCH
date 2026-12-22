@@ -10,12 +10,28 @@ const objectives: Record<string, string> = {
   CONVERSION: 'Chuyển đổi',
 };
 
-const memoryColors = ['#6D28D9', '#059669', '#A855F7', '#78350F'];
+const memoryColors = ['#6D28D9', '#059669', '#A855F7', '#D97706'];
 
 function weightPct(val: unknown): number {
   const num = Number(val);
   if (!Number.isFinite(num) || num <= 0) return 0;
   return num <= 1 ? Math.round(num * 100) : Math.round(num);
+}
+
+function translateInterpretationPolicy(raw: unknown): string {
+  const txt = textLabel(raw);
+  if (/Business Objective Weights represent predefined decision priorities/i.test(txt)) {
+    return 'Trọng số mục tiêu là mức ưu tiên quyết định được cấu hình sẵn trên 4 trục bằng chứng [M1, M2, M3, M4], không phải chỉ số dự báo trực tiếp lượng truy cập, tương tác hay chuyển đổi của chiến dịch.';
+  }
+  return txt;
+}
+
+function translateFallbackMode(raw: unknown): string {
+  const txt = textLabel(raw);
+  if (/BUSINESS_FALLBACK.*engaged when/i.test(txt)) {
+    return 'Dùng trọng số mục tiêu thuần (lambda = 0) khi: số ứng viên < 10, phương sai tiêu chí < EPSILON, số tiêu chí hợp lệ < 2, tổng lượng thông tin C == 0, hoặc lambda == 0.';
+  }
+  return txt;
 }
 
 export default function WeightingTab({ config }: { config: RecommendationConfigResponseDto }) {
@@ -47,7 +63,8 @@ export default function WeightingTab({ config }: { config: RecommendationConfigR
     {
       title: 'M1 - Uy tín',
       key: '0',
-      align: 'right',
+      align: 'center',
+      width: 130,
       render: (_, row) => {
         const pct = weightPct(row.weights[0]);
         return <span className={pct >= 40 ? 'dm-weight-cell is-m1' : 'dm-weight-cell'}>{percentLabel(row.weights[0])}</span>;
@@ -56,7 +73,8 @@ export default function WeightingTab({ config }: { config: RecommendationConfigR
     {
       title: 'M2 - Hiệu suất',
       key: '1',
-      align: 'right',
+      align: 'center',
+      width: 130,
       render: (_, row) => {
         const pct = weightPct(row.weights[1]);
         return <span className={pct >= 35 ? 'dm-weight-cell is-m2' : 'dm-weight-cell'}>{percentLabel(row.weights[1])}</span>;
@@ -65,7 +83,8 @@ export default function WeightingTab({ config }: { config: RecommendationConfigR
     {
       title: 'M3 - Nội dung',
       key: '2',
-      align: 'right',
+      align: 'center',
+      width: 130,
       render: (_, row) => {
         const pct = weightPct(row.weights[2]);
         return <span className={pct >= 35 ? 'dm-weight-cell is-m3' : 'dm-weight-cell'}>{percentLabel(row.weights[2])}</span>;
@@ -74,7 +93,8 @@ export default function WeightingTab({ config }: { config: RecommendationConfigR
     {
       title: 'M4 - Thương hiệu',
       key: '3',
-      align: 'right',
+      align: 'center',
+      width: 130,
       render: (_, row) => <span className="dm-weight-cell">{percentLabel(row.weights[3])}</span>,
     },
     {
@@ -175,13 +195,13 @@ export default function WeightingTab({ config }: { config: RecommendationConfigR
         <details className="dm-config-details-bar">
           <summary>Cách áp dụng trọng số &amp; công thức hòa trộn CRITIC</summary>
           <div className="dm-config-details-body">
-            <p>{textLabel(weighting?.interpretationPolicy)}</p>
+            <p>{translateInterpretationPolicy(weighting?.interpretationPolicy)}</p>
             <h3>Công thức hòa trộn</h3>
             <div className="dm-formula" tabIndex={0} role="region" aria-label="Công thức hòa trộn">
               {textLabel(weighting?.blendFormula)}
             </div>
             <h3>Điều kiện dùng trọng số cơ sở</h3>
-            <p>{textLabel(weighting?.fallbackMode)}</p>
+            <p>{translateFallbackMode(weighting?.fallbackMode)}</p>
           </div>
         </details>
       </div>

@@ -570,6 +570,20 @@
   color: #475569;
 }
 
+.dm-policy-lookup .ant-input-number {
+  border-radius: 10px;
+}
+
+.dm-policy-lookup .ant-input-number .ant-input-number-input-wrap,
+.dm-policy-lookup .ant-input-number .ant-input-number-input,
+.dm-policy-lookup .ant-input-number .ant-input-number-input:focus,
+.dm-policy-lookup .ant-input-number .ant-input-number-input:focus-visible {
+  border: none !important;
+  outline: none !important;
+  box-shadow: none !important;
+  background: transparent;
+}
+
 .dm-policy-weights {
   display: grid;
   grid-template-columns: repeat(4, minmax(0, 1fr));
