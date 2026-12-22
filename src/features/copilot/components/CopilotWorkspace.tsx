@@ -598,6 +598,7 @@ function CopilotDrawer() {
   const host = useCopilotContext();
   const screens = Grid.useBreakpoint();
   const [expanded, setExpanded] = useState(false);
+  const [launcherHidden, setLauncherHidden] = useState(false);
 
   const route = location.pathname + location.search;
   const matchingRegistrations = host?.registrations.filter(r => r.route === route) ?? [];
@@ -631,7 +632,6 @@ function CopilotDrawer() {
     return null;
   }
 
-  const [launcherHidden, setLauncherHidden] = useState(false);
   const composing = host.launcherSlot !== null;
   const launcher = composing ? (
     <Button

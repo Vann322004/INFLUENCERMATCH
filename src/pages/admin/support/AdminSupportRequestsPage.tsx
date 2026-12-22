@@ -233,7 +233,15 @@ export function AdminSupportRequestsPage() {
 
       <Modal
         open={Boolean(selected)}
-        width={640}
+        centered
+        width="min(680px, calc(100vw - 24px))"
+        styles={{
+          body: {
+            maxHeight: 'calc(100dvh - 180px)',
+            overflowY: 'auto',
+            paddingRight: 4,
+          },
+        }}
         title={
           <div style={{ display: 'flex', alignItems: 'center', gap: 10, flexWrap: 'wrap', paddingRight: 24 }}>
             <span style={{ fontWeight: 700, fontSize: 16 }}>
@@ -285,12 +293,12 @@ export function AdminSupportRequestsPage() {
         }
       >
         {selected && (
-          <Space direction="vertical" style={{ width: '100%', marginTop: 8 }} size={16}>
+          <Space direction="vertical" style={{ width: '100%', marginTop: 4 }} size={12}>
             <Descriptions
               bordered
               size="small"
               column={{ xs: 1, sm: 2 }}
-              labelStyle={{ fontWeight: 600, width: 130 }}
+              styles={{ label: { fontWeight: 600, width: 120 } }}
             >
               <Descriptions.Item label="Request ID" span={2}>
                 <Typography.Text copyable code style={{ fontSize: 12 }}>
@@ -317,11 +325,11 @@ export function AdminSupportRequestsPage() {
                   </Tag>
                 </Tooltip>
               </Descriptions.Item>
-              <Descriptions.Item label="Thời gian gửi" span={selected.campaignId ? 1 : 2}>
+              <Descriptions.Item label="Thời gian gửi" span={2}>
                 {formatDateTime(selected.createdAt)}
               </Descriptions.Item>
               {selected.campaignId && (
-                <Descriptions.Item label="Campaign ID">
+                <Descriptions.Item label="Campaign ID" span={2}>
                   <Typography.Text copyable code style={{ fontSize: 12 }}>
                     {selected.campaignId}
                   </Typography.Text>
@@ -368,20 +376,9 @@ export function AdminSupportRequestsPage() {
                 }}
               >
                 <Space direction="vertical" style={{ width: '100%' }} size={8}>
-                  <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: 8 }}>
-                    <Typography.Text strong>
-                      Gửi email tới: <Typography.Text code>{selected.requesterEmail}</Typography.Text>
-                    </Typography.Text>
-                    <Button
-                      type="link"
-                      size="small"
-                      href={`https://mail.google.com/mail/?view=cm&fs=1&to=${encodeURIComponent(selected.requesterEmail)}&su=${encodeURIComponent(replySubject)}&body=${encodeURIComponent(replyMessage)}`}
-                      target="_blank"
-                      rel="noopener noreferrer"
-                    >
-                      Mở bằng Gmail Web
-                    </Button>
-                  </div>
+                  <Typography.Text strong>
+                    Gửi email tới: <Typography.Text code>{selected.requesterEmail}</Typography.Text>
+                  </Typography.Text>
                   <Input
                     value={replySubject}
                     onChange={e => setReplySubject(e.target.value)}
@@ -391,6 +388,7 @@ export function AdminSupportRequestsPage() {
                     rows={4}
                     maxLength={4000}
                     showCount
+                    style={{ marginBottom: 20 }}
                     value={replyMessage}
                     onChange={e => setReplyMessage(e.target.value)}
                     placeholder="Nhập nội dung phản hồi gửi cho người dùng..."
@@ -433,6 +431,7 @@ export function AdminSupportRequestsPage() {
                 rows={3}
                 showCount
                 maxLength={1000}
+                style={{ marginBottom: 20 }}
                 value={adminResponse}
                 onChange={e => setAdminResponse(e.target.value)}
                 placeholder="Nhập ghi chú xử lý nội bộ (sẽ hiển thị trạng thái khi hoàn tất)..."

@@ -320,6 +320,7 @@ export default function CreatorShortlistPage() {
                   const activeRecords = (evaluation.data?.records ?? []).filter(item => item.status !== 'REMOVED');
                   const pool = activeRecords.length ? activeRecords : pageSelectable;
                   const selectedIdSet = new Set(selected.map(row => row.creatorId));
+                  const allPoolSelected = pool.length > 0 && pool.every(item => selectedIdSet.has(item.creatorId));
 
                   return (
                     <div style={{ display: 'flex', alignItems: 'center', gap: 10, flexWrap: 'wrap' }}>
@@ -342,6 +343,17 @@ export default function CreatorShortlistPage() {
                         >
                           {isEn ? `Select page (${pageSelectable.length})` : `Chọn trang này (${pageSelectable.length})`}
                         </Checkbox>
+                      )}
+                      {pool.length > 0 && (
+                        <Button
+                          size="small"
+                          disabled={!!busy}
+                          onClick={() => setSelection({ context, items: allPoolSelected ? [] : pool })}
+                        >
+                          {allPoolSelected
+                            ? (isEn ? 'Deselect all' : 'Bỏ chọn tất cả')
+                            : (isEn ? `Select all (${pool.length})` : `Chọn tất cả (${pool.length})`)}
+                        </Button>
                       )}
                       {pool.length > 0 && (
                         <ShortlistQuickPickPopover

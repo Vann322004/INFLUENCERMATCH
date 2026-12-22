@@ -1,7 +1,7 @@
 import React, { useRef, useState } from 'react';
 import { Row, Col, Input, Select, Tag, Tooltip, Checkbox, Button } from 'antd';
 import type { RefSelectProps } from 'antd';
-import { LockOutlined, AimOutlined, ShoppingCartOutlined, MessageOutlined } from '@ant-design/icons';
+import { LockOutlined, AimOutlined, ShoppingCartOutlined, MessageOutlined, RiseOutlined } from '@ant-design/icons';
 import { useTranslation } from 'react-i18next';
 
 const CATEGORY_LABELS: Record<string, string> = {
@@ -123,6 +123,14 @@ const OBJECTIVES = [
     subtitle: 'Tăng thích, bình luận, chia sẻ',
     subtitleEn: 'Increase likes, comments, shares',
     icon: <MessageOutlined style={{ fontSize: 18 }} />,
+  },
+  {
+    id: 'traffic',
+    title: 'Tăng lượt truy cập',
+    titleEn: 'Drive Traffic',
+    subtitle: 'Kéo lượt nhấp về trang đích',
+    subtitleEn: 'Bring clicks to landing page',
+    icon: <RiseOutlined style={{ fontSize: 18 }} />,
   },
 ];
 
