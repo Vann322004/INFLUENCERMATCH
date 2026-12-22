@@ -8,7 +8,7 @@ const server = await createServer({
   server: {host:'127.0.0.1',port:0},
   plugins:[{name:'commercial-copilot-fixture',configureServer(vite){
     vite.middlewares.use(async(req,res,next)=>{
-      const creatorPage=req.url.startsWith('/creator/rate-card');
+      const creatorPage=req.url.startsWith('/creator/rate-card') || req.url.startsWith('/creator/dashboard');
       if(!creatorPage && !req.url.startsWith('/crm')) return next();
       res.setHeader('Content-Type','text/html; charset=utf-8');
       res.end(await vite.transformIndexHtml(req.url,`<!doctype html><meta charset="utf-8">
@@ -53,6 +53,35 @@ try {
     })));
     if (process.env.RATE_ONLY) await page.addInitScript(() =>
       localStorage.setItem('im_language', navigator.language.startsWith('en') ? 'en' : 'vi'));
+    if (process.env.AVATAR_ONLY) {
+      await page.addInitScript(()=>localStorage.setItem('im_browser_auth_session',JSON.stringify({
+        id:'avatar-qa',accessToken:'local-test',user:{id:'creator',fullName:'Võ Khải',role:'CREATOR',status:'ACTIVE',permissions:['VIEW_OWN_PROFILE','MANAGE_OWN_CREATOR_PROFILE']},
+      })));
+      const png=Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNk+A8AAQUBAScY42YAAAAASUVORK5CYII=','base64');
+      let url=null;
+      await page.route('**/photo.png',route=>route.fulfill({contentType:'image/png',body:png}));
+      await page.route('**/api/v1/**',route=>{
+        const req=route.request();
+        if(req.method()==='POST'){
+          assert.ok(req.url().endsWith('/creators/portal/avatar'));
+          assert.ok(req.postDataBuffer().includes('name="file"'));
+          url='/photo.png';
+        }
+        return route.fulfill({json:{success:true,data:{url,profileRevision:0,profile:{rateCards:[]}}}});
+      });
+      await page.goto('http://127.0.0.1:'+server.httpServer.address().port+'/creator/dashboard');
+      const banner=page.locator('.creator-avatar-ring-wrap');
+      await banner.getByText('VK',{exact:true}).waitFor();
+      const picker=page.waitForEvent('filechooser');
+      await banner.locator('button').click();
+      await (await picker).setFiles({name:'avatar.png',mimeType:'image/png',buffer:png});
+      await banner.locator('img[src*="photo.png"]').waitFor();
+      await page.reload();
+      await banner.locator('img[src*="photo.png"]').waitFor();
+      await page.close();
+      console.log('Avatar passed',width,locale);
+      continue;
+    }
     if (process.env.PUBLISH_ONLY) {
       await page.addInitScript(() => {
         localStorage.setItem('im_browser_auth_session', JSON.stringify({

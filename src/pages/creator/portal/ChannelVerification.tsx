@@ -925,8 +925,6 @@ export default function ChannelVerification({ canVerify, canViewClaims, linked, 
                 const syncState = synced?.syncAvailable ? synced.syncStatus : null;
                 const verifiedAt = channel.verification?.verifiedAt;
                 const isChannelVerified = channel.verifiedByInfluencerMatch || channel.verification?.status === 'VERIFIED';
-                const rawEr = metrics?.engagementRate;
-                const erVal = typeof rawEr === 'number' && Number.isFinite(rawEr) ? rawEr : null;
                 return (
                   <div key={channel.id} className="cv-linked-card">
                     <div className="cv-linked-identity">
@@ -959,12 +957,6 @@ export default function ChannelVerification({ canVerify, canViewClaims, linked, 
                         {showDemoMetrics ? <strong>{fmtMetric(tiktokDemoMetrics.averageViews)}</strong>
                           : hasViews ? renderMetric(views) : <strong>{metricStatus.NO_DATA}</strong>}
                       </div>
-                      <div className="cv-metric-col">
-                        <span>{wf('engagementRate')}</span>
-                        <strong className={erVal != null ? 'is-green' : ''}>
-                          {erVal != null ? `${erVal.toFixed(2)}%` : '—'}
-                        </strong>
-                      </div>
                       {showDemoMetrics && <Tag color="purple" style={{ margin: 0 }}>{wf('demoData')}</Tag>}
                       {syncState === 'PENDING' && <Tag color="processing" style={{ margin: 0 }}>{wf('updating')}</Tag>}
                       {(syncState === 'NOT_AUTHORIZED' || syncState === 'REAUTH_REQUIRED')
@@ -972,7 +964,6 @@ export default function ChannelVerification({ canVerify, canViewClaims, linked, 
                     </div>
 
                     <div className="cv-linked-actions">
-                      {canVerify && <AskMatch select={() => setSubject({ id: channel.id, name: channel.userName || channel.platform, claim: false })} />}
                       <Tag
                         color={channel.verification?.environment === 'SANDBOX' ? 'warning'
                           : isChannelVerified ? 'success' : 'default'}

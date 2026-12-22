@@ -1,3 +1,4 @@
+import { useCreatorAccountAvatar, uploadCreatorAccountAvatar } from '../../../services/creatorAccountAvatar';
 import { isAxiosError } from 'axios';
 import { CreatorMatch } from './CreatorMatch';
 import { wf, workflowLocale, workflowMoney } from '../../../i18n/workflow.ts';
@@ -153,6 +154,7 @@ function PortalContent() {
     () => peekCreatorCache<AggregatedReachResponse>('portal-reach')?.value ?? null,
   );
   const user = authService.getCurrentUser();
+  const accountAvatar = useCreatorAccountAvatar(user?.id);
   const activeCreator = user?.role === 'CREATOR' && user.status === 'ACTIVE';
   const canVerify = activeCreator && (user.permissions?.includes('CLAIM_CREATOR_PROFILE') ?? false);
   const canViewClaims = activeCreator && (user.permissions?.includes('VIEW_OWN_CREATOR_CLAIM') ?? false);
@@ -420,7 +422,12 @@ function PortalContent() {
 
             <div className="creator-hero-left">
               <div className="creator-avatar-ring-wrap">
-                <CreatorAvatar size={78} src={channels[0]?.avatarUrl ?? undefined} name={channels[0]?.displayName || user?.fullName} />
+                <CreatorAvatar size={78} src={accountAvatar} name={user?.fullName} />
+                {activeCreator && <div className="creator-account-camera">
+                  <ImageUploadButton label={wf('changePhoto')} disabled={avatarUploading}
+                    onBusyChange={setAvatarUploading}
+                    upload={(file, signal) => uploadCreatorAccountAvatar(user.id, file, signal)} />
+                </div>}
                 <span
                   className={`creator-status-dot ${isVerified ? 'verified' : 'unverified'}`}
                   title={isVerified ? wf('verifiedChannelOnInfluencerMatch') : wf('verificationUnconfirmed')}

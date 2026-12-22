@@ -1,3 +1,4 @@
+import { useCreatorAccountAvatar } from '../../services/creatorAccountAvatar';
 import React, { useState, useEffect } from 'react';
 import { Layout, Dropdown, Tooltip } from 'antd';
 import type { MenuProps } from 'antd';
@@ -196,6 +197,7 @@ export default function AppSider({ collapsed: initialCollapsed = false, inDrawer
     return 'AM';
   };
 
+  const creatorPhoto = useCreatorAccountAvatar(currentUser?.role === 'CREATOR' ? currentUser.id : undefined);
   const initials = getInitials();
   const userName = currentUser?.fullName || t('actions.brandWorkspace');
   const userSubline = currentUser?.email || t('actions.brandWorkspace');
@@ -358,14 +360,14 @@ export default function AppSider({ collapsed: initialCollapsed = false, inDrawer
             </div>
           </div>
 
-          {/* Bottom Section: Brand User Avatar */}
+          {/* Account avatar */}
           <div style={{ marginTop: 'auto', paddingTop: 8, display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 6 }}>
             <Dropdown menu={{ items: userDropdownItems }} placement="topRight" trigger={['click']}>
               <div>
                 <ChatGptTooltip title={t('actions.accountProfile')}>
                   <button type="button" className="sidebar-rail-avatar-btn" aria-label={t('actions.accountProfile')}>
                     <span style={{ color: '#FFFFFF', fontWeight: 800, fontSize: 12.5 }}>
-                      {initials}
+                      {creatorPhoto ? <img src={creatorPhoto} alt={userName} style={{width:28,height:28,borderRadius:'50%',objectFit:'cover'}}/> : initials}
                     </span>
                   </button>
                 </ChatGptTooltip>
@@ -439,7 +441,7 @@ export default function AppSider({ collapsed: initialCollapsed = false, inDrawer
                   {currentUser?.role === 'BRAND' ? (
                     <BrandAvatar key={currentUser.id} name={userName} initials={initials} />
                   ) : (
-                    initials
+                    creatorPhoto ? <img src={creatorPhoto} alt={userName} style={{width:'100%', height:'100%', objectFit:'cover'}}/> : initials
                   )}
                 </div>
 

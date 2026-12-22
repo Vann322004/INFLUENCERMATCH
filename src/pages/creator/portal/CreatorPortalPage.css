@@ -1569,7 +1569,7 @@
 
 .cv-linked-metrics {
   display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
+  grid-template-columns: repeat(2, minmax(0, 1fr));
   align-items: start;
   gap: 16px;
 }
@@ -1709,4 +1709,28 @@
   .cv-claim-status {
     justify-content: flex-start;
   }
+}
+
+.creator-account-camera {
+  position: absolute;
+  bottom: -4px;
+  left: -4px;
+  z-index: 1;
+}
+.creator-account-camera .ant-btn {
+  width: 32px;
+  height: 32px;
+  border-radius: 50%;
+  background: #7034dc;
+  color: white;
+  border: 2px solid white;
+  padding: 0;
+  box-shadow: 0 2px 6px #3411692e;
+}
+.creator-account-camera .ant-btn > span:not(.ant-btn-icon) {
+  position: absolute;
+  clip-path: inset(50%);
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
 }
