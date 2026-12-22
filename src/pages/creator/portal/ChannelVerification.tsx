@@ -1,5 +1,4 @@
-import { CreatorMatch, AskMatch } from './CreatorMatch';
-import { useCopilotContext } from '../../../features/copilot';
+import { CreatorMatch } from './CreatorMatch';
 import { wf, workflowLocale } from '../../../i18n/workflow.ts';
 import { useTranslation } from 'react-i18next';
 import { useEffect, useRef, useState, useSyncExternalStore } from 'react';
@@ -171,7 +170,7 @@ function PlatformGlyph({ platform }: { platform: OAuthPlatform }) {
   );
 }
 
-function ClaimHistory({ select }: { select: (id: string, name: string) => void }) {
+function ClaimHistory() {
   useTranslation('outreach');
   const [page, setPage] = useState(0);
   const [result, setResult] = useState<{ items: ClaimResponse[]; totalElements: number } | null>(null);
@@ -224,7 +223,6 @@ function ClaimHistory({ select }: { select: (id: string, name: string) => void }
                     {(claim.revokeReason || claim.reason) ? wf('reason', { v0: claim.revokeReason ?? claim.reason }) : '—'}
                   </div>
                   <div className="cv-claim-status">
-                    <AskMatch select={() => select(claim.id, claim.creatorHandle || claim.creatorName || claim.creatorPlatform || '')} />
                     <Tag color={claimLabels[claim.status].color} style={{ margin: 0, borderRadius: 999, fontWeight: 600 }}>
                       {claimLabels[claim.status].label}
                     </Tag>
@@ -294,9 +292,6 @@ export default function ChannelVerification({ canVerify, canViewClaims, linked, 
   const [unlinkTarget, setUnlinkTarget] = useState<LinkedChannel | null>(null);
   const [unlinkError, setUnlinkError] = useState('');
   const [manual, setManual] = useState<{ platform?: OAuthPlatform; query?: string } | null>(null);
-  const host = useCopilotContext();
-  const [subject, setSubject] = useState<{ id: string; name: string; claim: boolean }>();
-  if (subject && !host?.open) setSubject(undefined);
   const [historyVersion, setHistoryVersion] = useState(0);
   const [reachMap, setReachMap] = useState<Record<string, ChannelReachItem>>({});
   const channelMetrics = useChannelMetrics(canVerify, linked);
@@ -593,10 +588,10 @@ export default function ChannelVerification({ canVerify, canViewClaims, linked, 
       : targetChannel ? (en ? 'How can I verify the invited channel?' : 'Tôi cần xác minh kênh được mời thế nào?') : undefined;
   return (
     <div className="cv-page">
-      {(canVerify || subject?.claim) && <CreatorMatch type={subject?.claim ? 'CHANNEL_CLAIM' : 'CHANNEL'}
-        id={subject?.id ?? session?.sessionId}
-        title={subject?.name ?? targetChannel?.username ?? session?.platform}
-        hint={subject ? undefined : verificationHint} />}
+      {canVerify && <CreatorMatch type="CHANNEL"
+        id={session?.sessionId}
+        title={targetChannel?.username ?? session?.platform}
+        hint={verificationHint} />}
       {invitationToken && <Alert type="info" title={wf('verifyingAChannelForAnInvitation')}
         description={invitationTarget ? wf('target', { v0: invitationTarget.platform, v1: invitationTarget.username }) : undefined}
         action={<Link to={cooperationPath()}><Button>{wf('continueInvitation')}</Button></Link>} />}
@@ -989,7 +984,7 @@ export default function ChannelVerification({ canVerify, canViewClaims, linked, 
           )}
         </section>
       )}
-      {canViewClaims && <ClaimHistory select={(id, name) => setSubject({ id, name, claim: true })} key={historyVersion} />}
+      {canViewClaims && <ClaimHistory key={historyVersion} />}
       <Modal title={wf('unlinkChannelLabel716')} open={!!unlinkTarget && canVerify}
         okText={wf('unlinkChannel')} cancelText={wf('keepLinked')} okButtonProps={{ danger: true }}
         confirmLoading={working === 'unlink'} closable={working !== 'unlink'}
