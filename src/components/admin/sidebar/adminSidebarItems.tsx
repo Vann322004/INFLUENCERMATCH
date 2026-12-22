@@ -40,6 +40,7 @@ export const ROUTE_KEY_MAP: Record<string, string> = {
   // Data Manager Route Key Map
   '/data-manager/dashboard':      'dashboard',
   '/data-manager/creators':       'creators',
+  '/data-manager/creator-list':   'creator-list',
   '/data-manager/creator-claims': 'creator-claims',
   '/data-manager/jobs':           'jobs',
   '/data-manager/data-quality':   'data-quality',
@@ -161,6 +162,12 @@ export const DATA_MANAGER_MENU_GROUPS: AdminMenuGroup[] = [
         icon: <UserOutlined style={{ fontSize: 18 }} />,
         path: DATA_MANAGER_ROUTES.CREATORS,
         code: 'DM-01',
+      },
+      {
+        key: 'creator-list',
+        label: 'Danh sách nhà sáng tạo',
+        icon: <TeamOutlined style={{ fontSize: 18 }} />,
+        path: DATA_MANAGER_ROUTES.CREATOR_LIST,
       },
       {
         key: 'creator-claims',

@@ -57,7 +57,7 @@
 .quality-tab-content { padding: 20px clamp(12px, 1.6vw, 24px) 28px; }
 .quality-queue-overview {
   display: grid;
-  grid-template-columns: auto minmax(0, 1fr);
+  grid-template-columns: repeat(2, minmax(0, 1fr));
   align-items: center;
   gap: 22px;
   margin: 0 0 18px;
@@ -71,9 +71,11 @@
 .quality-queue-count strong { color: #6d28d9; font-size: 28px; line-height: 1; font-variant-numeric: tabular-nums; }
 .quality-queue-count span,
 .quality-queue-needs-data span { color: #64748b; font-size: 12px; }
-.quality-queue-needs-data { padding-left: 16px; border-left: 1px solid #e8e6f3; }
+.quality-queue-needs-data { justify-self: end; width: min(100%, 320px); min-width: 0; padding-left: 16px; border-left: 1px solid #e8e6f3; }
+.quality-queue-needs-data strong { flex: none; }
+.quality-queue-needs-data span { min-width: 0; white-space: normal; overflow-wrap: normal; }
 .quality-queue-needs-data strong { color: #b45309; font-size: 17px; font-variant-numeric: tabular-nums; }
-.quality-queue-guide { display: flex; flex-wrap: wrap; align-items: center; gap: 10px 18px; }
+.quality-queue-guide { grid-column: 1 / -1; display: flex; flex-wrap: wrap; align-items: center; gap: 10px 18px; }
 .quality-queue-step { display: inline-flex; align-items: center; gap: 7px; color: #475569; font-size: 12px; }
 .quality-queue-step b {
   display: inline-grid;
@@ -777,7 +779,7 @@
     grid-template-columns: minmax(0, 1fr);
   }
 
-  .quality-queue-overview { grid-template-columns: 1fr; gap: 12px; }
+  .quality-queue-overview { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
   .quality-queue-guide { padding-top: 12px; border-top: 1px solid #e8e6f3; }
 
   .quality-config-sidebar {
@@ -797,8 +799,9 @@
     padding: 20px 16px;
   }
 
+  .quality-queue-overview { grid-template-columns: 1fr; }
   .quality-queue-count { flex-direction: column; align-items: flex-start; gap: 4px; }
-  .quality-queue-needs-data { padding-left: 0; border-left: 0; }
+  .quality-queue-needs-data { justify-self: stretch; width: 100%; padding-left: 0; border-left: 0; }
   .quality-queue-guide { display: grid; grid-template-columns: 1fr; }
 
   .quality-filter-box {
