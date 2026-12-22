@@ -35,6 +35,7 @@ export const ROUTE_KEY_MAP: Record<string, string> = {
   '/admin/subscriptions':  'subscription-management',
   '/admin/payments':       'transaction-management',
   '/admin/audit':          'audit-logs',
+  '/admin/ai-usage':       'ai-usage',
   '/admin/support':        'support-requests',
   // Data Manager Route Key Map
   '/data-manager/dashboard':      'dashboard',
@@ -115,6 +116,13 @@ export const ADMIN_MENU_GROUPS: AdminMenuGroup[] = [
   {
     groupKey: 'security-operations',
     items: [
+      {
+        key: 'ai-usage',
+        label: 'Mức dùng & chi phí',
+        icon: <ApiOutlined style={{ fontSize: 18 }} />,
+        path: ADMIN_ROUTES.AI_USAGE,
+        code: 'AD-AI',
+      },
       {
         key: 'audit-logs',
         label: 'Nhật ký & Giám sát',

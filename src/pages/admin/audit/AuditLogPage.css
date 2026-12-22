@@ -1,7 +1,12 @@
-.audit-page .ad-panel h2 { margin: 0 0 4px; font-size: 17px; }
-.audit-page .ad-header p { font-size: 14px; }
+.audit-page.ad-dashboard { width: 100%; max-width: none; margin: 0; padding: 4px 0 24px; gap: 0; color: #182230; }
+.audit-page .ad-header { margin-bottom: 16px; }
+.audit-page .ad-header h1 { margin: 0; font-size: 20px; line-height: 1.4; font-weight: 650; color: #182230; }
+.audit-page .ad-header p { margin: 5px 0 0; font-size: 13px; color: #667085; }
+.audit-page .ad-panel { border: 1px solid #e2e8f0; border-radius: 10px; background: #fff; box-shadow: none; padding: 20px; }
+.audit-page .ad-panel h2 { margin: 0 0 4px; font-size: 16px; font-weight: 650; color: #182230; }
+.audit-page .ad-note { color: #667085; font-size: 13px; }
 .audit-tabs { min-width: 0; }
-.audit-tabs > .ant-tabs-nav { margin-bottom: 20px; }
+.audit-tabs > .ant-tabs-nav { margin-bottom: 16px; }
 .audit-tabs > .ant-tabs-nav .ant-tabs-tab { padding: 12px 4px; font-size: 14px; font-weight: 600; }
 .audit-tabs .ant-tabs-content-holder, .audit-tabs .ant-tabs-tabpane { min-width: 0; }
 .audit-section-header { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 12px; }
@@ -54,6 +59,8 @@
 .audit-logs .ant-table-wrapper { min-width: 0; max-width: 100%; }
 .audit-logs .ant-table-content table { width: 100%; table-layout: fixed; }
 .audit-logs .ant-table-cell { overflow-wrap: anywhere; white-space: normal; font-size: 13px; padding: 16px 12px; }
+.audit-logs .ant-table-thead > tr > th { background: #f8fafc; color: #667085; font-size: 12px; font-weight: 500; }
+.audit-logs .ant-table-tbody > tr > td { font-variant-numeric: tabular-nums; }
 .audit-logs .ant-table-cell code { font-size: 12px; line-height: 1.7; }
 .audit-logs .ant-tag { max-width: 100%; margin: 0; white-space: normal; overflow-wrap: anywhere; color: #475569; background: #f8fafc; border-color: #e2e8f0; }
 .audit-cell-label { display: none; }
@@ -68,6 +75,7 @@
 .audit-detail-meta dt { color: #64748b; }
 .audit-detail-meta dd { margin: 0; overflow-wrap: anywhere; }
 .audit-diff-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px; margin-top: 20px; }
+.audit-no-diff { padding: 16px; border: 1px solid #e2e8f0; border-radius: 10px; background: #f8fafc; color: #667085; font-size: 13px; }
 .audit-diff-grid section { min-width: 0; border: 1px solid #e2e8f0; border-radius: 12px; padding: 16px; background: #f8fafc; }
 .audit-diff-grid h3 { margin: 0 0 12px; font-size: 14px; }
 .audit-diff-grid pre { white-space: pre-wrap; overflow-wrap: anywhere; max-height: 360px; overflow: auto; margin: 0; font-size: 12px; }

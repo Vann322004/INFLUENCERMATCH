@@ -9,7 +9,7 @@ import type { AuditLogItem, AuditLogsParams } from '../../../types/api/admin.typ
 import ResourceState from '../dashboard/components/AdminDashboardState';
 import AuditDetailDrawer from './components/AuditDetailDrawer';
 import SystemMonitoringPanel from './components/SystemMonitoringPanel';
-import { auditTimestamp } from './auditDisplay';
+import { auditActionLabel, auditEntityLabel, auditTimestamp } from './auditDisplay';
 import { FormDateTimePicker } from '../../../components/common/FormDatePickers';
 import '../dashboard/AdminDashboard.css';
 import './AuditLogPage.css';
@@ -62,10 +62,10 @@ export default function AuditLogPage() {
       <span className="audit-cell-secondary">IP: {log.ip || '—'}</span>
     </> },
     { title: 'Hành động', dataIndex: 'action', render: value => <>
-      <span className="audit-cell-label" aria-hidden="true">Action</span>{value ? <Tag>{value}</Tag> : '—'}
+      <span className="audit-cell-label" aria-hidden="true">Hành động</span>{value ? <Tooltip title={value}><Tag>{auditActionLabel(value)}</Tag></Tooltip> : '—'}
     </> },
     { title: 'Đối tượng', dataIndex: 'entityType', render: (value, log) => <>
-      <span className="audit-cell-label" aria-hidden="true">Entity type / UUID</span><span className="audit-entity-type">{value || '—'}</span>
+      <span className="audit-cell-label" aria-hidden="true">Loại đối tượng / UUID</span><span className="audit-entity-type" title={value}>{auditEntityLabel(value)}</span>
       <code className="audit-cell-secondary">{log.entityId ?? '—'}</code>
     </> },
     { title: '', width: 96, className: 'audit-record-action', render: (_, log) => <Button onClick={() => setSelected(log)}>Chi tiết</Button> },
