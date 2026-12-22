@@ -167,6 +167,12 @@ function CopilotDrawerSession({
       setError(en ? 'Select a campaign to ask about outreach.' : 'Hãy chọn chiến dịch trước khi hỏi về tiếp cận và thỏa thuận.');
       return;
     }
+    if (context.domain === 'COMMERCIAL' && (/^[0-9 -]{6,}$/.test(text) && text.replace(/[^0-9]/g,'').length === 6 ||
+        /otp|mã xác thực|verification code/i.test(text) && /[0-9]{6}/.test(text.replace(/[ -]/g,'')))) {
+      setError(en ? 'Enter codes only in the contract dialog.' : 'Chỉ nhập mã xác thực trong cửa sổ hợp đồng.');
+      setInput('');
+      return;
+    }
     const reqSeq = ++sequenceRef.current;
     const abort = new AbortController();
     controllerRef.current = abort;

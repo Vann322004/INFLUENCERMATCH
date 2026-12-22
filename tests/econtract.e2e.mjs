@@ -68,6 +68,15 @@ try {
       assert.deepEqual(route.request().postDataJSON(), { revision: 1, attemptId: 'draft-2' });
       state = { ...state, state: 'SIGNING', editable: false };
     }
+    if (relative === '/otp/verify') {
+      const body = route.request().postDataJSON();
+      assert.equal(body.attemptId, state.attemptId);
+      assert.match(body.code,/^[0-9]{6}$/);
+      state = body.code === '024681'
+        ? { ...state, otpStatus: undefined, brandOtpVerified: true, released: true, creatorOtpVerified: state.creatorSigned }
+        : { ...state, remainingAttempts: 4 };
+      if (body.code !== '024681') return route.fulfill({status:422,json:{success:false,data:state}});
+    }
     if (relative === '/signing-link')
       return route.fulfill({ json: { success: true, data: { url: 'https://econtract.online/sign/test' } } });
     return route.fulfill({ json: { success: true, data: state } });
@@ -168,6 +177,47 @@ try {
   await page.getByRole('button', { name: 'Thử lại', exact: true }).click();
   await pdf.waitFor();
   assert.ok(await pdf.evaluate(node => node.getBoundingClientRect().right <= window.innerWidth));
+  const beforeOtp = finalPdfLoads;
+  for (const brand of [true, false]) {
+    const now = Date.now();
+    state = { ...state, state:'SIGNING', otpRequired:true, finalReady:false,
+      brandSigned:true, creatorSigned:!brand, brandOtpVerified:!brand, creatorOtpVerified:false,
+      released:!brand, otpStatus:'PENDING', remainingAttempts:5, campaign:'QA', fee:'7.000.000 VNĐ',
+      serverTime:new Date(now).toISOString(), maskedEmail:'qa*****@example.org',
+      resendAvailableAt:new Date(now+60000).toISOString(), otpExpiresAt:new Date(now+300000).toISOString() };
+    await page.setViewportSize(brand ? {width:1366,height:768} : {width:390,height:844});
+    await page.goto(url+(brand?'?brand':''));
+    await page.evaluate(en => {
+      document.documentElement.dataset.theme = en ? 'dark':'light';
+      return window.testLanguage(en?'en':'vi');
+    },!brand);
+    const otp = page.locator('.ant-otp:visible');
+    await otp.waitFor();
+    assert.equal(await otp.locator('input').count(),6);
+    assert.ok(await otp.evaluate(el=>el.getBoundingClientRect().right <= innerWidth));
+    assert.equal(await page.getByRole("button",{name:/Gửi lại mã sau|Resend in/}).isDisabled(),true);
+    await page.keyboard.press('Escape');
+    await otp.waitFor({state:'hidden'});
+    await page.getByRole('button',{name:brand?'Xác thực OTP':'Verify OTP',exact:true}).click();
+    const digits = otp.locator('input');
+    const confirm = page.getByRole('button',{name:brand?'Xác nhận chữ ký':'Verify signature',exact:true});
+    assert.ok(await confirm.isDisabled());
+    await digits.first().click();
+    await page.keyboard.type('111111');
+    await confirm.click();
+    await page.getByText(brand?/Bạn còn 4 lần thử/:/Attempts left: 4/).waitFor();
+    await digits.first().click();
+    if (brand) {
+      await page.context().grantPermissions(['clipboard-read','clipboard-write']);
+      await page.evaluate(() => navigator.clipboard.writeText('024681'));
+      await page.keyboard.press('Control+v');
+    } else await page.keyboard.type('024681');
+    await page.keyboard.press('Enter');
+    await otp.waitFor({state:'hidden'});
+    assert.equal(state.otpStatus,undefined);
+    assert.equal(finalPdfLoads,beforeOtp);
+  }
+  console.log('OTP brand and creator passed');
   console.log('eContract signing, document pages and mobile retry passed');
 } finally {
   await browser?.close();

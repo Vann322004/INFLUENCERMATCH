@@ -1,3 +1,4 @@
+import SignatureOtp, { type SignatureState } from './SignatureOtp';
 import { useCopilotContext } from '../../features/copilot';
 import { wf } from '../../i18n/workflow.ts';
 import { useTranslation } from 'react-i18next';
@@ -9,7 +10,7 @@ import DocumentPages from './DocumentPages';
 import apiClient, { resolveStreamBaseUrl } from '../../services/apiClient';
 import { getErrorMessage } from '../../i18n/workflowErrors';
 
-type Status = {
+type Status = SignatureState & {
   revision: number; state: string; editable: boolean; prepareReady: boolean; released: boolean;
   brandSigned: boolean; creatorSigned?: boolean; finalReady: boolean; attemptId?: string;
   missingParties?: ('BRAND' | 'CREATOR')[]; draftNeedsRefresh?: boolean;
@@ -19,7 +20,10 @@ export default function EContractPanel({ id, titleAction, inspectOnly, brand, re
   titleAction?: React.ReactNode; inspectOnly?: boolean; id: string; brand: boolean; readOnly?: boolean; onClose: () => void; onChange?: () => void;
   onProfile: () => void; onDelivery: () => void;
 }) {
-  useTranslation('outreach');
+  const { i18n } = useTranslation('outreach');
+  const en = i18n.language.startsWith('en');
+  const [deferred, setDeferred] = useState<string>();
+  const [notice,setNotice] = useState<'brand' | 'creator'>();
   const root = '/collaborations/' + id + '/econtract';
   const [state, setState] = useState<Status>();
   const [error, setError] = useState('');
@@ -33,10 +37,11 @@ export default function EContractPanel({ id, titleAction, inspectOnly, brand, re
   const lastDraftRequest = useRef('');
   const stateRef = useRef<Status | undefined>(undefined);
   const change = useRef(onChange);
-  change.current = onChange;
+  useEffect(() => { change.current = onChange; }, [onChange]);
 
   function apply(next: Status) {
     const old = stateRef.current;
+    if (old && (next.attemptId !== old.attemptId || ['DECLINED','VOIDED','FAILED'].includes(next.state))) setNotice(undefined);
     stateRef.current = next;
     setState(next);
     if (old && (old.released !== next.released || old.finalReady !== next.finalReady || next.state === 'DECLINED' && old.state !== next.state))
@@ -102,9 +107,29 @@ export default function EContractPanel({ id, titleAction, inspectOnly, brand, re
   const attempt = state?.attemptId;
   const signing = state?.state === 'SIGNING';
   const finalReady = state?.finalReady === true;
-  const progress = [finalReady || state?.brandSigned, finalReady || state?.creatorSigned, finalReady];
+  const brandDone = state?.brandSigned && (!state.otpRequired || state.brandOtpVerified);
+  const creatorDone = state?.creatorSigned && (!state.otpRequired || state.creatorOtpVerified);
+  const progress = [finalReady || brandDone, finalReady || creatorDone, finalReady];
+  const needsOtp = signing && !!state.otpStatus && !readOnly && !inspectOnly;
+  const otpOpen = needsOtp && deferred !== attempt;
+  async function submitOtp(code?: string): Promise<Status> {
+    if (lock.current) throw new Error('Busy');
+    lock.current = true;
+    setBusy(true);
+    try {
+      const {data} = await apiClient.post(root + (code ? '/otp/verify' : '/otp/send'), {attemptId:attempt,code}, {
+        validateStatus: status => status === 200 || status === 422 || status === 429,
+      });
+      if (!data?.data || data.data.attemptId !== attempt) throw new Error('Invalid verification response');
+      const next: Status = data.data;
+      apply(next);
+      if (code && !next.otpStatus && (brand ? next.brandOtpVerified : next.creatorOtpVerified))
+        setNotice(brand && next.released ? 'brand' : 'creator');
+      return next;
+    } finally { setBusy(false); lock.current = false; }
+  }
   const brandWaiting = brand && signing && state.brandSigned && state.released;
-  const finalizing = signing && state.creatorSigned && !finalReady;
+  const finalizing = signing && creatorDone && !finalReady;
   const previewPath = finalReady || signing && (brand || state.released) ? root + '/document' :
     brand && state?.state === 'DRAFT' && state.prepareReady && !state.draftNeedsRefresh && attempt
       ? root + '/draft/' + attempt + '/file' : '';
@@ -164,9 +189,9 @@ export default function EContractPanel({ id, titleAction, inspectOnly, brand, re
   const missingMessage = missing.length === 2 ? wf('bothProfilesIncomplete') :
     missing[0] === 'BRAND' ? wf('brandDetailsIncomplete') : wf('creatorDetailsIncomplete');
   const canSign = !readOnly && !confirmDecline && displayed === previewKey && !!previewKey && !finalizing &&
-    (signing ? (brand ? !state.brandSigned : state.released) : brand && state?.state === 'DRAFT');
+    (signing ? (brand ? !state.brandSigned : state.released && !state.creatorSigned && brandDone) : brand && state?.state === 'DRAFT');
   const pending = ['PREPARING','SUBMITTING'].includes(state?.state ?? '') || needsDraft;
-  const showDelivery = finalReady || brandWaiting || !brand && finalizing;
+  const showDelivery = finalReady || (!state?.otpRequired && (brandWaiting || !brand && finalizing));
   const retryPreview = () => {
     setError('');
     setSyncError('');
@@ -177,7 +202,7 @@ export default function EContractPanel({ id, titleAction, inspectOnly, brand, re
   const canVoid = !readOnly && brand && state && ['DRAFT', 'SUBMITTING', 'SIGNING'].includes(state.state) && !finalReady;
   const canDecline = !readOnly && !brand && signing && state?.released && !state.creatorSigned;
 
-  return <Modal open centered keyboard={!match?.open} focusable={{ trap: !match?.open }} rootClassName="contract-reader" width={1040}
+  return <Modal open centered keyboard={!match?.open && !otpOpen} focusable={{ trap: !match?.open && !otpOpen }} rootClassName="contract-reader" width={1040}
     title={<span className="reader-title"><FileProtectOutlined /> {wf('collaborationContract')}{finalReady && <small>{wf('signedContract')}</small>}{titleAction}</span>}
     styles={{
       wrapper: { overflow: 'hidden' },
@@ -213,6 +238,7 @@ export default function EContractPanel({ id, titleAction, inspectOnly, brand, re
         </div>
         <Space wrap size={8}>
           <Button onClick={onClose}>{showDelivery ? wf('back') : wf('close')}</Button>
+          {needsOtp && <Button type="primary" disabled={busy} onClick={() => setDeferred(undefined)}>{en ? 'Verify OTP' : 'Xác thực OTP'}</Button>}
           {canSign && <Button type="primary" loading={busy} disabled={busy} onClick={sign}>{wf('signContract')}</Button>}
           {showDelivery && (
             <Button type="primary" disabled={!brandWaiting && !finalReady} onClick={onDelivery}>{wf('deliverableManagement')}</Button>
@@ -221,12 +247,16 @@ export default function EContractPanel({ id, titleAction, inspectOnly, brand, re
       </div>
     }
     onCancel={onClose}>
+    {otpOpen && <SignatureOtp key={attempt} state={state} en={en} busy={busy} close={() => setDeferred(attempt)} submit={submitOtp} />}
+    {notice && <Alert type="success" title={finalReady ? en ? 'Contract complete. Delivery is available.' : 'Hợp đồng đã hoàn tất. Bạn có thể bắt đầu bàn giao.' :
+      notice === 'brand' ? en ? 'Signature verified. Contract released to the creator.' : 'Xác thực chữ ký thành công. Đã chuyển hợp đồng đến Nhà sáng tạo.'
+      : en ? 'Signature verified.' : 'Xác thực chữ ký thành công.'} />}
     {state && !['DECLINED', 'VOIDED', 'FAILED'].includes(state.state) && <div className="reader-steps">
       {[wf('brandLabel1133'), wf('creatorLabel504'), wf('complete')].map((label, i) => (
         <Fragment key={label}>
           {i > 0 && <i aria-hidden="true" className={progress[i] ? 'connected' : ''} />}
           <span className={progress[i] ? 'done' : ''}>
-            {progress[i] ? <CheckCircleFilled /> : <b>{i + 1}</b>} {label}{i < 2 && progress[i] ? wf('signed') : ''}
+            {progress[i] ? <CheckCircleFilled /> : <b>{i + 1}</b>} {label}{i < 2 && state.otpRequired ? (en ? ' · Sign & OTP' : ' · Ký & OTP') : i < 2 && progress[i] ? wf('signed') : ''}
           </span>
         </Fragment>
       ))}
@@ -244,18 +274,23 @@ export default function EContractPanel({ id, titleAction, inspectOnly, brand, re
       ? missingMessage : wf('awaitingContractDetails')}
       action={missing.includes(brand ? 'BRAND' : 'CREATOR') &&
         <Button size="small" onClick={onProfile}>{wf('goToProfile')}</Button>} />}
-    {!brand && state?.prepareReady && !state.released && (state.editable || signing || state.state === 'SUBMITTING')
+    {!brand && state?.prepareReady && !state.released && !state.brandSigned && (state.editable || signing || state.state === 'SUBMITTING')
       && <p>{wf('brandHasNotSentAContract')}</p>}
     {!state && !error && !syncError && <Spin />}
     {pending && !error && !syncError && <div role="status"><Spin size="small" /> {wf('updatingContract')}</div>}
-    {brandWaiting && !finalizing && <Alert showIcon type="success" title={wf('brandSignedAwaitingCreator')}
+    {signing && state.otpRequired && (state.brandSigned && !brandDone || state.creatorSigned && !creatorDone) &&
+      <Alert type="warning" showIcon title={!brandDone
+        ? en ? 'Waiting for brand OTP verification' : 'Chờ Thương hiệu xác thực OTP'
+        : en ? 'Waiting for creator OTP verification' : 'Chờ Nhà sáng tạo xác thực OTP'} />}
+    {brandWaiting && !notice && !state.creatorSigned && !finalizing && <Alert showIcon type="success" title={wf('brandSignedAwaitingCreator')}
       description={wf('previewShowsTheSubmittedPDFTheFully')} />}
     {finalizing && <Alert type="info" title={wf('updatingSignedCopy')} />}
-    {!brand && signing && state.released && !finalizing && <p>{wf('brandSignedLabel1148')}</p>}
+    {!brand && signing && state.released && !state.creatorSigned && !finalizing && <p>{wf('brandSignedLabel1148')}</p>}
     {previewKey && preview?.key !== previewKey && !error && <div role="status"><Spin size="small" /> {wf('loadingPDF')}</div>}
     {previewKey && preview?.key === previewKey && (
       <DocumentPages
         key={previewKey}
+        suspendEscape={otpOpen}
         src={preview.url}
         downloadName={finalReady ? 'hop-dong-da-ky.pdf' : 'hop-dong.pdf'}
         onReady={() => setDisplayed(previewKey)}
