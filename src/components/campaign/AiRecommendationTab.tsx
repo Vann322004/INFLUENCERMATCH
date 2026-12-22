@@ -33,6 +33,7 @@ import {
   CheckCircleOutlined,
   CloseOutlined,
   PlusOutlined,
+  SearchOutlined,
   StarFilled,
   UserOutlined,
   RiseOutlined,
@@ -441,8 +442,9 @@ export default function AiRecommendationTab({
   const [resultMode, setResultMode] = useState<DisplayMode | null>(null);
   const [resultCreatorIds, setResultCreatorIds] = useState<string[]>([]);
   const [viewedRun, setViewedRun] = useState<RecommendationRun | null>(null);
+  const [searchQuery, setSearchQuery] = useState('');
   const [contactSelection, setContactSelection] = useState<string[]>([]);
-  useEffect(() => { setContactSelection([]); }, [result, viewedRun, sessionId, providedCampaign?.id]);
+  useEffect(() => { setContactSelection([]); setSearchQuery(''); }, [result, viewedRun, sessionId, providedCampaign?.id]);
   const [busy, setBusy] = useState<string | null>(null);
   const [detail, setDetail] = useState<CreatorRecommendationItemDto | null>(null);
   const [detailBottomTab, setDetailBottomTab] = useState<'overview' | 'evidence' | 'run'>('overview');
@@ -1859,43 +1861,65 @@ export default function AiRecommendationTab({
             activeKey={tab}
             onChange={setTab}
             tabBarExtraContent={(() => {
-              if (tab !== 'main' && tab !== 'reference') return null;
-              const pool = tab === 'main' ? main : reference;
-              const selectableIds = pool.map(item => item.creatorId).filter(id => activeCreatorIds.includes(id));
-              if (selectableIds.length === 0) return null;
-              const allSelected = selectableIds.every(id => contactSelection.includes(id));
+              const pool = tab === 'main' ? main : tab === 'reference' ? reference : [];
+              const selectableIds = (tab === 'main' || tab === 'reference')
+                ? pool.map(item => item.creatorId).filter(id => activeCreatorIds.includes(id))
+                : [];
+              const allSelected = selectableIds.length > 0 && selectableIds.every(id => contactSelection.includes(id));
               return (
-                <Checkbox
-                  checked={allSelected}
-                  disabled={running || !canSave || membership.status !== 'success'}
-                  style={{ fontWeight: 600, fontSize: 12.5, color: '#334155' }}
-                  onChange={event => setContactSelection(prev => event.target.checked
-                    ? [...new Set([...prev, ...selectableIds])].slice(0, 100)
-                    : prev.filter(id => !selectableIds.includes(id)))}
-                >
-                  {allSelected
-                    ? (isEn ? 'Deselect group' : 'Bỏ chọn nhóm này')
-                    : (isEn ? `Select all (${selectableIds.length})` : `Chọn tất cả (${selectableIds.length} kênh)`)}
-                </Checkbox>
+                <div style={{ display: 'flex', alignItems: 'center', gap: 12, flexWrap: 'wrap' }}>
+                  {candidates != null && (
+                    <Input
+                      allowClear
+                      size="small"
+                      prefix={<SearchOutlined style={{ color: '#94A3B8' }} />}
+                      placeholder={isEn ? 'Search name or @handle...' : 'Tìm tên hoặc @tài khoản...'}
+                      value={searchQuery}
+                      onChange={e => setSearchQuery(e.target.value)}
+                      style={{ width: 220, borderRadius: 8 }}
+                    />
+                  )}
+                  {selectableIds.length > 0 && (
+                    <Checkbox
+                      checked={allSelected}
+                      disabled={running || !canSave || membership.status !== 'success'}
+                      style={{ fontWeight: 600, fontSize: 12.5, color: '#334155' }}
+                      onChange={event => setContactSelection(prev => event.target.checked
+                        ? [...new Set([...prev, ...selectableIds])].slice(0, 100)
+                        : prev.filter(id => !selectableIds.includes(id)))}
+                    >
+                      {allSelected
+                        ? (isEn ? 'Deselect group' : 'Bỏ chọn nhóm này')
+                        : (isEn ? `Select all (${selectableIds.length})` : `Chọn tất cả (${selectableIds.length} kênh)`)}
+                    </Checkbox>
+                  )}
+                </div>
               );
             })()}
-            items={[
+            items={(() => {
+              const q = searchQuery.trim().toLocaleLowerCase('vi-VN');
+              const matchesSearch = (item: { displayName?: string | null; userName?: string | null; niche?: string | null; category?: string | null }) =>
+                !q || `${item.displayName ?? ''} ${item.userName ?? ''} ${item.niche ?? ''} ${item.category ?? ''}`.toLocaleLowerCase('vi-VN').includes(q);
+              const filteredMain = main.map((item, idx) => ({ item, pos: idx + 1 })).filter(({ item }) => matchesSearch(item));
+              const filteredRef = reference.map((item, idx) => ({ item, pos: idx + 1 })).filter(({ item }) => matchesSearch(item));
+              const filteredExcluded = excluded?.filter(item => matchesSearch(item));
+              return [
               {
                 key: 'main', label: isEn ? `Primary Picks · ${main.length}` : `Đề xuất chính · ${main.length}`, children: <>
-                  {main.length ? (
+                  {filteredMain.length ? (
                     <div className="rec-results-list">
-                      <div className="rec-cards-grid">{main.map((item, index) => renderCandidate(item, false, index + 1))}</div>
+                      <div className="rec-cards-grid">{filteredMain.map(({ item, pos }) => renderCandidate(item, false, pos))}</div>
                     </div>
-                  ) : <Empty description={candidates == null ? (isEn ? 'No results yet. Open history or run a new evaluation.' : 'Chưa có kết quả. Mở lịch sử hoặc chủ động chạy mới.') : (isEn ? 'No primary picks in this run' : 'Lượt này không có đề xuất chính')} />}
+                  ) : <Empty description={q && main.length ? (isEn ? `No channels match "${searchQuery.trim()}"` : `Không tìm thấy kênh khớp "${searchQuery.trim()}"`) : candidates == null ? (isEn ? 'No results yet. Open history or run a new evaluation.' : 'Chưa có kết quả. Mở lịch sử hoặc chủ động chạy mới.') : (isEn ? 'No primary picks in this run' : 'Lượt này không có đề xuất chính')} />}
                 </>
               },
               {
                 key: 'reference', label: isEn ? `Provisional · ${reference.length}` : `Tham khảo · ${reference.length}`, children: <>
-                  {reference.length ? (
+                  {filteredRef.length ? (
                     <div className="rec-results-list">
-                      <div className="rec-cards-grid">{reference.map((item, index) => renderCandidate(item, false, index + 1))}</div>
+                      <div className="rec-cards-grid">{filteredRef.map(({ item, pos }) => renderCandidate(item, false, pos))}</div>
                     </div>
-                  ) : <Empty description={isEn ? 'No provisional channels in this run' : 'Không có kênh tham khảo trong dữ liệu lượt này'} />}
+                  ) : <Empty description={q && reference.length ? (isEn ? `No channels match "${searchQuery.trim()}"` : `Không tìm thấy kênh khớp "${searchQuery.trim()}"`) : (isEn ? 'No provisional channels in this run' : 'Không có kênh tham khảo trong dữ liệu lượt này')} />}
                 </>
               },
               {
@@ -1905,7 +1929,7 @@ export default function AiRecommendationTab({
                       ? 'These channels did not meet the scoring requirements for this run.'
                       : 'Các kênh dưới đây không đủ điều kiện chấm điểm trong lượt đánh giá này.'}
                   </p>
-                  {excluded ? excluded.length ? <div className="rec-cards-grid">{excluded.map(item => <article className="rec-creator-card rec-card-compact" key={item.creatorId}>
+                  {filteredExcluded ? filteredExcluded.length ? <div className="rec-cards-grid">{filteredExcluded.map(item => <article className="rec-creator-card rec-card-compact" key={item.creatorId}>
                     <header className="rec-identity"><CreatorAvatar size={44} src={item.avatarUrl} name={item.displayName || item.userName} /><div className="rec-author"><h3>{item.displayName || item.userName || (isEn ? 'Unnamed channel' : 'Kênh chưa có tên')}</h3><p>{item.userName ? '@' + item.userName.replace(/^@+/, '') : (isEn ? 'No handle' : 'Chưa có tên tài khoản')}</p></div></header>
                     {item.platform && <div className="rec-statuses"><Tag>{item.platform}</Tag></div>}
                     <div className="rec-reason-summary">
@@ -1914,10 +1938,10 @@ export default function AiRecommendationTab({
                     {!!item.reasons?.some(r => formatExcludedReason(r, isEn) !== (item.message ? formatExcludedReason(item.message, isEn) : '')) && (
                       <details className="rec-details"><summary>{isEn ? 'View detailed reasons' : 'Xem chi tiết lý do'}</summary>{renderExcludedReasons(item.reasons!, isEn)}</details>
                     )}
-                  </article>)}</div> : <Empty description={isEn ? 'No excluded channels in this run' : 'Không có kênh nào bị loại trong lượt này'} /> : <Empty description={excludedCount > 0 ? (isEn ? `Could not resolve ${excludedCount} channels from run history.` : `Không thể xác định ${excludedCount} kênh từ dữ liệu lịch sử của lượt này.`) : viewedRun ? (isEn ? 'History does not include detailed reasons.' : 'Lịch sử không cung cấp danh sách và lý do chi tiết.') : (isEn ? 'No evaluation data yet' : 'Chưa có dữ liệu từ lượt đánh giá')} />}
+                  </article>)}</div> : <Empty description={q && excluded?.length ? (isEn ? `No channels match "${searchQuery.trim()}"` : `Không tìm thấy kênh khớp "${searchQuery.trim()}"`) : (isEn ? 'No excluded channels in this run' : 'Không có kênh nào bị loại trong lượt này')} /> : <Empty description={excludedCount > 0 ? (isEn ? `Could not resolve ${excludedCount} channels from run history.` : `Không thể xác định ${excludedCount} kênh từ dữ liệu lịch sử của lượt này.`) : viewedRun ? (isEn ? 'History does not include detailed reasons.' : 'Lịch sử không cung cấp danh sách và lý do chi tiết.') : (isEn ? 'No evaluation data yet' : 'Chưa có dữ liệu từ lượt đánh giá')} />}
                 </>
               },
-            ]} />}
+            ]; })()} />}
         </div>
       </section>
 
