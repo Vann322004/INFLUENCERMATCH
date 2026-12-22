@@ -98,7 +98,7 @@ export default function AdminSidebar({ mobile = false, compact = false, open = f
       id="admin-navigation"
       title={<span style={{ color: '#FFFFFF', fontWeight: 700 }}>Menu điều hướng</span>}
       placement="left"
-      width="min(320px, 100vw)"
+      width={isManager ? 'min(330px, 100vw)' : 'min(320px, 100vw)'}
       className="admin-navigation-drawer"
       open={open}
       onClose={onClose}
@@ -112,7 +112,7 @@ export default function AdminSidebar({ mobile = false, compact = false, open = f
     </Drawer>
   );
 
-  return <Sider width={240} collapsedWidth={62} collapsed={collapsed} className="app-sider"
+  return <Sider width={isManager ? 260 : 240} collapsedWidth={62} collapsed={collapsed} className="app-sider"
     style={{ position: 'sticky', top: 0, height: '100dvh', maxHeight: '100dvh', overflow: 'hidden', flexShrink: 0, zIndex: 100 }}>
     {content}
   </Sider>;

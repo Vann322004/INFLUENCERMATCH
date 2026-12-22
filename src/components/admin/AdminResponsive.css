@@ -41,6 +41,7 @@
   text-align: left;
 }
 .admin-nav-label { white-space: normal; overflow: visible; }
+.admin-nav-item--creator .admin-nav-label { min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .admin-navigation-drawer .admin-nav-item { min-height: 44px; }
 .admin-navigation-drawer .sidebar-brand-btn { min-height: 44px; }
 .admin-workspace :is(button, a, input, [tabindex]):focus-visible,

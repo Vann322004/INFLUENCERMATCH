@@ -53,6 +53,7 @@ const AdminSupportRequestsPage = lazy(() => import('./pages/admin/support/AdminS
 // ── Data Manager Imports ─────────────────────────────
 const DataManagerDashboardPage = lazy(() => import('./pages/data-manager/dashboard/DataManagerDashboardPage'));
 const CreatorCatalogPage = lazy(() => import('./pages/data-manager/creators/CreatorCatalogPage'));
+const SavedCreatorsPage = lazy(() => import('./pages/data-manager/creators/SavedCreatorsPage'));
 const CreatorClaimReviewPage = lazy(() => import('./pages/data-manager/claims/CreatorClaimReviewPage'));
 const CollectionJobsPage = lazy(() => import('./pages/data-manager/jobs/CollectionJobsPage'));
 const DataQualityPage = lazy(() => import('./pages/data-manager/quality/DataQualityPage'));
@@ -642,6 +643,7 @@ function RouteShell() {
             <Route index element={<Navigate to="/data-manager/dashboard" replace />} />
             <Route path="dashboard" element={<DataManagerDashboardPage />} />
             <Route path="creators" element={<CreatorCatalogPage />} />
+            <Route path="creator-list" element={<SavedCreatorsPage />} />
             <Route path="creator-claims" element={<CreatorClaimReviewPage />} />
             <Route path="jobs" element={<CollectionJobsPage />} />
             <Route path="data-quality" element={<DataQualityPage />} />

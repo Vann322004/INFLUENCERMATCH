@@ -94,7 +94,7 @@ export default function AdminSidebarNav({
                 <button
                   type="button"
                   key={item.key}
-                  className={`admin-nav-item ${active ? 'active' : ''}`}
+                  className={`admin-nav-item ${isManager && ['creators', 'creator-list'].includes(item.key) ? 'admin-nav-item--creator' : ''} ${active ? 'active' : ''}`}
                   onClick={() => onNavigate(item.path)}
                   aria-current={active ? 'page' : undefined}
                   aria-label={item.label}

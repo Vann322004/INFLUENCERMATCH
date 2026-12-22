@@ -53,14 +53,10 @@ export default function AdminSidebarUserSection({
     }
   };
 
-  const handleOpenSettings = () => {
-    navigate(isManager ? '/data-manager/scoring' : '/admin/accounts');
-  };
-
   const userDropdownItems: MenuProps['items'] = [
     { key: 'user-profile', icon: <IdcardOutlined />, label: 'Thông tin cá nhân', onClick: () => navigate(isManager ? '/data-manager/profile' : '/admin/profile') },
     { key: 'profile', icon: <UserOutlined />, label: isManager ? 'Hồ sơ Quản lý dữ liệu' : 'Hồ sơ Quản trị viên', onClick: handleOpenProfile },
-    { key: 'settings', icon: <SettingOutlined />, label: isManager ? 'Cấu hình thuật toán' : 'Cài đặt hệ thống', onClick: handleOpenSettings },
+    ...(!isManager ? [{ key: 'settings', icon: <SettingOutlined />, label: 'Cài đặt hệ thống', onClick: () => navigate('/admin/accounts') }] : []),
     { type: 'divider' },
     { key: 'logout', icon: <LogoutOutlined />, danger: true, label: 'Đăng xuất', onClick: onLogout },
   ];

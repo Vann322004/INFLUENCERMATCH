@@ -20,5 +20,6 @@ export const DATA_MANAGER_ROUTES = {
   TAXONOMY: '/data-manager/taxonomy',
   SCORING: '/data-manager/scoring',
   CREATORS: '/data-manager/creators',
+  CREATOR_LIST: '/data-manager/creator-list',
   CREATOR_CLAIMS: '/data-manager/creator-claims',
 };
