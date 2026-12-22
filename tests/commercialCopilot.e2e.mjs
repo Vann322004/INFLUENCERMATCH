@@ -48,7 +48,10 @@ try {
     await page.addInitScript(()=>localStorage.setItem('im_browser_auth_session',JSON.stringify({
       id:'brand-qa',accessToken:'local-test',refreshToken:null,user:{id:'brand',role:'BRAND',permissions:['MANAGE_OWN_RELATIONSHIP']},
     })));
+    if (process.env.RATE_ONLY) await page.addInitScript(() =>
+      localStorage.setItem('im_language', navigator.language.startsWith('en') ? 'en' : 'vi'));
     let control = '';
+    let rateFailed=false;
     const requests=[];
     const deal={id,campaignId,status:'CONTACTED',revision:1,proposal:null,acceptedRevision:null,collaborationId:null,
       availableDeliveryMethods:['PORTAL_ONLY'],channels:[{creatorId:'x',platform:'TIKTOK',username:'qa_match'}]};
@@ -65,7 +68,13 @@ try {
     await page.route('**/api/v1/**',async route=>{
       const req=route.request(),path=new URL(req.url()).pathname;
       let data=path.includes(second.id)?second:deal;
-      if(path.endsWith('/copilot/chat')){
+      if(path.endsWith('/rate-cards')){
+        if(process.env.RATE_ONLY && !rateFailed){ rateFailed=true; return route.fulfill({status:503,json:{}}); }
+        const rate={id:'review',name:'Review QA',platform:'TIKTOK',format:'REVIEW',
+          priceVnd:6000000,turnaroundDays:7,usageRightsDays:30,deliverables:['QA checklist']};
+        data=[rate,{...rate,id:'bundle',format:'COMBO',name:'Bundle QA'},
+          {...rate,id:'story',platform:'INSTAGRAM',format:'STORY',name:'Story QA'}];
+      } else if(path.endsWith('/copilot/chat')){
         const body=req.postDataJSON();
         requests.push(body);
         if (control === 'fail') {
@@ -92,6 +101,67 @@ try {
       await route.fulfill({json:{success:true,data}});
     });
     await page.goto('http://127.0.0.1:'+server.httpServer.address().port+'/crm?campaignId='+campaignId);
+    if(process.env.RATE_ONLY){
+      const row=page.locator('.contact-deal-list > *').filter({hasText:'second_creator'});
+      await row.locator('.contact-invitation-buttons button').first().click();
+      const panel=page.locator('.rc-panel');
+      await page.locator('.rc-analysis').getByText(/50%/).waitFor();
+      await panel.locator('[role=alert] button').click();
+      const open=async()=>{
+        await panel.getByText(/\(3\)/).click();
+        await page.locator('.rc-catalog .rc-box').nth(2).waitFor().catch(async error=>{console.error(await page.locator('body').innerText().then(s=>s.slice(-550)));throw error;});
+      };
+      await open();
+      const catalog=page.locator('.rc-catalog');
+      assert.equal(await catalog.locator('.rc-box button:not(.ant-btn-link)').count(),0);
+      assert.ok(await catalog.evaluate(el=>el.scrollWidth<=el.clientWidth+1));
+      await page.keyboard.press('Escape');
+      await catalog.waitFor({state:'hidden'});
+      const en=locale==='en-US';
+      await page.getByRole('button',{name:en? /edit proposal/i : /Chỉnh sửa đề xuất/i}).click();
+      const fee=page.locator('#fee');
+      const terms=page.locator('#terms');
+      await terms.fill('Keep this');
+      await open();
+      assert.equal(await catalog.locator('.rc-box').nth(1).locator('.ant-btn-primary').count(),0);
+      await catalog.getByText(en?'Apply price only':'Chỉ áp dụng giá',{exact:true}).first().click();
+      await page.locator('.rc-equal').waitFor();
+      assert.equal(await terms.inputValue(),'Keep this');
+      for(const amount of ['5000000','7000000']){
+        await fee.fill(amount);
+        await page.locator('.rc-note').filter({hasText:en?'16.67%':'16,67%'}).waitFor();
+      }
+      await fee.fill('15000000');
+      await page.locator('.contact-proposal-left [role=alert]').first().waitFor();
+      await open();
+      await catalog.locator('.rc-box .ant-btn-primary').first().click();
+      assert.equal(await terms.inputValue(),'Keep this');
+      await catalog.locator('.rc-box .ant-btn-primary').click();
+      await catalog.waitFor({state:'hidden'});
+      assert.match(await terms.inputValue(),/Keep this.*30/s);
+      assert.equal(await page.locator('#units_0_checklist').inputValue(),'QA checklist');
+      assert.equal(await fee.inputValue(),en?'6,000,000':'6.000.000');
+      assert.ok(await panel.evaluate(el=>el.scrollWidth<=el.clientWidth+1));
+      if (width===1366) {
+        await page.locator('#units_0_quantity').fill('2');
+        await page.locator('.rc-note').waitFor({state:'hidden'});
+        await page.getByRole('button',{name:/Thêm hạng mục/}).click();
+        await open();
+        await catalog.locator('.rc-box .ant-btn-primary').first().click();
+        const confirm=catalog.locator('.rc-box .ant-btn-primary');
+        assert.ok(await confirm.isDisabled());
+        await catalog.locator('.ant-select').click();
+        await page.locator('.ant-select-item-option').last().click();
+        await confirm.click();
+        await catalog.waitFor({state:'hidden'});
+        assert.equal(await page.locator('#units_0_quantity').inputValue(),'2');
+        assert.equal(await page.locator('#units_1_checklist').inputValue(),'QA checklist');
+        assert.equal((await terms.inputValue()).split('30').length,2);
+      }
+      console.log('Rate cards OK', width, locale,colorScheme);
+      await page.close();
+      continue;
+    }
     const sendStarter=async()=>{
       const followup=drawer.locator('.im-copilot-suggestions button').first();
       if(await followup.isVisible()) return followup.click();
@@ -126,12 +196,12 @@ try {
     const field=page.locator('.contact-compose-body textarea').first();
     await field.fill('QA unsent');
     const floating=page.locator('.im-copilot-launch');
-    const ask=page.locator('.contact-compose-title button');
+    assert.equal(await page.locator('.contact-compose-title button').count(),0);
     const input=drawer.locator('.im-copilot-composer-box textarea');
     const focused = async locator => page.waitForFunction(el=>document.activeElement===el,await locator.elementHandle());
-    assert.equal(await floating.isVisible(), width>=1220);
-    for(const trigger of width>=1220 ? [floating,ask] : [ask]){
-      await trigger.click();
+    assert.ok(await floating.isVisible());
+    for(const useButton of [false,true]){
+      await floating.click();
       await focused(input);
       const send=drawer.locator('.im-copilot-tools button.ant-btn-primary');
       assert.ok(await send.isDisabled());
@@ -141,7 +211,7 @@ try {
       await page.keyboard.insertText('bao nhiêu ngân sách?');
       assert.equal(requests.length,before);
       assert.ok(await send.isEnabled());
-      if(trigger===ask) await send.click();
+      if(useButton) await send.click();
       else await page.keyboard.press('Enter');
       await drawer.getByText('CRM QA',{exact:true}).waitFor();
       assert.equal(await details.evaluate(el=>el.open),true);
@@ -151,13 +221,13 @@ try {
       await drawer.getByRole('button',{name:locale==='en-US'?'New conversation':'Cuộc trò chuyện mới'}).click();
       await page.keyboard.press('Escape');
       await drawer.waitFor({state:'hidden'});
-      await focused(trigger).catch(async error => {
-        console.error(width,trigger===ask?'ask':'float',await page.evaluate(()=>document.activeElement.className));
+      await focused(floating).catch(async error => {
+        console.error(width,useButton?'send':'enter',await page.evaluate(()=>document.activeElement.className));
         throw error;
       });
       assert.equal(await field.inputValue(),'QA unsent');
     }
-    await page.locator('.contact-compose-title button').click();
+    await floating.click();
     await drawer.locator('.im-copilot-record').filter({hasText:'qa_match'}).waitFor();
     assert.equal(await drawer.getByText('CRM QA').count(),0);
     await sendStarter();
@@ -180,7 +250,7 @@ try {
     assert.equal(await drawer.getByText('CRM QA').count(),0);
     await drawer.getByRole('button',{name:locale==='en-US'?'Close':'Đóng',exact:true}).click();
     assert.equal(await field.inputValue(),'QA unsent');
-    await page.locator('.contact-compose-title button').click();
+    await floating.click();
     control = 'delay';
     await sendStarter();
     await drawer.getByRole('button',{name:locale==='en-US'?'Close':'Đóng',exact:true}).click();
@@ -217,7 +287,7 @@ try {
         await page.getByLabel('Điều khoản hợp tác').fill('QA private edits');
         await page.keyboard.press('Tab');
         const snapshot=await fields();
-        await ask.click();
+        await floating.click();
         await focused(input);
         await sendStarter();
         await drawer.getByText('CRM QA',{exact:true}).waitFor();
@@ -225,7 +295,7 @@ try {
         assert.equal(requests.at(-1).context.selectedDealIds,undefined);
         assert.ok(!JSON.stringify(requests).includes('QA private edits'));
         await page.keyboard.press('Escape');
-        await focused(ask);
+        await focused(floating);
         assert.deepEqual(await fields(),snapshot);
         if(editing){
           await page.getByRole('button',{name:'Hủy chỉnh sửa',exact:true}).click();

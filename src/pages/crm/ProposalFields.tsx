@@ -1,18 +1,14 @@
-import { wf, workflowLocale } from '../../i18n/workflow.ts';
+import { wf } from '../../i18n/workflow.ts';
 import { useTranslation } from 'react-i18next';
 import { Button, Form, Input, InputNumber, Select } from 'antd';
 import type { FormInstance } from 'antd';
-import { DeleteOutlined, PlusOutlined } from '@ant-design/icons';
 import dayjs from 'dayjs';
 import { FormDateTimePicker } from '../../components/common/FormDatePickers';
 import type { Deal } from '../../services/api/dealService';
 import type { ProposalForm } from './proposalForm';
-const numberFormat = {
-  formatter: (value?: number | string) => value == null ? '' : String(value).replace(/\B(?=(\d{3})+(?!\d))/g, workflowLocale() === 'en-US' ? ',' : '.'),
-  parser: (value?: string) => (value ?? '').replace(/[.,]/g, ''),
-};
+import ProposalNumberInput from './ProposalNumberInput';
 
-export default function ProposalFields({ form, deal, initialValues, mutable, busy, onDirty, onFinish, feeWarning }: {
+export default function ProposalFields({ form, deal, initialValues, mutable, busy, onDirty, onFinish, feeWarning, feeNote, mobileRates }: {
   form: FormInstance<ProposalForm>;
   deal: Deal;
   initialValues: Partial<ProposalForm>;
@@ -21,6 +17,8 @@ export default function ProposalFields({ form, deal, initialValues, mutable, bus
   onDirty: () => void;
   onFinish: (values: ProposalForm) => void;
   compose?: boolean;
+  feeNote?: React.ReactNode;
+  mobileRates?: React.ReactNode;
   feeWarning?: string;
 }) {
   useTranslation('outreach');
@@ -33,7 +31,8 @@ export default function ProposalFields({ form, deal, initialValues, mutable, bus
       <div className="contact-step-block">
         <div className="contact-step-head"><h4>{wf('feeKPICommitment')}</h4></div>
         <div className="contact-form-grid-3">
-          <Form.Item className={mark(current?.fee !== previous?.fee)} name="fee" validateStatus={feeWarning ? "error" : undefined} help={feeWarning ? <span role="alert">{feeWarning}</span> : undefined} label={wf('totalFeeVND')} rules={[{ required: true, message: wf('pleaseEnterTheTotalFee') }, { type: 'number', min: 1, message: wf('feeInvalid') }]}><InputNumber<number | string> max={Number.MAX_SAFE_INTEGER} precision={0} controls={false} suffix="₫" style={{ width: '100%' }} {...numberFormat} /></Form.Item>
+          <div><Form.Item className={mark(current?.fee !== previous?.fee)} name="fee" validateStatus={feeWarning ? "error" : undefined} help={feeWarning ? <span role="alert">{feeWarning}</span> : undefined} label={wf('totalFeeVND')} rules={[{ required: true, message: wf('pleaseEnterTheTotalFee') }, { type: 'number', min: 1, message: wf('feeInvalid') }]}><ProposalNumberInput suffix="₫" /></Form.Item>
+          {feeNote}{mobileRates}</div>
           <Form.Item className={mark(current?.kpiType !== previous?.kpiType)} name="kpiType" label={wf('kpiCommitment')}>
             <Select allowClear placeholder={wf('noKPICommitment')} onChange={value => { if (!value) form.setFieldValue('kpiTarget', null); }} options={[
               { value: 'VIEWS', label: wf('views') },
@@ -51,7 +50,7 @@ export default function ProposalFields({ form, deal, initialValues, mutable, bus
               return Promise.reject(new Error(wf('selectAKPIAndEnterAPositive')));
             },
           })]}>
-            <InputNumber<number | string> {...numberFormat} min={1} max={Number.MAX_SAFE_INTEGER} precision={0} controls={false} style={{ width: '100%' }} />
+            <ProposalNumberInput />
           </Form.Item>
         </div>
         <p className="contact-kpi-hint">{wf('kpisBecomeBindingOnConfirmationLeaveBlank')}</p>

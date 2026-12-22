@@ -8,7 +8,7 @@ import { dealLabel } from './cooperationDisplay';
 import { invitationTemplates, invitationTemplateValues, proposalPayload, localDate } from './proposalForm';
 import type { InvitationTemplateId, ProposalForm } from './proposalForm';
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { creatorPortalService, type CreatorRateCardPackage } from '../../services/api/creatorPortalService';
+import { useProposalRates } from './ProposalRateCards';
 import { Alert, App, Button, Form, Input, Modal, Segmented, Select, Skeleton, Tag } from 'antd';
 import { isAxiosError } from 'axios';
 import { useWorkflowResource } from '../../hooks/useWorkflowResource';
@@ -62,7 +62,6 @@ function ProposalEditor({ campaignId, deal, initialDelivery, history, readOnly, 
   const [form] = Form.useForm<ProposalForm>();
   const [confirmForm] = Form.useForm();
   const [confirmOpen, setConfirmOpen] = useState(false);
-  const [cancelOpen, setCancelOpen] = useState(false);
   const [cancelForm] = Form.useForm<{ reason: string }>();
   const agreementSource = Form.useWatch('agreementSource', confirmForm);
   const navigate = useNavigate();
@@ -93,40 +92,6 @@ function ProposalEditor({ campaignId, deal, initialDelivery, history, readOnly, 
   const [deliveryMethod, setDeliveryMethod] = useState<string | undefined>(initialDelivery?.deliveryMethod ?? availableMethods[0]);
   const [manualLink, setManualLink] = useState('');
   const [error, setError] = useState('');
-  const [rateCards, setRateCards] = useState<CreatorRateCardPackage[]>([]);
-  const primaryCreatorId = deal.channels[0]?.creatorId;
-  useEffect(() => {
-    if (!primaryCreatorId) return;
-    const controller = new AbortController();
-    void creatorPortalService.fetchCreatorRateCards(primaryCreatorId, controller.signal).then((items) => {
-      if (!controller.signal.aborted) setRateCards(items);
-    });
-    return () => controller.abort();
-  }, [primaryCreatorId]);
-  const applyRateCard = (pkgId: string) => {
-    const pkg = rateCards.find((item) => item.id === pkgId);
-    if (!pkg) return;
-    const due = new Date(Date.now() + Math.max(1, pkg.turnaroundDays) * 86400000);
-    const pad = (n: number) => String(n).padStart(2, '0');
-    const dueStr = `${due.getFullYear()}-${pad(due.getMonth() + 1)}-${pad(due.getDate())}T18:00`;
-    const currentTerms = form.getFieldValue('terms') as string | undefined;
-    form.setFieldsValue({
-      fee: pkg.priceVnd,
-      terms: currentTerms?.trim()
-        ? currentTerms
-        : wf('packageDeliveryInDaysImageRightsFor', { v0: pkg.name, v1: pkg.turnaroundDays, v2: pkg.usageRightsDays }),
-      units: deal.channels.map((ch) => ({
-        creatorId: ch.creatorId,
-        contentType: pkg.format,
-        quantity: 1,
-        dueAt: dueStr,
-        checklist: (pkg.deliverables || []).join('\n'),
-        maxRevisionRounds: 1,
-      })),
-    });
-    setDirty(true);
-    message.success(wf('appliedCreatorPackage', { v0: pkg.name }));
-  };
   const lock = useRef(false);
   const sessionId = getAuthSessionId();
   const mutable = !readOnly && ['CONTACTED', 'NEGOTIATING'].includes(deal.status);
@@ -146,6 +111,8 @@ function ProposalEditor({ campaignId, deal, initialDelivery, history, readOnly, 
   const connectMode = showConnectChoice && outreachMode === 'connect';
   useUnsavedProposal((dirty && (!published || proposalEditState(deal, values).changed))
     || (connectMode && connectMessage !== (deal.connectRequest?.message ?? '')));
+  const rates = useProposalRates(deal, history, form, values, !connectMode, editable && !busy && !newer,
+    () => setDirty(true), availableToInvite);
   const cancelEdit = () => {
     form.resetFields();
     setDeliveryMethod(initialDelivery?.deliveryMethod ?? availableMethods[0]);
@@ -158,6 +125,7 @@ function ProposalEditor({ campaignId, deal, initialDelivery, history, readOnly, 
   const counteroffer = deal.proposal?.kind === 'COUNTEROFFER' ? deal.proposal : null;
   const canConfirm = (getStoredUser()?.permissions ?? []).includes('MANAGE_OWN_COLLABORATION');
   const canCancel = !readOnly && canConfirm && !deal.hasFinalContract && deal.contractStatus !== 'SIGNED' && (mutable || (deal.status === 'CONFIRMED' && deal.collaborationStatus === 'PLANNED'));
+  const [cancelOpen, setCancelOpen] = useState(false);
   const cancelLabel = deal.collaborationId ? wf('cancelBeforeStarting') : delivery ? wf('withdrawInvitation') : wf('cancelOutreach');
   const resendState = emailResendState(deal, delivery, readOnly || budgetExpired);
   const manual = deliveryMethod === 'MANUAL_LINK';
@@ -370,7 +338,7 @@ function ProposalEditor({ campaignId, deal, initialDelivery, history, readOnly, 
     {error && <Alert showIcon type="error" title={error} action={<Button onClick={onSaved}>{wf('refreshStatus')}</Button>} />}
     {showConnectChoice && outreachMode === 'connect' ? (
       <>
-      <div className="contact-proposal-grid">
+      <div className="contact-proposal-grid contact-connect-grid">
         <div className="contact-proposal-left" style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
           {connectStatus === 'SENT' && (
             <Alert
@@ -393,10 +361,10 @@ function ProposalEditor({ campaignId, deal, initialDelivery, history, readOnly, 
               description={wf('sendAnotherConnectionRequestOrPrepareA')}
             />
           )}
-          <div style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
+          <div className="contact-message-field">
             <strong>{wf('introductionOptional')}</strong>
             <Input.TextArea
-              rows={4}
+              rows={5}
               maxLength={1000}
               aria-label={wf('connectionMessage')}
               disabled={busy || connectStatus === 'SENT'}
@@ -440,28 +408,11 @@ function ProposalEditor({ campaignId, deal, initialDelivery, history, readOnly, 
       </>
     ) : (
       <>
-
+    {rates.modal}{rates.analysis}
     <div className="contact-proposal-grid">
       <div className="contact-proposal-left">
-        {editable && !published && (rateCards.length > 0 || !deal.proposal) && (
+        {editable && !published && !deal.proposal && (
           <div className="contact-proposal-presets">
-            {rateCards.length > 0 && (
-              <div className="contact-reuse-proposal">
-                <span>{wf('applyRateCard')}</span>
-                <Select
-                  aria-label={wf('applyCreatorPackage')}
-                  placeholder={wf('selectCreatorPackage')}
-                  value={undefined}
-                  disabled={busy}
-                  onChange={applyRateCard}
-                  options={rateCards.map((pkg) => ({
-                    value: pkg.id,
-                    label: `${pkg.name} · ${workflowMoney(pkg.priceVnd)}`,
-                  }))}
-                />
-              </div>
-            )}
-            {!deal.proposal && (
               <div className="contact-reuse-proposal">
                 <span>{wf('invitationTemplate')}</span>
                 <Select<InvitationTemplateId>
@@ -475,16 +426,15 @@ function ProposalEditor({ campaignId, deal, initialDelivery, history, readOnly, 
                 />
                 <small className="contact-template-note">{wf('sampleValuesEditBeforeSending')}</small>
               </div>
-            )}
           </div>
         )}
-        <ProposalFields feeWarning={overBudget ? wf('feeOver', {
+        <ProposalFields feeNote={rates.note} mobileRates={rates.mobile} feeWarning={overBudget ? wf('feeOver', {
           amount: workflowMoney(fee - availableToInvite), limit: workflowMoney(availableToInvite),
         }) : undefined} form={form} deal={deal} initialValues={initialValues} mutable={editable} busy={busy} onDirty={() => setDirty(true)} onFinish={values => { if (editable && (!published || preparing)) void save(values); }} />
       </div>
 
       <aside className="contact-proposal-right">
-        {deal.proposal && (
+        {(deal.proposal || values) && (
           <div className="contact-summary-card">
             <div className="contact-summary-head">
               <span>{wf('proposalSUMMARY')}</span>
@@ -492,23 +442,24 @@ function ProposalEditor({ campaignId, deal, initialDelivery, history, readOnly, 
             </div>
             <small>{wf('negotiationRoundsBrand')} {deal.brandResponseCount ?? '—'} {wf('creator')} {deal.creatorResponseCount ?? '—'}</small>
             <div className="contact-summary-main">
-              <strong>{(values?.units ?? deal.proposal.deliverables).reduce((sum, item) => sum + (item.quantity ?? 0), 0)} {wf('deliverablesLabel330')}</strong>
+              <strong>{(values?.units ?? deal.proposal?.deliverables ?? []).reduce((sum, item) => sum + (item.quantity ?? 0), 0)} {wf('deliverablesLabel330')}</strong>
               <span className="contact-summary-fee">{typeof fee === 'number' ? workflowMoney(fee) : '—'}</span>
             </div>
             <div className="contact-summary-divider" />
             <div className="contact-summary-meta">
               <span>{wf('kpiCommitment')}</span>
-              <strong>{(values ? values.kpiTarget : deal.proposal.kpiTarget)?.toLocaleString(workflowLocale()) ?? wf('notApplicable')}</strong>
+              <strong>{(values ? values.kpiTarget : deal.proposal?.kpiTarget)?.toLocaleString(workflowLocale()) ?? wf('notApplicable')}</strong>
             </div>
-            {(values ? values.units?.[0]?.dueAt : deal.proposal.deliverables[0]?.dueAt) && (
+            {(values ? values.units?.[0]?.dueAt : deal.proposal?.deliverables[0]?.dueAt) && (
               <div className="contact-summary-meta">
                 <span>{wf('deliveryDeadline')}</span>
-                <strong>{new Date(values ? values.units[0].dueAt + ':00+07:00' : deal.proposal.deliverables[0].dueAt).toLocaleString(workflowLocale(), { timeZone: 'Asia/Ho_Chi_Minh', day: '2-digit', month: workflowLocale() === 'en-US' ? 'short' : '2-digit', year: 'numeric', hour: '2-digit', minute: '2-digit' })}</strong>
+                <strong>{new Date(values ? values.units[0].dueAt + ':00+07:00' : deal.proposal?.deliverables[0]?.dueAt ?? '').toLocaleString(workflowLocale(), { timeZone: 'Asia/Ho_Chi_Minh', day: '2-digit', month: workflowLocale() === 'en-US' ? 'short' : '2-digit', year: 'numeric', hour: '2-digit', minute: '2-digit' })}</strong>
               </div>
             )}
           </div>
         )}
 
+        {rates.desktop}
         {mutable && <div className="contact-route-summary" aria-live="polite">
           <strong>{availableToInvite !== null ? wf('availableInvitationBudget', { v0: Math.max(0, availableToInvite).toLocaleString(workflowLocale()) })
             : budgetLoading ? wf('loadingCampaignBudget') : wf('invitationBudgetUnavailable')}</strong>

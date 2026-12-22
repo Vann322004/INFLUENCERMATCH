@@ -167,10 +167,6 @@ function OutreachWorkspace({ campaignId, initialIds, assessment, campaignSelecto
   const focusDeal = contract ? resource.data?.deals.find(d => d.collaborationId === contract.id) : editedOffer;
   const channel = focusDeal?.channels.map(c => c.platform + ' · @' + (c.username ?? '').replace(/^@/, '')).join(', ');
   const copilot = useCopilotContext();
-  const ask = copilot && <Button className="contact-ask-match" size="small" type="text" icon={<RobotOutlined />}
-    onClick={event => copilot.launch(event.currentTarget)}>
-    {en ? 'Ask Match' : 'Hỏi Match'}
-  </Button>;
   const [analysisIds, setAnalysisIds] = useState<string[]>([]);
   const canAnalyze = (deal: Deal) => canManage && !!deal.lastSentProposal && !deal.invitationExpirationReason &&
     (['CONTACTED', 'NEGOTIATING'].includes(deal.status) ||
@@ -581,12 +577,12 @@ function OutreachWorkspace({ campaignId, initialIds, assessment, campaignSelecto
         {workspaceTab === 'channels' && <Button type="primary" loading={checking} disabled={resource.status !== 'success' || busy || terminal || stale || (selected.length > 0 && !evaluated)} onClick={() => void check()}>{wf('createInvitation')}{selected.length ? wf('channelsLabel93', { v0: selected.length }) : ''}</Button>}
       </div>
     </footer>
-    {contract ? <EContractPanel key={contract.id} id={contract.id} titleAction={ask} inspectOnly={contract.inspectOnly} brand readOnly={contract.readOnly}
+    {contract ? <EContractPanel key={contract.id} id={contract.id} inspectOnly={contract.inspectOnly} brand readOnly={contract.readOnly}
       onClose={() => { setContract(undefined); refresh(); }}
       onChange={refresh}
       onProfile={() => navigate('/profile')}
       onDelivery={() => navigate('/collaboration/detail', { state: { collaborationId: contract.id } })} />
-      : <Modal title={<span className="contact-compose-title"><span aria-hidden><MailOutlined /></span>{edit?.lastSentProposal ? wf('proposalDetails') : wf('createCollaborationInvitation')}{ask}</span>}
+      : <Modal title={<span className="contact-compose-title"><span aria-hidden><MailOutlined /></span>{edit?.lastSentProposal ? wf('proposalDetails') : wf('createCollaborationInvitation')}</span>}
           className="contact-compose-modal" centered width={1080}
           modalRender={content => <>{content}<div ref={copilot?.setLauncherSlot} /></>}
           keyboard={!copilot?.open} focusable={{ trap: !copilot?.open }}

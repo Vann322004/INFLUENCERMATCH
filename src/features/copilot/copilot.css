@@ -471,7 +471,12 @@
   .im-copilot-launch--compose .im-copilot-launch-label { display: none; }
 }
 @media (max-width: 1219px) {
-  .im-copilot-launch--compose.ant-btn { display: none; }
+  .im-copilot-launch--compose.ant-btn {
+    right: 0;
+    bottom: 30dvh;
+    width: 36px;
+    border-radius: 22px 0 0 22px;
+  }
 }
 .im-copilot-composer-box:focus-within {
   border-color: var(--im-accent-action);

@@ -1606,6 +1606,19 @@
 .contact-compose-modal .contact-proposal-left .contact-step-block { padding-block: 18px 4px; }
 .contact-compose-modal .contact-proposal-left .contact-step-head { margin-bottom: 14px; flex-wrap: wrap; gap: 8px; }
 .contact-compose-modal :is(.contact-step-head h4,.contact-section-title) { font-size: 16px; color: var(--im-accent-text); margin: 0; }
+.contact-compose-modal .contact-connect-grid > .contact-proposal-left {
+  align-self: stretch;
+}
+.contact-message-field {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  gap: 6px;
+}
+.contact-message-field textarea.ant-input {
+  flex: 1 0 auto;
+  resize: none;
+}
 .contact-compose-modal .contact-message-count { text-align: right; font-variant-numeric: tabular-nums; }
 .contact-compose-modal :is(.contact-message-count,.contact-field-help,.contact-kpi-hint,.contact-reuse-proposal small) {
   font-size: 13px;
@@ -1682,22 +1695,9 @@
   .contact-compose-modal .contact-proposal-right { position: static; }
 }
 
-.contact-ask-match.ant-btn {
-  flex: none;
-  border-radius: 999px;
-  padding-inline: 12px;
-  min-height: 32px;
-  background: color-mix(in srgb, var(--im-accent-action) 12%, var(--im-surface));
-  color: var(--im-accent-text);
-  font-weight: 600;
-}
-.contact-ask-match.ant-btn:hover {
-  background: color-mix(in srgb, var(--im-accent-action) 20%, var(--im-surface)) !important;
-}
 @media (max-width: 480px) {
   .contact-compose-title { font-size: 15px; gap: 6px; }
   .contact-compose-title > span[aria-hidden] { display: none; }
-  .contact-compose-title .contact-ask-match { font-size: 13px; padding-inline: 8px; }
 }
 
 .crm-match-group {

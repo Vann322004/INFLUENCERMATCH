@@ -1,17 +1,27 @@
-import { wf, workflowLocale } from '../../i18n/workflow.ts';
+import { wf, workflowLocale, workflowMoney } from '../../i18n/workflow.ts';
 import type { CooperationBudget, DealChannel, DealProposal } from '../../services/api/dealService';
 import type { CreatorRateCardPackage } from '../../services/api/creatorPortalService';
 
-const percent = (n: number) => n.toLocaleString(workflowLocale(), { maximumFractionDigits: 1 }) + '%';
+const percent = (n: number) => n.toLocaleString(workflowLocale(), { maximumFractionDigits: 2 }) + '%';
 const money = (n: number, currency: string) =>
   n.toLocaleString(workflowLocale(), { maximumFractionDigits: 2 }) + ' ' + (currency === 'VND' ? '₫' : currency);
 
-export function matchingPackages(channels: DealChannel[], proposal: DealProposal, cards: CreatorRateCardPackage[]) {
-  const [channel] = channels;
+export function priceDifference(fee: number, base: number) {
+  const gap = Math.abs(fee - base);
+  return workflowMoney(gap) + (base > 0 && gap ? ' (' + percent(gap * 100 / base) + ')' : '');
+}
+
+export function singlePackage(card: CreatorRateCardPackage) {
+  return ['VIDEO','REEL','STORY','REVIEW'].includes(card.format) && card.platform !== 'MULTI_PLATFORM';
+}
+
+type Scope = { currency: string; deliverables: Pick<DealProposal['deliverables'][number], 'creatorId' | 'quantity' | 'contentType'>[] };
+export function matchingPackages<T extends CreatorRateCardPackage>(channels: DealChannel[], proposal: Scope, cards: T[]) {
   const [unit] = proposal.deliverables;
-  if (channels.length !== 1 || proposal.deliverables.length !== 1 || unit.quantity !== 1 ||
-      unit.creatorId !== channel.creatorId || proposal.currency !== 'VND') return [];
-  return cards.filter(card => card.platform === channel.platform && card.format === unit.contentType &&
+  if (proposal.deliverables.length !== 1 || unit?.quantity !== 1 || proposal.currency !== 'VND') return [];
+  const channel = channels.find(c => c.creatorId === unit.creatorId);
+  const format = unit.contentType?.trim().toUpperCase().replace(/^VIDEO (ĐÁNH GIÁ|REVIEW)$/, 'REVIEW');
+  return cards.filter(card => singlePackage(card) && card.platform === channel?.platform && card.format === format &&
     Number.isFinite(card.priceVnd) && card.priceVnd >= 0);
 }
 

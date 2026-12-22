@@ -16,8 +16,8 @@ type Status = SignatureState & {
   missingParties?: ('BRAND' | 'CREATOR')[]; draftNeedsRefresh?: boolean;
 };
 
-export default function EContractPanel({ id, titleAction, inspectOnly, brand, readOnly, onClose, onChange, onProfile, onDelivery }: {
-  titleAction?: React.ReactNode; inspectOnly?: boolean; id: string; brand: boolean; readOnly?: boolean; onClose: () => void; onChange?: () => void;
+export default function EContractPanel({ id, inspectOnly, brand, readOnly, onClose, onChange, onProfile, onDelivery }: {
+  inspectOnly?: boolean; id: string; brand: boolean; readOnly?: boolean; onClose: () => void; onChange?: () => void;
   onProfile: () => void; onDelivery: () => void;
 }) {
   const { i18n } = useTranslation('outreach');
@@ -203,7 +203,7 @@ export default function EContractPanel({ id, titleAction, inspectOnly, brand, re
   const canDecline = !readOnly && !brand && signing && state?.released && !state.creatorSigned;
 
   return <Modal open centered keyboard={!match?.open && !otpOpen} focusable={{ trap: !match?.open && !otpOpen }} rootClassName="contract-reader" width={1040}
-    title={<span className="reader-title"><FileProtectOutlined /> {wf('collaborationContract')}{finalReady && <small>{wf('signedContract')}</small>}{titleAction}</span>}
+    title={<span className="reader-title"><FileProtectOutlined /> {wf('collaborationContract')}{finalReady && <small>{wf('signedContract')}</small>}</span>}
     styles={{
       wrapper: { overflow: 'hidden' },
       body: {
