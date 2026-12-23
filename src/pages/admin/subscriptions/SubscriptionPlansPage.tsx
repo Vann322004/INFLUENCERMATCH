@@ -95,7 +95,6 @@ export default function SubscriptionPlansPage() {
         {canManage && <Button type="primary" disabled={saving || busyId !== null} onClick={() => { setEditingPlan(null); setFormOpen(true); }}>Tạo gói mới</Button>}
       </div>
     </header>
-    {canManage && <TopupAdmin />}
     <div className="admin-plans-stats">
       <section><span>Tổng số gói trong danh mục</span><strong>{ready ? catalog.totalElements.toLocaleString('vi-VN') : '—'}</strong>
         <small>{ready ? `Trang này: ${activeCount} đang mở bán · ${inactiveCount} ngừng bán${otherCount ? ` · ${otherCount} trạng thái khác` : ''}` : 'Đang chờ dữ liệu danh mục'}</small></section>
@@ -126,6 +125,7 @@ export default function SubscriptionPlansPage() {
       locale={{ items_per_page: '/ trang', jump_to: 'Đến trang', page: '', prev_page: 'Trang trước', next_page: 'Trang sau', prev_5: 'Lùi 5 trang', next_5: 'Tiến 5 trang' }}
       showTotal={(total, range) => `${range[0]}–${range[1]} / ${total} gói`}
       onChange={(next, nextSize) => { setPage(nextSize === size ? next - 1 : 0); setSize(nextSize); }} />}
+    {canManage && <TopupAdmin />}
     <CreateEditPlanForm open={formOpen} onClose={() => { if (!saving) setFormOpen(false); }} plan={editingPlan} onSave={savePlan} saving={saving} />
   </div>;
 }
