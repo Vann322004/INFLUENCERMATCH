@@ -41,10 +41,10 @@ function campaignTimestamp(item: Pick<CampaignOptionSource, 'createdAt' | 'updat
 export function sortCampaignsNewestFirst<T extends Pick<CampaignOptionSource, 'name' | 'createdAt' | 'updatedAt' | 'startDate'>>(
   campaigns: readonly T[],
 ): T[] {
-  return [...campaigns].sort((a, b) => {
+  return [...(campaigns ?? [])].filter(Boolean).sort((a, b) => {
     const diff = campaignTimestamp(b) - campaignTimestamp(a);
     if (diff !== 0) return diff;
-    return a.name.localeCompare(b.name, 'vi', { sensitivity: 'base', numeric: true });
+    return String(a.name ?? '').localeCompare(String(b.name ?? ''), 'vi', { sensitivity: 'base', numeric: true });
   });
 }
 
@@ -52,21 +52,28 @@ export function buildCampaignSelectOptions(
   campaigns: readonly CampaignOptionSource[],
   extraFirst?: CampaignSelectOption,
 ): CampaignSelectOption[] {
-  const sorted = sortCampaignsNewestFirst(campaigns).map((item): CampaignSelectOption => {
-    const rawPlatforms = item.platforms ?? item.channels ?? [];
-    const platforms = rawPlatforms
-      .filter((p): p is string => typeof p === 'string' && p.trim().length > 0)
-      .map(p => p.toUpperCase());
-    return {
-      value: item.id,
-      label: item.name,
-      imageUrl: item.imageUrl ?? null,
-      status: item.status ?? null,
-      platforms,
-      productService: item.productService ?? null,
-      isAggregate: false,
-    };
-  });
+  const sorted = sortCampaignsNewestFirst(campaigns)
+    .filter(item => Boolean(item?.id))
+    .map((item): CampaignSelectOption => {
+      const rawPlatforms = Array.isArray(item.platforms)
+        ? item.platforms
+        : Array.isArray(item.channels)
+          ? item.channels
+          : [];
+      const platforms = rawPlatforms
+        .filter((p): p is string => typeof p === 'string' && p.trim().length > 0)
+        .map(p => p.toUpperCase());
+      const fallbackName = String(item.name ?? '').trim() || String(item.id);
+      return {
+        value: String(item.id),
+        label: fallbackName,
+        imageUrl: item.imageUrl ?? null,
+        status: item.status ?? null,
+        platforms,
+        productService: item.productService ?? null,
+        isAggregate: false,
+      };
+    });
   if (!extraFirst) return sorted;
   return [
     {

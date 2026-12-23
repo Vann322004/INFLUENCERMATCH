@@ -713,15 +713,22 @@ function RouteShell() {
   );
 }
 
+function RoutedBoundaryShell() {
+  const location = useLocation();
+  return (
+    <RouteErrorBoundary resetKey={location.pathname}>
+      <Suspense fallback={<RouteSkeleton />}>
+        <RouteShell />
+      </Suspense>
+    </RouteErrorBoundary>
+  );
+}
+
 function AppShell() {
   return (
     <BrowserRouter>
       <SessionSyncHandler />
-      <RouteErrorBoundary>
-        <Suspense fallback={<RouteSkeleton />}>
-          <RouteShell />
-        </Suspense>
-      </RouteErrorBoundary>
+      <RoutedBoundaryShell />
     </BrowserRouter>
   );
 }

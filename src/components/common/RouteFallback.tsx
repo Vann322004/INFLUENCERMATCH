@@ -28,7 +28,7 @@ interface RouteErrorBoundaryState {
 }
 
 export class RouteErrorBoundary extends React.Component<
-  { children: React.ReactNode },
+  { children: React.ReactNode; resetKey?: string },
   RouteErrorBoundaryState
 > {
   state: RouteErrorBoundaryState = { hasError: false };
@@ -37,12 +37,18 @@ export class RouteErrorBoundary extends React.Component<
     return { hasError: true };
   }
 
+  componentDidUpdate(prevProps: { children: React.ReactNode; resetKey?: string }) {
+    if (this.state.hasError && prevProps.resetKey !== this.props.resetKey) {
+      this.setState({ hasError: false });
+    }
+  }
+
   componentDidCatch(error: Error, info: React.ErrorInfo) {
     console.error('Route rendering failed', error, info.componentStack);
 
     // A tab left open across deployments can reference a chunk that no longer exists.
     // Reload once to fetch the current HTML and its matching asset names.
-    const isMissingChunk = /Failed to fetch dynamically imported module|Importing a module script failed|Loading chunk [\w-]+ failed|ChunkLoadError|MIME type/i.test(
+    const isMissingChunk = /Failed to fetch dynamically imported module|Importing a module script failed|error loading dynamically imported module|Unable to preload CSS|Loading chunk [\w-]+ failed|ChunkLoadError|MIME type/i.test(
       String(error?.message || error || ''),
     );
     if (!isMissingChunk) return;
@@ -83,7 +89,14 @@ export class RouteErrorBoundary extends React.Component<
           </p>
           <button
             type="button"
-            onClick={() => window.location.reload()}
+            onClick={() => {
+              try {
+                sessionStorage.removeItem('im_chunk_reload_at');
+              } catch {}
+              fetch(window.location.href, { cache: 'reload' })
+                .catch(() => undefined)
+                .finally(() => window.location.reload());
+            }}
             style={{
               padding: '8px 14px',
               borderRadius: 'var(--im-radius-sm)',

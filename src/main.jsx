@@ -4,7 +4,7 @@ import './index.css'
 import './styles/tokens.css'
 import App from './App.tsx'
 
-window.addEventListener('vite:preloadError', () => {
+window.addEventListener('vite:preloadError', (event) => {
   const forceReload = () => {
     fetch(window.location.href, { cache: 'reload' })
       .catch(() => undefined)
@@ -14,10 +14,12 @@ window.addEventListener('vite:preloadError', () => {
     const key = 'im_chunk_reload_at';
     const last = Number(sessionStorage.getItem(key) || '0');
     if (Date.now() - last > 15_000) {
+      event.preventDefault();
       sessionStorage.setItem(key, String(Date.now()));
       forceReload();
     }
   } catch {
+    event.preventDefault();
     forceReload();
   }
 });

@@ -118,10 +118,10 @@ interface ReconciledCampaignRow {
 }
 
 function reconcileCampaign(campaign: CampaignResponse, detail?: HistoryDetail): ReconciledCampaignRow {
-  const platforms = detail?.currentCampaign.platforms ?? campaign.platforms ?? [];
-  const budget = detail?.currentCampaign.totalBudget ?? campaign.totalBudget ?? null;
+  const platforms = detail?.currentCampaign?.platforms ?? campaign.platforms ?? [];
+  const budget = detail?.currentCampaign?.totalBudget ?? campaign.totalBudget ?? null;
 
-  if (!detail) {
+  if (!detail?.report?.metrics) {
     return {
       id: campaign.id,
       name: campaign.name,
