@@ -7,7 +7,19 @@
   },
   "headers": [
     {
+      "source": "/",
+      "headers": [
+        { "key": "Cache-Control", "value": "no-cache, no-store, must-revalidate" }
+      ]
+    },
+    {
       "source": "/index.html",
+      "headers": [
+        { "key": "Cache-Control", "value": "no-cache, no-store, must-revalidate" }
+      ]
+    },
+    {
+      "source": "/((?!assets/|fonts/|images/|api/|.*\\..*).*)",
       "headers": [
         { "key": "Cache-Control", "value": "no-cache, no-store, must-revalidate" }
       ]
@@ -63,7 +75,7 @@
       "destination": "/terms-of-service.html"
     },
     {
-      "source": "/(.*)",
+      "source": "/((?!assets/|fonts/).*)",
       "destination": "/index.html"
     }
   ]
