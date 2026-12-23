@@ -9,6 +9,7 @@ export const ADMIN_ROUTES = {
   SUBSCRIPTIONS: '/admin/subscriptions',
   PAYMENTS: '/admin/payments',
   AUDIT: '/admin/audit',
+  AI_USAGE: '/admin/ai-usage',
 };
 
 // Data Manager Routes Constants

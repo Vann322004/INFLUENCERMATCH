@@ -1,6 +1,6 @@
 import { crawlerService } from '../../../services/api/crawlerService';
 import { mergeQualityQueue } from '../../../services/qualityQueue';
-import BatchAuditTab from './components/BatchAuditTab';
+import ShopReviewQueue from './components/ShopReviewQueue';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
   Alert,
@@ -178,6 +178,7 @@ export default function DataQualityPage() {
   );
 
   useEffect(() => {
+    if (activeTab !== 'pending') return;
     let active = true;
     const version = ++requestVersion.current;
     setLoading(true);
@@ -207,7 +208,7 @@ export default function DataQualityPage() {
     return () => {
       active = false;
     };
-  }, [pageSize, refreshKey, decisionRefreshKey]);
+  }, [activeTab, pageSize, refreshKey, decisionRefreshKey]);
 
   const normalizedQuery = searchQuery.trim().toLowerCase().replace(/^@+/, '');
   const searchMatchedItems = useMemo(
@@ -425,16 +426,18 @@ export default function DataQualityPage() {
       >
         <div>
           <div style={{ color: '#0F172A', fontWeight: 800, fontSize: 22, display: 'flex', alignItems: 'center', gap: 10 }}>
-            <span>Kiểm định chất lượng nhà sáng tạo</span>
+            <span>{activeTab === 'batch-audit' ? 'Thanh lọc dữ liệu' : 'Kiểm định chất lượng nhà sáng tạo'}</span>
           </div>
           <div style={{ color: '#64748B', fontSize: 13, marginTop: 4 }}>
-            Xem dữ liệu thu thập, đối chiếu nội dung kênh và xác nhận phân loại cho từng hồ sơ.
+            {activeTab === 'batch-audit'
+              ? 'Tìm và chặn kênh bán hàng trong toàn bộ dữ liệu đã lưu, kể cả kênh đã kiểm định.'
+              : 'Xem dữ liệu thu thập, đối chiếu nội dung kênh và xác nhận phân loại cho từng hồ sơ.'}
           </div>
         </div>
 
         <Space wrap>
           <Button
-            loading={loading}
+            loading={activeTab === 'pending' && loading}
             disabled={saving}
             onClick={() => setRefreshKey((current) => current + 1)}
             style={{ borderRadius: 8, fontWeight: 600 }}
@@ -463,7 +466,7 @@ export default function DataQualityPage() {
           items={[
             {
               key: 'pending',
-              label: <span style={{ fontWeight: 700, fontSize: 14 }}>Hồ sơ cần xử lý</span>,
+              label: <span style={{ fontWeight: 700, fontSize: 14 }}>Hồ sơ chờ kiểm định</span>,
               children: (
                 <div className="quality-tab-content">
                   <section className="quality-workspace">
@@ -472,7 +475,7 @@ export default function DataQualityPage() {
                       <header className="quality-config-title">
                         <h2>Hồ sơ cần xử lý</h2>
                         <p>
-                          Chọn nhóm công việc bên dưới. Dùng “AI kiểm tra hàng loạt” để xem gợi ý và bằng chứng cho nhiều hồ sơ cùng lúc.
+                          Xử lý các hồ sơ đang chờ tại đây. Để rà soát lại các kênh đã lưu, mở “Thanh lọc dữ liệu”.
                         </p>
                       </header>
 
@@ -900,10 +903,10 @@ export default function DataQualityPage() {
             },
             {
               key: 'batch-audit',
-              label: <span style={{ fontWeight: 700, fontSize: 14 }}>AI kiểm tra hàng loạt</span>,
+              label: <span style={{ fontWeight: 700, fontSize: 14 }}>Thanh lọc dữ liệu</span>,
               children: (
                 <div className="quality-tab-content">
-                  <BatchAuditTab refreshKey={refreshKey} onDecisionSaved={() => setDecisionRefreshKey(value => value + 1)} />
+                  {activeTab === 'batch-audit' && <ShopReviewQueue refreshKey={refreshKey} />}
                 </div>
               ),
             },

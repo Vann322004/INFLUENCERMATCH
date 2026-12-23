@@ -276,6 +276,9 @@ export default function DiscoveredFeedCard({
             </Button>
           );
         }
+        if (r.status === 'COLLECTION_FAILED' || (!r.followers && !r.videoCount)) {
+          return <Button size="small" disabled>{en ? 'No data to save' : 'Chưa đủ dữ liệu'}</Button>;
+        }
         return (
           <Space size="small">
             {r.status !== 'INGESTED' ? (

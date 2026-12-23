@@ -16,6 +16,9 @@ const { Text, Paragraph } = Typography;
 interface LiveCrawlVideoGridProps {
   result: LiveCrawlResult;
   context?: 'crawl' | 'audit';
+  heading?: string;
+  subtitle?: string;
+  threeColumn?: boolean;
 }
 
 function formatPostDate(iso?: string, en = false): string | null {
@@ -104,7 +107,7 @@ function VideoCover({
   );
 }
 
-export default function LiveCrawlVideoGrid({ result, context = 'crawl' }: LiveCrawlVideoGridProps) {
+export default function LiveCrawlVideoGrid({ result, context = 'crawl', heading, subtitle, threeColumn = false }: LiveCrawlVideoGridProps) {
   const { language } = useLanguage();
   const en = language === 'en';
   // Sắp xếp bài đăng mới nhất lên đầu nếu có trường ngày đăng (postedAt)
@@ -120,10 +123,10 @@ export default function LiveCrawlVideoGrid({ result, context = 'crawl' }: LiveCr
     <div>
       <div style={{ marginBottom: 12, display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: 6 }}>
         <div style={{ fontSize: 15, fontWeight: 800, color: '#0F172A' }}>
-          {context === 'audit' ? (en ? 'Saved posts for review' : 'Bài đăng đã lưu dùng để kiểm định') : (en ? 'Collected posts' : 'Danh sách nội dung trích xuất')}: {posts.length} {en ? 'posts' : 'bài đăng'}
+          {heading ?? `${context === 'audit' ? (en ? 'Saved posts for review' : 'Bài đăng đã lưu dùng để kiểm định') : (en ? 'Collected posts' : 'Danh sách nội dung trích xuất')}: ${posts.length} ${en ? 'posts' : 'bài đăng'}`}
         </div>
         <Text type="secondary" style={{ fontSize: 12 }}>
-          {context === 'audit' ? (en ? 'Review evidence; images appear when saved' : 'Bằng chứng của đợt kiểm định; ảnh hiển thị khi đã được lưu') : (en ? 'Collected from the profile, including pinned and recent posts' : 'Trích xuất từ trang cá nhân - bao gồm video ghim và bài mới')}
+          {subtitle ?? (context === 'audit' ? (en ? 'Review evidence; images appear when saved' : 'Bằng chứng của đợt kiểm định; ảnh hiển thị khi đã được lưu') : (en ? 'Collected from the profile, including pinned and recent posts' : 'Trích xuất từ trang cá nhân - bao gồm video ghim và bài mới'))}
         </Text>
       </div>
 
@@ -141,7 +144,7 @@ export default function LiveCrawlVideoGrid({ result, context = 'crawl' }: LiveCr
           const postDate = formatPostDate(post.postedAt, en);
 
           return (
-            <Col xs={24} sm={12} md={8} lg={6} key={post.platformPostId || idx}>
+            <Col xs={24} sm={12} md={8} lg={threeColumn ? 8 : 6} key={post.platformPostId || idx}>
               <Card
                 hoverable
                 style={{

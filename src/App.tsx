@@ -43,6 +43,7 @@ import './styles/custom.css';
 const AdminLayout = lazy(() => import('./components/admin/AdminLayout'));
 const AdminProtectedRoute = lazy(() => import('./components/admin/AdminProtectedRoute'));
 const AdminDashboardPage = lazy(() => import('./pages/admin/dashboard/AdminDashboardPage'));
+const AdminAiUsagePage = lazy(() => import('./pages/admin/ai-usage/AdminAiUsagePage'));
 const AccountManagementPage = lazy(() => import('./pages/admin/accounts/AccountManagementPage'));
 const AccountDetailPage = lazy(() => import('./pages/admin/accounts/AccountDetailPage'));
 const SubscriptionPlansPage = lazy(() => import('./pages/admin/subscriptions/SubscriptionPlansPage'));
@@ -618,6 +619,7 @@ function RouteShell() {
           >
             <Route index element={<Navigate to="/admin/dashboard" replace />} />
             <Route path="dashboard" element={<AdminProtectedRoute requireAdmin><AdminDashboardPage /></AdminProtectedRoute>} />
+            <Route path="ai-usage" element={<AdminProtectedRoute requireAdmin><AdminAiUsagePage /></AdminProtectedRoute>} />
             {/* Phase 3 — Account Management (Admin only) */}
             <Route path="accounts" element={<AdminProtectedRoute requireAdmin><AccountManagementPage /></AdminProtectedRoute>} />
             <Route path="accounts/detail" element={<AdminProtectedRoute requireAdmin><AccountDetailPage /></AdminProtectedRoute>} />
