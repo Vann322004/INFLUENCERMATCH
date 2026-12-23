@@ -6,10 +6,16 @@ import { dataQualityService } from '../../../services/api/dataQualityService';
 import type { CreatorDetail, CreatorItem } from '../../../types/api/creator.types';
 import { useAsyncResource } from '../../../hooks/useAsyncResource';
 import LiveCrawlVideoGrid from '../jobs/components/live/LiveCrawlVideoGrid';
+import { translateNiche } from '../../campaign/components/detail/campaignDetailUtils';
 import type { LiveCrawlResult } from '../../../types/api/crawler.types';
 import './CreatorCatalogPage.css';
 const platformOptions = ['FACEBOOK', 'INSTAGRAM', 'TIKTOK'].map(value => ({value,label:value}));
 const text = (value: string | null | undefined) => value || '—';
+const displayNiche = (value: string | null | undefined) => {
+ if (!value) return '—';
+ const parts = value.split(',').map(part => translateNiche(part.trim())).filter(Boolean);
+ return parts.length ? parts.join(', ') : '—';
+};
 type SavedPost = { platformPostId?: string; postUrl?: string; caption?: string; thumbnailUrl?: string; coverUrl?: string; views?: number; likes?: number; comments?: number; shares?: number; postedAt?: string };
 const numberText = (value: number | null | undefined) => typeof value === 'number' && Number.isFinite(value) ? value.toLocaleString('vi-VN') : '—';
 const safeUrl = (value?: string | null) => { try { const url = new URL(value ?? ''); return ['http:', 'https:'].includes(url.protocol) ? url.href : undefined; } catch { return undefined; } };
@@ -37,7 +43,7 @@ function CreatorDetails({creator}:{creator:CreatorItem}) {
  return <div className="catalog-creator-detail">
   <div className="catalog-creator-intro">
    {safeUrl(detail.avatarUrl) && <img src={safeUrl(detail.avatarUrl)} alt="" />}
-   <div><strong>{detail.displayName || creator.displayName || 'Nhà sáng tạo'}</strong><span>@{detail.userName || creator.userName} · {detail.platform}</span><div><Tag color={creator.creatorType==='KOL'?'purple':'blue'}>{creator.creatorType}</Tag>{detail.niche && <Tag>{detail.niche}</Tag>}</div></div>
+   <div><strong>{detail.displayName || creator.displayName || 'Nhà sáng tạo'}</strong><span>@{detail.userName || creator.userName} · {detail.platform}</span><div><Tag color={creator.creatorType==='KOL'?'purple':'blue'}>{creator.creatorType}</Tag>{detail.niche && <Tag>{displayNiche(detail.niche)}</Tag>}</div></div>
   </div>
   {profileUrl && <a href={profileUrl} target="_blank" rel="noopener noreferrer">Xem kênh công khai ↗</a>}
   <h3>Public metrics</h3>
@@ -94,7 +100,7 @@ export default function SavedCreatorsPage() {
  const [selected,setSelected]=useState<CreatorItem | null>(null);
  const classified=useMemo(()=>(resource.data ?? []).filter(item=>['KOL','KOC'].includes((item.creatorType ?? '').toUpperCase())),[resource.data]);
  const filtered=useMemo(()=>classified.filter(item=>{
-  const name=`${item.displayName ?? ''} ${item.userName ?? ''} ${item.niche ?? ''}`.toLocaleLowerCase('vi-VN');
+  const name=`${item.displayName ?? ''} ${item.userName ?? ''} ${item.niche ?? ''} ${displayNiche(item.niche)}`.toLocaleLowerCase('vi-VN');
   return (!keyword || name.includes(keyword.trim().toLocaleLowerCase('vi-VN')))
    && (!type || (item.creatorType ?? '').toUpperCase()===type)
    && (!platform || item.platform===platform);
@@ -103,7 +109,7 @@ export default function SavedCreatorsPage() {
   {title:'Nhà sáng tạo',key:'creator',render:(_,item)=><div><strong>{item.displayName || item.userName || 'Chưa có tên'}</strong><small>{item.userName ? `@${item.userName}` : item.creatorId}</small></div>},
   {title:'Loại',dataIndex:'creatorType',render:value=><Tag color={value==='KOL'?'purple':'blue'}>{value}</Tag>},
   {title:'Nền tảng',dataIndex:'platform',render:value=><Tag>{text(value)}</Tag>},
-  {title:'Lĩnh vực',dataIndex:'niche',render:value=>text(value)},
+  {title:'Lĩnh vực',dataIndex:'niche',render:value=>displayNiche(value)},
   {title:'Người theo dõi',dataIndex:'followers',align:'right',render:value=>typeof value==='number'?value.toLocaleString('vi-VN'):'—'},
   {title:'Hồ sơ',key:'link',render:(_,item)=><div className="catalog-creator-actions"><Button type="link" onClick={()=>setSelected(item)}>Chi tiết</Button>{safeUrl(item.profileUrl) && <a href={safeUrl(item.profileUrl)} target="_blank" rel="noopener noreferrer">Xem kênh</a>}</div>},
  ];

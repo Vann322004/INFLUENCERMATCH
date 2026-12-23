@@ -194,7 +194,6 @@ export default function AutoHunterTab({ mode = 'category' }: { mode?: 'category'
 
       const summary = res.summary;
       const totalReq = summary?.total_requested ?? (res.results?.length ?? maxKocs);
-      const failedCnt = summary?.failed_count ?? 0;
 
       res.results = restoreCrawledAvatars(res.results || [])
         .filter((row) => Boolean(row.username?.trim().replace(/^@+/, '').trim()));
@@ -254,7 +253,8 @@ export default function AutoHunterTab({ mode = 'category' }: { mode?: 'category'
 
       saveCollectionResults(res.results || [], mode === 'custom' ? 'manual' : 'automatic');
 
-      const totalExcluded = failedCnt + rejectedCount;
+      // Failed profiles are already counted in rejectedCount.
+      const totalExcluded = rejectedCount;
       const savedCount = mappedList.filter(item => item.status === 'INGESTED').length;
       const saveProblemCount = mappedList.filter(item => ['FAILED', 'UNCONFIRMED'].includes(item.status)).length;
       setScannedCount(totalReq);

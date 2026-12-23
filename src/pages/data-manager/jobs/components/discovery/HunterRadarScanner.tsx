@@ -45,6 +45,7 @@ export default function HunterRadarScanner({
   const en = language === 'en';
   const isRunning = loading;
   const isDone = !isRunning && !errorMessage && progressPercent === 100;
+  const noneEligible = isDone && scannedCount > 0 && matchedCount === 0 && filteredOutCount > 0;
   const displayPercent = isDone ? 100 : 0;
   const formattedTime = `${Math.floor(waitSeconds / 60)}:${String(waitSeconds % 60).padStart(2, '0')}`;
 
@@ -53,7 +54,9 @@ export default function HunterRadarScanner({
     : errorMessage
       ? (en ? 'Collection was interrupted' : 'Quá trình thu thập bị gián đoạn')
       : isDone
-        ? (en ? 'Collection complete' : 'Hoàn tất thu thập dữ liệu')
+        ? noneEligible
+          ? (en ? 'Finished; no eligible creators' : 'Đã xử lý xong; không có kênh đạt chuẩn')
+          : (en ? 'Collection complete' : 'Hoàn tất thu thập dữ liệu')
         : (en ? 'Collection progress' : 'Tiến trình thu thập');
 
   return (
@@ -93,8 +96,8 @@ export default function HunterRadarScanner({
         <Progress
           percent={displayPercent}
           showInfo={false}
-          status={errorMessage ? 'exception' : isRunning ? 'active' : isDone ? 'success' : 'normal'}
-          strokeColor={errorMessage ? '#dc2626' : isDone ? '#10b981' : '#7C3AED'}
+          status={errorMessage ? 'exception' : isRunning ? 'active' : noneEligible ? 'normal' : isDone ? 'success' : 'normal'}
+          strokeColor={errorMessage ? '#dc2626' : noneEligible ? '#f59e0b' : isDone ? '#10b981' : '#7C3AED'}
           trailColor="#e2e8f0"
           size={['100%', 8]}
         />

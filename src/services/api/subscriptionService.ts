@@ -58,6 +58,18 @@ function notifyPlanCatalogChanged() {
 }
 
 export const subscriptionService = {
+  async getTopupOffers(admin = false): Promise<import('../../types/api/subscription.types').QuotaTopupOffer[]> {
+    const response = await apiClient.get(admin ? '/admin/billing/topups' : '/billing/topups');
+    return response.data.data;
+  },
+  async saveTopupOffer(kind: string, data: { units: number; price: number; active: boolean }) {
+    const response = await apiClient.put(`/admin/billing/topups/${encodeURIComponent(kind)}`, data);
+    return response.data.data;
+  },
+  async buyTopup(kind: string): Promise<PaymentResponse> {
+    const response = await apiClient.post<ApiResponse<PaymentResponse>>(`/billing/topups/${encodeURIComponent(kind)}/payos`);
+    return response.data.data;
+  },
   /** Fetch every catalog page fresh; the storefront must not reuse an old admin/session snapshot. */
   async getAvailablePlans(): Promise<PlanResponse[]> {
     const plans: PlanResponse[] = [];

@@ -7,6 +7,7 @@ import { createAdminQuery } from '../../../services/adminCache';
 import type { PageResponse } from '../../../types/api/common.types';
 import type { PlanResponse, PlanCreateRequest, PlanUpdateRequest } from '../../../types/api/subscription.types';
 import CreateEditPlanForm from './components/CreateEditPlanForm';
+import TopupAdmin from './components/TopupAdmin';
 import ActivateStopToggle from './components/ActivateStopToggle';
 import './SubscriptionPlansPage.css';
 
@@ -94,6 +95,7 @@ export default function SubscriptionPlansPage() {
         {canManage && <Button type="primary" disabled={saving || busyId !== null} onClick={() => { setEditingPlan(null); setFormOpen(true); }}>Tạo gói mới</Button>}
       </div>
     </header>
+    {canManage && <TopupAdmin />}
     <div className="admin-plans-stats">
       <section><span>Tổng số gói trong danh mục</span><strong>{ready ? catalog.totalElements.toLocaleString('vi-VN') : '—'}</strong>
         <small>{ready ? `Trang này: ${activeCount} đang mở bán · ${inactiveCount} ngừng bán${otherCount ? ` · ${otherCount} trạng thái khác` : ''}` : 'Đang chờ dữ liệu danh mục'}</small></section>

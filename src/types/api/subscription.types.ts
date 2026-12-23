@@ -57,6 +57,13 @@ export interface PaymentResponse {
   transactionCode: string;
 }
 
+export interface QuotaTopupOffer {
+  kind: 'CAMPAIGN' | 'RECOMMENDATION' | 'REFRESH';
+  units: number;
+  price: number;
+  active: boolean;
+}
+
 export interface BrandPayment {
   id: string;
   transactionCode: string;

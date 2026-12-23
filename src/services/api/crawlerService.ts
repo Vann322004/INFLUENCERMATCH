@@ -72,6 +72,21 @@ class CrawlerService {
     const limit = Math.max(1, Math.min(20, Math.trunc(maxChannels) || 1));
     const accounts = [...new Set(usernames.map(value => value.trim().replace(/^@+/, '')).filter(Boolean))].slice(0, limit);
     if (!accounts.length) throw new Error('Vui lòng nhập ít nhất một tài khoản.');
+    if (platform.toUpperCase() === 'FACEBOOK') {
+      const validFacebookAccount = (value: string) => {
+        if (/^[A-Za-z0-9._]{1,100}$/.test(value)) return true;
+        try {
+          const url = new URL(/^https?:\/\//i.test(value) ? value : `https://${value}`);
+          if (!/^(?:[a-z0-9-]+\.)*facebook\.com$/i.test(url.hostname)) return false;
+          const parts = url.pathname.split('/').filter(Boolean);
+          if (parts.length === 1 && parts[0] === 'profile.php') return /^\d+$/.test(url.searchParams.get('id') || '');
+          if (parts.length === 3 && parts[0] === 'people') return /^\d+$/.test(parts[2]);
+          return parts.length === 1 && /^[A-Za-z0-9._]{1,100}$/.test(parts[0]);
+        } catch { return false; }
+      };
+      const invalid = accounts.filter(value => !validFacebookAccount(value));
+      if (invalid.length) throw new Error(`Facebook cần username hoặc link hồ sơ, không dùng tên hiển thị. Hãy sửa ${invalid.length} mục: ${invalid.slice(0, 3).join(', ')}${invalid.length > 3 ? '…' : ''}`);
+    }
     return this.batchCrawl({ platform, usernames: accounts, maxChannels: limit }, onProgress);
   }
 
