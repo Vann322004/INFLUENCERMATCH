@@ -53,7 +53,7 @@ export const invitationTemplates = {
   review: {
     get label() { return wf('reviewVideo'); },
     fee: 2_000_000,
-    views: 10_000,
+    kpis: [{ type:'VIEWS', target:10_000 }, { type:'LIKES', target:500 }, { type:'COMMENTS', target:50 }],
     dueDays: 7,
     get terms() { return wf('shareAnHonestProductReviewSubmitA'); },
     get checklist() { return [wf('showProductClearly'), wf('describeYourExperience'), wf('mentionTheCorrectBrand')]; },
@@ -61,7 +61,7 @@ export const invitationTemplates = {
   unboxing: {
     get label() { return wf('unboxingVideo'); },
     fee: 1_500_000,
-    views: 8_000,
+    kpis: [{ type:'VIEWS', target:8_000 }, { type:'LIKES', target:400 }, { type:'SHARES', target:40 }],
     dueDays: 5,
     get terms() { return wf('filmTheUnboxingAndIntroduceTheProducts'); },
     get checklist() { return [wf('showPackagingClearly'), wf('showUnboxing'), wf('introduceIncludedProducts')]; },
@@ -69,7 +69,7 @@ export const invitationTemplates = {
   tutorial: {
     get label() { return wf('tutorialVideo'); },
     fee: 2_500_000,
-    views: 15_000,
+    kpis: [{ type:'VIEWS', target:15_000 }, { type:'LIKES', target:750 }, { type:'CLICKS', target:150 }],
     dueDays: 7,
     get terms() { return wf('followTheCampaignBriefSubmitADraft'); },
     get checklist() { return [wf('showStepsInOrder'), wf('showActionsClearly'), wf('followBriefAccurately')]; },
@@ -86,7 +86,7 @@ export function invitationTemplateValues(
   return {
     fee: template.fee,
     terms: template.terms,
-    kpis: template.views ? [{type:'VIEWS', target:template.views}] : [],
+    kpis: template.kpis.map(kpi => ({ ...kpi })),
     units: channels.map(({ creatorId }) => ({
       creatorId,
       contentType: template.label,

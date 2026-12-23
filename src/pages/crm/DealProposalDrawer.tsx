@@ -1,3 +1,4 @@
+import { label as kpiLabel } from './kpis';
 import { targets, label as kpiName } from './kpis';
 import { useDealOwnership } from './useDealOwnership';
 import { wf, workflowLocale, workflowMoney } from '../../i18n/workflow.ts';
@@ -439,7 +440,14 @@ function ProposalEditor({ campaignId, deal, initialDelivery, history, readOnly, 
                   value={null}
                   disabled={busy}
                   onChange={applyTemplate}
-                  options={Object.entries(invitationTemplates).map(([value, template]) => ({ value, label: template.label }))}
+                  options={Object.entries(invitationTemplates).map(([value, template]) => ({ value, label: template.label + ' · ' + workflowMoney(template.fee) }))}
+                  optionRender={option => {
+                    const preset = invitationTemplates[option.value as InvitationTemplateId];
+                    return <div style={{whiteSpace:'normal',paddingBlock:4}}>
+                      <strong>{option.label}</strong>
+                      <div style={{fontSize:12,opacity:.8}}>{preset.kpis.map(k => k.target.toLocaleString(workflowLocale()) + ' ' + kpiLabel(k.type).toLocaleLowerCase(workflowLocale())).join(' · ')}</div>
+                    </div>;
+                  }}
                 />
                 <small className="contact-template-note">{wf('sampleValuesEditBeforeSending')}</small>
               </div>
