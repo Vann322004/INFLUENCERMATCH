@@ -1720,3 +1720,5 @@
   .crm-match-group > span { flex-basis: 100%; }
   .crm-match-group > button { flex: 1 1 auto; }
 }
+
+.contact-invitation-row.is-just-confirmed { outline: 2px solid var(--im-accent-text); outline-offset: 2px; }

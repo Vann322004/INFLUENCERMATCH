@@ -39,7 +39,7 @@ type BudgetProps = {
 };
 
 export default function DealProposalDrawer({ campaignId, dealId, readOnly, onSaved, contactChannel, ...budget }: {
-  campaignId: string; dealId: string; readOnly: boolean; onSaved: () => void; onSent: (manualId?: string, feedback?: string) => void; onResolved: () => void; contactChannel?: string;
+  campaignId: string; dealId: string; readOnly: boolean; onSaved: () => void; onSent: (manualId?: string, feedback?: string) => void; onResolved: () => void; onConfirmed: (id: string) => void; contactChannel?: string;
 } & BudgetProps) {
   useTranslation('outreach');
   const query = useCallback(async () => {
@@ -53,10 +53,10 @@ export default function DealProposalDrawer({ campaignId, dealId, readOnly, onSav
   return resource.status === 'loading' ? <Skeleton active /> : resource.status === 'error' || !resource.data ? <Alert type="error" title={wf('couldNotLoadDeal')} description={resource.error} action={<Button onClick={() => void resource.reload()}>{wf('retry')}</Button>} /> : <ProposalEditor key={[campaignId, dealId, resource.data.deal.revision].join(':')} campaignId={campaignId} deal={resource.data.deal} initialDelivery={resource.data.delivery} history={resource.data.history} readOnly={readOnly} contactChannel={contactChannel} {...budget} onSaved={() => { onSaved(); void resource.reload(); }} />;
 }
 
-function ProposalEditor({ campaignId, deal, initialDelivery, history, readOnly, onSaved, onSent, onResolved, availableToInvite,
+function ProposalEditor({ campaignId, deal, initialDelivery, history, readOnly, onSaved, onSent, onResolved, onConfirmed, availableToInvite,
   remainingBudget, budgetLoading, budgetExpiredRevision, onBudgetRefresh }: {
   campaignId: string; deal: Deal; initialDelivery: Delivery | null; history: DealHistory; readOnly: boolean;
-  onSaved: () => void; onSent: (manualId?: string, feedback?: string) => void; onResolved: () => void; contactChannel?: string;
+  onSaved: () => void; onSent: (manualId?: string, feedback?: string) => void; onResolved: () => void; onConfirmed: (id: string) => void; contactChannel?: string;
 } & BudgetProps) {
   useTranslation('outreach');
   const { message, modal } = App.useApp();
@@ -239,7 +239,7 @@ function ProposalEditor({ campaignId, deal, initialDelivery, history, readOnly, 
     const result = await dealService.write(campaignId, deal.id, 'confirm', body, await writeKey(deal.id + ':confirm', body)) as Deal;
     if (result.status !== 'CONFIRMED' || !result.collaborationId) throw new Error(wf('collaborationConfirmationNotReceived'));
     if (getAuthSessionId() !== sessionId) return;
-    setConfirmOpen(false); message.success(wf('collaborationConfirmedProceedToDeliveryManagement')); onResolved();
+    setConfirmOpen(false); message.success(wf('confirmedForSigning')); onConfirmed(deal.id);
   });
 
   const acceptCounteroffer = () => perform(async () => {
@@ -255,8 +255,8 @@ function ProposalEditor({ campaignId, deal, initialDelivery, history, readOnly, 
       throw new Error(wf('proposalAcceptanceNotConfirmed'));
     }
     if (getAuthSessionId() !== sessionId) return;
-    message.success(wf('creatorSCounterofferAccepted'));
-    onResolved();
+    message.success(wf('confirmedForSigning'));
+    onConfirmed(deal.id);
   });
 
   const sendConnect = () => perform(async () => {

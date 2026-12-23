@@ -379,6 +379,7 @@ export const messages = {
   collaborationConfirmationNotReceived: "Chưa nhận được xác nhận hợp tác hợp lệ.",
   collaborationConfirmedProceedToDeliveryManagement: "Đã xác nhận hợp tác. Có thể tiếp tục quản lý bàn giao.",
   proposalAcceptanceNotConfirmed: "Chưa nhận được xác nhận chấp nhận đề xuất hợp lệ.",
+  confirmedForSigning: "Xác nhận hợp tác thành công. Bạn có thể tiếp tục ký hợp đồng.",
   creatorSCounterofferAccepted: "Đã chấp nhận đề xuất thay đổi của Nhà sáng tạo.",
   connectionRequest: "lời mời kết nối",
   connectionRequestWithdrawn: "Đã thu hồi lời mời kết nối.",

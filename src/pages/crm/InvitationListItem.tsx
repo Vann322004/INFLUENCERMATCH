@@ -126,7 +126,7 @@ export default function InvitationListItem({ deal, name, avatar, readOnly, onOpe
   const step3Done = Boolean(deal.status === 'CONFIRMED' || deal.status === 'ACTIVE' || deal.status === 'COMPLETED');
 
   return (
-    <article className={`contact-deal contact-invitation-row${needsBrandConfirm ? ' is-needs-confirm' : ''}`}>
+    <article id={'crm-deal-' + deal.id} className={`contact-deal contact-invitation-row${needsBrandConfirm ? ' is-needs-confirm' : ''}`}>
       {analysisControl}
       <div className="contact-inv-head">
         <div className="contact-inv-ident">

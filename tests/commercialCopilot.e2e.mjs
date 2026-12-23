@@ -49,7 +49,7 @@ try {
     page.setDefaultNavigationTimeout(60000);
     page.on('pageerror',e=>console.error(e.message));
     await page.addInitScript(()=>localStorage.setItem('im_browser_auth_session',JSON.stringify({
-      id:'brand-qa',accessToken:'local-test',refreshToken:null,user:{id:'brand',role:'BRAND',permissions:['MANAGE_OWN_RELATIONSHIP','MANAGE_OWN_SHORTLIST']},
+      id:'brand-qa',accessToken:'local-test',refreshToken:null,user:{id:'brand',role:'BRAND',permissions:['MANAGE_OWN_RELATIONSHIP','MANAGE_OWN_SHORTLIST','MANAGE_OWN_COLLABORATION']},
     })));
     if (process.env.RATE_ONLY) await page.addInitScript(() =>
       localStorage.setItem('im_language', navigator.language.startsWith('en') ? 'en' : 'vi'));
@@ -148,7 +148,7 @@ try {
     const second={...deal,id:'cccccccc-cccc-4ccc-8ccc-cccccccccccc',
       channels:[{creatorId:'y',platform:'TIKTOK',username:'second_creator'}],status:'NEGOTIATING',
       revision:4,proposal:counter,lastSentProposal:counter,previousSentProposal:{...counter,
-        kind:'OFFER',revision:3,fee:1000000},econtractInvitation:true};
+        kind:'OFFER',revision:3,fee:1000000,kpiTarget:8000},econtractAvailable:true,econtractInvitation:true};
     const third={...second,id:'dddddddd-dddd-4ddd-8ddd-dddddddddddd',
       channels:[{creatorId:'z',platform:'TIKTOK',username:'third_creator'}]};
     await page.route('**/avatar-test.svg',route=>route.fulfill({contentType:'image/svg+xml',body:'<svg xmlns="http://www.w3.org/2000/svg" width="32" height="32"><circle cx="16" cy="16" r="16"/></svg>'}));
@@ -156,7 +156,14 @@ try {
     await page.route('**/api/v1/**',async route=>{
       const req=route.request(),path=new URL(req.url()).pathname;
       let data=path.includes(second.id)?second:deal;
-      if(path.endsWith('/ownership')) {
+      if(path.endsWith('/accept-counteroffer')) {
+        if(control==='reject-confirmation'){
+          control='';
+          return route.fulfill({status:409,json:{code:'DEAL_REVISION_CONFLICT',message:'Deal revision changed'}});
+        }
+        Object.assign(second,{status:'CONFIRMED',collaborationId:otherCampaign,revision:5});
+        data=second;
+      } else if(path.endsWith('/ownership')) {
         data={recipientVersion:changedOwner?'new':'initial',linked:!changedOwner,changed:changedOwner,
           blocked:false,availableDeliveryMethods:changedOwner?['EMAIL_ONLY']:['PORTAL_ONLY']};
       } else if(path.endsWith('/rate-cards')){
@@ -209,6 +216,24 @@ try {
     await avatar.waitFor();
     await steps.nth(1).click();
     assert.equal(await invitations.count(),4);
+    if(process.env.CONFIRM_ONLY){
+      await invitations.filter({hasText:'second_creator'}).locator('.contact-invitation-buttons button').first().click();
+      await page.getByText(/\+25%/).first().waitFor();
+      const accept=page.getByRole('button',{name:/Chấp nhận đề xuất|Accept Proposal/i});
+      control='reject-confirmation';
+      await accept.click();
+      await page.locator('.ant-modal .ant-alert-error').first().waitFor();
+      assert.match(await steps.nth(1).getAttribute('class'),/is-active/);
+      assert.equal(await page.locator('.is-just-confirmed').count(),0);
+      await accept.click();
+      await page.locator('#crm-deal-'+second.id+'.is-just-confirmed').waitFor();
+      assert.match(await steps.nth(2).getAttribute('class'),/is-active/);
+      await page.locator('#crm-deal-'+second.id+'.is-just-confirmed').waitFor({state:'detached',timeout:5500});
+      assert.equal(await page.locator('#crm-deal-'+second.id).count(),1);
+      await page.close();
+      console.log('Confirmation passed',width,locale);
+      continue;
+    }
     if(process.env.OWNERSHIP_ONLY){
       await invitations.filter({hasText:'qa_match'}).first().locator('.contact-invitation-buttons button').first().click();
       const input=page.locator('.ant-modal-content textarea:visible, .ant-modal-container textarea:visible').first();
@@ -228,6 +253,7 @@ try {
       await row.locator('.contact-invitation-buttons button').first().click();
       const panel=page.locator('.rc-panel');
       await page.locator('.rc-analysis').getByText(/50%/).waitFor();
+      assert.equal(await page.locator('.rc-analysis .anticon-robot').count(),0);
       await panel.locator('[role=alert] button').click();
       const open=async()=>{
         await panel.getByText(/\(3\)/).click();

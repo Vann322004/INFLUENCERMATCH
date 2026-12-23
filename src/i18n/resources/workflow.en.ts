@@ -379,6 +379,7 @@ export const messages = {
   collaborationConfirmationNotReceived: "Collaboration confirmation not received.",
   collaborationConfirmedProceedToDeliveryManagement: "Collaboration confirmed. Proceed to delivery management.",
   proposalAcceptanceNotConfirmed: "Proposal acceptance not confirmed.",
+  confirmedForSigning: "Collaboration confirmed. You can now proceed to contract signing.",
   creatorSCounterofferAccepted: "Creator’s counteroffer accepted.",
   connectionRequest: "connection request",
   connectionRequestWithdrawn: "Connection request withdrawn.",

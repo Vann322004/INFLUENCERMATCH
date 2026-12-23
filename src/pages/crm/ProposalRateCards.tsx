@@ -1,7 +1,6 @@
 import { useEffect, useState } from 'react';
 import { Button, ConfigProvider, Grid, Modal, Skeleton, type FormInstance } from 'antd';
-import { RobotOutlined, TagsOutlined } from '@ant-design/icons';
-import { useCopilotContext } from '../../features/copilot';
+import { TagsOutlined } from '@ant-design/icons';
 import { wf, workflowMoney as money } from '../../i18n/workflow';
 import { creatorPortalService } from '../../services/api/creatorPortalService';
 import type { Deal, DealHistory } from '../../services/api/dealService';
@@ -53,7 +52,6 @@ export function useProposalRates(deal: Deal, history: DealHistory, form: FormIns
   const [filter, setFilter] = useState('');
   const [reference, select] = useState<string>();
   const [preview, setPreview] = useState<string>();
-  const copilot = useCopilotContext();
   const currentChannel = deal.channels.find(channel => channel.creatorId === values?.units?.[0]?.creatorId) ?? deal.channels[0];
   const preferred = (card: Rate) => card.platform === currentChannel?.platform && card.sources.includes(currentChannel.creatorId);
   const cards = [...(result?.cards ?? [])].sort((a,b) => Number(preferred(b)) - Number(preferred(a)));
@@ -98,7 +96,7 @@ export function useProposalRates(deal: Deal, history: DealHistory, form: FormIns
     {publishedBase && <div className="rc-line">{wf('rcVsRate')}<b>{difference(current.fee, publishedBase.priceVnd)}</b></div>}
     {prior && <div className="rc-line">{wf('rcVsPrevious')}<b>{current.fee === prior.fee ? wf('unchanged') :
       (current.fee > prior.fee ? '+' : '−') + priceDifference(current.fee, prior.fee)}</b></div>}
-    <div className="rc-actions">{featured && view}{copilot && <Button icon={<RobotOutlined />} onClick={e => copilot.launch(e.currentTarget)}>{wf('rcAsk')}</Button>}</div>
+    {featured && <div className="rc-actions">{view}</div>}
   </section>;
   const modal = <Modal open={open} title={wf('rcTitle')} footer={null} width={620} onCancel={close}
     styles={{ body: { maxHeight:'72dvh', overflowY:'auto', paddingInline: 2 } }}>
