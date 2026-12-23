@@ -8,7 +8,7 @@ import type { Deal } from '../../services/api/dealService';
 import type { ProposalForm } from './proposalForm';
 import ProposalNumberInput from './ProposalNumberInput';
 
-export default function ProposalFields({ form, deal, initialValues, mutable, busy, onDirty, onFinish, feeWarning, feeNote, mobileRates }: {
+export default function ProposalFields({ form, deal, initialValues, mutable, busy, onDirty, onFinish, feeWarning }: {
   form: FormInstance<ProposalForm>;
   deal: Deal;
   initialValues: Partial<ProposalForm>;
@@ -17,8 +17,6 @@ export default function ProposalFields({ form, deal, initialValues, mutable, bus
   onDirty: () => void;
   onFinish: (values: ProposalForm) => void;
   compose?: boolean;
-  feeNote?: React.ReactNode;
-  mobileRates?: React.ReactNode;
   feeWarning?: string;
 }) {
   useTranslation('outreach');
@@ -32,7 +30,7 @@ export default function ProposalFields({ form, deal, initialValues, mutable, bus
         <div className="contact-step-head"><h4>{wf('feeKPICommitment')}</h4></div>
         <div className="contact-form-grid-3">
           <div><Form.Item className={mark(current?.fee !== previous?.fee)} name="fee" validateStatus={feeWarning ? "error" : undefined} help={feeWarning ? <span role="alert">{feeWarning}</span> : undefined} label={wf('totalFeeVND')} rules={[{ required: true, message: wf('pleaseEnterTheTotalFee') }, { type: 'number', min: 1, message: wf('feeInvalid') }]}><ProposalNumberInput suffix="₫" /></Form.Item>
-          {feeNote}{mobileRates}</div>
+          </div>
           <Form.Item className={mark(current?.kpiType !== previous?.kpiType)} name="kpiType" label={wf('kpiCommitment')}>
             <Select allowClear placeholder={wf('noKPICommitment')} onChange={value => { if (!value) form.setFieldValue('kpiTarget', null); }} options={[
               { value: 'VIEWS', label: wf('views') },

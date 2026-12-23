@@ -255,6 +255,25 @@ function OutreachWorkspace({ campaignId, initialIds, assessment, campaignSelecto
   const confirmed = group === 'confirmed';
   const stepDeals = deals.filter(deal => (grouped(deal) === 'confirmed') === confirmed);
   const visibleDeals = stepDeals.filter(deal => group === 'all' || grouped(deal) === group);
+  const [recentConfirmation, setRecentConfirmation] = useState<string>();
+  const reveal = workspaceTab === 'invitations' && confirmed && resource.status === 'success'
+    && visibleDeals.some(deal => deal.id === recentConfirmation) ? recentConfirmation : undefined;
+  useEffect(() => {
+    if (!reveal) return;
+    const row = document.getElementById('crm-deal-' + reveal);
+    if (!row) return;
+    row.classList.add('is-just-confirmed');
+    const frame = requestAnimationFrame(() => row.scrollIntoView({ block: 'center', behavior: 'auto' }));
+    const timer = window.setTimeout(() => {
+      row.classList.remove('is-just-confirmed');
+      setRecentConfirmation(undefined);
+    }, 3000);
+    return () => {
+      cancelAnimationFrame(frame);
+      clearTimeout(timer);
+      row.classList.remove('is-just-confirmed');
+    };
+  }, [reveal]);
   const avatars = new Map(records.map(item => [item.creatorId, item.avatarUrl]));
   const savedIds = new Set(deals.flatMap(deal => deal.channels.map(channel => channel.creatorId)));
   const evaluatedIds = evaluatedCreatorIds(resource.data?.runs ?? [], campaignId);
@@ -590,7 +609,14 @@ function OutreachWorkspace({ campaignId, initialIds, assessment, campaignSelecto
           modalRender={content => <>{content}<div ref={copilot?.setLauncherSlot} /></>}
           keyboard={!copilot?.open} focusable={{ trap: !copilot?.open }}
           classNames={{ container: 'contact-compose-shell', header: 'contact-compose-header', body: 'contact-compose-body' }} open={!!edit} onCancel={() => proposalClose.close(() => setEdit(null))} footer={null} destroyOnHidden mask={{ closable: false }}>
-        <ProposalGuard.Provider value={proposalClose.pending}>{edit && <DealProposalDrawer remainingBudget={budget.data?.remainingBudget} onResolved={() => { setEdit(null); refresh(); }} key={edit.id} campaignId={campaignId} dealId={edit.id} readOnly={terminal}
+        <ProposalGuard.Provider value={proposalClose.pending}>{edit && <DealProposalDrawer remainingBudget={budget.data?.remainingBudget} onResolved={() => { setEdit(null); refresh(); }}
+          onConfirmed={id => {
+            setEdit(null);
+            setWorkspaceTab('invitations');
+            setGroup('confirmed');
+            setRecentConfirmation(id);
+            refresh();
+          }} key={edit.id} campaignId={campaignId} dealId={edit.id} readOnly={terminal}
           availableToInvite={availableToInvite} budgetLoading={budget.status === 'loading'} budgetExpiredRevision={budgetExpiredRevision}
           onBudgetRefresh={() => void budget.reload()}
           contactChannel={eligible?.items.find(item => edit.channels.some(channel => channel.creatorId === item.creatorId))?.contactChannel ?? undefined}

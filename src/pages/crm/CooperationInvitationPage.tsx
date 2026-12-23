@@ -1,9 +1,11 @@
+import BrandLogo from '../../components/layout/BrandLogo';
+import { LanguageSwitcher } from '../../components/common/PreferenceControls';
 import { wf, workflowLocale } from '../../i18n/workflow.ts';
 import { useTranslation } from 'react-i18next';
-import { FileTextOutlined, ReloadOutlined, InstagramOutlined, FacebookFilled, TikTokOutlined, MailOutlined, SafetyCertificateOutlined, SendOutlined } from '@ant-design/icons';
+import { FileTextOutlined, ReloadOutlined, InstagramOutlined, FacebookFilled, TikTokOutlined, MailOutlined, SafetyCertificateOutlined, ClockCircleOutlined } from '@ant-design/icons';
 import './CooperationInvitationPage.css';
 import { useCallback, useEffect, useLayoutEffect, useRef, useState, useSyncExternalStore } from 'react';
-import { Alert, Button, Form, Input, Skeleton, Space } from 'antd';
+import { Alert, Button, Form, Input, Skeleton } from 'antd';
 import { isAxiosError } from 'axios';
 import { useLocation, useNavigate } from 'react-router-dom';
 import { getAuthSessionId, getStoredUser, subscribeAuthSession } from '../../services/authSession';
@@ -11,8 +13,7 @@ import { dealService } from '../../services/api/dealService';
 import { authService } from '../../services/api/authService';
 import { getErrorMessage } from '../../i18n/workflowErrors';
 import { useWorkflowResource } from '../../hooks/useWorkflowResource';
-import { forgetCooperation, pendingCooperation, rememberCooperation, rememberCooperationTarget, validCooperationToken, type CooperationTarget } from '../../services/cooperationContinuation';
-import ManualChannelClaim from '../creator/portal/ManualChannelClaim';
+import { forgetCooperation, pendingCooperation, rememberCooperation, rememberCooperationTarget, validCooperationToken } from '../../services/cooperationContinuation';
 import './CampaignOutreachPage.css';
 
 export default function CooperationInvitationPage() {
@@ -45,8 +46,6 @@ export default function CooperationInvitationPage() {
   const channelOAuthResult = location.state?.channelOAuthResult;
   const [register, setRegister] = useState(false), [sent, setSent] = useState<'EMAIL_SUBMITTED' | 'UNKNOWN' | null>(null);
   const [busy, setBusy] = useState(false), [error, setError] = useState('');
-  const [manualChannel, setManualChannel] = useState<CooperationTarget | null>(null);
-  const [manualSubmitted, setManualSubmitted] = useState(false);
   const lock = useRef(false);
   const [cooldown, setCooldown] = useState(0);
   useEffect(() => {
@@ -96,7 +95,7 @@ export default function CooperationInvitationPage() {
   const preview = valid && resource.status === 'success' ? resource.data : null;
   return <main className="invite-site">
     <header>
-      <a href="/"><SendOutlined /> InfluencerMatch</a>
+      <BrandLogo /><LanguageSwitcher compact />
       {!user && preview && <Button type="text" onClick={() => void login()}>{wf('signIn')}</Button>}
     </header>
     <div className="invite-layout">
@@ -104,14 +103,17 @@ export default function CooperationInvitationPage() {
         <div className="invite-banner">
           <span><MailOutlined /> {preview?.kind === 'CONNECT_REQUEST' ? wf('brandConnectionRequest') : wf('collaborationInvitation')}</span>
           <h1>{preview?.campaignName || wf('collaborationInvitation')}</h1>
-          {preview && <p>{wf('sentBy')} <strong>{preview.brandName}</strong></p>}
+          {preview && Number.isFinite(Date.parse(preview.expiresAt)) && <p className="invite-deadline">
+            <ClockCircleOutlined /> {wf('respondBy')} {new Date(preview.expiresAt).toLocaleString(workflowLocale(),
+              { timeZone: 'Asia/Ho_Chi_Minh', dateStyle: 'short', timeStyle: 'short' })} {wf('vietnamTime')}
+          </p>}
+          {preview && <p>{wf('sentBy')} <strong><i aria-hidden="true">{preview.brandName?.trim().slice(0,1)}</i>{preview.brandName}</strong></p>}
           {preview?.kind === 'CONNECT_REQUEST' && preview.message && (
             <p style={{ marginTop: 8 }}>{preview.message}</p>
           )}
         </div>
         {preview && <section className="invite-guide">
-          <h2>{wf('howItWorks')}</h2>
-          <ol>
+          <ol aria-label={wf('howItWorks')} data-stage={!creator ? 1 : context.data?.status === 'READY' ? 3 : 2}>
             <li><strong>{wf('signIn')}</strong>{wf('useYourCreatorAccount')}</li>
             <li><strong>{wf('checkChannel')}</strong>{wf('verifyTheInvitedChannelIfNeeded')}</li>
             {preview?.kind === 'CONNECT_REQUEST' ? <li><strong>{wf('respondToRequest')}</strong>{wf('expressInterestOrDeclineWithoutCommitting')}</li> : <li><strong>{wf('viewProposal')}</strong>{wf('reviewFeesKPIsAndDeliverablesBeforeResponding')}</li>}
@@ -119,11 +121,10 @@ export default function CooperationInvitationPage() {
         </section>}
       </article>
       <section className="invite-actions">
-        <h2>{preview ? wf('respondToInvitation') : wf('invitationDetails')}</h2>
+        <h2>{context.data?.status === 'NEEDS_CHANNEL_VERIFICATION' ? wf('verifyChannelOwnership') : preview ? wf('respondToInvitation') : wf('invitationDetails')}</h2>
       {valid && resource.status === 'success' && !resource.data && <Alert type="warning" showIcon title={wf('expiredBudget')}
         description={wf('contactTheBrandIfYouAreStill')} />}
       {!valid ? <Alert type="warning" title={wf('invalidLinkReopenTheBrandSInvitation')} /> : resource.status === 'loading' ? <Skeleton active /> : resource.status === 'error' ? <Alert type="warning" title={wf('couldNotOpenInvitation')} description={resource.error} action={<Button onClick={() => void resource.reload()}>{wf('retry')}</Button>} /> : resource.data && <>
-        {preview && Number.isFinite(Date.parse(preview.expiresAt)) && <p>{wf('respondBy')} {new Date(preview.expiresAt).toLocaleString(workflowLocale(), { timeZone: 'Asia/Ho_Chi_Minh', dateStyle: 'short', timeStyle: 'short' })} {wf('vietnamTime')}</p>}
         {error && <Alert showIcon type="error" title={error} />}
         {!creator ? <>
           <p>{wf('signInAsACreatorToView')}</p>
@@ -139,16 +140,8 @@ export default function CooperationInvitationPage() {
           <Alert type="success" showIcon title={wf('channelVerified')} description={preview?.kind === 'CONNECT_REQUEST' ? wf('expressInterestOrDeclineConnectingDoesNot') : wf('reviewTheProposalBeforeAcceptingDecliningOr')} />
           <Button type="primary" size="large" loading={busy} onClick={() => void proceed()}>{preview?.kind === 'CONNECT_REQUEST' ? wf('respondToRequest') : wf('viewCollaborationProposal')}</Button>
         </> : context.data?.status === 'NEEDS_CHANNEL_VERIFICATION' ? <>
-          <Alert type="info" showIcon icon={<SafetyCertificateOutlined />} title={wf('verifyChannelOwnership')} description={wf('linkTheInvitedChannelToViewAnd')} />
-          {manualSubmitted && (
-            <Alert
-              type="success"
-              showIcon
-              title={wf('manualVerificationSubmitted')}
-              description={wf('awaitingReviewOnceApprovedSelectIVerified')}
-            />
-          )}
-          {channelOAuthResult === 'MANUAL_RESOLUTION' && !manualSubmitted && (
+          <p>{wf('linkTheInvitedChannelToViewAnd')}</p>
+          {channelOAuthResult === 'MANUAL_RESOLUTION' && (
             <Alert
               type="warning"
               showIcon
@@ -168,8 +161,12 @@ export default function CooperationInvitationPage() {
                     rememberCooperation(token);
                     rememberCooperationTarget(channel);
                     navigate('/creator/social-accounts');
-                  }}>{wf('verifyViaPlatform')}</Button>
-                  <Button icon={<FileTextOutlined />} onClick={() => setManualChannel(channel)}>{wf('submitEvidenceManually')}</Button>
+                  }}>{wf('verifyPlatform', { name: ({ TIKTOK: 'TikTok', INSTAGRAM: 'Instagram', FACEBOOK: 'Facebook' } as Record<string,string>)[channel.platform] ?? channel.platform })}</Button>
+                  <Button icon={<FileTextOutlined />} onClick={() => {
+                    rememberCooperation(token);
+                    rememberCooperationTarget(channel);
+                    navigate('/creator/social-accounts?claim=new');
+                  }}>{wf('submitEvidenceManually')}</Button>
               </div>
             );
           })}
@@ -185,18 +182,5 @@ export default function CooperationInvitationPage() {
       <a href="/terms-of-service">{wf('termsOfService')}</a>
       <a href="/privacy-policy">{wf('privacyPolicy')}</a>
     </footer>
-    {manualChannel && (
-      <ManualChannelClaim
-        key={manualChannel.creatorId}
-        initialPlatform={manualChannel.platform}
-        initialQuery={manualChannel.username.replace(/^@+/, '')}
-        invitation={{ token, target: manualChannel }}
-        onClose={() => setManualChannel(null)}
-        onSubmitted={() => {
-          setManualChannel(null);
-          setManualSubmitted(true);
-        }}
-      />
-    )}
   </main>;
 }

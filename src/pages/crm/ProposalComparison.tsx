@@ -4,6 +4,14 @@ import { Tag } from 'antd';
 import type { DealProposal } from '../../services/api/dealService';
 import { compareProposals } from './quickNegotiation';
 
+function delta(value: number, pct: number | null, money = false) {
+  const signed = (n: number) => n.toLocaleString(workflowLocale(), { signDisplay: 'exceptZero', maximumFractionDigits: 2 });
+  const amount = money ? (value > 0 ? '+' : '') + workflowMoney(value) : signed(value);
+  return <span style={{ color: value > 0 ? 'var(--im-accent-text)' : 'var(--im-warning, #c45a08)', fontWeight: 600 }}>
+    ({amount}{pct != null && ', ' + signed(pct) + '%'})
+  </span>;
+}
+
 const kpiLabels: Record<string, string> = {
   get VIEWS() { return wf('views'); },
   get CLICKS() { return wf('clicks'); },
@@ -24,10 +32,10 @@ export default function ProposalComparison({
   useTranslation('outreach');
   if (!previous) return null;
 
-  const { feeDiff, feePct, feeChanged, kpiChanged, termsChanged, unitDiffs } = compareProposals(current, previous);
+  const { feeDiff, feePct, kpiDiff, kpiPct, feeChanged, kpiChanged, termsChanged, unitDiffs } = compareProposals(current, previous);
 
-  const prevKpi = previous.kpiType ? `${kpiLabels[previous.kpiType] ?? previous.kpiType}: ${(previous.kpiTarget ?? 0).toLocaleString(workflowLocale())}` : wf('noKPI');
-  const currKpi = current.kpiType ? `${kpiLabels[current.kpiType] ?? current.kpiType}: ${(current.kpiTarget ?? 0).toLocaleString(workflowLocale())}` : wf('noKPI');
+  const prevKpi = previous.kpiType ? `${kpiLabels[previous.kpiType] ?? previous.kpiType}: ${previous.kpiTarget?.toLocaleString(workflowLocale()) ?? '—'}` : wf('noKPI');
+  const currKpi = current.kpiType ? `${kpiLabels[current.kpiType] ?? current.kpiType}: ${current.kpiTarget?.toLocaleString(workflowLocale()) ?? '—'}` : wf('noKPI');
 
   const changedUnits = unitDiffs.filter(u => u.kind !== 'UNCHANGED');
   if (!feeChanged && !kpiChanged && !termsChanged && !changedUnits.length) return null;
@@ -56,9 +64,7 @@ export default function ProposalComparison({
           <span style={{ color: 'var(--im-text-2)', textDecoration: 'line-through' }}>{workflowMoney(previous.fee)}</span>
           <span>→</span>
           <strong style={{ color: 'var(--im-success)' }}>{workflowMoney(current.fee)}</strong>
-          <span style={{ color: feeDiff > 0 ? 'var(--im-accent-text)' : 'var(--im-success)', fontWeight: 600 }}>
-            ({feeDiff > 0 ? '+' : ''}{workflowMoney(feeDiff)}, {feeDiff > 0 ? '+' : ''}{feePct}%)
-          </span>
+          {delta(feeDiff, feePct, true)}
           {brandBudgetRemaining != null && (
             <span style={{ color: 'var(--im-text-2)' }}>
               {wf('availableBudget')} <strong>{workflowMoney(Math.max(0, brandBudgetRemaining))}</strong>
@@ -73,6 +79,7 @@ export default function ProposalComparison({
           <span style={{ color: 'var(--im-text-2)' }}>{prevKpi}</span>
           <span>→</span>
           <strong style={{color: 'var(--im-success)'}}>{currKpi}</strong>
+          {kpiDiff != null && kpiDiff !== 0 && delta(kpiDiff, kpiPct)}
         </div>
       )}
 

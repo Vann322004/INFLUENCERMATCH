@@ -89,3 +89,16 @@ test('a time-only change on the same Vietnam date is visible', () => {
   assert.equal(change.kind, 'UPDATED');
   assert.match(change.detail, /17:00.*18:00/);
 });
+
+test('percentage changes use comparable targets and retain fractional fee changes', () => {
+  const previous = { ...baseOffer, fee: 2000000 };
+  const updated = { ...previous, fee: 3330000, kpiTarget: 15000 };
+  const result = compareProposals(updated, previous);
+  assert.equal(result.feePct, 66.5);
+  assert.equal(result.kpiDiff, 5000);
+  assert.equal(result.kpiPct, 50);
+  assert.equal(compareProposals(updated, {...previous, kpiTarget: 20000}).kpiPct, -25);
+  for (const kpiTarget of [0, null, undefined])
+    assert.equal(compareProposals(updated, {...previous, kpiTarget}).kpiPct, null);
+  assert.equal(compareProposals(updated, {...previous, kpiType: 'LIKES'}).kpiDiff, null);
+});

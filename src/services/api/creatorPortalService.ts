@@ -347,19 +347,6 @@ export const creatorPortalService = {
   },
 
   /** 8d. Brand API: Đọc Rate Card công bố của 1 Creator (GET /creators/{id}/rate-cards) */
-  async loadProposalRates(creatorId: string, signal: AbortSignal): Promise<CreatorRateCardPackage[]> {
-    const { data } = await apiClient.get('/creators/' + creatorId + '/rate-cards', { signal });
-    const cards: CreatorRateCardPackage[] = data?.data;
-    if (data?.success === false || !Array.isArray(cards) || cards.some(card =>
-      !card?.id || !card.platform || !card.format || !card.name ||
-      !Number.isSafeInteger(card.priceVnd) || card.priceVnd < 0 ||
-      !Number.isInteger(card.turnaroundDays) || card.turnaroundDays < 1 ||
-      !Number.isInteger(card.usageRightsDays) || card.usageRightsDays < 1 ||
-      (card.deliverables != null && !Array.isArray(card.deliverables))
-    )) throw new Error('INVALID_RATE_CARDS');
-    return cards;
-  },
-
   async fetchCreatorRateCards(creatorId: string, signal?: AbortSignal): Promise<CreatorRateCardPackage[]> {
     try {
       const response = await apiClient.get(`/creators/${creatorId}/rate-cards`, { signal });
