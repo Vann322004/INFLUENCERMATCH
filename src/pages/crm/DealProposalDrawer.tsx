@@ -9,7 +9,7 @@ import { dealLabel } from './cooperationDisplay';
 import { invitationTemplates, invitationTemplateValues, proposalPayload, localDate } from './proposalForm';
 import type { InvitationTemplateId, ProposalForm } from './proposalForm';
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { useProposalRates } from './ProposalRateCards';
+import CounterofferFees from './CounterofferFees';
 import { Alert, App, Button, Form, Input, Modal, Segmented, Select, Skeleton, Tag } from 'antd';
 import { isAxiosError } from 'axios';
 import { useWorkflowResource } from '../../hooks/useWorkflowResource';
@@ -116,8 +116,6 @@ function ProposalEditor({ campaignId, deal, initialDelivery, history, readOnly, 
   const connectMode = showConnectChoice && outreachMode === 'connect';
   useUnsavedProposal((dirty && (!published || proposalEditState(deal, values).changed))
     || (connectMode && connectMessage !== (deal.connectRequest?.message ?? '')));
-  const rates = useProposalRates(deal, history, form, values, !connectMode && (!mutable || !!recipientVersion), editable && !busy && !newer,
-    () => setDirty(true), availableToInvite, recipientVersion);
   const cancelEdit = () => {
     form.resetFields();
     setDeliveryMethod(initialDelivery?.deliveryMethod ?? availableMethods[0]);
@@ -428,7 +426,7 @@ function ProposalEditor({ campaignId, deal, initialDelivery, history, readOnly, 
       </>
     ) : (
       <>
-    {rates.modal}{rates.analysis}
+    <CounterofferFees deal={deal} history={history} />
     <div className="contact-proposal-grid">
       <div className="contact-proposal-left">
         {editable && !published && !deal.proposal && (
@@ -448,7 +446,7 @@ function ProposalEditor({ campaignId, deal, initialDelivery, history, readOnly, 
               </div>
           </div>
         )}
-        <ProposalFields feeNote={rates.note} mobileRates={rates.mobile} feeWarning={overBudget ? wf('feeOver', {
+        <ProposalFields feeWarning={overBudget ? wf('feeOver', {
           amount: workflowMoney(fee - availableToInvite), limit: workflowMoney(availableToInvite),
         }) : undefined} form={form} deal={deal} initialValues={initialValues} mutable={editable} busy={busy} onDirty={() => setDirty(true)} onFinish={values => { if (editable && (!published || preparing)) void save(values); }} />
       </div>
@@ -479,7 +477,6 @@ function ProposalEditor({ campaignId, deal, initialDelivery, history, readOnly, 
           </div>
         )}
 
-        {rates.desktop}
         {mutable && <div className="contact-route-summary" aria-live="polite">
           <strong>{availableToInvite !== null ? wf('availableInvitationBudget', { v0: Math.max(0, availableToInvite).toLocaleString(workflowLocale()) })
             : budgetLoading ? wf('loadingCampaignBudget') : wf('invitationBudgetUnavailable')}</strong>

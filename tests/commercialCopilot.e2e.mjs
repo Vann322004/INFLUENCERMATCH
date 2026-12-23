@@ -9,15 +9,18 @@ const server = await createServer({
   plugins:[{name:'commercial-copilot-fixture',configureServer(vite){
     vite.middlewares.use(async(req,res,next)=>{
       const creatorPage=req.url.startsWith('/creator/rate-card') || req.url.startsWith('/creator/dashboard');
-      if(!creatorPage && !req.url.startsWith('/crm')) return next();
+      if(!creatorPage && !req.url.startsWith('/cooperation-invitations') && !req.url.startsWith('/creator/social-accounts') && !req.url.startsWith('/crm')) return next();
       res.setHeader('Content-Type','text/html; charset=utf-8');
       res.end(await vite.transformIndexHtml(req.url,`<!doctype html><meta charset="utf-8">
         <main id="root"></main><script type="module">
           import React from 'react';
           import {createRoot} from 'react-dom/client';
           import {App,ConfigProvider} from 'antd';
-          import {BrowserRouter,useNavigate} from 'react-router-dom';
+          import {BrowserRouter,useNavigate,useLocation} from 'react-router-dom';
           import {CopilotWorkspace} from '/src/features/copilot';
+          import Invite from '/src/pages/crm/CooperationInvitationPage.tsx';
+          import Verification from '/src/pages/creator/portal/ChannelVerification.tsx';
+          import '/src/pages/creator/portal/CreatorPortalPage.css';
           import Page from '/src/pages/${creatorPage ? 'creator/portal/CreatorPortalPage' : 'crm/CampaignOutreachPage'}.tsx';
           import {LanguageContext} from '/src/contexts/languageHooks.ts';
           import {createEditorialTheme} from '/src/theme/themeConfig.ts';
@@ -26,6 +29,12 @@ const server = await createServer({
           function Fixture() {
             const navigate=useNavigate();
             React.useEffect(()=>{window.switchCampaign=id=>navigate('/crm',{replace:true,state:{campaignId:id}});},[navigate]);
+            const location=useLocation();
+            const [linked,setLinked]=React.useState([]);
+            const reloadLinked=React.useCallback(async()=>{const items=window.channels??[];setLinked(items);return items},[]);
+            if(location.pathname==='/cooperation-invitations')return h(Invite);
+            if(location.pathname==='/creator/social-accounts')return h(Verification,{canVerify:true,canViewClaims:false,linked,reloadLinked});
+            if(location.pathname==='/creator/bookings')return h('div',{id:'opened'},location.state?.cooperationDealId);
             return React.createElement(Page);
           }
           const h=React.createElement;
@@ -53,6 +62,82 @@ try {
     })));
     if (process.env.RATE_ONLY) await page.addInitScript(() =>
       localStorage.setItem('im_language', navigator.language.startsWith('en') ? 'en' : 'vi'));
+    if(process.env.INVITE_ONLY){
+      await page.addInitScript(()=>{
+        localStorage.setItem('im_language',navigator.language.startsWith('en')?'en':'vi');
+        localStorage.setItem('im_browser_auth_session',JSON.stringify({id:'creator-qa',accessToken:'local-test',
+          user:{id:'creator',role:'CREATOR',status:'ACTIVE',permissions:['CLAIM_CREATOR_PROFILE']}}));
+      });
+      const platform=width===1920?'FACEBOOK':locale==='en-US'?'INSTAGRAM':'TIKTOK';
+      const target={creatorId:id,platform,username:'qa_creator'};
+      let ready=false, continued=0, override='';
+      await page.route('**/api/v1/**',route=>{
+        const path=new URL(route.request().url()).pathname;
+        let data=[];
+        if(path.endsWith('/preview'))data={campaignName:'Quảng bá kem chống nắng sinh viên',brandName:'LumiSkin Beauty',expiresAt:'2030-12-30T05:26:00Z'};
+        if(path.endsWith('/context')){
+          if(override==='expired')return route.fulfill({status:410,json:{code:'INVITATION_EXPIRED'}});
+          data={status:override || (ready?'READY':'NEEDS_CHANNEL_VERIFICATION'),channels:[target]};
+        }
+        if(path.endsWith('/continue')){continued++;data={dealId:id};}
+        if(path.endsWith('/connection-options'))data=[{platform,supported:true,available:true,oauthFlow:platform+'_LOGIN'}];
+        if(path.endsWith('/sessions/qa'))data={sessionId:'qa',platform,oauthFlow:platform+'_LOGIN',status:'COMPLETED',accounts:[],creatorId:id};
+        return route.fulfill({json:{success:true,data}});
+      });
+      const origin='http://127.0.0.1:'+server.httpServer.address().port;
+      await page.goto(origin+'/cooperation-invitations?token='+'a'.repeat(64));
+      await page.locator('.invite-channel .ant-btn-primary').waitFor();
+      assert.match(await page.locator('.invite-deadline').innerText(),/12:26/);
+      assert.equal(await page.locator('.brand-logo img').getAttribute('src'),'/logo.png');
+      assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth));
+      await page.locator('.invite-channel .ant-btn-default').click();
+      await page.locator('.manual-claim-modal').waitFor();
+      await page.keyboard.press('Escape');
+      await page.locator('.manual-claim-modal').waitFor({state:'hidden'});
+      await page.goto(origin+'/cooperation-invitations?token='+'a'.repeat(64));
+      await page.locator('.invite-channel .ant-btn-primary').click();
+      await page.locator('.cv-invite-banner .ant-btn-primary').waitFor();
+      const card=await page.locator('.cv-linked-placeholder').boundingBox();
+      for (const selector of ['.ant-empty-image svg','.ant-empty-description']) {
+        const box=await page.locator('.cv-linked-placeholder '+selector).boundingBox();
+        assert.ok(Math.abs(box.x+box.width/2-card.x-card.width/2)<2,selector+' should be centered');
+      }
+      await page.evaluate(platform=>{
+        sessionStorage.setItem('creator.channel-oauth',JSON.stringify({flow:platform+'_LOGIN',id:'qa',
+          expiresAt:'2030-12-30T05:26:00Z',authSessionId:'creator-qa'}));
+      },platform);
+      await page.addInitScript(({id,platform})=>{window.channels=[{id,platform,userName:'qa_creator',verifiedByInfluencerMatch:true}]},{id,platform});
+      await page.goto(origin+'/creator/social-accounts?oauth=return');
+      await page.locator('.cv-linked-card.is-new-link').waitFor();
+      assert.equal(await page.locator('.cv-invite-banner.is-ready').count(),0);
+      assert.equal(continued,0);
+      override='ACCOUNT_MISMATCH';
+      await page.evaluate(()=>window.dispatchEvent(new Event('focus')));
+      await page.locator('.cv-invite-banner .ant-btn-primary').waitFor({state:'hidden'});
+      assert.equal(continued,0);
+      override='';
+      ready=true;
+      await page.evaluate(()=>window.dispatchEvent(new Event('focus')));
+      const open=page.locator('.cv-invite-banner.is-ready .ant-btn-primary');
+      await open.waitFor();
+      assert.equal(new URL(page.url()).pathname,'/creator/social-accounts');
+      assert.equal(continued,0);
+      await open.click();
+      assert.equal(await page.locator('#opened').textContent(),id);
+      assert.equal(continued,1);
+      override='expired';
+      await page.evaluate(({target})=>{
+        sessionStorage.setItem('im.pendingCooperationInvitation','a'.repeat(64));
+        sessionStorage.setItem('im.pendingCooperationTarget',JSON.stringify(target));
+      },{target});
+      await page.goto(origin+'/creator/social-accounts');
+      await page.locator('.cv-page > .ant-alert-warning').waitFor();
+      assert.equal(await page.locator('.cv-invite-banner.is-ready').count(),0);
+      assert.equal(continued,1);
+      console.log('Invitation passed',platform,width,locale);
+      await page.close();
+      continue;
+    }
     if (process.env.AVATAR_ONLY) {
       await page.addInitScript(()=>localStorage.setItem('im_browser_auth_session',JSON.stringify({
         id:'avatar-qa',accessToken:'local-test',user:{id:'creator',fullName:'Võ Khải',role:'CREATOR',status:'ACTIVE',permissions:['VIEW_OWN_PROFILE','MANAGE_OWN_CREATOR_PROFILE']},
@@ -138,7 +223,7 @@ try {
       continue;
     }
     let control = '';
-    let rateFailed=false, changedOwner=false;
+    let rateRequests=0, changedOwner=false;
     const requests=[];
     const deal={id,campaignId,status:'CONTACTED',revision:1,proposal:null,acceptedRevision:null,collaborationId:null,
       availableDeliveryMethods:['PORTAL_ONLY'],channels:[{creatorId:id,platform:'TIKTOK',username:'qa_match'}]};
@@ -167,7 +252,7 @@ try {
         data={recipientVersion:changedOwner?'new':'initial',linked:!changedOwner,changed:changedOwner,
           blocked:false,availableDeliveryMethods:changedOwner?['EMAIL_ONLY']:['PORTAL_ONLY']};
       } else if(path.endsWith('/rate-cards')){
-        if(process.env.RATE_ONLY && !rateFailed){ rateFailed=true; return route.fulfill({status:503,json:{}}); }
+        rateRequests++;
         const rate={id:'review',name:'Review QA',platform:'TIKTOK',format:'REVIEW',
           priceVnd:6000000,turnaroundDays:7,usageRightsDays:30,deliverables:['QA checklist']};
         data=[rate,{...rate,id:'bundle',format:'COMBO',name:'Bundle QA'},
@@ -213,6 +298,8 @@ try {
     assert.equal(await steps.nth(1).locator('.contact-pipe-count').textContent(),'4');
     await steps.nth(2).click();
     assert.equal(await invitations.count(),1);
+    assert.equal(await invitations.locator('.contact-inv-steps .is-done').count(),3);
+    assert.equal(await invitations.locator('.contact-inv-step-line.is-complete').count(),2);
     await avatar.waitFor();
     await steps.nth(1).click();
     assert.equal(await invitations.count(),4);
@@ -251,62 +338,15 @@ try {
     if(process.env.RATE_ONLY){
       const row=page.locator('.contact-deal-list > *').filter({hasText:'second_creator'});
       await row.locator('.contact-invitation-buttons button').first().click();
-      const panel=page.locator('.rc-panel');
       await page.locator('.rc-analysis').getByText(/50%/).waitFor();
-      assert.equal(await page.locator('.rc-analysis .anticon-robot').count(),0);
-      await panel.locator('[role=alert] button').click();
-      const open=async()=>{
-        await panel.getByText(/\(3\)/).click();
-        await page.locator('.rc-catalog .rc-box').nth(2).waitFor().catch(async error=>{console.error(await page.locator('body').innerText().then(s=>s.slice(-550)));throw error;});
-      };
-      await open();
-      const catalog=page.locator('.rc-catalog');
-      assert.equal(await catalog.locator('.rc-box button:not(.ant-btn-link)').count(),0);
-      assert.ok(await catalog.evaluate(el=>el.scrollWidth<=el.clientWidth+1));
-      await page.keyboard.press('Escape');
-      await catalog.waitFor({state:'hidden'});
-      const en=locale==='en-US';
-      await page.getByRole('button',{name:en? /edit proposal/i : /Chỉnh sửa đề xuất/i}).click();
+      await page.getByRole('button',{name:locale==='en-US'? /edit proposal/i : /Chỉnh sửa đề xuất/i}).click();
       const fee=page.locator('#fee');
-      const terms=page.locator('#terms');
-      await terms.fill('Keep this');
-      await open();
-      assert.equal(await catalog.locator('.rc-box').nth(1).locator('.ant-btn-primary').count(),0);
-      await catalog.getByText(en?'Apply price only':'Chỉ áp dụng giá',{exact:true}).first().click();
-      await page.locator('.rc-equal').waitFor();
-      assert.equal(await terms.inputValue(),'Keep this');
-      for(const amount of ['5000000','7000000']){
-        await fee.fill(amount);
-        await page.locator('.rc-note').filter({hasText:en?'16.67%':'16,67%'}).waitFor();
-      }
       await fee.fill('15000000');
       await page.locator('.contact-proposal-left [role=alert]').first().waitFor();
-      await open();
-      await catalog.locator('.rc-box .ant-btn-primary').first().click();
-      assert.equal(await terms.inputValue(),'Keep this');
-      await catalog.locator('.rc-box .ant-btn-primary').click();
-      await catalog.waitFor({state:'hidden'});
-      assert.match(await terms.inputValue(),/Keep this.*30/s);
-      assert.equal(await page.locator('#units_0_checklist').inputValue(),'QA checklist');
-      assert.equal(await fee.inputValue(),en?'6,000,000':'6.000.000');
-      assert.ok(await panel.evaluate(el=>el.scrollWidth<=el.clientWidth+1));
-      if (width===1366) {
-        await page.locator('#units_0_quantity').fill('2');
-        await page.locator('.rc-note').waitFor({state:'hidden'});
-        await page.getByRole('button',{name:/Thêm hạng mục/}).click();
-        await open();
-        await catalog.locator('.rc-box .ant-btn-primary').first().click();
-        const confirm=catalog.locator('.rc-box .ant-btn-primary');
-        assert.ok(await confirm.isDisabled());
-        await catalog.locator('.ant-select').click();
-        await page.locator('.ant-select-dropdown:visible .ant-select-item-option').last().click();
-        await confirm.click();
-        await catalog.waitFor({state:'hidden'});
-        assert.equal(await page.locator('#units_0_quantity').inputValue(),'2');
-        assert.equal(await page.locator('#units_1_checklist').inputValue(),'QA checklist');
-        assert.equal((await terms.inputValue()).split('30').length,2);
-      }
-      console.log('Rate cards OK', width, locale,colorScheme);
+      assert.equal(await page.locator('.rc-panel,.rc-note,.rc-catalog').count(),0);
+      assert.equal(rateRequests,0);
+      await page.close();
+      console.log('No Rate Card in proposal OK', width, locale,colorScheme);
       await page.close();
       continue;
     }

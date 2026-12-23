@@ -1,12 +1,13 @@
+import { isAxiosError } from 'axios';
 import { CreatorMatch } from './CreatorMatch';
 import { wf, workflowLocale } from '../../../i18n/workflow.ts';
 import { useTranslation } from 'react-i18next';
 import { useEffect, useRef, useState, useSyncExternalStore } from 'react';
-import { Alert, Button, Card, Empty, Modal, Pagination, Radio, Space, Spin, Tag, Typography } from 'antd';
-import { CheckCircleFilled, ExportOutlined, ReloadOutlined } from '@ant-design/icons';
-import { Link, useNavigate, useSearchParams } from 'react-router-dom';
+import { Alert, Button, Empty, Modal, Pagination, Radio, Space, Spin, Tag, Typography } from 'antd';
+import { MailOutlined, CheckCircleFilled, ExportOutlined, ReloadOutlined } from '@ant-design/icons';
+import { useNavigate, useSearchParams } from 'react-router-dom';
 import {
-  cooperationPath, pendingCooperation, pendingCooperationTarget,
+  forgetCooperation, cooperationPath, pendingCooperation, pendingCooperationTarget,
 } from '../../../services/cooperationContinuation';
 import { dealService } from '../../../services/api/dealService';
 import { formatVietnamDate, formatVietnamDateTime } from '../../../utils/dateUtils';
@@ -274,7 +275,15 @@ export default function ChannelVerification({ canVerify, canViewClaims, linked, 
       .catch(() => { if (current) setMatchedDemoEmail(null); });
     return () => { current = false; };
   }, [email]);
-  const invitationToken = pendingCooperation();
+  const [dismissed, setDismissed] = useState(false);
+  const invitationToken = dismissed ? null : pendingCooperation();
+  const [contextRefresh, refreshContext] = useState(0);
+  const [opening, setOpening] = useState(false);
+  const [highlight, setHighlight] = useState<string>();
+  const [reviewing, setReviewing] = useState(false);
+  const [expired, setExpired] = useState(false);
+  const [openError, setOpenError] = useState('');
+
   const invitationTarget = pendingCooperationTarget();
   const [options, setOptions] = useState<ConnectionOption[] | null>(null);
   const [optionsError, setOptionsError] = useState('');
@@ -317,6 +326,15 @@ export default function ChannelVerification({ canVerify, canViewClaims, linked, 
     channel => channel.creatorId === invitationTarget?.creatorId
       && channel.platform === invitationTarget?.platform,
   );
+  const invitationTargetId = invitationTarget?.creatorId;
+  const targetId = targetChannel?.creatorId;
+  const targetLinked = linked?.find(channel => channel.id === targetId &&
+    (channel.verifiedByInfluencerMatch || channel.verification?.status === 'VERIFIED'));
+  const pendingOAuth = !!pending;
+  const hasTarget = !!targetLinked;
+  const ready = invitationContext?.status === 'READY' && !!targetChannel && !invitationContextError;
+  const needsLink = invitationContext?.status === 'NEEDS_CHANNEL_VERIFICATION' && !!targetChannel && !targetLinked;
+  const linkedIds = linked?.map(channel => channel.id).join(',');
   const manualInvitation = invitationToken && targetChannel && invitationContext?.status === 'NEEDS_CHANNEL_VERIFICATION'
     ? { token: invitationToken, target: targetChannel } : undefined;
   const canOpenManual = !invitationToken || !!manualInvitation;
@@ -353,17 +371,78 @@ export default function ChannelVerification({ canVerify, canViewClaims, linked, 
       return;
     }
     let active = true;
-    setInvitationContext(null);
-    setInvitationContextError('');
-    dealService.invitationContext(invitationToken)
-      .then(result => { if (active) setInvitationContext(result); })
-      .catch(cause => {
-        if (active) setInvitationContextError(
-          getErrorMessage(cause, wf('couldNotCheckChannelReopenInvitation')),
-        );
-      });
-    return () => { active = false; };
-  }, [canVerify, invitationToken]);
+    const auth = getAuthSessionId();
+    const current = () => active && pendingCooperation() === invitationToken && auth === getAuthSessionId();
+    async function check() {
+      if (!invitationToken) return;
+      try {
+        const result = await dealService.invitationContext(invitationToken);
+        if (!current()) return;
+        setInvitationContext(result);
+        setInvitationContextError('');
+        if (result.status === 'READY') {
+          if (reviewing) {
+            setReviewing(false);
+            setHistoryVersion(value => value + 1);
+            setHighlight(invitationTargetId);
+          }
+          if (!hasTarget && !pendingOAuth) await reloadLinked();
+        }
+        if (result.status === 'NEEDS_CHANNEL_VERIFICATION' && canViewClaims && invitationTargetId) {
+          const claims = await claimService.getMyClaims(0).catch(() => null);
+          if (current() && claims) setReviewing(claims.items.some(item =>
+            item.creatorId === invitationTargetId && item.status === 'PENDING'));
+        }
+      } catch (cause) {
+        if (!current()) return;
+        setInvitationContext(null);
+        if (isAxiosError(cause) && (cause.response?.status === 410 ||
+            ['INVITATION_BUDGET_EXPIRED', 'INVITATION_EXPIRED', 'INVITATION_ALREADY_PROCESSED'].includes(cause.response?.data?.code) ||
+            cause.response?.data?.message === 'Invitation expired, replaced or no longer open')) {
+          setExpired(true);
+          forgetCooperation();
+        } else setInvitationContextError(getErrorMessage(cause, wf('couldNotCheckChannelReopenInvitation')));
+      }
+    }
+    void check();
+    const again = () => { if (!document.hidden) refreshContext(value => value + 1); };
+    window.addEventListener('focus', again);
+    document.addEventListener('visibilitychange', again);
+    const timer = reviewing && !ready ? window.setInterval(again, 15000) : undefined;
+    return () => {
+      active = false;
+      clearInterval(timer);
+      window.removeEventListener('focus', again);
+      document.removeEventListener('visibilitychange', again);
+    };
+  }, [canVerify, canViewClaims, invitationToken, invitationTargetId, linkedIds, contextRefresh, reviewing, ready, reloadLinked, hasTarget, pendingOAuth]);
+
+  useEffect(() => {
+    if (!highlight) return;
+    const timer = window.setTimeout(() => setHighlight(undefined), 3000);
+    return () => clearTimeout(timer);
+  }, [highlight]);
+
+  const openInvitation = async () => {
+    if (!invitationToken || !ready || busy.current) return;
+    const auth = getAuthSessionId();
+    busy.current = true;
+    setOpening(true);
+    setOpenError('');
+    try {
+      const result = await dealService.continueInvitation(invitationToken);
+      if (auth !== getAuthSessionId() || pendingCooperation() !== invitationToken) return;
+      if (!result.dealId) throw new Error(wf('unableToOpenProposalCheckChannelAccess'));
+      forgetCooperation();
+      navigate('/creator/bookings', { state: { cooperationDealId: result.dealId } });
+    } catch (cause) {
+      setOpenError(getErrorMessage(cause, wf('unableToOpenProposalCheckChannelAccess')));
+      refreshContext(value => value + 1);
+    } finally {
+      busy.current = false;
+      setOpening(false);
+    }
+  };
 
   function clearPending() {
     sessionStorage.removeItem(storageKey);
@@ -394,9 +473,9 @@ export default function ChannelVerification({ canVerify, canViewClaims, linked, 
           clearPending();
           setError('');
           setNotice(wf('channelLinkedSuccessfully'));
-          if (invitationToken) {
-            navigate(cooperationPath(), { state: { channelOAuthResult: 'VERIFIED' } });
-          }
+          setHighlight(result.creatorId);
+
+          refreshContext(value => value + 1);
         } else {
           setSession(result);
           setSelection(current => result.status === 'READY' && current?.sessionId === result.sessionId
@@ -413,7 +492,7 @@ export default function ChannelVerification({ canVerify, canViewClaims, linked, 
       })
       .finally(() => { if (!controller.signal.aborted) setChecking(false); });
     return () => controller.abort();
-  }, [canVerify, invitationToken, navigate, pending, reloadLinked, statusRetry]);
+  }, [canVerify, pending, reloadLinked, statusRetry]);
 
   const canUsePlatform = (platform: OAuthPlatform) => !invitationToken
     || (targetChannel?.platform === platform && invitationContext?.status === 'NEEDS_CHANNEL_VERIFICATION');
@@ -490,7 +569,9 @@ export default function ChannelVerification({ canVerify, canViewClaims, linked, 
       }
       clearPending();
       setNotice(wf('channelLinkedSuccessfully'));
-      if (invitationToken) navigate(cooperationPath(), { state: { channelOAuthResult: 'VERIFIED' } });
+      setHighlight(channelId);
+
+      refreshContext(value => value + 1);
     } catch (cause) {
       if (pending.authSessionId === getAuthSessionId()) {
         setError(getErrorMessage(cause, wf('linkUnconfirmedRefreshChannelsBeforeRetrying')));
@@ -520,6 +601,7 @@ export default function ChannelVerification({ canVerify, canViewClaims, linked, 
       }
       setUnlinkTarget(null);
       setHistoryVersion(value => value + 1);
+
       setNotice(wf('channelUnlinked'));
       await reloadLinked();
     } catch (cause) {
@@ -592,9 +674,38 @@ export default function ChannelVerification({ canVerify, canViewClaims, linked, 
         id={session?.sessionId}
         title={targetChannel?.username ?? session?.platform}
         hint={verificationHint} />}
-      {invitationToken && <Alert type="info" title={wf('verifyingAChannelForAnInvitation')}
-        description={invitationTarget ? wf('target', { v0: invitationTarget.platform, v1: invitationTarget.username }) : undefined}
-        action={<Link to={cooperationPath()}><Button>{wf('continueInvitation')}</Button></Link>} />}
+      {expired && <Alert type="warning" showIcon closable title={wf('invUnavailable')} />}
+      {canVerify && invitationToken && <section role="status" className={'cv-invite-banner' +
+        (ready ? ' is-ready' : reviewing || invitationContextError ? ' is-warning' : '')}>
+        {targetLinked ? <CreatorAvatar size={48} src={targetLinked.avatarUrl ?? undefined} name={targetLinked.displayName ?? undefined} />
+          : ready ? <CheckCircleFilled /> : <MailOutlined />}
+        <div className="cv-invite-copy">
+          <strong>{ready ? wf('channelLinkedSuccessfully') : wf('verifyingAChannelForAnInvitation')}</strong>
+          {invitationTarget && <b>{invitationTarget.platform} · @{(targetChannel?.username || invitationTarget.username).replace(/^@+/, '')}</b>}
+          <span>{invitationContextError || (ready ? wf('invReady') : checkingInvitation ? wf('checking')
+            : invitationContext?.status === 'ACCOUNT_MISMATCH' ? wf('recipientAccountMismatch')
+            : invitationContext?.status === 'OWNERSHIP_CONFLICT' ? wf('channelLinkedToAnotherProfile')
+            : !invitationTarget ? wf('selectAChannelOnTheInvitationFirst') : !targetChannel ? wf('channelNoLongerIncludedCheckInvitation')
+            : targetLinked ? wf('invMore') : reviewing ? wf('invPending') : wf('linkTheInvitedChannelToViewAnd'))}</span>
+          {openError && <span role="alert">{openError}</span>}
+        </div>
+        <div className="cv-invite-buttons">
+          {ready ? <Button type="primary" loading={opening} onClick={() => void openInvitation()}>{wf('invOpen')} →</Button>
+            : needsLink && !pending && !reviewing ? <>
+              {options?.filter(o => o.platform === targetChannel.platform).map(o =>
+                <Button key={o.platform} type="primary" loading={working === optionLabel(o)}
+                  disabled={!o.available || !!working} onClick={() => void start(o)}>
+                  {wf('verifyPlatform', { name: platformDisplayName(o.platform) })}
+                </Button>)}
+              <Button disabled={!!working} onClick={() => setManual({})}>{wf('manualVerification')}</Button>
+            </> : !pending && !checkingInvitation && <Button onClick={() => navigate(cooperationPath())}>{wf('backToInvitation')}</Button>}
+          {!ready && !pending && <Button type="text" icon={<ReloadOutlined />} onClick={() => {
+            refreshContext(value => value + 1); void reloadLinked();
+          }}>{wf('invCheck')}</Button>}
+          <Button type="text" disabled={opening || !!pending || !!working} aria-label={wf('invDismiss')}
+            onClick={() => { forgetCooperation(); setDismissed(true); }}>×</Button>
+        </div>
+      </section>}
 
       <section className="cv-hero-card">
         <div className="cv-hero-left">
@@ -629,9 +740,9 @@ export default function ChannelVerification({ canVerify, canViewClaims, linked, 
         )}
       </section>
 
-      {canVerify && (
+      {canVerify && (!invitationToken || pending || error || optionsError || (notice && notice !== wf('channelLinkedSuccessfully') && !reviewing)) && (
         <section className="cv-connect-card">
-          <div className="cv-connect-head">
+          {!invitationToken && <div className="cv-connect-head">
             <div>
               <h2>{wf('linkVerifyAnotherChannel')}</h2>
               <p>{wf('authorizeAccessViaThePlatformOrSubmit')}</p>
@@ -644,42 +755,14 @@ export default function ChannelVerification({ canVerify, canViewClaims, linked, 
                 {wf('refreshChannels')}
               </Button>
             </div>
-          </div>
+          </div>}
 
-          {notice && (
-            <Alert
-              showIcon
-              type="success"
-              title={notice}
-              action={invitationToken ? (
-                <Button size="small" type="primary" onClick={() => navigate(cooperationPath())}>
-                  {wf('returnToInvitation')}
-                </Button>
-              ) : undefined}
-            />
-          )}
+          {notice && (!invitationToken || (notice !== wf('channelLinkedSuccessfully') && !reviewing)) && <Alert type="success" showIcon title={notice} />}
           {error && <Alert showIcon type="error" title={error} />}
           {optionsError && <Alert showIcon type="error" title={optionsError} action={
             <Button onClick={() => setOptionsRetry(value => value + 1)}>{wf('retry')}</Button>
           } />}
-          {invitationToken && targetChannel && (
-            <Alert
-              type="info"
-              showIcon
-              title={wf('verifyingInvitedChannel', { v0: targetChannel.platform, v1: (targetChannel.username || targetChannel.creatorId).replace(/^@+/, '') })}
-              action={
-                <Button size="small" onClick={() => navigate(cooperationPath())}>
-                  {wf('backToInvitation')}
-                </Button>
-              }
-            />
-          )}
-          {invitationToken && invitationContextError && <Alert type="error" showIcon title={invitationContextError} />}
-          {invitationToken && !invitationTarget && <Alert type="warning" showIcon
-            title={wf('selectAChannelOnTheInvitationFirst')} />}
-          {invitationToken && invitationTarget && invitationContext && !targetChannel && <Alert type="error" showIcon
-            title={wf('channelNoLongerIncludedCheckInvitation')} />}
-          {!pending && (
+          {!pending && !invitationToken && (
             options ? (
               <div className="cv-platform-grid">
                 {options.filter(option => !invitationToken || option.platform === targetChannel?.platform).map(option => {
@@ -882,6 +965,7 @@ export default function ChannelVerification({ canVerify, canViewClaims, linked, 
               type="button"
               className="cv-text-refresh"
               onClick={() => {
+                refreshContext(value => value + 1);
                 channelMetrics.reload();
                 void reloadLinked();
               }}
@@ -890,12 +974,12 @@ export default function ChannelVerification({ canVerify, canViewClaims, linked, 
             </button>
           </div>
 
-          {linkedError ? (
-            <Alert type="error" showIcon title={linkedError} />
-          ) : !linked ? (
-            <div className="cv-linked-card" style={{ justifyContent: 'center' }}><Spin /></div>
+          {linkedError && <Alert type="error" showIcon title={linkedError}
+            action={<Button onClick={() => void reloadLinked()}>{wf('retry')}</Button>} />}
+          {!linked ? linkedError ? null : (
+            <div className="cv-linked-card cv-linked-placeholder"><Spin /></div>
           ) : linked.length === 0 ? (
-            <div className="cv-linked-card" style={{ justifyContent: 'center' }}>
+            <div className="cv-linked-card cv-linked-placeholder">
               <Empty image={Empty.PRESENTED_IMAGE_SIMPLE} description={wf('noLinkedChannels')} />
             </div>
           ) : (
@@ -921,7 +1005,7 @@ export default function ChannelVerification({ canVerify, canViewClaims, linked, 
                 const verifiedAt = channel.verification?.verifiedAt;
                 const isChannelVerified = channel.verifiedByInfluencerMatch || channel.verification?.status === 'VERIFIED';
                 return (
-                  <div key={channel.id} className="cv-linked-card">
+                  <div key={channel.id} className={highlight === channel.id ? 'cv-linked-card is-new-link' : 'cv-linked-card'}>
                     <div className="cv-linked-identity">
                       <CreatorAvatar
                         size={44}
@@ -998,7 +1082,8 @@ export default function ChannelVerification({ canVerify, canViewClaims, linked, 
         initialPlatform={manual.platform} initialQuery={manual.query} invitation={manualInvitation}
         onClose={() => setManual(null)} onSubmitted={() => {
           setManual(null);
-          setNotice(wf('evidenceSubmittedAwaitingReview'));
+          if (invitationToken) setReviewing(true);
+          else setNotice(wf('evidenceSubmittedAwaitingReview'));
           setHistoryVersion(value => value + 1);
         }} />}
     </div>
