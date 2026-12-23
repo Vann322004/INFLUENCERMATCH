@@ -3,7 +3,7 @@ import { CreatorMatch } from './CreatorMatch';
 import { wf, workflowLocale } from '../../../i18n/workflow.ts';
 import { useTranslation } from 'react-i18next';
 import { useEffect, useRef, useState, useSyncExternalStore } from 'react';
-import { Alert, Button, Empty, Modal, Pagination, Radio, Space, Spin, Tag, Typography } from 'antd';
+import { Alert, Button, Empty, Modal, notification, Pagination, Radio, Space, Spin, Tag, Typography } from 'antd';
 import { MailOutlined, CheckCircleFilled, ExportOutlined, ReloadOutlined } from '@ant-design/icons';
 import { useNavigate, useSearchParams } from 'react-router-dom';
 import {
@@ -297,7 +297,19 @@ export default function ChannelVerification({ canVerify, canViewClaims, linked, 
   const [working, setWorking] = useState('');
   const busy = useRef(false);
   const [error, setError] = useState('');
+  const [notifications, notificationHolder] = notification.useNotification();
   const [notice, setNotice] = useState('');
+  useEffect(() => {
+    if (!notice) return;
+    notifications.success({
+      key: 'channel-verification',
+      title: notice,
+      placement: 'topRight',
+      duration: 5,
+      role: 'status',
+    });
+    setNotice('');
+  }, [notice, notifications]);
   const [unlinkTarget, setUnlinkTarget] = useState<LinkedChannel | null>(null);
   const [unlinkError, setUnlinkError] = useState('');
   const [manual, setManual] = useState<{ platform?: OAuthPlatform; query?: string } | null>(null);
@@ -670,6 +682,7 @@ export default function ChannelVerification({ canVerify, canViewClaims, linked, 
       : targetChannel ? (en ? 'How can I verify the invited channel?' : 'Tôi cần xác minh kênh được mời thế nào?') : undefined;
   return (
     <div className="cv-page">
+      {notificationHolder}
       {canVerify && <CreatorMatch type="CHANNEL"
         id={session?.sessionId}
         title={targetChannel?.username ?? session?.platform}
@@ -740,7 +753,7 @@ export default function ChannelVerification({ canVerify, canViewClaims, linked, 
         )}
       </section>
 
-      {canVerify && (!invitationToken || pending || error || optionsError || (notice && notice !== wf('channelLinkedSuccessfully') && !reviewing)) && (
+      {canVerify && (!invitationToken || pending || error || optionsError) && (
         <section className="cv-connect-card">
           {!invitationToken && <div className="cv-connect-head">
             <div>
@@ -757,7 +770,6 @@ export default function ChannelVerification({ canVerify, canViewClaims, linked, 
             </div>
           </div>}
 
-          {notice && (!invitationToken || (notice !== wf('channelLinkedSuccessfully') && !reviewing)) && <Alert type="success" showIcon title={notice} />}
           {error && <Alert showIcon type="error" title={error} />}
           {optionsError && <Alert showIcon type="error" title={optionsError} action={
             <Button onClick={() => setOptionsRetry(value => value + 1)}>{wf('retry')}</Button>

@@ -1,5 +1,5 @@
 import { consumeAccountLogout, getAccessToken, getAuthSessionId, getStoredUser } from './authSession';
-import { creatorRequestCache } from './requestCache';
+import { CacheInvalidatedError, creatorRequestCache } from './requestCache';
 import type { CachedQuery } from './dataManagerCache';
 
 function scope(): string | undefined {
@@ -25,11 +25,17 @@ export function invalidateCreatorKey(key: string) {
 export async function runCreatorCached<T>(
   key: string,
   load: () => Promise<T>,
-  options: { ttl?: number; tags?: readonly string[] } = {},
+  options: { ttl?: number; tags?: readonly string[]; retryInvalidated?: () => boolean } = {},
 ): Promise<T> {
   const session = scope();
   if (!session) return load();
-  const value = await creatorRequestCache.get(session + ':' + key, load, options.ttl ?? 120_000, options.tags);
+  const read = () => creatorRequestCache.get(session + ':' + key, load, options.ttl ?? 120_000, options.tags);
+  const value = await read().catch(error => {
+    if (error instanceof CacheInvalidatedError && options.retryInvalidated?.() && scope() === session) {
+      return read();
+    }
+    throw error;
+  });
   if (scope() !== session) throw new Error('Phiên đăng nhập đã thay đổi.');
   return value;
 }

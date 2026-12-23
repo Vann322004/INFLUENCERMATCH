@@ -177,20 +177,24 @@ function PortalContent() {
   const [verifyModalOpen, setVerifyModalOpen] = useState(false);
   const [verifyForm] = Form.useForm();
 
+  const linkedRequest = useRef(0);
   const fetchLinkedCached = useCallback(async (force: boolean, signal?: AbortSignal) => {
+    const request = ++linkedRequest.current;
+    const isCurrent = () => !signal?.aborted && request === linkedRequest.current;
     setLinkedError('');
     if (force) invalidateCreatorKey('portal-linked-channels');
     try {
       const items = await runCreatorCached(
         'portal-linked-channels',
         () => channelVerificationService.listLinked(),
-        { ttl: 120_000, tags: ['creator-channels'] },
+        { ttl: 120_000, tags: ['creator-channels'], retryInvalidated: isCurrent },
       );
-      if (signal?.aborted) return null;
+      if (!isCurrent()) return null;
+      setLinkedError('');
       setLinked(items);
       return items;
     } catch (error) {
-      if (!signal?.aborted) {
+      if (isCurrent()) {
         if (!peekCreatorCache('portal-linked-channels')) setLinked(null);
         setLinkedError(getErrorMessage(error, wf('cannotLoadLinkedChannels')));
       }
@@ -223,7 +227,10 @@ function PortalContent() {
     ).then((data) => {
       if (!controller.signal.aborted) setReach(data);
     });
-    return () => controller.abort();
+    return () => {
+      linkedRequest.current++;
+      controller.abort();
+    };
   }, [canVerify, user?.id, fetchLinkedCached]);
 
   useRealtimePageSync(() => { void reloadLinked(); }, canVerify, { syncOnFocus: true, pollIntervalMs: 30_000 });
