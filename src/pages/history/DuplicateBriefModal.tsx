@@ -162,6 +162,7 @@ function Editor({ initial, campaignId, contextId, contextVersion, onClose }: {
         navigate(`/campaigns/${created.campaign.id}`);
       } catch (cause) {
         if (signal.aborted) return;
+        setConfirmPreviewOpen(false);
         const response = problem(cause);
         if (response.status === 409 && response.data?.code === 'CAMPAIGN_REVISION_CONFLICT') {
           setUncertain(undefined);
