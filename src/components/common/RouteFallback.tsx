@@ -37,6 +37,26 @@ export class RouteErrorBoundary extends React.Component<
     return { hasError: true };
   }
 
+  componentDidCatch(error: Error) {
+    const msg = String(error?.message || error || '');
+    const isChunkError =
+      msg.includes('Failed to fetch dynamically imported module') ||
+      msg.includes('Importing a module script failed') ||
+      msg.includes('ChunkLoadError') ||
+      msg.includes('MIME type');
+    if (!isChunkError) return;
+    try {
+      const key = 'im_chunk_reload_at';
+      const last = Number(sessionStorage.getItem(key) || '0');
+      if (Date.now() - last > 15_000) {
+        sessionStorage.setItem(key, String(Date.now()));
+        window.location.reload();
+      }
+    } catch {
+      window.location.reload();
+    }
+  }
+
   render() {
     if (this.state.hasError) {
       return (

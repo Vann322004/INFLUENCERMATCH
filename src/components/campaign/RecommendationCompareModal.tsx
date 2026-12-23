@@ -106,6 +106,10 @@ export default function RecommendationCompareModal({
     beforeRun.runMetadata?.rankingMode !== afterRun.runMetadata?.rankingMode &&
     (beforeRun.runMetadata?.rankingMode === 'DIVERSIFIED_MATCH' ||
       afterRun.runMetadata?.rankingMode === 'DIVERSIFIED_MATCH');
+  const mmrLambda =
+    afterRun?.runMetadata?.rankingMode === 'DIVERSIFIED_MATCH'
+      ? afterRun.runMetadata?.lambdaUsed
+      : beforeRun?.runMetadata?.lambdaUsed;
 
   const hasAnyScoreChange = useMemo(
     () =>
@@ -273,8 +277,8 @@ export default function RecommendationCompareModal({
                 <CheckCircleOutlined />
                 {isMmrCompare
                   ? (isEn
-                    ? 'Diversified ranking · Same scores, varied niches & content'
-                    : 'Đa dạng hóa kênh · Giữ nguyên điểm, ưu tiên khác ngành & nội dung')
+                    ? `MMR Rerank (λ = ${(mmrLambda ?? 0.7).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}) · Same scores, diversified order`
+                    : `MMR (λ = ${(mmrLambda ?? 0.7).toLocaleString('vi-VN', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}) · Giữ nguyên điểm, đa dạng theo nội dung & ngành`)
                   : hasAnyScoreChange
                     ? (isEn ? 'Same criteria · Updated scores' : 'Cùng tiêu chí · Đã cập nhật điểm mới')
                     : (isEn ? 'Same criteria · No score changes' : 'Cùng tiêu chí · Không có thay đổi điểm')}
