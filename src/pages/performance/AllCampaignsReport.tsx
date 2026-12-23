@@ -823,7 +823,7 @@ export default function AllCampaignsReport({
         </div>
       </section>
 
-      {/* Tabs + Inline Legend */}
+      {/* Tabs + Contextual Filter */}
       <div className="perf-tabs-legend-row">
         <div className="perf-pill-tabs" role="tablist" aria-label="Mục báo cáo toàn bộ chiến dịch">
           <button
@@ -846,13 +846,7 @@ export default function AllCampaignsReport({
           </button>
         </div>
 
-        {activeTab === 'overview' ? (
-          <div className="perf-inline-legend" aria-hidden>
-            <span><i className="perf-legend-dot" style={{ backgroundColor: '#64748B' }} />Chi phí</span>
-            <span><i className="perf-legend-dot" style={{ backgroundColor: '#7C3AED' }} />GMV</span>
-            <span><i className="perf-legend-dot" style={{ backgroundColor: '#059669' }} />Doanh thu thuần</span>
-          </div>
-        ) : (
+        {activeTab === 'comparison' && (
           <Space wrap size={8}>
             <Select
               allowClear
@@ -890,34 +884,50 @@ export default function AllCampaignsReport({
                 <span className="perf-unit-pill">Đơn vị: Triệu đ</span>
               </div>
               {campaignFinanceBars.length > 0 ? (
-                <div className="perf-chart-box">
-                  <ResponsiveContainer width="100%" height={270}>
-                    <BarChart data={campaignFinanceBars.slice(0, 5)} margin={{ top: 10, right: 10, left: 0, bottom: 8 }} barGap={6}>
-                      <CartesianGrid strokeDasharray="3 3" stroke="#EEF2F6" vertical={false} />
-                      <XAxis
-                        dataKey="shortName"
-                        interval={0}
-                        tick={{ fontSize: 10.5, fill: '#475569' }}
-                        axisLine={{ stroke: '#E2E8F0' }}
-                        tickLine={false}
-                      />
-                      <YAxis
-                        tick={{ fontSize: 11.5, fill: '#64748B' }}
-                        axisLine={false}
-                        tickLine={false}
-                        tickFormatter={val => formatAxisVnd(Number(val))}
-                      />
-                      <Tooltip
-                        labelFormatter={(_, payload) => payload?.[0]?.payload?.fullName ?? ''}
-                        formatter={(val: unknown, name: unknown) => [historyMoney(Number(val), 'VND'), String(name)]}
-                        contentStyle={{ borderRadius: 10, borderColor: '#E1E7F0' }}
-                      />
-                      <Bar dataKey="chiPhi" name="Chi phí" fill="#64748B" radius={[6, 6, 0, 0]} maxBarSize={18} />
-                      <Bar dataKey="gmv" name="GMV" fill="#7C3AED" radius={[6, 6, 0, 0]} maxBarSize={18} />
-                      <Bar dataKey="doanhThu" name="Doanh thu thuần" fill="#059669" radius={[6, 6, 0, 0]} maxBarSize={18} />
-                    </BarChart>
-                  </ResponsiveContainer>
-                </div>
+                <>
+                  <div className="perf-chart-box">
+                    <ResponsiveContainer width="100%" height={270}>
+                      <BarChart data={campaignFinanceBars.slice(0, 5)} margin={{ top: 10, right: 10, left: 0, bottom: 8 }} barGap={6}>
+                        <CartesianGrid strokeDasharray="3 3" stroke="#EEF2F6" vertical={false} />
+                        <XAxis
+                          dataKey="shortName"
+                          interval={0}
+                          tick={{ fontSize: 10.5, fill: '#475569' }}
+                          axisLine={{ stroke: '#E2E8F0' }}
+                          tickLine={false}
+                        />
+                        <YAxis
+                          tick={{ fontSize: 11.5, fill: '#64748B' }}
+                          axisLine={false}
+                          tickLine={false}
+                          tickFormatter={val => formatAxisVnd(Number(val))}
+                        />
+                        <Tooltip
+                          labelFormatter={(_, payload) => payload?.[0]?.payload?.fullName ?? ''}
+                          formatter={(val: unknown, name: unknown) => [historyMoney(Number(val), 'VND'), String(name)]}
+                          contentStyle={{ borderRadius: 10, borderColor: '#E1E7F0' }}
+                        />
+                        <Bar dataKey="chiPhi" name="Chi phí" fill="#64748B" radius={[6, 6, 0, 0]} maxBarSize={18} />
+                        <Bar dataKey="gmv" name="GMV" fill="#7C3AED" radius={[6, 6, 0, 0]} maxBarSize={18} />
+                        <Bar dataKey="doanhThu" name="Doanh thu thuần" fill="#059669" radius={[6, 6, 0, 0]} maxBarSize={18} />
+                      </BarChart>
+                    </ResponsiveContainer>
+                  </div>
+                  <div className="perf-chart-footer-legend" role="list" aria-label="Chú thích biểu đồ tài chính">
+                    <span role="listitem">
+                      <i className="perf-legend-dot" style={{ backgroundColor: '#64748B' }} aria-hidden="true" />
+                      Chi phí
+                    </span>
+                    <span role="listitem">
+                      <i className="perf-legend-dot" style={{ backgroundColor: '#7C3AED' }} aria-hidden="true" />
+                      GMV
+                    </span>
+                    <span role="listitem">
+                      <i className="perf-legend-dot" style={{ backgroundColor: '#059669' }} aria-hidden="true" />
+                      Doanh thu thuần
+                    </span>
+                  </div>
+                </>
               ) : (
                 <Empty image={Empty.PRESENTED_IMAGE_SIMPLE} description="Chưa có chiến dịch nào ghi nhận chi phí hoặc doanh thu đối soát." />
               )}

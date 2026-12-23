@@ -716,7 +716,7 @@ function RouteShell() {
 function RoutedBoundaryShell() {
   const location = useLocation();
   return (
-    <RouteErrorBoundary resetKey={location.pathname}>
+    <RouteErrorBoundary key={location.pathname}>
       <Suspense fallback={<RouteSkeleton />}>
         <RouteShell />
       </Suspense>

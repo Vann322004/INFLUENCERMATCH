@@ -28,19 +28,13 @@ interface RouteErrorBoundaryState {
 }
 
 export class RouteErrorBoundary extends React.Component<
-  { children: React.ReactNode; resetKey?: string },
+  { children: React.ReactNode },
   RouteErrorBoundaryState
 > {
   state: RouteErrorBoundaryState = { hasError: false };
 
   static getDerivedStateFromError(): RouteErrorBoundaryState {
     return { hasError: true };
-  }
-
-  componentDidUpdate(prevProps: { children: React.ReactNode; resetKey?: string }) {
-    if (this.state.hasError && prevProps.resetKey !== this.props.resetKey) {
-      this.setState({ hasError: false });
-    }
   }
 
   componentDidCatch(error: Error, info: React.ErrorInfo) {
