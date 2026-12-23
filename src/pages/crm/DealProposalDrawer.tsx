@@ -9,7 +9,6 @@ import { dealLabel } from './cooperationDisplay';
 import { invitationTemplates, invitationTemplateValues, proposalPayload, localDate } from './proposalForm';
 import type { InvitationTemplateId, ProposalForm } from './proposalForm';
 import { useCallback, useEffect, useRef, useState } from 'react';
-import CounterofferFees from './CounterofferFees';
 import { Alert, App, Button, Form, Input, Modal, Segmented, Select, Skeleton, Tag } from 'antd';
 import { isAxiosError } from 'axios';
 import { useWorkflowResource } from '../../hooks/useWorkflowResource';
@@ -302,8 +301,8 @@ function ProposalEditor({ campaignId, deal, initialDelivery, history, readOnly, 
       <div className="contact-section-heading-tags">
         {deal.proposal && (
           <span className="contact-source">
-            {wf('versionLabel290')} {deal.proposal.revision}
-            {editing ? '' : deal.proposalDraft ? (published ? wf('unsent') : wf('draftLabel292')) : accepted
+            {deal.proposalDraft ? wf('draft') : wf('versionLabel290') + ' ' + (deal.proposal.displayVersion ?? deal.proposal.revision)}
+            {editing ? '' : deal.proposalDraft ? (published ? wf('unsent') : '') : accepted
               ? wf('accepted')
               : counteroffer
                 ? wf('awaitingYourResponse')
@@ -426,7 +425,6 @@ function ProposalEditor({ campaignId, deal, initialDelivery, history, readOnly, 
       </>
     ) : (
       <>
-    <CounterofferFees deal={deal} history={history} />
     <div className="contact-proposal-grid">
       <div className="contact-proposal-left">
         {editable && !published && !deal.proposal && (
@@ -554,7 +552,7 @@ function ProposalEditor({ campaignId, deal, initialDelivery, history, readOnly, 
       <Form form={confirmForm} layout="vertical" onFinish={values => void confirm(values)} disabled={busy}>
         <Form.Item name="contractPolicy" hidden initialValue="NONE"><Input /></Form.Item>
         <Form.Item name="agreementSource" label={wf('howDidBothPartiesAgree')} rules={[{ required: true }]}><Select options={[{ value: 'PORTAL', label: wf('creatorAcceptedOnInfluencerMatch'), disabled: !accepted }, { value: 'EXTERNAL', label: wf('agreedOutsideThePlatform') }]} /></Form.Item>
-        {agreementSource === 'PORTAL' && <p>{wf('confirmVersion')} {deal.proposal?.revision} {wf('acceptedByTheCreatorWorkAndPayment')}</p>}
+        {agreementSource === 'PORTAL' && <p>{wf('confirmVersion')} {deal.proposal?.displayVersion ?? deal.proposal?.revision} {wf('acceptedByTheCreatorWorkAndPayment')}</p>}
         {agreementSource === 'EXTERNAL' && <><Form.Item
           name="agreedAt"
           label={wf('acceptanceTimeVietnam')}

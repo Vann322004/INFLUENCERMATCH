@@ -24,7 +24,7 @@ export default function CounterofferAdvisor({ campaignId, channels, proposal, pr
   const analysis = analyzePrice(proposal, previous, budget, card);
   return <Card size="small" title={wf('feeAnalysis')}>
     <Space orientation="vertical">
-      <div><strong>{wf('previousProposal')}{previous && wf('version') + previous.revision}:</strong> {analysis.change}</div>
+      <div><strong>{wf('previousProposal')}{previous && wf('version') + (previous.displayVersion ?? previous.revision)}:</strong> {analysis.change}</div>
       {packages.length > 1 && <Select aria-label={wf('comparePackage')} placeholder={wf('comparePackage')}
         style={{ width: '100%' }} value={card?.id} onChange={setSelected}
         options={packages.map(item => ({ value: item.id, label: item.name }))} />}

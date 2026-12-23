@@ -1723,18 +1723,6 @@
 
 .contact-invitation-row.is-just-confirmed { outline: 2px solid var(--im-accent-text); outline-offset: 2px; }
 
-.rc-analysis {
-  display: grid;
-  gap: 10px;
-  margin-block: 12px;
-  padding: 16px;
-  border: 1px solid rgba(135,102,219,.26);
-  border-radius: 14px;
-  background: rgba(139,92,246,.045);
-  overflow-wrap: anywhere;
-}
-.rc-analysis .rc-heading { color: var(--im-accent-text); }
-.rc-analysis .rc-line { display:flex; flex-wrap:wrap; justify-content:space-between; gap:6px 10px; font-variant-numeric:tabular-nums; }
 
 .contact-inv-step-line.is-complete { background:#4bc49b; height:2px; }
 .contact-inv-steps > span.is-active { color:var(--im-accent-text); }

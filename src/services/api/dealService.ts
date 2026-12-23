@@ -3,6 +3,7 @@ import { runBrandCached } from '../brandCache';
 export interface DealChannel { creatorId: string; relationshipId: string; platform: string; username: string }
 export interface ProposalUnit { creatorId: string; contentType: string; quantity: number; dueAt: string; acceptanceChecklist: string[]; maxRevisionRounds: number }
 export interface DealProposal {
+  displayVersion?: number | null;
   sentAt?: string | null;
   id?: string;
   revision: number;

@@ -44,7 +44,7 @@ export default function ProposalHistory({ history }: { history: DealHistory }) {
   }, []);
   const events = [...history.events].sort((a, b) => b.createdAt.localeCompare(a.createdAt));
   const visibleEvents = expanded ? events : events.slice(0, 3);
-  const proposalFeeByRevision = new Map(history.proposals.map(p => [p.revision, p.fee]));
+  const proposalByRevision = new Map(history.proposals.map(p => [p.revision, p]));
 
   return (
     <section className="contact-history-card">
@@ -61,7 +61,8 @@ export default function ProposalHistory({ history }: { history: DealHistory }) {
         <ul className={`contact-history-list${expanded ? ' is-expanded' : ''}`}>
           {visibleEvents.map((event, index) => {
             const isKoc = kocActions.has(event.action);
-            const fee = proposalFeeByRevision.get(event.revision);
+            const proposal = proposalByRevision.get(event.revision);
+            const fee = proposal?.fee;
             const actionText = labels[event.action] ?? wf('updateDeal');
             return (
               <li key={index} className="contact-history-row">
@@ -70,7 +71,7 @@ export default function ProposalHistory({ history }: { history: DealHistory }) {
                     {isKoc ? wf('creatorLabel504') : wf('brand')}
                   </span>
                   <span className="contact-history-desc">
-                    {actionText} {wf('versionLabel592')} {event.revision})
+                    {actionText}{proposal?.displayVersion != null && <> {wf('versionLabel592')} {proposal.displayVersion})</>}
                     {fee != null && ['OFFER', 'COUNTEROFFER', 'PROPOSAL_ACCEPTED'].includes(event.action)
                       ? ` · ${workflowMoney(fee)}`
                       : ''}
@@ -105,7 +106,7 @@ export default function ProposalHistory({ history }: { history: DealHistory }) {
         <div className="contact-history-proposals">
           {history.proposals.map(proposal => (
             <p key={proposal.revision}>
-              {wf('versionLabel290')} {proposal.revision} · {proposal.sentAt ? formatShortTime(proposal.sentAt) : proposal.sentAt === null ? wf('draft') : formatShortTime(proposal.createdAt)} · {proposal.kind === 'COUNTEROFFER' ? wf('creatorProposal') : wf('brandProposal')} · {workflowMoney(proposal.fee)}
+              {proposal.sentAt === null ? wf('draft') : wf('versionLabel290') + ' ' + (proposal.displayVersion ?? proposal.revision)} · {formatShortTime(proposal.sentAt ?? proposal.createdAt)} · {proposal.kind === 'COUNTEROFFER' ? wf('creatorProposal') : wf('brandProposal')} · {workflowMoney(proposal.fee)}
               {proposal.kpiType && proposal.kpiTarget != null
                 ? wf('kpi', { v0: kpiLabels[proposal.kpiType] ?? proposal.kpiType, v1: proposal.kpiTarget.toLocaleString(workflowLocale()) })
                 : wf('noKPICommitmentLabel599')}

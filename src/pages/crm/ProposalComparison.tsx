@@ -54,7 +54,7 @@ export default function ProposalComparison({
     >
       <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', flexWrap: 'wrap', gap: 8 }}>
         <strong style={{ fontSize: 13, color: 'var(--im-success)' }}>
-          {wf('changesVersion')} {previous.revision} {wf('versionLabel521')} {current.revision} ({current.kind === 'COUNTEROFFER' ? wf('creatorRevision') : wf('brandProposal')})
+          {wf('changesVersion')} {previous.displayVersion ?? previous.revision} {wf('versionLabel521')} {current.displayVersion ?? current.revision} ({current.kind === 'COUNTEROFFER' ? wf('creatorRevision') : wf('brandProposal')})
         </strong>
       </div>
 
