@@ -20,6 +20,8 @@ function scope(): string | undefined {
     [...(user.permissions ?? [])].sort(), user.authVersion, user.status]);
 }
 
+export const usesDataManagerCache = () => scope() !== undefined;
+
 export function createDataManagerQuery<T>(key: string, load: () => Promise<T>, options: {
   ttl?: number; tags?: readonly string[];
 } = {}): CachedQuery<T> {

@@ -1,9 +1,9 @@
 import { uploadImage } from './imageUploadService';
 import { apiClient } from '../apiClient';
 import { shortlistService } from './shortlistService';
-import { createAdminQuery } from '../adminCache';
+import { createAdminQuery, usesAdminCache } from '../adminCache';
 import { peekBrandCache, invalidateBrandKey, runBrandCached, usesBrandCache } from '../brandCache';
-import type { CachedQuery } from '../dataManagerCache';
+import { createDataManagerQuery, usesDataManagerCache, type CachedQuery } from '../dataManagerCache';
 import { runDiscovery, type DiscoveryOptions } from '../liveDiscovery';
 import type { ApiResponse } from '../../types/api/common.types';
 import type {
@@ -34,17 +34,31 @@ const loadCreators = async (): Promise<CreatorItem[]> => {
   };
 
 const getAdminCreators = createAdminQuery('creators:list', loadCreators, { tags: ['admin-creators'] });
+const getDataManagerCreators = createDataManagerQuery('creators:list', loadCreators, {
+  ttl: 60_000,
+  tags: ['creator-data'],
+});
 
 const getCreators: CachedQuery<CreatorItem[]> = Object.assign(
-  (): Promise<CreatorItem[]> =>
-    usesBrandCache()
-      ? runBrandCached('creators:list', loadCreators, { ttl: 60_000, tags: ['brand-creators', 'brand-dashboard'] })
-      : getAdminCreators(),
+  (): Promise<CreatorItem[]> => {
+    if (usesBrandCache()) {
+      return runBrandCached('creators:list', loadCreators, { ttl: 60_000, tags: ['brand-creators', 'brand-dashboard'] });
+    }
+    if (usesAdminCache()) return getAdminCreators();
+    if (usesDataManagerCache()) return getDataManagerCreators();
+    return loadCreators();
+  },
   {
-    peek: () => (usesBrandCache() ? peekBrandCache<CreatorItem[]>('creators:list') : getAdminCreators.peek()),
+    peek: () => {
+      if (usesBrandCache()) return peekBrandCache<CreatorItem[]>('creators:list');
+      if (usesAdminCache()) return getAdminCreators.peek();
+      if (usesDataManagerCache()) return getDataManagerCreators.peek();
+      return undefined;
+    },
     invalidate: () => {
       if (usesBrandCache()) invalidateBrandKey('creators:list');
-      else getAdminCreators.invalidate();
+      else if (usesAdminCache()) getAdminCreators.invalidate();
+      else if (usesDataManagerCache()) getDataManagerCreators.invalidate();
     },
   },
 );

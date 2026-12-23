@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { Alert, Button, Drawer, Input, Select, Spin, Table, Tag } from 'antd';
 import type { TableColumnsType } from 'antd';
 import { creatorService } from '../../../services/api/creatorService';
@@ -77,23 +77,49 @@ function ResourceNotice({resource}:{resource:ReturnType<typeof useAsyncResource<
  if(resource.status==='loading') return <div className="catalog-loading"><Spin /></div>;
  return null;
 }
-export default function SavedCreatorsPage() {
- const load=useCallback(async ():Promise<CreatorItem[]>=>{
-  const items=await creatorService.getCreators();
-  const creatorIds=[...new Set(items.map(item=>item.creatorId).filter(Boolean))];
-  if(!creatorIds.length) return [];
-  const batches:string[][]=[];
-  for(let i=0;i<creatorIds.length;i+=200) batches.push(creatorIds.slice(i,i+200));
-  const statuses=(await Promise.all(batches.map(batch=>dataQualityService.auditStatuses(batch)))).flat();
-  const byMetricId=new Map(items.map(item=>[item.id,item]));
-  const byCreatorId=new Map(items.map(item=>[item.creatorId,item]));
-  return statuses.filter(status=>['KOL','KOC'].includes((status.creatorType ?? '').toUpperCase()))
-   .flatMap((status):CreatorItem[]=>{
-    const item=byMetricId.get(status.metricId) ?? byCreatorId.get(status.creatorId);
-    return item ? [{...item,creatorType:status.creatorType,niche:status.niche ?? item.niche}] : [];
+const isClassifiedCreator = (item: Pick<CreatorItem, 'creatorType'>) =>
+ ['KOL','KOC'].includes((item.creatorType ?? '').toUpperCase());
+
+const hasInlineCreatorType = (items: CreatorItem[]) =>
+ items.some(item => typeof item.creatorType === 'string' && item.creatorType.trim().length > 0);
+
+const loadSavedCreators = Object.assign(
+ async (): Promise<CreatorItem[]> => {
+  const items = await creatorService.getCreators();
+  if (!items.length) return [];
+  // New backend returns latest snapshot per creator including creatorType directly in GET /creators.
+  if (hasInlineCreatorType(items)) {
+   return items.filter(isClassifiedCreator);
+  }
+  // Backwards-compatible fallback if connected to an older backend without creatorType on GET /creators.
+  const creatorIds = [...new Set(items.map(item => item.creatorId).filter(Boolean))];
+  if (!creatorIds.length) return [];
+  const batches: string[][] = [];
+  for (let i = 0; i < creatorIds.length; i += 200) batches.push(creatorIds.slice(i, i + 200));
+  const statuses = (await Promise.all(batches.map(batch => dataQualityService.auditStatuses(batch)))).flat();
+  const byMetricId = new Map(items.map(item => [item.id, item]));
+  const byCreatorId = new Map(items.map(item => [item.creatorId, item]));
+  return statuses
+   .filter(status => ['KOL', 'KOC'].includes((status.creatorType ?? '').toUpperCase()))
+   .flatMap((status): CreatorItem[] => {
+    const item = byMetricId.get(status.metricId) ?? byCreatorId.get(status.creatorId);
+    return item ? [{ ...item, creatorType: status.creatorType, niche: status.niche ?? item.niche }] : [];
    });
- },[]);
- const resource=useAsyncResource(load);
+ },
+ {
+  peek: () => {
+   const hit = creatorService.getCreators.peek();
+   if (!hit || (hit.value.length > 0 && !hasInlineCreatorType(hit.value))) return undefined;
+   return { value: hit.value.filter(isClassifiedCreator) };
+  },
+  invalidate: () => {
+   creatorService.getCreators.invalidate();
+  },
+ },
+);
+
+export default function SavedCreatorsPage() {
+ const resource=useAsyncResource(loadSavedCreators);
  const [keyword,setKeyword]=useState('');
  const [type,setType]=useState<string | undefined>();
  const [platform,setPlatform]=useState<string | undefined>();
