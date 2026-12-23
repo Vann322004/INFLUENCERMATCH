@@ -33,6 +33,7 @@ import { nicheService } from '../../../services/api/nicheService';
 import type { DataCompleteness, QualityItem } from './types';
 import { PLATFORM_COLOR_MAP } from './types';
 import { calculateDataCompleteness } from '../../../services/dataCompleteness';
+import { translateNiche } from '../../campaign/components/detail/campaignDetailUtils';
 import type { CrawlPlatform } from '../../../types/api/crawler.types';
 import './DataQualityPage.css';
 
@@ -222,7 +223,7 @@ export default function DataQualityPage() {
           (item.displayName || '').toLowerCase().includes(normalizedQuery) ||
           (item.userName || '').toLowerCase().includes(normalizedQuery) ||
           reviewedNiche(item.niche).toLowerCase().includes(normalizedQuery) ||
-          parseNiches(item.niche).some((n) => n.toLowerCase().includes(normalizedQuery))
+          parseNiches(item.niche).some((n) => n.toLowerCase().includes(normalizedQuery) || translateNiche(n).toLowerCase().includes(normalizedQuery))
         );
       }),
     [items, platformFilter, normalizedQuery]
@@ -377,7 +378,7 @@ export default function DataQualityPage() {
             {parts.length > 0 ? (
               <span style={{ display: 'flex', flexWrap: 'wrap', gap: 4 }}>
                 {parts.map((p) => (
-                  <span key={p} className="quality-niche-pill">{p}</span>
+                  <span key={p} className="quality-niche-pill">{translateNiche(p)}</span>
                 ))}
               </span>
             ) : (
@@ -597,7 +598,7 @@ export default function DataQualityPage() {
                                     <span style={{ display: 'flex', flexWrap: 'wrap', gap: 3 }}>
                                       {nicheParts.length > 0
                                         ? nicheParts.slice(0, 2).map((p) => (
-                                            <span key={p} className="quality-niche-pill" style={{ fontSize: 11 }}>{p}</span>
+                                            <span key={p} className="quality-niche-pill" style={{ fontSize: 11 }}>{translateNiche(p)}</span>
                                           ))
                                         : <span className="quality-niche-pill is-empty">Chưa phân loại</span>}
                                     </span>
@@ -682,7 +683,7 @@ export default function DataQualityPage() {
                                 <span>Ngành hàng gợi ý</span>
                                 <strong className={selectedNiches.length ? '' : 'is-muted'} style={{ display: 'flex', flexWrap: 'wrap', gap: 4 }}>
                                   {selectedNiches.length
-                                    ? selectedNiches.map((n) => <span key={n} className="quality-niche-pill" style={{ fontSize: 12 }}>{n}</span>)
+                                    ? selectedNiches.map((n) => <span key={n} className="quality-niche-pill" style={{ fontSize: 12 }}>{translateNiche(n)}</span>)
                                     : 'Chưa phân loại'}
                                 </strong>
                               </div>
@@ -712,7 +713,7 @@ export default function DataQualityPage() {
                                   <li key={field.key} className={field.present ? 'is-present' : 'is-missing'}>
                                     <span className="quality-completeness-mark" aria-hidden="true">{field.present ? '✓' : '!'}</span>
                                     <span>{field.label}</span>
-                                    <small>{field.detail}</small>
+                                    <small>{field.key === 'niche' && field.present ? parseNiches(field.detail).map((p) => translateNiche(p)).join(', ') || field.detail : field.detail}</small>
                                   </li>
                                 ))}
                               </ul>

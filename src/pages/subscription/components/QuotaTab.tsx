@@ -57,9 +57,13 @@ export default function QuotaTab({ quotas, subInfo, loading, onGoToPlans }: Quot
           type="primary"
           size="middle"
           style={{ background: '#7C3AED', fontWeight: 600, borderRadius: 8 }}
-          onClick={onGoToPlans}
+          onClick={subInfo.currentPlanName.toUpperCase().includes('ENTERPRISE')
+            ? () => document.getElementById('quota-topup-offers')?.scrollIntoView({ behavior: 'smooth' })
+            : onGoToPlans}
         >
-          {en ? 'Upgrade for more usage' : 'Nâng gói để tăng quota'}
+          {subInfo.currentPlanName.toUpperCase().includes('ENTERPRISE')
+            ? (en ? 'See extra quota packs below' : 'Xem gói mua thêm bên dưới')
+            : (en ? 'Upgrade for more usage' : 'Nâng gói để tăng quota')}
         </Button>
       </div>
 

@@ -37,6 +37,24 @@ export class RouteErrorBoundary extends React.Component<
     return { hasError: true };
   }
 
+  componentDidCatch(error: Error, info: React.ErrorInfo) {
+    console.error('Route rendering failed', error, info.componentStack);
+
+    // A tab left open across deployments can reference a chunk that no longer exists.
+    // Reload once to fetch the current HTML and its matching asset names.
+    const isMissingChunk = /Failed to fetch dynamically imported module|Importing a module script failed|Loading chunk [\w-]+ failed|ChunkLoadError/i.test(error.message);
+    if (!isMissingChunk) return;
+    try {
+      const key = 'im_chunk_reload_at';
+      const lastAttempt = Number(sessionStorage.getItem(key) || 0);
+      if (Date.now() - lastAttempt < 5 * 60 * 1000) return;
+      sessionStorage.setItem(key, String(Date.now()));
+      window.location.reload();
+    } catch {
+      // Storage may be disabled; leave the retry button available.
+    }
+  }
+
   render() {
     if (this.state.hasError) {
       return (
