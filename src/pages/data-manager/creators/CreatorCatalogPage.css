@@ -38,3 +38,26 @@
 .catalog-saved-count { margin-bottom: 12px; }
 .catalog-saved-heading small, .catalog-tab-body .ant-table-cell small { display: block; color: #64748b; }
 @media (max-width: 700px) { .catalog-saved-filters { grid-template-columns: 1fr; } .catalog-saved-heading { flex-wrap: wrap; } }
+.catalog-creator-actions { display: flex; align-items: center; gap: 12px; white-space: nowrap; }
+.catalog-creator-actions .ant-btn { padding: 0; }
+.catalog-creator-detail { color: #17233b; }
+.catalog-creator-intro { display: flex; align-items: center; gap: 14px; margin-bottom: 14px; }
+.catalog-creator-intro img { width: 64px; height: 64px; border-radius: 50%; object-fit: cover; }
+.catalog-creator-intro strong, .catalog-creator-intro span { display: block; }
+.catalog-creator-intro strong { font-size: 18px; }
+.catalog-creator-intro span { color: #64748b; margin: 3px 0 7px; }
+.catalog-creator-detail h3 { margin: 28px 0 12px; font-size: 16px; }
+.catalog-creator-metrics { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px; }
+.catalog-creator-metrics > div { padding: 14px; border: 1px solid #e5e7eb; border-radius: 12px; background: #faf9ff; }
+.catalog-creator-metrics span, .catalog-creator-metrics strong { display: block; }
+.catalog-creator-metrics span { color: #64748b; font-size: 12px; }
+.catalog-creator-metrics strong { margin-top: 5px; font-size: 19px; font-variant-numeric: tabular-nums; }
+.catalog-creator-summary { margin: 18px 0 0; line-height: 1.6; }
+.catalog-creator-posts { display: grid; gap: 12px; }
+.catalog-creator-posts article { display: flex; gap: 14px; padding: 12px; border: 1px solid #e5e7eb; border-radius: 12px; }
+.catalog-creator-posts article > img { width: 108px; height: 112px; border-radius: 8px; object-fit: cover; flex: none; }
+.catalog-creator-posts article > div { min-width: 0; }
+.catalog-creator-posts p { margin: 0 0 5px; font-weight: 600; overflow-wrap: anywhere; }
+.catalog-creator-posts small, .catalog-creator-empty { color: #64748b; }
+.catalog-creator-post-metrics { display: flex; flex-wrap: wrap; gap: 4px 14px; margin: 9px 0; color: #475569; font-size: 12px; }
+@media (max-width: 600px) { .catalog-creator-metrics { grid-template-columns: repeat(2, minmax(0, 1fr)); } .catalog-creator-posts article > img { width: 76px; height: 90px; } }

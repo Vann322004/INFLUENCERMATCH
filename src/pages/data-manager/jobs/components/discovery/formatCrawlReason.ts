@@ -5,7 +5,7 @@ export function formatCrawlReason(row: LiveCrawlResult, en = false): string {
   const raw = row.error || row.sync_error || '';
   const has = (code: string) => codes.includes(code) || raw.includes(code);
 
-  if (row.status === 'error') return en ? 'Could not collect this profile. Please try again.' : 'Không thu thập được hồ sơ. Vui lòng thử lại.';
+  if (row.status === 'error') return raw || (en ? 'Could not collect this profile. Please try again.' : 'Không thu thập được hồ sơ. Vui lòng thử lại.');
   if (row.decision === 'AUTO_ACCEPT_KOC' || row.decision === 'AUTO_ACCEPT_KOL' || row.decision === 'MANAGER_APPROVED') return en ? 'Profile meets the creator criteria.' : 'Hồ sơ đạt tiêu chí nhà sáng tạo.';
   if (has('TIER0_REJECT_LOW_FOLLOWERS') || has('DROP_LOW_FOLLOWERS')) return en ? 'Follower count is below the required minimum.' : 'Số người theo dõi chưa đạt mức tối thiểu.';
   if (has('BROI_REJECT_COMMERCIAL_STORE')) return en ? 'This is a store or sales channel.' : 'Đây là kênh cửa hàng hoặc bán hàng.';

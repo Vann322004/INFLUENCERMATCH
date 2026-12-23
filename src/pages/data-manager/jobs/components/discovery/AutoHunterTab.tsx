@@ -196,7 +196,8 @@ export default function AutoHunterTab({ mode = 'category' }: { mode?: 'category'
       const totalReq = summary?.total_requested ?? (res.results?.length ?? maxKocs);
       const failedCnt = summary?.failed_count ?? 0;
 
-      res.results = restoreCrawledAvatars(res.results || []);
+      res.results = restoreCrawledAvatars(res.results || [])
+        .filter((row) => Boolean(row.username?.trim().replace(/^@+/, '').trim()));
       setRawResults(res.results);
 
       // Backend decisions are authoritative for eligibility.
@@ -206,7 +207,7 @@ export default function AutoHunterTab({ mode = 'category' }: { mode?: 'category'
       const rejectedNames: string[] = [];
 
       const mappedList: DiscoveredKocItem[] = (res.results || [])
-        .filter((r) => !!r.username)
+        .filter((r) => Boolean(r.username?.trim().replace(/^@+/, '').trim()))
         .map((r, idx) => {
           const username = (r.username || `koc_${idx}`).replace(/^@/, '');
           const followers = r.followers || 0;
@@ -312,6 +313,10 @@ export default function AutoHunterTab({ mode = 'category' }: { mode?: 'category'
   };
 
   const handleImportSingle = async (item: DiscoveredKocItem) => {
+    if (item.status === 'COLLECTION_FAILED' || (!item.followers && !item.videoCount)) {
+      message.warning(en ? 'This channel has no public metrics or posts to save.' : 'Kênh chưa có chỉ số hoặc bài đăng để lưu.');
+      return;
+    }
     message.loading({ content: en ? `Saving @${item.username}…` : `Đang lưu @${item.username} vào hệ thống...`, key: 'imp_single' });
     try {
       await crawlerService.enqueueCandidate(item.platform as any, item.username, true);
@@ -325,7 +330,8 @@ export default function AutoHunterTab({ mode = 'category' }: { mode?: 'category'
   };
 
   const handleImportAll = async () => {
-    const importable = discoveredList.filter((k) => k.status !== 'REJECTED' && k.status !== 'INGESTED');
+    const importable = discoveredList.filter((k) => k.status !== 'REJECTED' && k.status !== 'INGESTED'
+      && k.status !== 'COLLECTION_FAILED' && (Boolean(k.followers) || Boolean(k.videoCount)));
     if (importable.length === 0) {
       message.info(en ? 'No new eligible creators to sync.' : 'Không có nhà sáng tạo đạt chuẩn mới nào để đồng bộ.');
       return;
