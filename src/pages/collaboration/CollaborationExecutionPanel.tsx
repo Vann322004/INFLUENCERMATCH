@@ -4,8 +4,9 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import type { ReactNode } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { outcomeSourceLabel } from './lifecyclePresentation';
-import { BarChartOutlined, DownloadOutlined, FileDoneOutlined, LinkOutlined, ReloadOutlined, VideoCameraOutlined } from '@ant-design/icons';
-import { AlertCircle, Calendar, CheckCircle2, Layers, Sparkles } from 'lucide-react';
+import { CheckCircleOutlined, DownloadOutlined, EditOutlined, LinkOutlined, ReloadOutlined } from '@ant-design/icons';
+import { AlertCircle, Calendar, CheckCircle2, Clapperboard, ClipboardCheck, History, Layers, Sparkles, Wallet } from 'lucide-react';
+import { AnimatePresence, LayoutGroup, motion, useReducedMotion } from 'motion/react';
 import axios from 'axios';
 import { collaborationService, uploadDraftVideo, type VideoUploadGrant } from '../../services/api/collaborationService';
 import { getErrorMessage } from '../../services/apiClient';
@@ -274,12 +275,14 @@ function InsertTimestampFeedbackHelper({ comments }: { comments: SubmissionComme
 function DeliverableHistory({
   collaborationId,
   unit,
+  brand,
   canComment,
   criteriaNode,
   onSubmissionCommentsChange,
 }: {
   collaborationId: string;
   unit: Deliverable;
+  brand: boolean;
   canComment: boolean;
   criteriaNode?: ReactNode;
   onSubmissionCommentsChange?: (submissionId: string, comments: SubmissionComment[]) => void;
@@ -302,6 +305,43 @@ function DeliverableHistory({
   const decision = unit.reviews.find(r => r.submissionRevision === activeSubmission.revision);
   const publication = unit.publications.find(p => p.submissionRevision === activeSubmission.revision);
   const allowPinning = canComment && activeSubmission.id === latestSubmission.id;
+
+  const provenanceFooter = (activeSubmission.sourceDescription || activeSubmission.source === 'BRAND_EXTERNAL') ? (
+    <div className="ux-submission-provenance">
+      {activeSubmission.sourceDescription && <span>Nguồn: {activeSubmission.sourceDescription}</span>}
+      {activeSubmission.source === 'BRAND_EXTERNAL' && (
+        <span>Nhận nội dung · {activeSubmission.receivedAt ? formatDate(activeSubmission.receivedAt) : 'Chưa ghi nhận'}</span>
+      )}
+    </div>
+  ) : undefined;
+
+  const decisionNode = decision ? (
+    <div className={'ux-decision-banner ' + (decision.decision === 'APPROVE' ? 'is-approved' : 'is-changes')}>
+      {decision.decision === 'APPROVE'
+        ? <CheckCircle2 size={18} style={{ marginTop: 2, flexShrink: 0 }} aria-hidden="true" />
+        : <AlertCircle size={18} style={{ marginTop: 2, flexShrink: 0 }} aria-hidden="true" />}
+      <div className="ux-decision-banner-body">
+        <div>
+          <strong>{decision.decision === 'APPROVE' ? 'Đã phê duyệt bản nháp' : 'Yêu cầu chỉnh sửa'}</strong>
+          {' · '}
+          <span>{formatDate(decision.createdAt)}</span>
+        </div>
+        {decision.reason && <p className="ux-decision-reason">{decision.reason}</p>}
+        {decision.decision === 'APPROVE' && decision.checklist.length > 0 && (
+          <p className="ux-decision-reason">
+            Đạt đủ {decision.checklist.length} tiêu chí kiểm duyệt &amp; nghiệm thu.
+          </p>
+        )}
+      </div>
+    </div>
+  ) : null;
+
+  const inspectorTopNode = (decisionNode || criteriaNode) ? (
+    <>
+      {decisionNode}
+      {criteriaNode}
+    </>
+  ) : undefined;
 
   return (
     <div className="ux-submission-section">
@@ -340,58 +380,50 @@ function DeliverableHistory({
         </div>
       </div>
 
-      <div className="ux-deliverable-split">
-        <div className="ux-deliverable-split-media">
-          {activeSubmission.videoFileName ? (
-            <DraftVideoPlayer
-              key={activeSubmission.id}
-              name={activeSubmission.videoFileName}
-              size={activeSubmission.videoSizeBytes}
-              request={signal => collaborationService.video(collaborationId, unit.id, activeSubmission.id, signal)}
-              initialComments={activeSubmission.comments}
-              loadComments={signal => collaborationService.submissionComments(collaborationId, unit.id, activeSubmission.id, signal)}
-              addComment={(body, key) => collaborationService.addSubmissionComment(collaborationId, unit.id, activeSubmission.id, body, key)}
-              canComment={allowPinning}
-              onCommentsChange={updated => onSubmissionCommentsChange?.(activeSubmission.id, updated)}
-            />
-          ) : activeSubmission.url ? (
-            <div><HttpsLink url={activeSubmission.url}>Mở link bản nháp</HttpsLink></div>
-          ) : null}
-
-          {(activeSubmission.sourceDescription || activeSubmission.source === 'BRAND_EXTERNAL') && (
-            <div className="ux-submission-provenance">
-              {activeSubmission.sourceDescription && <span>Nguồn: {activeSubmission.sourceDescription}</span>}
-              {activeSubmission.source === 'BRAND_EXTERNAL' && (
-                <span>Nhận nội dung · {activeSubmission.receivedAt ? formatDate(activeSubmission.receivedAt) : 'Chưa ghi nhận'}</span>
-              )}
-            </div>
-          )}
-        </div>
-
-        <div className="ux-deliverable-split-info">
-          {criteriaNode}
-          {decision && (
-            <div className={'ux-decision-banner ' + (decision.decision === 'APPROVE' ? 'is-approved' : 'is-changes')}>
-              {decision.decision === 'APPROVE'
-                ? <CheckCircle2 size={18} style={{ marginTop: 2, flexShrink: 0 }} aria-hidden="true" />
-                : <AlertCircle size={18} style={{ marginTop: 2, flexShrink: 0 }} aria-hidden="true" />}
-              <div className="ux-decision-banner-body">
-                <div>
-                  <strong>{decision.decision === 'APPROVE' ? 'Đã phê duyệt bản nháp' : 'Yêu cầu chỉnh sửa'}</strong>
-                  {' · '}
-                  <span>{formatDate(decision.createdAt)}</span>
+      {activeSubmission.videoFileName ? (
+        <DraftVideoPlayer
+          key={activeSubmission.id}
+          name={activeSubmission.videoFileName}
+          size={activeSubmission.videoSizeBytes}
+          request={signal => collaborationService.video(collaborationId, unit.id, activeSubmission.id, signal)}
+          initialComments={activeSubmission.comments}
+          loadComments={signal => collaborationService.submissionComments(collaborationId, unit.id, activeSubmission.id, signal)}
+          addComment={(body, key) => collaborationService.addSubmissionComment(collaborationId, unit.id, activeSubmission.id, body, key)}
+          canComment={allowPinning}
+          brand={brand}
+          unitStatus={unit.status}
+          inspectorTopNode={inspectorTopNode}
+          mediaFooterNode={provenanceFooter}
+          onCommentsChange={updated => onSubmissionCommentsChange?.(activeSubmission.id, updated)}
+        />
+      ) : (
+        <div className="ux-video-studio-wrap">
+          <div className={'ux-video-studio' + (inspectorTopNode ? ' has-inspector-col' : '')}>
+            <div className="ux-video-media-col">
+              {activeSubmission.url && (
+                <div className="ux-draft-link-card">
+                  <div className="ux-draft-link-meta">
+                    <span className="ux-draft-link-icon" aria-hidden="true">
+                      <LinkOutlined />
+                    </span>
+                    <div className="ux-draft-link-text">
+                      <strong>Link bản nháp đã nộp</strong>
+                      <span title={activeSubmission.url}>{activeSubmission.url}</span>
+                    </div>
+                  </div>
+                  <HttpsLink url={activeSubmission.url}>Mở bản nháp xem trước</HttpsLink>
                 </div>
-                {decision.reason && <p className="ux-decision-reason">{decision.reason}</p>}
-                {decision.decision === 'APPROVE' && decision.checklist.length > 0 && (
-                  <p className="ux-decision-reason">
-                    Đạt đủ {decision.checklist.length} tiêu chí kiểm duyệt &amp; nghiệm thu.
-                  </p>
-                )}
-              </div>
+              )}
+              {provenanceFooter}
             </div>
-          )}
+            {inspectorTopNode && (
+              <div className="ux-video-inspector-col">
+                {inspectorTopNode}
+              </div>
+            )}
+          </div>
         </div>
-      </div>
+      )}
 
       {publication && (publication.earlyPublication || publication.source === 'BRAND_EXTERNAL' || publication.exceptionReason) && (
         <Space wrap>
@@ -413,13 +445,20 @@ function DeliverableHistory({
 }
 
 const tabs = [
-  { value: 'progress', label: 'Công việc', icon: <FileDoneOutlined /> },
-  { value: 'kpi', label: 'Bài đăng & kết quả', icon: <VideoCameraOutlined /> },
-  { value: 'finance', label: 'Chi phí & nghiệm thu', icon: <BarChartOutlined /> },
-  { value: 'history', label: 'Lịch sử', icon: <FileDoneOutlined /> },
+  { value: 'progress', label: 'Công việc', icon: <ClipboardCheck size={15} strokeWidth={2} aria-hidden="true" /> },
+  { value: 'kpi', label: 'Bài đăng & kết quả', icon: <Clapperboard size={15} strokeWidth={2} aria-hidden="true" /> },
+  { value: 'finance', label: 'Chi phí & nghiệm thu', icon: <Wallet size={15} strokeWidth={2} aria-hidden="true" /> },
+  { value: 'history', label: 'Lịch sử', icon: <History size={15} strokeWidth={2} aria-hidden="true" /> },
 ] as const;
 
 type CollaborationTab = typeof tabs[number]['value'];
+
+const TAB_INDEX: Record<CollaborationTab, number> = {
+  progress: 0,
+  kpi: 1,
+  finance: 2,
+  history: 3,
+};
 
 function snapshotFingerprint(s: ExecutionSnapshot): string {
   return JSON.stringify([
@@ -639,8 +678,32 @@ export default function CollaborationExecutionPanel({ summary, brand, permission
   const pending = useRef(false);
   const deliverablesRef = useRef<HTMLDivElement>(null);
   const [selectedUnitId, setSelectedUnitId] = useState<string>();
-  const [tab, setTab] = useState<CollaborationTab>(showResults ? 'kpi' : 'progress');
-  useEffect(() => { if (showResults) setTab('kpi'); }, [showResults]);
+  const [tabState, setTabState] = useState<{ active: CollaborationTab; direction: 1 | -1 }>(() => ({
+    active: showResults ? 'kpi' : 'progress',
+    direction: 1,
+  }));
+  const [hoveredTab, setHoveredTab] = useState<CollaborationTab | null>(null);
+  const tabButtonRefs = useRef<Partial<Record<CollaborationTab, HTMLButtonElement | null>>>({});
+  const shouldReduceMotion = useReducedMotion();
+  const tab = tabState.active;
+  const tabDirection = tabState.direction;
+
+  const selectTab = useCallback((next: CollaborationTab) => {
+    setTabState(prev => {
+      if (prev.active === next) return prev;
+      const dir: 1 | -1 = TAB_INDEX[next] >= TAB_INDEX[prev.active] ? 1 : -1;
+      return { active: next, direction: dir };
+    });
+    requestAnimationFrame(() => {
+      tabButtonRefs.current[next]?.scrollIntoView({
+        behavior: shouldReduceMotion ? 'auto' : 'smooth',
+        inline: 'nearest',
+        block: 'nearest',
+      });
+    });
+  }, [shouldReduceMotion]);
+
+  useEffect(() => { if (showResults) selectTab('kpi'); }, [showResults, selectTab]);
   const legacyOutcome = snapshot?.executionSource === 'LEGACY' && snapshot.status === 'COMPLETED'
     ? summary.outcome : undefined;
   const manage = brand && permissions.has('MANAGE_OWN_COLLABORATION');
@@ -925,7 +988,9 @@ export default function CollaborationExecutionPanel({ summary, brand, permission
               } catch (collectReason) {
                 initialCollectionError = getErrorMessage(
                   collectReason,
-                  'Đã lưu link bài đăng, nhưng chưa thu thập được chỉ số tự động. Bạn có thể nhập thủ công bên dưới.',
+                  brand
+                    ? 'Đã ghi nhận link bài đăng, nhưng chưa thu thập được chỉ số tự động. Bạn có thể nhập thủ công bên dưới.'
+                    : 'Đã nộp link bài đăng, nhưng chưa thu thập được chỉ số tự động. Bạn có thể nhập thủ công bên dưới.',
                 );
               }
               const nextLatest = result.outcomeRevisions[result.outcomeRevisions.length - 1];
@@ -942,7 +1007,11 @@ export default function CollaborationExecutionPanel({ summary, brand, permission
                 preloadedCollections,
                 initialCollectionError,
               });
-              message.success('Đã lưu link bài đăng và chuẩn bị sẵn hồ sơ kết quả.');
+              message.success(
+                brand
+                  ? 'Đã ghi nhận link bài đăng và chuẩn bị sẵn hồ sơ kết quả.'
+                  : 'Đã nộp link bài đăng và chuẩn bị sẵn hồ sơ kết quả.',
+              );
               return;
             }
           }
@@ -994,7 +1063,13 @@ export default function CollaborationExecutionPanel({ summary, brand, permission
       }
       if (result) setSnapshot(result);
       emitRealtimeSync();
-      message.success(action.kind === 'submit' ? brand ? 'Đã ghi nhận nội dung nhận bên ngoài.' : 'Đã nộp bản nháp.' : 'Đã lưu thay đổi.');
+      message.success(
+        action.kind === 'submit'
+          ? (brand ? 'Đã ghi nhận nội dung nhận bên ngoài.' : 'Đã nộp bản nháp.')
+          : action.kind === 'publish'
+            ? (brand ? 'Đã ghi nhận link bài đăng.' : 'Đã nộp link bài đăng.')
+            : 'Đã lưu thay đổi.',
+      );
       if (action.kind === 'submit') {
         setVideoFile(undefined);
         videoUpload.current = null;
@@ -1107,7 +1182,7 @@ export default function CollaborationExecutionPanel({ summary, brand, permission
     let control: ReactNode;
     const openUnit = (unit: Deliverable) => {
       setSelectedUnitId(unit.id);
-      setTab('progress');
+      selectTab('progress');
       setTimeout(() => {
         deliverablesRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' });
       }, 60);
@@ -1116,7 +1191,7 @@ export default function CollaborationExecutionPanel({ summary, brand, permission
       title = 'Hợp tác chưa bắt đầu';
       if (contractPending) { title = 'Chờ hợp đồng'; description = 'Cần lưu hợp đồng đã ký đủ hai bên trước khi bắt đầu.'; }
       else if (!brand) description = 'Thương hiệu sẽ bắt đầu hợp tác sau khi chiến dịch và người thực hiện đủ điều kiện.';
-      else if (!brandManaged && snapshot.assignmentStatus !== 'READY') { description = snapshot.assignmentStatus === 'WAITING_FOR_ACCEPTANCE' ? 'Đang chờ nhà sáng tạo xác nhận nhận việc theo điều khoản đã chốt.' : 'Cần kiểm tra xác minh và quyền của nhà sáng tạo trước khi bắt đầu.'; control = <Button onClick={() => setTab('progress')}>Xem điều kiện bắt đầu</Button>; }
+      else if (!brandManaged && snapshot.assignmentStatus !== 'READY') { description = snapshot.assignmentStatus === 'WAITING_FOR_ACCEPTANCE' ? 'Đang chờ nhà sáng tạo xác nhận nhận việc theo điều khoản đã chốt.' : 'Cần kiểm tra xác minh và quyền của nhà sáng tạo trước khi bắt đầu.'; control = <Button onClick={() => selectTab('progress')}>Xem điều kiện bắt đầu</Button>; }
       else if (snapshot.campaignStatus !== 'ACTIVE') { description = 'Chiến dịch cần được kích hoạt trước khi bắt đầu thực hiện.'; control = <Button onClick={() => navigate('/campaigns/detail', { state: { campaignId: snapshot.campaignId } })}>Xem chiến dịch</Button>; }
       else if (canStart) { title = 'Đã sẵn sàng thực hiện'; description = brandManaged ? 'Bắt đầu để thương hiệu ghi nhận nội dung nhận bên ngoài.' : 'Bắt đầu để nhà sáng tạo có thể nộp bản nháp.'; control = <Button type="primary" disabled={busy || loading} onClick={() => startAction({ kind: 'start' })}>Bắt đầu hợp tác</Button>; }
     } else if (awaitingReview) {
@@ -1127,7 +1202,7 @@ export default function CollaborationExecutionPanel({ summary, brand, permission
       const externalResult = brandManaged && ordered.find(unit => unit.status === 'APPROVED' && !measurementFor(latest?.payload, unit));
       if (pendingUnit && manage) { title = 'Có bản nháp đang chờ bạn duyệt'; description = label(pendingUnit); control = <Button type="primary" onClick={() => openUnit(pendingUnit)}>Duyệt bản nháp</Button>; }
       else if (externalDraft && manage) { title = 'Ghi nhận nội dung nhận từ Nhà sáng tạo'; description = label(externalDraft); control = <Button type="primary" onClick={() => startAction({ kind: 'submit', unit: externalDraft })}>Ghi nhận nội dung</Button>; }
-      else if (externalResult && manage) { title = 'Ghi nhận bài đăng và kết quả'; description = label(externalResult); control = <Button type="primary" disabled={!!currentPublication(externalResult) && !canRecord} onClick={() => startAction(currentPublication(externalResult) ? { kind: 'outcome', unit: externalResult, editing: false } : { kind: 'publish', unit: externalResult, prepareOutcomeAfterPublish: canRecord })}>{currentPublication(externalResult) ? 'Ghi nhận kết quả' : (canRecord ? 'Lưu link và chuẩn bị kết quả' : 'Ghi nhận bài đăng')}</Button>; }
+      else if (externalResult && manage) { title = 'Ghi nhận bài đăng và kết quả'; description = label(externalResult); control = <Button type="primary" disabled={!!currentPublication(externalResult) && !canRecord} onClick={() => startAction(currentPublication(externalResult) ? { kind: 'outcome', unit: externalResult, editing: false } : { kind: 'publish', unit: externalResult, prepareOutcomeAfterPublish: canRecord })}>{currentPublication(externalResult) ? 'Ghi nhận kết quả' : (canRecord ? 'Ghi nhận link và chuẩn bị kết quả' : 'Ghi nhận bài đăng')}</Button>; }
       else if (canAccept && canRecord && latest) { title = 'Đã đủ điều kiện nghiệm thu'; control = <Button type="primary" disabled={busy || loading} onClick={() => startAction({ kind: 'accept', outcomeRevision: latest.revision })}>Nghiệm thu kết quả</Button>; }
       else {
         const firstIssue = readiness?.issues?.[0];
@@ -1135,14 +1210,14 @@ export default function CollaborationExecutionPanel({ summary, brand, permission
         description = firstIssue
           ? (firstIssue.unit ? `${label(firstIssue.unit)}: ${firstIssue.message}` : firstIssue.message)
           : 'Xem ấn phẩm, kết quả đã ghi nhận và điều kiện nghiệm thu.';
-        control = <Button onClick={() => setTab('finance')}>Xem điều kiện nghiệm thu</Button>;
+        control = <Button onClick={() => selectTab('finance')}>Xem điều kiện nghiệm thu</Button>;
       }
     } else if (canPost) {
       const draft = ordered.find(unit => ['PENDING', 'CHANGES_REQUESTED'].includes(unit.status));
       const result = ordered.find(unit => unit.status === 'APPROVED' && !measurementFor(latest?.payload, unit));
       if (draft) { title = draft.status === 'CHANGES_REQUESTED' ? 'Có nội dung cần chỉnh sửa' : 'Bắt đầu nộp bản nháp'; description = label(draft); control = <Button type="primary" disabled={busy || loading} onClick={() => startAction({ kind: 'submit', unit: draft })}>{draft.status === 'CHANGES_REQUESTED' ? 'Nộp bản chỉnh sửa' : 'Nộp bản nháp'}</Button>; }
-      else if (result && !currentPublication(result)) { title = 'Ấn phẩm đã duyệt, hãy lưu link và chuẩn bị kết quả'; description = label(result); control = <Button type="primary" disabled={busy || loading} onClick={() => startAction({ kind: 'publish', unit: result, prepareOutcomeAfterPublish: true })}>Lưu link và chuẩn bị kết quả</Button>; }
-      else if (result) { title = 'Bài đăng đã được ghi nhận'; description = 'Bạn có thể lấy chỉ số công khai, rồi kiểm tra và lưu kết quả.'; control = <Button type="primary" disabled={busy || loading} onClick={() => startAction({ kind: 'outcome', unit: result, editing: false })}>Ghi nhận kết quả</Button>; }
+      else if (result && !currentPublication(result)) { title = 'Ấn phẩm đã duyệt, hãy nộp link bài đăng'; description = label(result); control = <Button type="primary" disabled={busy || loading} onClick={() => startAction({ kind: 'publish', unit: result, prepareOutcomeAfterPublish: true })}>Nộp link và chuẩn bị kết quả</Button>; }
+      else if (result) { title = 'Đã nộp link bài đăng'; description = 'Bạn có thể lấy chỉ số công khai, rồi kiểm tra và lưu kết quả.'; control = <Button type="primary" disabled={busy || loading} onClick={() => startAction({ kind: 'outcome', unit: result, editing: false })}>Ghi nhận kết quả</Button>; }
       else { title = 'Đang chờ thương hiệu xử lý'; description = 'Bạn có thể xem lại bản nộp và kết quả đã khai báo bên dưới.'; }
     }
     return <section className="collab-next-action">
@@ -1162,15 +1237,15 @@ export default function CollaborationExecutionPanel({ summary, brand, permission
     const measurement = measurementFor(latest?.payload, unit);
     const buttons = (
       <Space wrap className="execution-actions">
-        {canPost && unit.status !== 'SUBMITTED' && <Button type="primary" disabled={loading}
-          onClick={() => startAction({ kind: 'submit', unit })}>{brand ? 'Ghi nhận nội dung từ bên ngoài' : unit.status === 'CHANGES_REQUESTED' ? 'Nộp lại bản nháp' : 'Nộp bản nháp'}</Button>}
+        {canPost && unit.status !== 'SUBMITTED' && <Button type={unit.status === 'APPROVED' ? 'default' : 'primary'} disabled={loading}
+          onClick={() => startAction({ kind: 'submit', unit })}>{brand ? (unit.status === 'APPROVED' ? 'Ghi nhận lại nội dung' : 'Ghi nhận nội dung từ bên ngoài') : (unit.status === 'CHANGES_REQUESTED' || unit.status === 'APPROVED' ? 'Nộp lại bản nháp' : 'Nộp bản nháp')}</Button>}
         {inProgress && manage && unit.status === 'SUBMITTED' && <>
           <Button type="primary" disabled={loading} onClick={() => startAction({ kind: 'approve', unit })}>Phê duyệt</Button>
           <Button danger={splitView} disabled={loading || unit.revisionRounds >= unit.maxRevisionRounds}
             onClick={() => startAction({ kind: 'changes', unit })}>Yêu cầu chỉnh sửa</Button>
           {unit.revisionRounds >= unit.maxRevisionRounds && <Typography.Text type="secondary">Đã hết lượt sửa.</Typography.Text>}
         </>}
-        {canPost && unit.status !== 'APPROVED' && unit.submissionRevision > 0 && !post && <Button disabled={loading}
+        {canPost && unit.status !== 'APPROVED' && unit.submissionRevision > 0 && !post && <Button size="small" disabled={loading}
           onClick={() => startAction({ kind: 'publish', unit })}>
           Báo bài đã đăng sớm
         </Button>}
@@ -1180,7 +1255,7 @@ export default function CollaborationExecutionPanel({ summary, brand, permission
         </Button>}
         {canPost && unit.status === 'APPROVED' && !post && <Button type="primary" disabled={loading || busy}
           onClick={() => startAction({ kind: 'publish', unit, prepareOutcomeAfterPublish: !brand || canRecord })}>
-          {!brand || canRecord ? 'Lưu link và chuẩn bị kết quả' : 'Ghi nhận bài đăng'}
+          {brand ? (canRecord ? 'Ghi nhận link và chuẩn bị kết quả' : 'Ghi nhận bài đăng') : 'Nộp link và chuẩn bị kết quả'}
         </Button>}
         {inProgress && manage && post?.earlyPublication && !post.exceptionAcknowledged && <Button disabled={loading}
           onClick={() => startAction({ kind: 'exception', unit })}>Xác nhận ngoại lệ</Button>}
@@ -1214,6 +1289,7 @@ export default function CollaborationExecutionPanel({ summary, brand, permission
       <DeliverableHistory
         collaborationId={id}
         unit={unit}
+        brand={brand}
         canComment={!!canPost}
         criteriaNode={unit.acceptanceChecklist.length > 0 ? (
           <div className="ux-criteria-box" aria-label="Tiêu chí nghiệm thu ấn phẩm">
@@ -1278,19 +1354,129 @@ export default function CollaborationExecutionPanel({ summary, brand, permission
       <div className="collab-detail-workspace-grid">
         <div className="collab-detail-left-col">
           {<div className="collab-tabs-card">
-            <nav className="collab-tabs-bar" aria-label="Mục chi tiết hợp tác">
-              {tabs.map(item => <button key={item.value} type="button" aria-pressed={tab === item.value}
-                aria-label={item.label} className={'collab-tab-btn' + (tab === item.value ? ' active' : '')} onClick={() => setTab(item.value)}>
-                {item.icon}
-                <span>{item.label}</span>
-                {item.value === 'progress' && ordered.length > 0 && (
-                  <span className="collab-tab-count">
-                    {ordered.filter(unit => unit.status === 'APPROVED').length}/{ordered.length}
-                  </span>
-                )}
-              </button>)}
-            </nav>
+            <LayoutGroup id={`collab-detail-tabs-${id}`}>
+              <div
+                className="collab-tabs-bar"
+                role="tablist"
+                aria-label="Mục chi tiết hợp tác"
+                onMouseLeave={() => setHoveredTab(null)}
+              >
+                {tabs.map((item, idx) => {
+                  const isActive = tab === item.value;
+                  const approvedUnitsCount = ordered.filter(unit => unit.status === 'APPROVED').length;
+                  const historyItemsCount = Math.max(0, snapshot.outcomeRevisions.length - 1) + (brand && snapshot.review ? 1 : 0);
+                  const badgeText = item.value === 'progress' && ordered.length > 0
+                    ? `${approvedUnitsCount}/${ordered.length}`
+                    : item.value === 'kpi' && publishedUnits.length > 0
+                      ? String(publishedUnits.length)
+                      : item.value === 'history' && historyItemsCount > 0
+                        ? String(historyItemsCount)
+                        : null;
+                  const badgeComplete = item.value === 'progress' && ordered.length > 0 && approvedUnitsCount === ordered.length;
+
+                  return (
+                    <motion.button
+                      key={item.value}
+                      ref={el => { tabButtonRefs.current[item.value] = el; }}
+                      type="button"
+                      role="tab"
+                      id={`collab-tab-${item.value}`}
+                      aria-selected={isActive}
+                      aria-controls={`collab-tabpanel-${item.value}`}
+                      tabIndex={isActive ? 0 : -1}
+                      className={'collab-tab-btn' + (isActive ? ' active' : '')}
+                      whileTap={shouldReduceMotion ? undefined : { scale: 0.98 }}
+                      transition={{ type: 'spring', stiffness: 550, damping: 32 }}
+                      onMouseEnter={() => setHoveredTab(item.value)}
+                      onClick={() => selectTab(item.value)}
+                      onKeyDown={event => {
+                        let nextIdx: number | null = null;
+                        if (event.key === 'ArrowRight') nextIdx = (idx + 1) % tabs.length;
+                        else if (event.key === 'ArrowLeft') nextIdx = (idx - 1 + tabs.length) % tabs.length;
+                        else if (event.key === 'Home') nextIdx = 0;
+                        else if (event.key === 'End') nextIdx = tabs.length - 1;
+                        if (nextIdx !== null) {
+                          event.preventDefault();
+                          const nextTab = tabs[nextIdx].value;
+                          selectTab(nextTab);
+                          tabButtonRefs.current[nextTab]?.focus();
+                        }
+                      }}
+                    >
+                      {hoveredTab === item.value && !isActive && (
+                        <motion.span
+                          layoutId="collab-detail-tab-hover"
+                          className="collab-tab-hover-bg"
+                          aria-hidden="true"
+                          transition={shouldReduceMotion
+                            ? { duration: 0 }
+                            : { type: 'spring', stiffness: 500, damping: 40 }}
+                        />
+                      )}
+                      {isActive && (
+                        <motion.span
+                          layoutId="collab-detail-tab-pill"
+                          className="collab-tab-active-pill"
+                          aria-hidden="true"
+                          transition={shouldReduceMotion
+                            ? { duration: 0 }
+                            : { type: 'spring', stiffness: 380, damping: 32, mass: 0.9 }}
+                        />
+                      )}
+                      <span className="collab-tab-btn-inner">
+                        <span className="collab-tab-icon">{item.icon}</span>
+                        <span className="collab-tab-label">{item.label}</span>
+                        {badgeText && (
+                          <span className={`collab-tab-count${badgeComplete && !isActive ? ' is-complete' : ''}`}>
+                            {badgeText}
+                          </span>
+                        )}
+                      </span>
+                    </motion.button>
+                  );
+                })}
+              </div>
+            </LayoutGroup>
             <div className="collab-tab-content-wrap">
+              <AnimatePresence mode="wait" initial={false} custom={tabDirection}>
+                <motion.div
+                  key={tab}
+                  id={`collab-tabpanel-${tab}`}
+                  role="tabpanel"
+                  aria-labelledby={`collab-tab-${tab}`}
+                  className="collab-tab-panel"
+                  custom={tabDirection}
+                  variants={{
+                    enter: (dir: number) => ({
+                      opacity: 0,
+                      x: shouldReduceMotion ? 0 : dir * 20,
+                      filter: shouldReduceMotion ? 'none' : 'blur(2.5px)',
+                    }),
+                    center: {
+                      opacity: 1,
+                      x: 0,
+                      filter: 'blur(0px)',
+                      transition: shouldReduceMotion
+                        ? { duration: 0.14 }
+                        : { duration: 0.25, ease: [0.22, 1, 0.36, 1] },
+                      transitionEnd: {
+                        filter: 'none',
+                        transform: 'none',
+                      },
+                    },
+                    exit: (dir: number) => ({
+                      opacity: 0,
+                      x: shouldReduceMotion ? 0 : dir * -16,
+                      filter: shouldReduceMotion ? 'none' : 'blur(2px)',
+                      transition: shouldReduceMotion
+                        ? { duration: 0.08 }
+                        : { duration: 0.13, ease: [0.32, 0, 0.67, 0] },
+                    }),
+                  }}
+                  initial="enter"
+                  animate="center"
+                  exit="exit"
+                >
               {tab === 'progress' && (() => {
                 const approvedCount = ordered.filter(unit => unit.status === 'APPROVED').length;
                 let totalViews = 0;
@@ -1456,46 +1642,48 @@ export default function CollaborationExecutionPanel({ summary, brand, permission
                       className="collab-deliverables-card"
                       styles={{ header: { background: '#F8FAFC', borderBottom: '1px solid #E2E8F0' } }}
                       title={
-                        <Space size={10} wrap>
-                          <span>{brand ? 'Tài chính & nghiệm thu' : 'Trạng thái nghiệm thu'}</span>
-                          <Tag color={accepted?.outcomeRevision === latest.revision ? 'success' : 'default'} style={{ margin: 0 }}>
-                            {accepted?.outcomeRevision === latest.revision ? 'Đã nghiệm thu' : 'Chưa nghiệm thu'}
-                          </Tag>
-                        </Space>
-                      }
-                      extra={
-                        <Space wrap size={8}>
-                          <Button size="small" icon={<DownloadOutlined />} disabled={loading} onClick={handleExportXlsx}>
-                            Xuất Excel (.xlsx)
-                          </Button>
-                          {snapshot.status === 'AWAITING_REVIEW' && accepted && canRecord && (
-                            <Button size="small" disabled={loading} onClick={() => startAction({ kind: 'reopen', outcomeRevision: accepted.outcomeRevision })}>
-                              Mở lại nghiệm thu
+                        <div className="collab-finance-card-header-bar">
+                          <div className="collab-finance-card-title">
+                            <span>{brand ? 'Tài chính & nghiệm thu' : 'Trạng thái nghiệm thu'}</span>
+                            <Tag color={accepted?.outcomeRevision === latest.revision ? 'success' : 'warning'} style={{ margin: 0 }}>
+                              {accepted?.outcomeRevision === latest.revision ? 'Đã nghiệm thu' : 'Chưa nghiệm thu'}
+                            </Tag>
+                          </div>
+                          <div className="collab-finance-card-actions">
+                            <Button size="small" icon={<DownloadOutlined />} disabled={loading} onClick={handleExportXlsx}>
+                              Xuất Excel
                             </Button>
-                          )}
-                          {inProgress && canRecord && canSaveFinance && (
-                            <>
-                              <Button
-                                size="small"
-                                type={readiness?.costConfirmed ? 'default' : 'primary'}
-                                disabled={loading || busy}
-                                onClick={openFinance}
-                              >
-                                {readiness?.costConfirmed ? 'Sửa tài chính' : financeButtonLabel}
+                            {snapshot.status === 'AWAITING_REVIEW' && accepted && canRecord && (
+                              <Button size="small" disabled={loading} onClick={() => startAction({ kind: 'reopen', outcomeRevision: accepted.outcomeRevision })}>
+                                Mở lại nghiệm thu
                               </Button>
-                              {canAccept && (
+                            )}
+                            {inProgress && canRecord && canSaveFinance && (
+                              <>
                                 <Button
                                   size="small"
-                                  type="primary"
+                                  icon={<EditOutlined />}
+                                  type={readiness?.costConfirmed ? 'default' : 'primary'}
                                   disabled={loading || busy}
-                                  onClick={() => startAction({ kind: 'accept', outcomeRevision: latest.revision })}
+                                  onClick={openFinance}
                                 >
-                                  Nghiệm thu
+                                  {readiness?.costConfirmed ? 'Sửa tài chính' : financeButtonLabel}
                                 </Button>
-                              )}
-                            </>
-                          )}
-                        </Space>
+                                {canAccept && (
+                                  <Button
+                                    size="small"
+                                    type="primary"
+                                    icon={<CheckCircleOutlined />}
+                                    disabled={loading || busy}
+                                    onClick={() => startAction({ kind: 'accept', outcomeRevision: latest.revision })}
+                                  >
+                                    Nghiệm thu
+                                  </Button>
+                                )}
+                              </>
+                            )}
+                          </div>
+                        </div>
                       }
                     >
                       <div style={{ display: 'flex', flexDirection: 'column', gap: 14 }}>
@@ -1537,9 +1725,9 @@ export default function CollaborationExecutionPanel({ summary, brand, permission
                       {readiness.issues.map(issue => <li key={issue.unit?.id ?? issue.message}>
                         <span>{issue.unit && <><strong>{label(issue.unit)}</strong><span> · </span></>}{issue.message}</span>
                         <Button size="small" type="link" disabled={issue.target === 'finance' && (!canRecord || !canSaveFinance)} title={issue.target === 'finance' && !canSaveFinance ? 'Cần ghi kết quả bài đăng hiện hành trước khi ghi tài chính.' : undefined} onClick={() => {
-                          if (issue.unit) { setSelectedUnitId(issue.unit.id); setTab('progress'); }
+                          if (issue.unit) { setSelectedUnitId(issue.unit.id); selectTab('progress'); }
                           else if (issue.target === 'finance' && canRecord && canSaveFinance) openFinance();
-                          else setTab(issue.target === 'plan' ? 'progress' : 'kpi');
+                          else selectTab(issue.target === 'plan' ? 'progress' : 'kpi');
                         }}>{issue.unit ? 'Xem ấn phẩm' : issue.target === 'finance' ? canRecord && canSaveFinance ? 'Ghi / xác nhận chi phí' : canRecord ? 'Chờ kết quả bài đăng' : 'Cần quyền ghi chi phí' : 'Xem kế hoạch'}</Button>
                       </li>)}
                     </ul>} />}
@@ -1602,6 +1790,8 @@ export default function CollaborationExecutionPanel({ summary, brand, permission
                   </div>
                 </Card>
               )}
+                </motion.div>
+              </AnimatePresence>
             </div>
           </div>}
         </div>
@@ -1705,12 +1895,16 @@ export default function CollaborationExecutionPanel({ summary, brand, permission
     </>}
     {action && <Modal open title={action.kind === 'submit' && brand ? 'Ghi nhận nội dung nhận bên ngoài'
       : action.kind === 'publish' && action.unit?.status === 'APPROVED'
-        ? (action.prepareOutcomeAfterPublish ? 'Lưu link và chuẩn bị kết quả' : 'Ghi nhận bài đăng')
+        ? (action.prepareOutcomeAfterPublish
+          ? (brand ? 'Ghi nhận link và chuẩn bị kết quả' : 'Nộp link và chuẩn bị kết quả')
+          : (brand ? 'Ghi nhận bài đăng' : 'Nộp link bài đăng'))
         : action.kind === 'finance' ? 'Ghi nhận chi phí thực tế'
           : action.kind === 'outcome' ? (action.editing ? 'Chỉnh sửa kết quả bài đăng' : 'Chuẩn bị & lưu kết quả bài đăng') : actionLabels[action.kind]}
       okText={action.kind === 'submit' && brand ? 'Lưu nội dung'
         : action.kind === 'publish' && action.unit?.status === 'APPROVED'
-          ? (action.prepareOutcomeAfterPublish ? 'Lưu link và chuẩn bị kết quả' : 'Lưu bài đăng')
+          ? (action.prepareOutcomeAfterPublish
+            ? (brand ? 'Ghi nhận link và chuẩn bị kết quả' : 'Nộp link và chuẩn bị kết quả')
+            : (brand ? 'Lưu bài đăng' : 'Nộp link bài đăng'))
           : actionLabels[action.kind]} cancelText="Đóng"
       onCancel={closeAction} confirmLoading={busy}
       footer={(_, { OkBtn, CancelBtn }) => (
@@ -1725,7 +1919,7 @@ export default function CollaborationExecutionPanel({ summary, brand, permission
                 formEl?.requestSubmit();
               }}
             >
-              Chỉ lưu link
+              {brand ? 'Chỉ ghi nhận link' : 'Chỉ nộp link'}
             </Button>
           )}
           <OkBtn />

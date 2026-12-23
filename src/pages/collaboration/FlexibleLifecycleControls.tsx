@@ -1,4 +1,5 @@
 import { Alert, App, Button, Collapse, DatePicker, Form, Input, Modal, Select, Space, Typography } from 'antd';
+import { StopOutlined, SwapOutlined } from '@ant-design/icons';
 import dayjs from 'dayjs';
 import type { Dayjs } from 'dayjs';
 import { disableFutureDate, disableFutureTime } from '../../components/common/FormDatePickers';
@@ -172,19 +173,24 @@ export function FlexibleLifecycleControls({ snapshot, brand, permissions, onChan
   return <section className="execution-stack collab-lifecycle-bar">
     {hasActions && (
       <div className="collab-lifecycle-row">
-        {brand ? <dl className="collab-management-mode">
-          <dt className="collab-lifecycle-hint">Phương thức quản lý</dt>
-          <dd>{modeOptions.find(option => option.value === savedMode)?.label}</dd>
-        </dl> : <span className="collab-lifecycle-hint">Tùy chọn hợp tác</span>}
-        {hasActions && <Space wrap size={8}>
-          {canChooseMode && <Button size="small" onClick={() => open('management-mode')}>Đổi phương thức quản lý</Button>}
+        <div className="collab-lifecycle-head">
+          <strong className="collab-lifecycle-title">Tùy chọn hợp tác</strong>
+        </div>
+        {brand && (
+          <div className="collab-lifecycle-mode-box">
+            <span>Phương thức</span>
+            <strong>{savedMode === 'BRAND_MANAGED' ? 'Thương hiệu tự quản lý' : 'Cùng Nhà sáng tạo'}</strong>
+          </div>
+        )}
+        {hasActions && <div className="collab-lifecycle-actions">
+          {canChooseMode && <Button size="small" icon={<SwapOutlined />} onClick={() => open('management-mode')}>Đổi phương thức quản lý</Button>}
           {reviewAction}
           {canComplete && <Button size="small" type="text" style={{ color: '#64748B' }} onClick={() => open('complete-without-review')}>Hoàn tất không đánh giá</Button>}
-          {active && participate && !pending && <Button size="small" danger onClick={() => open('termination-requests')}>
+          {active && participate && !pending && <Button size="small" danger icon={<StopOutlined />} onClick={() => open('termination-requests')}>
             {canTerminateExternal ? 'Đề nghị dừng trên hệ thống' : 'Đề nghị dừng hợp tác'}
           </Button>}
-          {canTerminateExternal && <Button size="small" danger onClick={() => open('terminate-external')}>Ghi nhận thỏa thuận dừng bên ngoài</Button>}
-        </Space>}
+          {canTerminateExternal && <Button size="small" danger icon={<StopOutlined />} onClick={() => open('terminate-external')}>Ghi nhận thỏa thuận dừng bên ngoài</Button>}
+        </div>}
       </div>
     )}
     {pending && <Alert type="warning" showIcon title="Đang chờ bên còn lại phản hồi đề nghị dừng"

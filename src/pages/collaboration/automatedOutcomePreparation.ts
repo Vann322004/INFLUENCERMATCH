@@ -416,7 +416,7 @@ export interface WorkflowBenchmarkComparison {
 /**
  * Deterministic workflow benchmark on a shared fixture comparing:
  * - Before: separate Publish modal + separate Outcome modal + manual typing of every KPI & period.
- * - After: unified "Lưu link và chuẩn bị kết quả" (1 URL paste -> auto-collect -> prefilled empty fields & period -> supplement missing only).
+ * - After: unified "Nộp link và chuẩn bị kết quả" (1 URL paste -> auto-collect -> prefilled empty fields & period -> supplement missing only).
  * Does not hardcode arbitrary percentage claims; reports exact counts and fixture-derived durations.
  */
 export function benchmarkAcceptancePreparation(
@@ -459,8 +459,8 @@ export function benchmarkAcceptancePreparation(
     beforeUnavailableTicks * timings.toggleUnavailable +
     timings.saveForm;
 
-  // After flow ("Lưu link và chuẩn bị kết quả"):
-  // 1) Open unified modal (1) + paste URL (1) + click "Lưu link và chuẩn bị kết quả" (1, saves pub + runs collector + prefills available metrics & period)
+  // After flow ("Nộp link và chuẩn bị kết quả"):
+  // 1) Open unified modal (1) + paste URL (1) + click "Nộp link và chuẩn bị kết quả" (1, saves pub + runs collector + prefills available metrics & period)
   // 2) Only type missing manualSupplementMetrics + 1 click to mark remaining missing metrics unavailable (if any) + save outcome (1)
   const autoFilledCount = OUTCOME_METRICS.filter(m => isAvailableMetricValue(fixture.collectedMetrics[m])).length;
   const afterTypedMetrics = Object.keys(fixture.manualSupplementMetrics).length;
