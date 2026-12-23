@@ -3,6 +3,7 @@ import { useTranslation } from 'react-i18next';
 import { Button, Empty, Modal, Select } from 'antd';
 import { CheckCircleOutlined, SwapOutlined } from '@ant-design/icons';
 import CreatorAvatar from '../../pages/creator/components/discovery/CreatorAvatar';
+import { formatCreatorNicheLabel } from '../../pages/creator/components/discovery/discoveryUtils';
 import { DOWNWARD_SELECT_PLACEMENTS } from '../../utils/selectPlacements';
 import type { CreatorRecommendationItemDto, RecommendationRun } from '../../types/api/aiRecommendation.types';
 
@@ -98,6 +99,13 @@ export default function RecommendationCompareModal({
     !!afterRun &&
     beforeRun.contextVersion === afterRun.contextVersion &&
     (beforeRun.scoringPolicyVersion ?? '') === (afterRun.scoringPolicyVersion ?? '');
+
+  const isMmrCompare =
+    !!beforeRun &&
+    !!afterRun &&
+    beforeRun.runMetadata?.rankingMode !== afterRun.runMetadata?.rankingMode &&
+    (beforeRun.runMetadata?.rankingMode === 'DIVERSIFIED_MATCH' ||
+      afterRun.runMetadata?.rankingMode === 'DIVERSIFIED_MATCH');
 
   const hasAnyScoreChange = useMemo(
     () =>
@@ -256,16 +264,20 @@ export default function RecommendationCompareModal({
                   gap: 5,
                   padding: '3px 11px',
                   borderRadius: 999,
-                  background: '#ECFDF5',
-                  color: '#047857',
+                  background: isMmrCompare ? '#F5F3FF' : '#ECFDF5',
+                  color: isMmrCompare ? '#6D28D9' : '#047857',
                   fontSize: 11.5,
                   fontWeight: 600,
                 }}
               >
                 <CheckCircleOutlined />
-                {hasAnyScoreChange
-                  ? (isEn ? 'Same criteria · Updated scores' : 'Cùng tiêu chí · Đã cập nhật điểm mới')
-                  : (isEn ? 'Same criteria · No score changes' : 'Cùng tiêu chí · Không có thay đổi điểm')}
+                {isMmrCompare
+                  ? (isEn
+                    ? 'Diversified ranking · Same scores, varied niches & content'
+                    : 'Đa dạng hóa kênh · Giữ nguyên điểm, ưu tiên khác ngành & nội dung')
+                  : hasAnyScoreChange
+                    ? (isEn ? 'Same criteria · Updated scores' : 'Cùng tiêu chí · Đã cập nhật điểm mới')
+                    : (isEn ? 'Same criteria · No score changes' : 'Cùng tiêu chí · Không có thay đổi điểm')}
               </span>
             ) : (
               <span
@@ -325,7 +337,19 @@ export default function RecommendationCompareModal({
                               {row.item.displayName || row.item.userName}
                             </div>
                             <div style={{ fontSize: 11.5, color: '#64748B' }}>
-                              @{row.item.userName.replace(/^@+/, '')} · {row.item.platform}
+                              {(() => {
+                                const primaryNiche = [row.item.niche, row.item.category]
+                                  .flatMap(v => (v ? v.split(/[,;]/) : []))
+                                  .map(s => formatCreatorNicheLabel(s.trim(), isEn))
+                                  .find(Boolean);
+                                return [
+                                  `@${row.item.userName.replace(/^@+/, '')}`,
+                                  row.item.platform,
+                                  primaryNiche,
+                                ]
+                                  .filter(Boolean)
+                                  .join(' · ');
+                              })()}
                             </div>
                           </div>
                         </div>

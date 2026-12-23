@@ -2014,26 +2014,36 @@
 
 .sl-channel-fee {
   flex-direction: row;
+  flex-wrap: nowrap;
   align-items: center;
   justify-content: space-between;
-  gap: 8px;
+  gap: 6px;
   padding: 7px 12px;
   border-radius: 0;
   background: #FFFFFF;
   border: 0;
   border-top: 1px solid #E2E8F0;
+  min-width: 0;
 }
 
 .sl-channel-fee>span {
-  font-size: 11.5px;
+  font-size: 11px;
   color: #64748B;
+  white-space: nowrap;
+  flex-shrink: 0;
 }
 
 .sl-channel-fee strong {
-  font-size: 13px;
+  font-size: clamp(11px, 1.05vw, 12.5px);
   font-weight: 600;
   color: #0F172A;
   line-height: 1.4;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  overflow-wrap: normal;
+  min-width: 0;
+  text-align: right;
 }
 
 .sl-channel-bio-wrap {

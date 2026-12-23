@@ -865,34 +865,39 @@ export default function CampaignPage() {
               <span>{primaryCtaLabel}</span>
               <ArrowRight size={14} />
             </button>
-            <div
-              style={{
-                display: 'grid',
-                gridTemplateColumns: item.statusType === 'completed' ? '1fr' : '1fr 1fr',
-                gap: 8,
-              }}
-            >
-              {item.statusType !== 'completed' && (
-                <button
-                  type="button"
-                  className="im-cs-btn-secondary"
-                  onClick={() => handleOpenDetail(item)}
-                >
-                  <ExternalLink size={13} />
-                  <span>{t('brand:campaignsPage.ctaOpenDetail')}</span>
-                </button>
-              )}
-              {isEditableCampaign(item) && (
-                <button
-                  type="button"
-                  className="im-cs-btn-secondary"
-                  onClick={() => handleOpenEdit(item)}
-                >
-                  <Edit3 size={13} />
-                  <span>{t('brand:campaignsPage.ctaEdit')}</span>
-                </button>
-              )}
-            </div>
+            {(item.statusType !== 'completed' || isEditableCampaign(item)) && (
+              <div
+                style={{
+                  display: 'grid',
+                  gridTemplateColumns:
+                    item.statusType !== 'completed' && isEditableCampaign(item) ? '1fr 1fr' : '1fr',
+                  gap: 8,
+                }}
+              >
+                {item.statusType !== 'completed' && (
+                  <button
+                    type="button"
+                    className="im-cs-btn-secondary"
+                    style={{ width: '100%' }}
+                    onClick={() => handleOpenDetail(item)}
+                  >
+                    <ExternalLink size={13} />
+                    <span>{t('brand:campaignsPage.ctaOpenDetail')}</span>
+                  </button>
+                )}
+                {isEditableCampaign(item) && (
+                  <button
+                    type="button"
+                    className="im-cs-btn-secondary"
+                    style={{ width: '100%' }}
+                    onClick={() => handleOpenEdit(item)}
+                  >
+                    <Edit3 size={13} />
+                    <span>{t('brand:campaignsPage.ctaEdit')}</span>
+                  </button>
+                )}
+              </div>
+            )}
           </div>
         </div>
       </motion.div>

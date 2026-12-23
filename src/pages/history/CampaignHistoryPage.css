@@ -336,13 +336,25 @@ dl.history-facts>div.history-wide>dd {
 
 .history-deliverable-fields {
   display: grid;
-  grid-template-columns: minmax(120px, 1fr) minmax(150px, 1.5fr) minmax(65px, .5fr) auto;
+  grid-template-columns: minmax(120px, 1fr) minmax(150px, 1.5fr) minmax(72px, .55fr) auto;
   gap: 10px;
-  align-items: start;
+  align-items: end;
 }
 
 .history-brief-editor .ant-form-item {
   margin-bottom: 14px;
+}
+
+.history-brief-editor .history-deliverable-fields .ant-form-item {
+  margin-bottom: 0;
+}
+
+.history-deliverable-fields .ant-btn {
+  height: 32px;
+  width: 32px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
 }
 
 .history-brief-editor .ant-alert {

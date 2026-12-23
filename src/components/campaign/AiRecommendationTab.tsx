@@ -757,11 +757,22 @@ export default function AiRecommendationTab({
     const weights = metadata?.effectiveWeights?.length === 4 && metadata.effectiveWeights.every(Number.isFinite)
       ? metadata.effectiveWeights
       : [0.25, 0.25, 0.25, 0.25];
+    const weightSum = weights.reduce((acc, w) => acc + Math.max(0, w), 0) || 1;
+    const exactPcts = weights.map(w => (Math.max(0, w) / weightSum) * 100);
+    const flooredPcts = exactPcts.map(p => Math.floor(p));
+    let remainder = 100 - flooredPcts.reduce((acc, p) => acc + p, 0);
+    const byFractionDesc = exactPcts
+      .map((p, idx) => ({ idx, frac: p - flooredPcts[idx] }))
+      .sort((a, b) => b.frac - a.frac);
+    for (let i = 0; i < byFractionDesc.length && remainder > 0; i += 1) {
+      flooredPcts[byFractionDesc[i].idx] += 1;
+      remainder -= 1;
+    }
     const memoryMeta = [
-      { code: 'M1', name: isEn ? 'M1 · Collab' : 'M1 · Hợp tác', color: '#CBD5E1', pct: Math.round(weights[0] * 100) },
-      { code: 'M2', name: isEn ? 'M2 · Perf.' : 'M2 · Hiệu suất', color: '#059669', pct: Math.round(weights[1] * 100) },
-      { code: 'M3', name: isEn ? 'M3 · Content' : 'M3 · Nội dung', color: '#6D28D9', pct: Math.round(weights[2] * 100) },
-      { code: 'M4', name: isEn ? 'M4 · Brand Fit' : 'M4 · Gu thương hiệu', color: '#D97706', pct: Math.round(weights[3] * 100) },
+      { code: 'M1', name: isEn ? 'M1 · Collab' : 'M1 · Hợp tác', color: '#CBD5E1', pct: flooredPcts[0] },
+      { code: 'M2', name: isEn ? 'M2 · Perf.' : 'M2 · Hiệu suất', color: '#059669', pct: flooredPcts[1] },
+      { code: 'M3', name: isEn ? 'M3 · Content' : 'M3 · Nội dung', color: '#6D28D9', pct: flooredPcts[2] },
+      { code: 'M4', name: isEn ? 'M4 · Brand Fit' : 'M4 · Gu thương hiệu', color: '#D97706', pct: flooredPcts[3] },
     ];
     const sortedWeights = [...memoryMeta].sort((a, b) => b.pct - a.pct);
     const topCode = sortedWeights[0]?.code;
@@ -1875,7 +1886,23 @@ export default function AiRecommendationTab({
                       prefix={<SearchOutlined style={{ color: '#94A3B8' }} />}
                       placeholder={isEn ? 'Search name or @handle...' : 'Tìm tên hoặc @tài khoản...'}
                       value={searchQuery}
-                      onChange={e => setSearchQuery(e.target.value)}
+                      onChange={e => {
+                        const val = e.target.value;
+                        setSearchQuery(val);
+                        const nextQ = val.trim().toLocaleLowerCase('vi-VN');
+                        if (!nextQ) return;
+                        const match = (item: { displayName?: string | null; userName?: string | null; niche?: string | null; category?: string | null }) =>
+                          `${item.displayName ?? ''} ${item.userName ?? ''} ${item.niche ?? ''} ${item.category ?? ''}`.toLocaleLowerCase('vi-VN').includes(nextQ);
+                        const mCnt = main.filter(match).length;
+                        const rCnt = reference.filter(match).length;
+                        const eCnt = (excluded ?? []).filter(match).length;
+                        const curCnt = tab === 'main' ? mCnt : tab === 'reference' ? rCnt : eCnt;
+                        if (curCnt === 0) {
+                          if (mCnt > 0) setTab('main');
+                          else if (rCnt > 0) setTab('reference');
+                          else if (eCnt > 0) setTab('excluded');
+                        }
+                      }}
                       style={{ width: 220, borderRadius: 8 }}
                     />
                   )}
@@ -1903,9 +1930,12 @@ export default function AiRecommendationTab({
               const filteredMain = main.map((item, idx) => ({ item, pos: idx + 1 })).filter(({ item }) => matchesSearch(item));
               const filteredRef = reference.map((item, idx) => ({ item, pos: idx + 1 })).filter(({ item }) => matchesSearch(item));
               const filteredExcluded = excluded?.filter(item => matchesSearch(item));
+              const mainBadge = q ? `${filteredMain.length}/${main.length}` : `${main.length}`;
+              const refBadge = q ? `${filteredRef.length}/${reference.length}` : `${reference.length}`;
+              const excBadge = q ? `${filteredExcluded?.length ?? 0}/${excludedCount}` : `${excludedCount}`;
               return [
               {
-                key: 'main', label: isEn ? `Primary Picks · ${main.length}` : `Đề xuất chính · ${main.length}`, children: <>
+                key: 'main', label: isEn ? `Primary Picks · ${mainBadge}` : `Đề xuất chính · ${mainBadge}`, children: <>
                   {filteredMain.length ? (
                     <div className="rec-results-list">
                       <div className="rec-cards-grid">{filteredMain.map(({ item, pos }) => renderCandidate(item, false, pos))}</div>
@@ -1914,7 +1944,7 @@ export default function AiRecommendationTab({
                 </>
               },
               {
-                key: 'reference', label: isEn ? `Provisional · ${reference.length}` : `Tham khảo · ${reference.length}`, children: <>
+                key: 'reference', label: isEn ? `Provisional · ${refBadge}` : `Tham khảo · ${refBadge}`, children: <>
                   {filteredRef.length ? (
                     <div className="rec-results-list">
                       <div className="rec-cards-grid">{filteredRef.map(({ item, pos }) => renderCandidate(item, false, pos))}</div>
@@ -1923,7 +1953,7 @@ export default function AiRecommendationTab({
                 </>
               },
               {
-                key: 'excluded', label: isEn ? `Excluded · ${excludedCount}` : `Chưa phù hợp · ${excludedCount}`, children: <>
+                key: 'excluded', label: isEn ? `Excluded · ${excBadge}` : `Chưa phù hợp · ${excBadge}`, children: <>
                   <p className="rec-pool-note">
                     {isEn
                       ? 'These channels did not meet the scoring requirements for this run.'

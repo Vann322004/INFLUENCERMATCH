@@ -93,6 +93,14 @@ export default function CreatorDiscoveryPage() {
   const [creatorCollectionOpen, setCreatorCollectionOpen] = useState(false);
   const [batchSelection, setBatchSelection] = useState<{ campaignId: string; creators: { id: string; name: string }[] } | null>(null);
   const [systemWideExpanded, setSystemWideExpanded] = useState(false);
+  const pendingRestoreRef = useRef<{ page: number; tab: string } | null>(
+    location.state?.fromCreatorDetail && location.state?.discoveryPage
+      ? {
+          page: Math.max(1, Number(location.state.discoveryPage) || 1),
+          tab: location.state.discoveryTab === 'expanded' ? 'expanded' : 'matched',
+        }
+      : null
+  );
   const [activeRelaxation, setActiveRelaxation] = useState<'FOLLOWERS' | 'NICHE' | 'PLATFORM' | null>(null);
   const [withinBudgetOnly, setWithinBudgetOnly] = useState(false);
   const [relaxationSuggestions, setRelaxationSuggestions] = useState<RelaxationSuggestion[]>([]);
@@ -134,7 +142,9 @@ export default function CreatorDiscoveryPage() {
     relaxDimension: systemWideExpanded ? activeRelaxation : null,
     serverPage: systemWideQuery.page,
     serverPageSize: systemWideQuery.pageSize,
-    onResetPagination: () => setCurrentPage(1),
+    onResetPagination: () => {
+      if (!pendingRestoreRef.current) setCurrentPage(1);
+    },
     cachedCategories: cachedData?.categoriesList,
   });
 
@@ -179,6 +189,14 @@ export default function CreatorDiscoveryPage() {
   });
 
   const isSystemWideActive = Boolean(matchedCampaign && resultGroup === 'expanded' && systemWideExpanded);
+
+  useEffect(() => {
+    const pending = pendingRestoreRef.current;
+    if (!pending || loading || isMatching || creators.length === 0) return;
+    pendingRestoreRef.current = null;
+    if (pending.tab !== resultGroup) setResultGroup(pending.tab);
+    setCurrentPage(pending.page);
+  }, [loading, isMatching, creators.length, resultGroup, setResultGroup, setCurrentPage]);
 
   // Per-tab filter snapshots (BR-07: keep separate filter state for Matched vs Expanded)
   const tabFilterSnapshots = useRef<Record<'matched' | 'expanded', {
@@ -349,7 +367,15 @@ export default function CreatorDiscoveryPage() {
 
   // Navigations & Modals
   const handleOpenCreator = (creator: Creator) => {
-    navigate(`/creators/${creator.id}${selectedCampaignId ? '?campaignId=' + encodeURIComponent(selectedCampaignId) : ''}`, { state: { creator, campaign: matchedCampaign } });
+    navigate(`/creators/${creator.id}${selectedCampaignId ? '?campaignId=' + encodeURIComponent(selectedCampaignId) : ''}`, {
+      state: {
+        creator,
+        campaign: matchedCampaign,
+        returnTo: '/discovery',
+        discoveryPage: currentPage,
+        discoveryTab: resultGroup,
+      },
+    });
   };
 
   const handleOpenShortlist = (creator: Creator, e?: React.MouseEvent) => {
