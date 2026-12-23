@@ -286,6 +286,14 @@ function RouteShell() {
 
           {/* Discover Creators Route */}
           <Route
+            path="/discovery"
+            element={
+              <MainLayout>
+                <CreatorDiscoveryPage />
+              </MainLayout>
+            }
+          />
+          <Route
             path="/creators"
             element={
               <MainLayout>

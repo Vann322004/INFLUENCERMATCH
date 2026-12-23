@@ -131,7 +131,21 @@ try {
   await page.getByLabel('Lời nhắn kết nối').fill('Xin chào');
   for (const [width, height] of [[1366,768], [1920,1080], [390,844]]) {
     await page.setViewportSize({width, height});
+    await modalBody.evaluate(async body => {
+      await document.fonts.ready;
+      await new Promise(resolve => requestAnimationFrame(resolve));
+      await Promise.all(body.closest('.ant-modal').getAnimations().map(a => a.finished.catch(() => {})));
+    });
     assert.ok(await modalBody.evaluate(body => body.scrollWidth === body.clientWidth));
+    const message = modalBody.locator('.contact-message-field textarea');
+    const rect = await message.boundingBox();
+    assert.ok(rect.height >= 5 * await message.evaluate(el => parseFloat(getComputedStyle(el).lineHeight)));
+    if (width > 960) {
+      const left = await modalBody.locator('.contact-proposal-left').boundingBox();
+      const right = await modalBody.locator('.contact-proposal-right').boundingBox();
+      assert.ok(Math.abs(left.y + left.height - right.y - right.height) < 2, JSON.stringify({width,left,right}));
+      assert.ok(left.y + left.height - rect.y - rect.height < 60);
+    }
     assert.ok((await connect.boundingBox()).y > (await page.locator('.contact-message-count').boundingBox()).y);
   }
   await connect.click();
@@ -268,7 +282,20 @@ try {
   const update = action('Gửi đề xuất mới');
   assert.equal(await action('Chấp nhận đề xuất').count(),0);
   assert.ok(await update.isDisabled());
-  await feeField.fill('1000000000');
+  await feeField.fill('');
+  let typed = '';
+  for (const digit of '1000000000') {
+    typed += digit;
+    await feeField.pressSequentially(digit);
+    assert.equal(await feeField.inputValue(), Number(typed).toLocaleString('vi-VN'));
+  }
+  await feeField.evaluate(el => el.setSelectionRange(4, 4));
+  await feeField.press('5');
+  assert.equal(await feeField.inputValue(),'10.050.000.000');
+  await feeField.press('Backspace');
+  assert.equal(await feeField.inputValue(),'1.000.000.000');
+  await feeField.fill('1,000,000,000');
+  assert.equal(await feeField.inputValue(),'1.000.000.000');
   await feeField.blur();
   assert.equal(await feeField.inputValue(),'1.000.000.000');
   assert.ok(await update.isDisabled());
@@ -278,9 +305,19 @@ try {
   await feeField.fill('1600000');
   await page.locator('.contact-compose-modal .ant-modal-close').click();
   await action('Tiếp tục chỉnh sửa').click();
+  await action('Tiếp tục chỉnh sửa').waitFor({ state: 'hidden' });
   assert.equal(await feeField.inputValue(),'1.600.000');
   const kpi = page.getByRole('spinbutton', {name:'Mục tiêu KPI'});
-  await kpi.fill('20000');
+  await kpi.fill('');
+  for (const digit of '20000') {
+    await page.keyboard.press(digit);
+    assert.ok(await kpi.evaluate(el => el === document.activeElement), 'KPI lost focus');
+  }
+  assert.equal(await kpi.inputValue(),'20.000');
+  await kpi.evaluate(el => el.setSelectionRange(3, 3));
+  await kpi.press('Backspace');
+  assert.equal(await kpi.inputValue(),'2.000');
+  await kpi.fill('20.000');
   await kpi.blur();
   assert.equal(await kpi.inputValue(),'20.000');
   await update.click();

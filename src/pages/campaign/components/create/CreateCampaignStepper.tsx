@@ -1,4 +1,5 @@
 import React from 'react';
+import { useTranslation } from 'react-i18next';
 
 interface CreateCampaignStepperProps {
   currentStep: number;
@@ -9,6 +10,9 @@ export const CreateCampaignStepper: React.FC<CreateCampaignStepperProps> = ({
   currentStep,
   onStepClick,
 }) => {
+  const { i18n } = useTranslation();
+  const isEn = i18n.language?.startsWith('en');
+
   return (
     <div className="ccreate-stepper-card">
       <div className="ccreate-stepper-grid">
@@ -19,8 +23,8 @@ export const CreateCampaignStepper: React.FC<CreateCampaignStepperProps> = ({
         >
           <div className="ccreate-step-num">1</div>
           <div className="ccreate-step-info">
-            <span className="ccreate-step-title">Thông tin & Mục tiêu</span>
-            <span className="ccreate-step-desc">Tên chiến dịch, sản phẩm</span>
+            <span className="ccreate-step-title">{isEn ? 'Info & Objectives' : 'Thông tin & Mục tiêu'}</span>
+            <span className="ccreate-step-desc">{isEn ? 'Campaign name, product' : 'Tên chiến dịch, sản phẩm'}</span>
           </div>
         </div>
 
@@ -33,8 +37,8 @@ export const CreateCampaignStepper: React.FC<CreateCampaignStepperProps> = ({
         >
           <div className="ccreate-step-num">2</div>
           <div className="ccreate-step-info">
-            <span className="ccreate-step-title">Yêu cầu Nhà sáng tạo</span>
-            <span className="ccreate-step-desc">Đối tượng, nội dung, tiêu chí</span>
+            <span className="ccreate-step-title">{isEn ? 'Creator Requirements' : 'Yêu cầu Nhà sáng tạo'}</span>
+            <span className="ccreate-step-desc">{isEn ? 'Audience, brief, criteria' : 'Đối tượng, nội dung, tiêu chí'}</span>
           </div>
         </div>
 
@@ -47,8 +51,8 @@ export const CreateCampaignStepper: React.FC<CreateCampaignStepperProps> = ({
         >
           <div className="ccreate-step-num">3</div>
           <div className="ccreate-step-info">
-            <span className="ccreate-step-title">Chỉ số & Ngân sách</span>
-            <span className="ccreate-step-desc">Ngân sách, thời gian</span>
+            <span className="ccreate-step-title">{isEn ? 'Metrics & Budget' : 'Chỉ số & Ngân sách'}</span>
+            <span className="ccreate-step-desc">{isEn ? 'Budget, timeline' : 'Ngân sách, thời gian'}</span>
           </div>
         </div>
       </div>

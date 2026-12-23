@@ -12,6 +12,7 @@ interface DiscoveryCacheEntry {
   creators: Creator[];
   verificationMessage: string;
   totalCount?: number;
+  shortlistTotal?: number;
   timestamp: number;
 }
 
@@ -86,15 +87,36 @@ export function useDiscoveryCreators({
   onResetPagination,
   cachedCategories,
 }: UseDiscoveryCreatorsOptions) {
-  const [creators, setCreators] = useState<Creator[]>([]);
-  const [systemWideTotal, setSystemWideTotal] = useState<number>(0);
-  const [matchedCountSnapshot, setMatchedCountSnapshot] = useState<number | null>(null);
-  const [shortlistTotal, setShortlistTotal] = useState<number | null>(null);
-  const [loading, setLoading] = useState(true);
+  const initialCacheKey = selectedCampaignId
+    ? (systemWideExpanded
+        ? `SYS|${selectedCampaignId}|${relaxDimension ?? 'ALL'}|${submittedSearch}|${selectedCategory}|${selectedPlatform}|${followerTier}|${engagementTier}|${serverPage}|${serverPageSize}`
+        : `${selectedCampaignId}|${submittedSearch}|${selectedCategory}|${followerTier}`)
+    : '';
+  const initialCachedEntry =
+    initialCacheKey && discoveryCache.get(initialCacheKey)
+      ? (() => {
+          const entry = discoveryCache.get(initialCacheKey)!;
+          return Date.now() - entry.timestamp < DISCOVERY_CACHE_TTL_MS ? entry : null;
+        })()
+      : null;
+
+  const [creators, setCreators] = useState<Creator[]>(() => initialCachedEntry?.creators ?? []);
+  const [systemWideTotal, setSystemWideTotal] = useState<number>(() =>
+    systemWideExpanded && typeof initialCachedEntry?.totalCount === 'number' ? initialCachedEntry.totalCount : 0
+  );
+  const [matchedCountSnapshot, setMatchedCountSnapshot] = useState<number | null>(() =>
+    initialCachedEntry && !systemWideExpanded
+      ? initialCachedEntry.creators.filter(c => !c.isSimilarFallback).length
+      : null
+  );
+  const [shortlistTotal, setShortlistTotal] = useState<number | null>(() =>
+    typeof initialCachedEntry?.shortlistTotal === 'number' ? initialCachedEntry.shortlistTotal : null
+  );
+  const [loading, setLoading] = useState<boolean>(() => !initialCachedEntry);
   const [isMatching, setIsMatching] = useState(false);
   const [loadError, setLoadError] = useState('');
   const [loadingMessage, setLoadingMessage] = useState('');
-  const [verificationMessage, setVerificationMessage] = useState('');
+  const [verificationMessage, setVerificationMessage] = useState(() => initialCachedEntry?.verificationMessage ?? '');
   const [requestKey, setRequestKey] = useState(0);
   const requestVersion = useRef(0);
 
@@ -125,10 +147,11 @@ export function useDiscoveryCreators({
         let activeCache = true;
         void shortlistService.all(matchedCampaign.id).then((shortlist) => {
           if (!activeCache) return;
-          setShortlistTotal(shortlist.filter(r => r.status !== 'REMOVED').length);
+          const savedCount = shortlist.filter(r => r.status !== 'REMOVED').length;
+          setShortlistTotal(savedCount);
           const isSaved = buildSavedMatcher(shortlist);
           const refreshed = cached.creators.map(creator => ({ ...creator, saved: isSaved(creator) }));
-          discoveryCache.set(cacheKey, { ...cached, creators: refreshed });
+          discoveryCache.set(cacheKey, { ...cached, creators: refreshed, shortlistTotal: savedCount });
           setCreators(refreshed);
         }).catch(() => {});
         return () => { activeCache = false; };
@@ -174,10 +197,11 @@ export function useDiscoveryCreators({
         let activeCache = true;
         void shortlistService.all(matchedCampaign.id).then((shortlist) => {
           if (!activeCache) return;
-          setShortlistTotal(shortlist.filter(r => r.status !== 'REMOVED').length);
+          const savedCount = shortlist.filter(r => r.status !== 'REMOVED').length;
+          setShortlistTotal(savedCount);
           const isSaved = buildSavedMatcher(shortlist);
           const refreshed = cached.creators.map(creator => ({ ...creator, saved: isSaved(creator) }));
-          discoveryCache.set(cacheKey, { ...cached, creators: refreshed });
+          discoveryCache.set(cacheKey, { ...cached, creators: refreshed, shortlistTotal: savedCount });
           setCreators(refreshed);
         }).catch(() => {});
         return () => { activeCache = false; };
@@ -311,7 +335,8 @@ export function useDiscoveryCreators({
           if (!active || version !== requestVersion.current) return;
           const shortlist = await shortlistService.all(matchedCampaign.id);
           if (!active || version !== requestVersion.current) return;
-          setShortlistTotal(shortlist.filter(r => r.status !== 'REMOVED').length);
+          const savedCount = shortlist.filter(r => r.status !== 'REMOVED').length;
+          setShortlistTotal(savedCount);
           const isSaved = buildSavedMatcher(shortlist);
           result = result.map(creator => ({ ...creator, saved: isSaved(creator) }));
           const deduped = dedupeCreatorsByHandle(result);
@@ -320,6 +345,7 @@ export function useDiscoveryCreators({
             discoveryCache.set(cacheKey, {
               creators: deduped,
               verificationMessage: verificationMsg,
+              shortlistTotal: savedCount,
               timestamp: Date.now(),
             });
           }

@@ -45,12 +45,12 @@ export const COPILOT_DOMAIN_METADATA: Record<CopilotDomain, CopilotDomainDescrip
     implemented: true,
     labelVi: 'Chiến dịch & Gợi ý AI',
     labelEn: 'Campaign & AI Discovery',
-    welcomeVi: 'Hỏi về mức độ sẵn sàng của chiến dịch, trạng thái embedding và lịch sử chạy gợi ý AI.',
+    welcomeVi: 'Hỏi về mức độ sẵn sàng của chiến dịch, dữ liệu phân tích và lịch sử gợi ý AI.',
     welcomeEn: 'Ask about campaign readiness, embedding status, and AI recommendation run history.',
     suggestedQuestionsVi: [
-      'Chiến dịch này đã sẵn sàng chạy AI Recommendation chưa?',
-      'Trạng thái embedding hiện tại của chiến dịch là gì?',
-      'Chiến dịch đã có bao nhiêu lượt chạy AI Recommendation?',
+      'Chiến dịch này đã sẵn sàng chạy Gợi ý AI chưa?',
+      'Dữ liệu phân tích chiến dịch đã sẵn sàng chưa?',
+      'Chiến dịch đã có bao nhiêu lượt chạy Gợi ý AI?',
     ],
     suggestedQuestionsEn: [
       'Is this campaign ready to run AI Recommendation?',
@@ -112,7 +112,7 @@ export const COPILOT_DOMAIN_METADATA: Record<CopilotDomain, CopilotDomainDescrip
     suggestedQuestionsVi: [],
     suggestedQuestionsEn: [],
     limitationsVi: ['Adapter WF-06 chưa được kích hoạt.'],
-    limitationsEn: ['WF-06 domain adapter is not yet implemented.'],
+    limitationsEn: ['This section is not yet supported by the assistant.'],
   },
   UNSUPPORTED: {
     domain: 'UNSUPPORTED',
@@ -121,12 +121,20 @@ export const COPILOT_DOMAIN_METADATA: Record<CopilotDomain, CopilotDomainDescrip
     implemented: false,
     labelVi: 'Ngữ cảnh chưa hỗ trợ',
     labelEn: 'Unsupported Context',
-    welcomeVi: 'Trang hiện tại chưa có hướng dẫn riêng cho trợ lý AI.',
-    welcomeEn: 'This page does not have dedicated AI assistant guidance yet.',
-    suggestedQuestionsVi: [],
-    suggestedQuestionsEn: [],
-    limitationsVi: ['Ngữ cảnh chưa được hỗ trợ; hệ thống sẽ trả về thông báo rõ ràng.'],
-    limitationsEn: ['Context is unsupported; responses will explicitly state this limitation.'],
+    welcomeVi: 'Mở một chiến dịch để hỏi về số liệu và tiến độ cụ thể nhé.',
+    welcomeEn: 'Open a campaign to ask about specific metrics and progress.',
+    suggestedQuestionsVi: [
+      'Tôi nên bắt đầu từ đâu?',
+      'Giúp tôi lên kế hoạch chiến dịch',
+      'Làm sao tìm nhà sáng tạo phù hợp?',
+    ],
+    suggestedQuestionsEn: [
+      'Where should I start?',
+      'Help me plan a campaign',
+      'How do I find the right creators?',
+    ],
+    limitationsVi: [],
+    limitationsEn: [],
   },
 };
 

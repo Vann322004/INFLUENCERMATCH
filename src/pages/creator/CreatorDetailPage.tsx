@@ -212,7 +212,15 @@ export default function CreatorDetailPage() {
     }
   };
 
-  const back = () => navigate(backTarget, { state: campaignId ? { campaignId } : undefined });
+  const back = () =>
+    navigate(backTarget, {
+      state: {
+        ...(campaignId ? { campaignId } : {}),
+        fromCreatorDetail: true,
+        discoveryPage: location.state?.discoveryPage,
+        discoveryTab: location.state?.discoveryTab,
+      },
+    });
 
   if (!creatorId) return <div className="creator-detail-container"><Empty description="Chọn một nhà sáng tạo từ trang khám phá hoặc danh sách chọn để xem hồ sơ" /><Button onClick={() => navigate('/discovery')}>Về trang khám phá</Button></div>;
   if (loading) return <div className="creator-detail-container"><div className="creator-detail-loading"><Spin size="large" /></div></div>;

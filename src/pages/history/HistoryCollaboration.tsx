@@ -1,3 +1,4 @@
+import KpiProgress from '../collaboration/KpiProgress';
 import { Alert, Card, Collapse, Drawer, Empty, Space, Table, Tag } from 'antd';
 import { useCallback } from 'react';
 import { campaignHistoryService } from '../../services/api/campaignHistoryService';
@@ -132,6 +133,7 @@ function CollaborationContent({ detail, campaignId }: { detail: HistoryCollabora
       { label: 'Ngày hoàn tất', value: historyDate(collaboration.completedAt, true) },
     ]} />
     <Agreement agreement={agreedProposal} channels={channels} />
+    <KpiProgress data={execution} />
     <Card title="Ấn phẩm và lịch sử duyệt">
       {deliverables.length ? <Collapse items={deliverables.map(unit => ({
         key: unit.id,

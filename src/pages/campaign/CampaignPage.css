@@ -1256,17 +1256,11 @@
     grid-template-columns: 108px minmax(0, 1fr);
     gap: 12px;
   }
-  .im-cs-workspace,
-  .im-cs-workspace.is-focus-collapsed {
-    grid-template-columns: minmax(0, 1fr);
-    gap: 12px;
-  }
-  .im-cs-resizer { display: none; }
   .im-cs-focus-panel { min-width: 0; }
   .im-cs-head,
   .im-cs-row {
-    grid-template-columns: minmax(0, 1.6fr) minmax(118px, 1.1fr) minmax(88px, 0.8fr) minmax(88px, auto) 26px;
-    gap: 8px;
+    grid-template-columns: minmax(0, 1fr) 156px 96px 132px 26px;
+    gap: 10px;
     padding: 10px 12px;
   }
   .im-cs-col-platforms,
@@ -1294,7 +1288,7 @@
   }
 }
 
-@container brand (max-width: 940px) {
+@container brand (max-width: 960px) {
   .im-cs-overview-grid {
     grid-template-columns: 1fr;
   }
@@ -1313,6 +1307,13 @@
   }
   .im-cs-tabs {
     flex-wrap: wrap;
+  }
+  .im-cs-toolbar {
+    padding: 10px 12px;
+  }
+  .im-cs-search {
+    min-width: 0;
+    flex: 1 1 100%;
   }
   .im-cs-donut-layout {
     grid-template-columns: 1fr;
@@ -1336,5 +1337,18 @@
   }
   .im-cs-gallery {
     grid-template-columns: 1fr;
+  }
+}
+
+@container brand (max-width: 540px) {
+  .im-cs-header .im-cs-btn-primary {
+    width: 100%;
+  }
+  .im-cs-portfolio-body {
+    grid-template-columns: 1fr;
+    justify-items: center;
+  }
+  .im-cs-kpi-row {
+    grid-template-columns: minmax(0, 1fr);
   }
 }

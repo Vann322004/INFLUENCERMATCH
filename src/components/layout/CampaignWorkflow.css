@@ -6679,16 +6679,16 @@
   display: flex;
   align-items: center;
   justify-content: space-between;
-  flex-wrap: nowrap;
-  gap: 12px;
+  flex-wrap: wrap;
+  gap: 8px 12px;
 }
 
 .rec-opt-collapsed-stats {
   display: flex;
   align-items: center;
-  flex-wrap: nowrap;
-  gap: 10px;
-  flex: 1 1 auto;
+  flex-wrap: wrap;
+  gap: 6px 10px;
+  flex: 1 1 520px;
   min-width: 0;
   white-space: nowrap;
 }
@@ -6710,8 +6710,8 @@
   display: inline-flex;
   align-items: center;
   gap: 7px;
-  min-width: 96px;
-  flex: 0 1 130px;
+  min-width: 72px;
+  flex: 0 1 104px;
 }
 
 .rec-opt-collapsed-track {

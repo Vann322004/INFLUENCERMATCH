@@ -23,6 +23,8 @@ export async function askCopilot(
       workflow: context.workflow,
       context: {
         campaignId: campaignId ?? null,
+        ...(context.domain === 'COMMERCIAL' && context.selectedDealIds?.length
+          ? { selectedDealIds: context.selectedDealIds } : {}),
         entityType: entityType ?? null,
         entityId: entityId ?? null,
         recommendationRunId: recommendationRunId ?? null,

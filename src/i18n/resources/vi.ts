@@ -317,7 +317,7 @@ export const viResources = {
         pendingTitle: 'Kích hoạt chiến dịch "{{campaign}}"',
         pendingDesc: 'Chiến dịch mới nhất đang chờ kích hoạt để bắt đầu tìm nhà sáng tạo.',
         aiTitle: 'Mở gợi ý AI cho chiến dịch "{{campaign}}"',
-        aiDesc: 'Chạy đối chiếu TOPSIS + MMR khi hồ sơ ngữ cảnh đã sẵn sàng.',
+        aiDesc: 'Gợi ý danh sách nhà sáng tạo phù hợp nhất cho chiến dịch.',
         aiCta: 'Gợi ý AI',
         activityHeading: 'Hoạt động gần đây',
         activityAll: 'Tất cả ({{count}})',
@@ -338,7 +338,7 @@ export const viResources = {
       creators: {
         title: 'Nhà sáng tạo nổi bật',
         viewCatalog: 'Mở danh mục',
-        sortNote: 'Xếp hạng theo số người theo dõi công khai, sau đó theo tỷ lệ tương tác. Đây không phải điểm phù hợp với chiến dịch.',
+        sortNote: 'Ưu tiên nhà sáng tạo mới thu thập gần đây có tỷ lệ tương tác (ER) cao. Đây không phải điểm phù hợp với chiến dịch.',
         aiBannerTitle: 'Tìm Nhà sáng tạo phù hợp bằng AI',
         aiBannerDesc: 'Gợi ý xếp hạng đa tiêu chí và bằng chứng dữ liệu riêng cho từng chiến dịch.',
         aiBannerCta: 'Chạy Gợi ý AI',

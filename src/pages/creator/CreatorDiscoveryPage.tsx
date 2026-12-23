@@ -1,5 +1,8 @@
 import React, { useState, useMemo, useEffect, useRef } from 'react';
+import { useTranslation } from 'react-i18next';
 import { Alert, Button, ConfigProvider, Modal, Switch, Tabs, Tag, message } from 'antd';
+import enUS from 'antd/locale/en_US';
+import viVN from 'antd/locale/vi_VN';
 import { AnimatePresence, motion, useReducedMotion } from 'motion/react';
 import { useNavigate, useSearchParams, useLocation } from 'react-router-dom';
 
@@ -37,6 +40,8 @@ const discoveryTheme = {
 export type { Creator, BrandCampaignItem };
 
 export default function CreatorDiscoveryPage() {
+  const { i18n } = useTranslation();
+  const isEn = i18n.language?.toLowerCase().startsWith('en') ?? false;
   const navigate = useNavigate();
   const location = useLocation();
   const [searchParams] = useSearchParams();
@@ -83,10 +88,19 @@ export default function CreatorDiscoveryPage() {
   // 3. Selection & Modal States
   const prefersReducedMotion = useReducedMotion();
   const [selectedCreatorIds, setSelectedCreatorIds] = useState<Set<string>>(new Set());
+  const selectedCreatorsCacheRef = useRef<Map<string, Creator>>(new Map());
   const [shortlistModalCreator, setShortlistModalCreator] = useState<Creator | null>(null);
   const [creatorCollectionOpen, setCreatorCollectionOpen] = useState(false);
   const [batchSelection, setBatchSelection] = useState<{ campaignId: string; creators: { id: string; name: string }[] } | null>(null);
   const [systemWideExpanded, setSystemWideExpanded] = useState(false);
+  const pendingRestoreRef = useRef<{ page: number; tab: string } | null>(
+    location.state?.fromCreatorDetail && location.state?.discoveryPage
+      ? {
+          page: Math.max(1, Number(location.state.discoveryPage) || 1),
+          tab: location.state.discoveryTab === 'expanded' ? 'expanded' : 'matched',
+        }
+      : null
+  );
   const [activeRelaxation, setActiveRelaxation] = useState<'FOLLOWERS' | 'NICHE' | 'PLATFORM' | null>(null);
   const [withinBudgetOnly, setWithinBudgetOnly] = useState(false);
   const [relaxationSuggestions, setRelaxationSuggestions] = useState<RelaxationSuggestion[]>([]);
@@ -128,7 +142,9 @@ export default function CreatorDiscoveryPage() {
     relaxDimension: systemWideExpanded ? activeRelaxation : null,
     serverPage: systemWideQuery.page,
     serverPageSize: systemWideQuery.pageSize,
-    onResetPagination: () => setCurrentPage(1),
+    onResetPagination: () => {
+      if (!pendingRestoreRef.current) setCurrentPage(1);
+    },
     cachedCategories: cachedData?.categoriesList,
   });
 
@@ -173,6 +189,14 @@ export default function CreatorDiscoveryPage() {
   });
 
   const isSystemWideActive = Boolean(matchedCampaign && resultGroup === 'expanded' && systemWideExpanded);
+
+  useEffect(() => {
+    const pending = pendingRestoreRef.current;
+    if (!pending || loading || isMatching || creators.length === 0) return;
+    pendingRestoreRef.current = null;
+    if (pending.tab !== resultGroup) setResultGroup(pending.tab);
+    setCurrentPage(pending.page);
+  }, [loading, isMatching, creators.length, resultGroup, setResultGroup, setCurrentPage]);
 
   // Per-tab filter snapshots (BR-07: keep separate filter state for Matched vs Expanded)
   const tabFilterSnapshots = useRef<Record<'matched' | 'expanded', {
@@ -343,7 +367,15 @@ export default function CreatorDiscoveryPage() {
 
   // Navigations & Modals
   const handleOpenCreator = (creator: Creator) => {
-    navigate(`/creators/${creator.id}${selectedCampaignId ? '?campaignId=' + encodeURIComponent(selectedCampaignId) : ''}`, { state: { creator, campaign: matchedCampaign } });
+    navigate(`/creators/${creator.id}${selectedCampaignId ? '?campaignId=' + encodeURIComponent(selectedCampaignId) : ''}`, {
+      state: {
+        creator,
+        campaign: matchedCampaign,
+        returnTo: '/discovery',
+        discoveryPage: currentPage,
+        discoveryTab: resultGroup,
+      },
+    });
   };
 
   const handleOpenShortlist = (creator: Creator, e?: React.MouseEvent) => {
@@ -365,16 +397,36 @@ export default function CreatorDiscoveryPage() {
     setShortlistModalCreator(creator);
   };
 
+  useEffect(() => {
+    const cache = selectedCreatorsCacheRef.current;
+    for (const c of creators) {
+      if (selectedCreatorIds.has(c.id)) {
+        cache.set(c.id, c);
+      }
+    }
+    for (const id of cache.keys()) {
+      if (!selectedCreatorIds.has(id)) {
+        cache.delete(id);
+      }
+    }
+  }, [creators, selectedCreatorIds]);
+
   const handleBulkAddToShortlist = () => {
-    const unsavedIds = [...selectedCreatorIds].filter(id => creators.some(creator => creator.id === id && !creator.saved));
+    const byId = new Map<string, Creator>(selectedCreatorsCacheRef.current);
+    for (const creator of creators) {
+      byId.set(creator.id, creator);
+    }
+    const selectedObjects = [...selectedCreatorIds]
+      .map(id => byId.get(id))
+      .filter((creator): creator is Creator => creator !== undefined && !creator.saved);
+    const unsavedIds = selectedObjects.map(c => c.id);
     if (unsavedIds.length === 0) return;
     const targetCampId = selectedCampaignId || matchedCampaign?.id;
     if (!targetCampId) {
-      message.warning('Vui lòng tạo hoặc chọn một chiến dịch trước khi thêm Nhà sáng tạo vào danh sách chọn!');
+      message.warning(isEn ? 'Please create or select a campaign before adding creators to shortlist!' : 'Vui lòng tạo hoặc chọn một chiến dịch trước khi thêm Nhà sáng tạo vào danh sách chọn!');
       return;
     }
-    if (selectedCreatorIds.size > 100) { message.warning('Mỗi lần chỉ lưu tối đa 100 kênh. Vui lòng bỏ bớt kênh đã chọn.'); return; }
-    const selectedObjects = creators.filter(creator => unsavedIds.includes(creator.id));
+    if (selectedCreatorIds.size > 100) { message.warning(isEn ? 'You can save up to 100 channels at once. Please deselect some channels.' : 'Mỗi lần chỉ lưu tối đa 100 kênh. Vui lòng bỏ bớt kênh đã chọn.'); return; }
     const hasIneligible = selectedObjects.some(
       creator => creator.campaignEligibility === 'OUTSIDE_REQUIREMENTS' || creator.campaignEligibility === 'INSUFFICIENT_DATA',
     );
@@ -384,10 +436,10 @@ export default function CreatorDiscoveryPage() {
     });
     if (hasIneligible) {
       Modal.confirm({
-        title: 'Lưu nhà sáng tạo ngoài yêu cầu chiến dịch?',
-        content: 'Một số nhà sáng tạo đã chọn chưa đáp ứng một số điều kiện của chiến dịch. Bạn vẫn có thể lưu để tham khảo, nhưng kênh có thể không đủ điều kiện tham gia AI Recommendation.',
-        okText: 'Vẫn lưu để tham khảo',
-        cancelText: 'Hủy',
+        title: isEn ? 'Save creators outside campaign requirements?' : 'Lưu nhà sáng tạo ngoài yêu cầu chiến dịch?',
+        content: isEn ? 'Some selected creators do not meet all campaign requirements. You can still save them for reference, though they may not qualify for AI Recommendations.' : 'Một số nhà sáng tạo đã chọn chưa đáp ứng một số điều kiện của chiến dịch. Bạn vẫn có thể lưu để tham khảo, nhưng kênh có thể không đủ điều kiện tham gia AI Recommendation.',
+        okText: isEn ? 'Save for reference' : 'Vẫn lưu để tham khảo',
+        cancelText: isEn ? 'Cancel' : 'Hủy',
         onOk: openBatch,
       });
       return;
@@ -400,20 +452,20 @@ export default function CreatorDiscoveryPage() {
       ? `${window.location.origin}/creators/${creator.id}?campaignId=${matchedCampaign.id}`
       : `${window.location.origin}/creators/${creator.id}`;
     try {
-      if (!navigator.clipboard) throw new Error('Trình duyệt không hỗ trợ sao chép.');
+      if (!navigator.clipboard) throw new Error('Clipboard unavailable.');
       await navigator.clipboard.writeText(shareUrl);
-      message.success('Đã sao chép liên kết Nhà sáng tạo!');
+      message.success(isEn ? 'Creator link copied!' : 'Đã sao chép liên kết Nhà sáng tạo!');
     } catch {
-      message.error('Không thể sao chép liên kết.');
+      message.error(isEn ? 'Unable to copy link.' : 'Không thể sao chép liên kết.');
     }
   };
 
   return (
-    <ConfigProvider theme={discoveryTheme}>
+    <ConfigProvider theme={discoveryTheme} locale={isEn ? enUS : viVN}>
     <div className="cdiscovery-container">
       {/* 1. Header & Breadcrumb */}
       <DiscoveryHeader />
-      {loadCampaignError && <Alert type="error" title={loadCampaignError} action={<Button onClick={() => setCampaignRequestKey(v => v + 1)}>Thử lại</Button>} />}
+      {loadCampaignError && <Alert type="error" title={loadCampaignError} action={<Button onClick={() => setCampaignRequestKey(v => v + 1)}>{isEn ? 'Retry' : 'Thử lại'}</Button>} />}
 
       {/* 2. Main Discovery Flow */}
       <div className="cdiscovery-content-flow">
@@ -487,17 +539,17 @@ export default function CreatorDiscoveryPage() {
         {/* Active Filter Chips */}
         {(() => {
           const chips: { key: string; label: string; clear: () => void }[] = [];
-          if (submittedSearch) chips.push({ key: 'q', label: `Từ khóa: "${submittedSearch}"`, clear: () => { setSearchTerm(''); setSubmittedSearch(''); setCurrentPage(1); } });
-          if (selectedPlatform && selectedPlatform !== 'all') chips.push({ key: 'plat', label: `Nền tảng: ${selectedPlatform.toUpperCase()}`, clear: () => { setSelectedPlatform('all'); setCurrentPage(1); } });
-          if (effectiveSelectedCategory && effectiveSelectedCategory !== 'all') chips.push({ key: 'cat', label: `Lĩnh vực: ${effectiveSelectedCategory}`, clear: () => { setSelectedCategory('all'); setCurrentPage(1); } });
-          if (effectiveFollowerTier && effectiveFollowerTier !== 'all') chips.push({ key: 'fol', label: `Quy mô: ${effectiveFollowerTier}`, clear: () => { setFollowerTier('all'); setCurrentPage(1); } });
-          if (effectiveEngagementTier && effectiveEngagementTier !== 'all') chips.push({ key: 'eng', label: `Tương tác: ${effectiveEngagementTier}`, clear: () => { setEngagementTier('all'); setCurrentPage(1); } });
-          if (audienceAge && audienceAge !== 'all') chips.push({ key: 'age', label: `Độ tuổi: ${audienceAge}`, clear: () => { setAudienceAge('all'); setCurrentPage(1); } });
-          if (audienceGender && audienceGender !== 'all') chips.push({ key: 'gen', label: `Giới tính: ${audienceGender}`, clear: () => { setAudienceGender('all'); setCurrentPage(1); } });
+          if (submittedSearch) chips.push({ key: 'q', label: `${isEn ? 'Keyword:' : 'Từ khóa:'} "${submittedSearch}"`, clear: () => { setSearchTerm(''); setSubmittedSearch(''); setCurrentPage(1); } });
+          if (selectedPlatform && selectedPlatform !== 'all') chips.push({ key: 'plat', label: `${isEn ? 'Platform:' : 'Nền tảng:'} ${selectedPlatform.toUpperCase()}`, clear: () => { setSelectedPlatform('all'); setCurrentPage(1); } });
+          if (effectiveSelectedCategory && effectiveSelectedCategory !== 'all') chips.push({ key: 'cat', label: `${isEn ? 'Category:' : 'Lĩnh vực:'} ${effectiveSelectedCategory}`, clear: () => { setSelectedCategory('all'); setCurrentPage(1); } });
+          if (effectiveFollowerTier && effectiveFollowerTier !== 'all') chips.push({ key: 'fol', label: `${isEn ? 'Tier:' : 'Quy mô:'} ${effectiveFollowerTier}`, clear: () => { setFollowerTier('all'); setCurrentPage(1); } });
+          if (effectiveEngagementTier && effectiveEngagementTier !== 'all') chips.push({ key: 'eng', label: `${isEn ? 'Engagement:' : 'Tương tác:'} ${effectiveEngagementTier}`, clear: () => { setEngagementTier('all'); setCurrentPage(1); } });
+          if (audienceAge && audienceAge !== 'all') chips.push({ key: 'age', label: `${isEn ? 'Age:' : 'Độ tuổi:'} ${audienceAge}`, clear: () => { setAudienceAge('all'); setCurrentPage(1); } });
+          if (audienceGender && audienceGender !== 'all') chips.push({ key: 'gen', label: `${isEn ? 'Gender:' : 'Giới tính:'} ${audienceGender}`, clear: () => { setAudienceGender('all'); setCurrentPage(1); } });
           if (chips.length === 0) return null;
           return (
-            <div className="cdiscovery-active-chips" role="region" aria-label="Bộ lọc đang áp dụng">
-              <span className="cdiscovery-active-chips-label">Đang lọc:</span>
+            <div className="cdiscovery-active-chips" role="region" aria-label={isEn ? 'Active filters' : 'Bộ lọc đang áp dụng'}>
+              <span className="cdiscovery-active-chips-label">{isEn ? 'Filtering:' : 'Đang lọc:'}</span>
               {chips.map(chip => (
                 <Tag key={chip.key} closable onClose={chip.clear} className="cdiscovery-active-chip">
                   {chip.label}
@@ -505,7 +557,7 @@ export default function CreatorDiscoveryPage() {
               ))}
               {chips.length >= 2 && (
                 <Button type="link" size="small" onClick={handleResetFilters} style={{ paddingInline: 4 }}>
-                  Xóa tất cả
+                  {isEn ? 'Clear all' : 'Xóa tất cả'}
                 </Button>
               )}
             </div>
@@ -513,7 +565,7 @@ export default function CreatorDiscoveryPage() {
         })()}
 
         {/* Toolbar Kết quả & Chọn hàng loạt */}
-        <section className="cdiscovery-results-controls" aria-label="Kết quả và lựa chọn kênh">
+        <section className="cdiscovery-results-controls" aria-label={isEn ? 'Results and channel selection' : 'Kết quả và lựa chọn kênh'}>
         <DiscoveryResultsToolbar
           loading={loading || loadingCampaigns}
           isMatching={isMatching}
@@ -536,11 +588,11 @@ export default function CreatorDiscoveryPage() {
         {matchedCampaign && <Tabs activeKey={resultGroup} onChange={handleSwitchResultTab} items={[
           {
             key: 'matched',
-            label: `Phù hợp yêu cầu (${isSystemWideActive ? (matchedCountSnapshot ?? 0) : filteredCreators.filter(creator => !creator.isSimilarFallback).length})`,
+            label: `${isEn ? 'Matching criteria' : 'Phù hợp yêu cầu'} (${isSystemWideActive ? (matchedCountSnapshot ?? 0) : filteredCreators.filter(creator => !creator.isSimilarFallback).length})`,
           },
           {
             key: 'expanded',
-            label: `Kết quả mở rộng (${isSystemWideActive ? `${systemWideTotal} · Toàn hệ thống` : filteredCreators.filter(creator => creator.isSimilarFallback).length})`,
+            label: `${isEn ? 'Extended results' : 'Kết quả mở rộng'} (${isSystemWideActive ? `${systemWideTotal} · ${isEn ? 'System-wide' : 'Toàn hệ thống'}` : filteredCreators.filter(creator => creator.isSimilarFallback).length})`,
           },
         ]} />}
 
@@ -556,7 +608,7 @@ export default function CreatorDiscoveryPage() {
             <div
               className={`cdiscovery-expanded-scope-bar ${systemWideExpanded ? 'is-system-wide' : ''}`}
               role="region"
-              aria-label="Phạm vi kết quả mở rộng"
+              aria-label={isEn ? 'Extended results scope' : 'Phạm vi kết quả mở rộng'}
               style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', flexWrap: 'wrap', gap: 10 }}
             >
               <div style={{ display: 'flex', alignItems: 'center', flexWrap: 'wrap', gap: 10 }}>
@@ -566,14 +618,20 @@ export default function CreatorDiscoveryPage() {
                   onChange={handleSystemWideToggle}
                 />
                 <strong style={{ color: systemWideExpanded && !activeRelaxation ? '#6D28D9' : '#1E293B' }}>
-                  Tìm trên toàn hệ thống
+                  {isEn ? 'Search system-wide' : 'Tìm trên toàn hệ thống'}
                 </strong>
                 <span style={{ color: '#475569', fontSize: 12.5 }}>
                   {activeRelaxation
-                    ? `Đang nới riêng điều kiện ${activeRelaxation === 'FOLLOWERS' ? 'khoảng follower' : activeRelaxation === 'NICHE' ? 'ngành hàng' : 'nền tảng'} (giữ nguyên các tiêu chí khác của chiến dịch).`
+                    ? (isEn
+                      ? `Relaxing ${activeRelaxation === 'FOLLOWERS' ? 'follower range' : activeRelaxation === 'NICHE' ? 'category' : 'platform'} only (keeping other campaign criteria).`
+                      : `Đang nới riêng điều kiện ${activeRelaxation === 'FOLLOWERS' ? 'khoảng follower' : activeRelaxation === 'NICHE' ? 'ngành hàng' : 'nền tảng'} (giữ nguyên các tiêu chí khác của chiến dịch).`)
                     : systemWideExpanded
-                      ? 'Đang mở khóa toàn bộ bộ lọc (ưu tiên kênh cùng chủ đề chiến dịch lên đầu). Yêu cầu chiến dịch vẫn giữ nguyên.'
-                      : 'Đang gợi ý kênh gần phù hợp. Chọn 1 hướng nới bên dưới hoặc bật tìm toàn hệ thống.'}
+                      ? (isEn
+                        ? 'All filters unlocked (campaign-relevant topics prioritized first). Campaign brief remains unchanged.'
+                        : 'Đang mở khóa toàn bộ bộ lọc (ưu tiên kênh cùng chủ đề chiến dịch lên đầu). Yêu cầu chiến dịch vẫn giữ nguyên.')
+                      : (isEn
+                        ? 'Showing near-match creators. Pick one relaxation option below or toggle system-wide search.'
+                        : 'Đang gợi ý kênh gần phù hợp. Chọn 1 hướng nới bên dưới hoặc bật tìm toàn hệ thống.')}
                 </span>
               </div>
               {(!systemWideExpanded || activeRelaxation) && relaxationSuggestions.length > 0 && (
@@ -582,16 +640,16 @@ export default function CreatorDiscoveryPage() {
                     const dim = s.dimension as 'FOLLOWERS' | 'NICHE' | 'PLATFORM';
                     const isActive = activeRelaxation === dim && systemWideExpanded;
                     const cleanTitle = dim === 'FOLLOWERS'
-                      ? 'Mở rộng follower'
+                      ? (isEn ? 'Expand followers' : 'Mở rộng follower')
                       : dim === 'NICHE'
-                        ? 'Mở rộng ngành hàng'
+                        ? (isEn ? 'Expand categories' : 'Mở rộng ngành hàng')
                         : dim === 'PLATFORM'
-                          ? 'Mở rộng nền tảng'
+                          ? (isEn ? 'Expand platforms' : 'Mở rộng nền tảng')
                           : s.title;
                     const cleanRange = dim === 'FOLLOWERS'
                       ? `${s.fromLabel} → ${s.toLabel}`
                       : dim === 'NICHE'
-                        ? 'Ngành chiến dịch → Tất cả ngành liên quan'
+                        ? (isEn ? 'Campaign niche → All related niches' : 'Ngành chiến dịch → Tất cả ngành liên quan')
                         : dim === 'PLATFORM'
                           ? 'TikTok → TikTok, IG & FB'
                           : `${s.fromLabel} → ${s.toLabel}`;
@@ -649,17 +707,17 @@ export default function CreatorDiscoveryPage() {
                     setCurrentPage(1);
                   }}
                 >
-                  Mở rộng sang {otherPlatforms.map(p => otherPlatformLabels[p]).join(' / ')}
+                  {isEn ? 'Expand to' : 'Mở rộng sang'} {otherPlatforms.map(p => otherPlatformLabels[p]).join(' / ')}
                 </Button>
               )}
                 {systemWideExpanded && perSlotBudget > 0 && (
                   <Button
                     size="small"
                     type={withinBudgetOnly ? 'primary' : 'default'}
-                    title={`Lọc kênh có báo giá tham khảo ≤ ${perSlotBudget.toLocaleString('vi-VN')} ₫ / kênh`}
+                    title={isEn ? `Filter channels with reference quote ≤ ${perSlotBudget.toLocaleString('en-US')} ₫ / channel` : `Lọc kênh có báo giá tham khảo ≤ ${perSlotBudget.toLocaleString('vi-VN')} ₫ / kênh`}
                     onClick={() => setWithinBudgetOnly(prev => !prev)}
                   >
-                    {withinBudgetOnly ? '✓ Vừa ngân sách' : 'Lọc vừa ngân sách'}
+                    {withinBudgetOnly ? (isEn ? '✓ Within budget' : '✓ Vừa ngân sách') : (isEn ? 'Within budget' : 'Lọc vừa ngân sách')}
                   </Button>
                 )}
             </div>
@@ -672,7 +730,7 @@ export default function CreatorDiscoveryPage() {
           <Alert
             type="error"
             showIcon
-            title="Không tải được danh sách nhà sáng tạo"
+            title={isEn ? 'Unable to load creator list' : 'Không tải được danh sách nhà sáng tạo'}
             description={loadError}
             action={
               <Button
@@ -682,7 +740,7 @@ export default function CreatorDiscoveryPage() {
                     : setRequestKey((v) => v + 1)
                 }
               >
-                Thử lại
+                {isEn ? 'Retry' : 'Thử lại'}
               </Button>
             }
             style={{ marginBottom: 16 }}
@@ -752,11 +810,11 @@ export default function CreatorDiscoveryPage() {
             exit={prefersReducedMotion ? undefined : { opacity: 0, y: 16 }}
             transition={{ duration: prefersReducedMotion ? 0 : 0.2, ease: [0.22, 1, 0.36, 1] }}
           >
-            <span>Đã chọn <strong>{selectedCreatorIds.size}</strong> kênh</span>
+            <span>{isEn ? <>Selected <strong>{selectedCreatorIds.size}</strong> channels</> : <>Đã chọn <strong>{selectedCreatorIds.size}</strong> kênh</>}</span>
             <div className="cdiscovery-sticky-selection-actions">
-              <Button onClick={() => setSelectedCreatorIds(new Set())}>Bỏ chọn</Button>
+              <Button onClick={() => setSelectedCreatorIds(new Set())}>{isEn ? 'Clear' : 'Bỏ chọn'}</Button>
               <Button type="primary" className="cdiscovery-btn-bulk-shortlist" onClick={handleBulkAddToShortlist}>
-                + Lưu {selectedCreatorIds.size} kênh vào danh sách
+                {isEn ? `+ Save ${selectedCreatorIds.size} to shortlist` : `+ Lưu ${selectedCreatorIds.size} kênh vào danh sách`}
               </Button>
             </div>
           </motion.div>

@@ -167,6 +167,12 @@ function CopilotDrawerSession({
       setError(en ? 'Select a campaign to ask about outreach.' : 'Hãy chọn chiến dịch trước khi hỏi về tiếp cận và thỏa thuận.');
       return;
     }
+    if (context.domain === 'COMMERCIAL' && (/^[0-9 -]{6,}$/.test(text) && text.replace(/[^0-9]/g,'').length === 6 ||
+        /otp|mã xác thực|verification code/i.test(text) && /[0-9]{6}/.test(text.replace(/[ -]/g,'')))) {
+      setError(en ? 'Enter codes only in the contract dialog.' : 'Chỉ nhập mã xác thực trong cửa sổ hợp đồng.');
+      setInput('');
+      return;
+    }
     const reqSeq = ++sequenceRef.current;
     const abort = new AbortController();
     controllerRef.current = abort;
@@ -464,7 +470,11 @@ function CopilotDrawerSession({
                   {messages.map(m => (
                     <article key={m.id} className={`im-copilot-message is-${m.role}`}>
                       <small>{m.role === 'user' ? (en ? 'You' : 'Bạn') : brandTitle}</small>
-                      <p>{m.role === 'assistant' ? presentCopilotText(m.text, en) : m.text}</p>
+                      <p>{m.role !== 'assistant' ? m.text : m.result?.domain === 'COMMERCIAL'
+                        ? presentCopilotText(m.text, en)
+                          .split(/(₫[\d,.-]+|[\d.-]+ ₫|[+-]?[\d.,]+%|Đủ ngân sách|Bạn còn thiếu|Insufficient budget|short by)/g)
+                          .map((part, i) => i % 2 ? <strong key={i}>{part}</strong> : part)
+                        : presentCopilotText(m.text, en)}</p>
                       {m.result && (
                         <CopilotResponseRenderer
                           result={m.result}
@@ -472,6 +482,14 @@ function CopilotDrawerSession({
                           onNavigate={path => {
                             onClose();
                             onNavigate(path);
+                          }}
+                          onOpenSupport={() => {
+                            const lastUserMsg = [...messages].reverse().find(item => item.role === 'user');
+                            if (lastUserMsg && !supportDescription.trim()) {
+                              setSupportDescription(lastUserMsg.text);
+                            }
+                            setShowHistory(false);
+                            setActiveTab('support');
                           }}
                           onCopy={() => {
                             const copyText = [
@@ -516,7 +534,15 @@ function CopilotDrawerSession({
                   <div className="im-copilot-suggestions">
                     <strong>{en ? 'Suggested questions' : 'Câu hỏi gợi ý'}</strong>
                     {suggestions.slice(0, 4).map((q: string) => (
-                      <Button key={q} size="small" icon={<CommentOutlined />} onClick={() => void sendQuestion(q)}>
+                      <Button
+                        key={q}
+                        size="small"
+                        icon={<CommentOutlined />}
+                        onClick={() => {
+                          setInput(q);
+                          inputRef.current?.focus();
+                        }}
+                      >
                         {q}
                       </Button>
                     ))}
@@ -578,6 +604,7 @@ function CopilotDrawer() {
   const host = useCopilotContext();
   const screens = Grid.useBreakpoint();
   const [expanded, setExpanded] = useState(false);
+  const [launcherHidden, setLauncherHidden] = useState(true);
 
   const route = location.pathname + location.search;
   const matchingRegistrations = host?.registrations.filter(r => r.route === route) ?? [];
@@ -612,10 +639,10 @@ function CopilotDrawer() {
   }
 
   const composing = host.launcherSlot !== null;
-  const launcher = (
+  const launcher = composing ? (
     <Button
-      style={{ display: host.open ? "none" : undefined }}
-      className={composing ? 'im-copilot-launch im-copilot-launch--compose' : 'im-copilot-launch'}
+      style={{ display: host.open ? 'none' : undefined }}
+      className="im-copilot-launch im-copilot-launch--compose"
       type="primary"
       icon={<CommentOutlined />}
       onClick={event => host.launch(event.currentTarget)}
@@ -623,6 +650,45 @@ function CopilotDrawer() {
     >
       <span className="im-copilot-launch-label">{en ? 'Match Assistant' : 'Trợ lý Match'}</span>
     </Button>
+  ) : launcherHidden ? (
+    <button
+      type="button"
+      className="im-copilot-reopen-tab"
+      style={{ display: host.open ? 'none' : undefined }}
+      onClick={event => host.launch(event.currentTarget)}
+      title={en ? 'Open Match Assistant' : 'Mở Trợ lý Match'}
+      aria-label={en ? 'Open Match Assistant' : 'Mở Trợ lý Match'}
+    >
+      <CommentOutlined />
+    </button>
+  ) : (
+    <div
+      className="im-copilot-launch-wrap"
+      style={{ display: host.open ? 'none' : undefined }}
+    >
+      <Button
+        style={{ position: 'relative', right: 'auto', bottom: 'auto' }}
+        className="im-copilot-launch"
+        type="primary"
+        icon={<CommentOutlined />}
+        onClick={event => host.launch(event.currentTarget)}
+        aria-label={en ? 'Open Match Assistant' : 'Mở Trợ lý Match'}
+      >
+        <span className="im-copilot-launch-label">{en ? 'Match Assistant' : 'Trợ lý Match'}</span>
+      </Button>
+      <button
+        type="button"
+        className="im-copilot-launch-close"
+        onClick={e => {
+          e.stopPropagation();
+          setLauncherHidden(true);
+        }}
+        title={en ? 'Hide Match Assistant' : 'Ẩn Trợ lý Match'}
+        aria-label={en ? 'Hide Match Assistant' : 'Ẩn Trợ lý Match'}
+      >
+        <CloseOutlined />
+      </button>
+    </div>
   );
 
   return (

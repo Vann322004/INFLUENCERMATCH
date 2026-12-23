@@ -471,7 +471,12 @@
   .im-copilot-launch--compose .im-copilot-launch-label { display: none; }
 }
 @media (max-width: 1219px) {
-  .im-copilot-launch--compose.ant-btn { display: none; }
+  .im-copilot-launch--compose.ant-btn {
+    right: 0;
+    bottom: 30dvh;
+    width: 36px;
+    border-radius: 22px 0 0 22px;
+  }
 }
 .im-copilot-composer-box:focus-within {
   border-color: var(--im-accent-action);
@@ -507,3 +512,90 @@
 }
 .im-crm-details .im-copilot-facts-block dd { margin: 0; }
 .im-crm-details .im-copilot-mode-row { margin-top: 8px; }
+
+.im-copilot-launch-wrap {
+  position: fixed;
+  right: 24px;
+  bottom: 24px;
+  z-index: 1000;
+  display: inline-flex;
+  align-items: center;
+}
+
+.im-copilot-launch-wrap .im-copilot-launch {
+  z-index: 1 !important;
+}
+
+.im-copilot-launch-close {
+  position: absolute;
+  top: -6px;
+  right: -4px;
+  z-index: 1010 !important;
+  width: 18px;
+  height: 18px;
+  padding: 0;
+  border-radius: 999px;
+  background: #ffffff;
+  border: 1.5px solid rgba(91, 33, 182, 0.25);
+  box-shadow: 0 2px 6px rgba(15, 23, 42, 0.18);
+  color: #5b21b6;
+  font-size: 9px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  transition: all 0.15s ease;
+}
+
+.im-copilot-launch-wrap:hover .im-copilot-launch-close {
+  background: #f5f3ff;
+  border-color: #7c3aed;
+}
+
+.im-copilot-launch-close:hover,
+.im-copilot-launch-close:active {
+  background: #5b21b6;
+  border-color: #5b21b6;
+  color: #ffffff;
+}
+
+.im-copilot-reopen-tab {
+  position: fixed;
+  right: 0;
+  bottom: 28px;
+  z-index: 1000;
+  width: 28px;
+  height: 40px;
+  border-radius: 10px 0 0 10px;
+  border: 1px solid rgba(91, 33, 182, 0.25);
+  border-right: none;
+  background: #5b21b6;
+  color: #ffffff;
+  box-shadow: -2px 4px 12px rgba(15, 23, 42, 0.16);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  transition: width 0.15s ease, background 0.15s ease;
+}
+
+.im-copilot-reopen-tab:hover {
+  width: 34px;
+  background: #4c1d95;
+}
+
+.im-copilot-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-top: 8px;
+}
+
+.im-copilot-actions .ant-btn {
+  height: 26px !important;
+  padding: 0 10px !important;
+  font-size: 12px !important;
+  font-weight: 500 !important;
+  border-radius: 999px !important;
+  line-height: 1 !important;
+}

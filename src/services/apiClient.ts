@@ -104,6 +104,10 @@ apiClient.interceptors.request.use(
     }
     if (config._sessionId && config._sessionId !== getAuthSessionId()) throw staleSession();
     config._sessionId = getAuthSessionId();
+    if (config.headers) {
+      const lang = (typeof localStorage !== 'undefined' && localStorage.getItem('i18nextLng')) || 'vi';
+      config.headers['Accept-Language'] = lang;
+    }
     const token = getAccessToken();
     if (token && !token.startsWith('mock_') && config.headers) {
       config.headers.Authorization = `Bearer ${token}`;
@@ -263,6 +267,7 @@ const API_ERROR_CODE_MESSAGES: Record<string, string> = {
   TIKTOK_ALREADY_PROCESSED: 'Phiên xác minh TikTok đã được xử lý. Hãy tải lại danh sách kênh liên kết để xem kết quả.',
   META_AUTHORIZATION_REJECTED: 'Facebook hoặc Instagram chưa cấp quyền. Hãy thử lại với tài khoản có quyền quản lý kênh.',
   TIKTOK_AUTHORIZATION_REJECTED: 'TikTok chưa cấp quyền. Hãy thử lại với đúng tài khoản quản lý kênh.',
+  CAMPAIGN_DELETE_BLOCKED: 'Chiến dịch nháp này đã có dữ liệu liên kết nên không thể xóa vĩnh viễn. Hãy dùng thao tác Lưu trữ thay thế.',
   META_OAUTH_UNAVAILABLE: 'Xác minh qua Facebook đang tạm gián đoạn. Hãy thử lại sau hoặc gửi bằng chứng thủ công.',
   INSTAGRAM_OAUTH_UNAVAILABLE: 'Xác minh qua Instagram đang tạm gián đoạn. Hãy thử lại sau hoặc gửi bằng chứng thủ công.',
   META_PROVIDER_ERROR: 'Facebook hoặc Instagram chưa trả về kết quả xác minh. Hãy thử lại sau hoặc gửi bằng chứng thủ công.',

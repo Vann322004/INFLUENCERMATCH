@@ -358,7 +358,7 @@ export default function CampaignListPage() {
                             navigate('/discovery', { state: { campaignId: campaign.id } });
                           }}
                         >
-                          Khám phá KOC
+                          Khám phá
                         </Button>
                       ) : (
                         <Button

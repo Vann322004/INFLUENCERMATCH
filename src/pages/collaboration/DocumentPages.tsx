@@ -116,10 +116,12 @@ export default function DocumentPages({
   src,
   onReady,
   downloadName = 'hop-dong.pdf',
+  suspendEscape = false,
 }: {
   src: string;
   onReady?: () => void;
   downloadName?: string;
+  suspendEscape?: boolean;
   download?: boolean;
 }) {
   useTranslation('outreach');
@@ -131,7 +133,7 @@ export default function DocumentPages({
   const [fullscreen, setFullscreen] = useState(false);
 
   useEffect(() => {
-    if (!fullscreen) return;
+    if (!fullscreen || suspendEscape) return;
     const onKeyDown = (event: KeyboardEvent) => {
       if (event.key === 'Escape') {
         event.preventDefault();
@@ -141,7 +143,7 @@ export default function DocumentPages({
     };
     window.addEventListener('keydown', onKeyDown, true);
     return () => window.removeEventListener('keydown', onKeyDown, true);
-  }, [fullscreen]);
+  }, [fullscreen, suspendEscape]);
 
   useEffect(() => {
     let active = true;

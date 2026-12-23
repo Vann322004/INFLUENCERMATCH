@@ -1,5 +1,6 @@
 import React from 'react';
 import { Row, Col, Select, InputNumber, Input, Segmented } from 'antd';
+import { useTranslation } from 'react-i18next';
 import {
   TikTokBrandIcon,
   InstagramBrandIcon,
@@ -53,14 +54,19 @@ export const CreateCampaignStep2: React.FC<CreateCampaignStep2Props> = ({
   setCreatorBrief,
   isAiAutofilled,
 }) => {
+  const { i18n } = useTranslation();
+  const isEn = i18n.language?.startsWith('en');
+
   return (
     <div className={`ccreate-card ${isAiAutofilled ? 'ai-highlight-card' : ''}`}>
       <div className="ccreate-card-header">
         <div className="ccreate-card-badge">2</div>
         <div>
-          <div className="ccreate-card-title">Yêu cầu Nhà sáng tạo & Chân dung khán giả</div>
+          <div className="ccreate-card-title">{isEn ? 'Creator Requirements & Audience Profile' : 'Yêu cầu Nhà sáng tạo & Chân dung khán giả'}</div>
           <div className="ccreate-card-subtitle">
-            Thiết lập các tiêu chí tuyển chọn Nhà sáng tạo và đặc điểm nhân khẩu học tệp người theo dõi.
+            {isEn
+              ? 'Define creator selection criteria and target audience demographics.'
+              : 'Thiết lập các tiêu chí tuyển chọn Nhà sáng tạo và đặc điểm nhân khẩu học tệp người theo dõi.'}
           </div>
         </div>
       </div>
@@ -68,7 +74,7 @@ export const CreateCampaignStep2: React.FC<CreateCampaignStep2Props> = ({
       {/* Phần 1: Nền tảng hoạt động */}
       <div className="ccreate-sub-section">
         <div className="ccreate-field-label">
-          <span>Nền tảng ưu tiên quảng bá <span className="req">*</span></span>
+          <span>{isEn ? 'Preferred Platforms' : 'Nền tảng ưu tiên quảng bá'} <span className="req">*</span></span>
         </div>
         <div className="ccreate-platform-strip">
           {[
@@ -107,7 +113,7 @@ export const CreateCampaignStep2: React.FC<CreateCampaignStep2Props> = ({
       {/* Phần 2: Tiêu chí Creator */}
       <div className="ccreate-sub-section" style={{ marginBottom: 16 }}>
         <div className="ccreate-field-label">
-          <span>Mô hình tuyển Creator <span className="req">*</span></span>
+          <span>{isEn ? 'Creator Collaboration Model' : 'Mô hình tuyển Creator'} <span className="req">*</span></span>
         </div>
         <Segmented
           value={creatorMode}
@@ -121,8 +127,8 @@ export const CreateCampaignStep2: React.FC<CreateCampaignStep2Props> = ({
             }
           }}
           options={[
-            { label: 'Một nhà sáng tạo (1 đại sứ)', value: 'SINGLE' },
-            { label: 'Nhiều nhà sáng tạo (từ 2 người trở lên)', value: 'MULTI' },
+            { label: isEn ? 'Single creator (1 ambassador)' : 'Một nhà sáng tạo (1 đại sứ)', value: 'SINGLE' },
+            { label: isEn ? 'Multiple creators (2 or more)' : 'Nhiều nhà sáng tạo (từ 2 người trở lên)', value: 'MULTI' },
           ]}
           block
           style={{ borderRadius: 10, padding: 4 }}
@@ -132,7 +138,7 @@ export const CreateCampaignStep2: React.FC<CreateCampaignStep2Props> = ({
       <Row gutter={[16, 16]}>
         <Col xs={24} sm={12}>
           <div className="ccreate-field-label">
-            <span>Số lượng Creator cần tuyển <span className="req">*</span></span>
+            <span>{isEn ? 'Target Creator Count' : 'Số lượng Creator cần tuyển'} <span className="req">*</span></span>
           </div>
           <InputNumber
             min={creatorMode === 'SINGLE' ? 1 : 2}
@@ -141,38 +147,38 @@ export const CreateCampaignStep2: React.FC<CreateCampaignStep2Props> = ({
             value={creatorMode === 'SINGLE' ? 1 : Math.max(2, creatorQuantity)}
             onChange={(val) => setCreatorQuantity(val || (creatorMode === 'SINGLE' ? 1 : 2))}
             style={{ width: '100%', borderRadius: 10, height: 40, lineHeight: '38px' }}
-          suffix={<span style={{ color: '#94A3B8', fontSize: 12 }}>nhà sáng tạo</span>}
+          suffix={<span style={{ color: '#94A3B8', fontSize: 12 }}>{isEn ? 'creators' : 'nhà sáng tạo'}</span>}
           />
           {creatorMode === 'SINGLE' && (
             <div style={{ fontSize: 11, color: '#64748B', marginTop: 4 }}>
-              Cố định 1 Creator theo chuẩn chế độ SINGLE.
+              {isEn ? 'Fixed at 1 creator for SINGLE mode.' : 'Cố định 1 Creator theo chuẩn chế độ SINGLE.'}
             </div>
           )}
         </Col>
 
         <Col xs={24} sm={12}>
           <div className="ccreate-field-label">
-          <span>Chất lượng nội dung và số người theo dõi (tùy chọn)</span>
+          <span>{isEn ? 'Channel Size / Follower Tiers (optional)' : 'Chất lượng nội dung và số người theo dõi (tùy chọn)'}</span>
           </div>
           <Select
             mode="multiple"
             allowClear
             value={minFollowers ? minFollowers.split(',').map((s) => s.trim()).filter(Boolean) : []}
             onChange={handleMinFollowersChange}
-            placeholder="Tất cả mức độ (Không giới hạn) — chọn 1 hoặc nhiều mức"
+            placeholder={isEn ? 'All tiers (Unlimited) — select one or more' : 'Tất cả mức độ (Không giới hạn) — chọn 1 hoặc nhiều mức'}
             style={{ width: '100%', minHeight: 40 }}
             options={[
-              { value: '10k', label: 'Nano (10.000 – 50.000)' },
-              { value: '50k', label: 'Micro (50.000 – 200.000)' },
-              { value: '100k', label: 'Macro (100.000 – 1.000.000)' },
-              { value: '500k', label: 'Mega (Từ 500.000+)' },
+              { value: '10k', label: isEn ? 'Nano (10,000 – 50,000)' : 'Nano (10.000 – 50.000)' },
+              { value: '50k', label: isEn ? 'Micro (50,000 – 200,000)' : 'Micro (50.000 – 200.000)' },
+              { value: '100k', label: isEn ? 'Macro (100,000 – 1,000,000)' : 'Macro (100.000 – 1.000.000)' },
+              { value: '500k', label: isEn ? 'Mega (500,000+)' : 'Mega (Từ 500.000+)' },
             ]}
           />
         </Col>
 
         <Col xs={24} sm={12}>
           <div className="ccreate-field-label">
-            <span>Khu vực / Tỉnh thành ưu tiên (tùy chọn)</span>
+            <span>{isEn ? 'Preferred Region / Province (optional)' : 'Khu vực / Tỉnh thành ưu tiên (tùy chọn)'}</span>
           </div>
           <Select
             showSearch
@@ -192,9 +198,11 @@ export const CreateCampaignStep2: React.FC<CreateCampaignStep2Props> = ({
       <Row gutter={[16, 16]}>
         <Col xs={24} md={14}>
           <div className="ccreate-field-label">
-            <span>Độ tuổi người theo dõi mục tiêu (tùy chọn)</span>
+            <span>{isEn ? 'Target Audience Age (optional)' : 'Độ tuổi người theo dõi mục tiêu (tùy chọn)'}</span>
             <span style={{ fontSize: 11.5, color: '#6D28D9', fontWeight: 600 }}>
-              {selectedAges.length > 0 ? `Đã chọn ${selectedAges.length} nhóm` : '(Tùy chọn)'}
+              {selectedAges.length > 0
+                ? (isEn ? `${selectedAges.length} selected` : `Đã chọn ${selectedAges.length} nhóm`)
+                : (isEn ? '(Optional)' : '(Tùy chọn)')}
             </span>
           </div>
           <div className="ccreate-chips-group">
@@ -216,7 +224,7 @@ export const CreateCampaignStep2: React.FC<CreateCampaignStep2Props> = ({
 
         <Col xs={24} md={10}>
           <div className="ccreate-field-label">
-            <span>Giới tính khán giả (tùy chọn)</span>
+            <span>{isEn ? 'Audience Gender (optional)' : 'Giới tính khán giả (tùy chọn)'}</span>
           </div>
           <div className="ccreate-chips-group">
             {GENDERS.map((g) => {
@@ -228,7 +236,7 @@ export const CreateCampaignStep2: React.FC<CreateCampaignStep2Props> = ({
                   className={`ccreate-chip-btn ${isSelected ? 'selected' : ''}`}
                   onClick={() => setSelectedGender(g.key)}
                 >
-                  {g.label}
+                  {isEn ? g.labelEn : g.label}
                 </button>
               );
             })}
@@ -239,16 +247,18 @@ export const CreateCampaignStep2: React.FC<CreateCampaignStep2Props> = ({
       {/* Phần 4: Creator Brief */}
       <div>
         <div className="ccreate-field-label">
-          <span>Tóm tắt yêu cầu sáng tạo (Creator Brief) <span className="req">*</span></span>
+          <span>{isEn ? 'Creator Brief' : 'Tóm tắt yêu cầu sáng tạo (Creator Brief)'} <span className="req">*</span></span>
           <span style={{ fontSize: 11.5, color: '#94A3B8', fontWeight: 500 }}>
-            Kịch bản, thông điệp chính & quy định (Bắt buộc)
+            {isEn ? 'Script, key message & guidelines (Required)' : 'Kịch bản, thông điệp chính & quy định (Bắt buộc)'}
           </span>
         </div>
         <TextArea
           rows={3}
           value={creatorBrief}
           onChange={(e) => setCreatorBrief(e.target.value)}
-          placeholder="Mô tả thông điệp sản phẩm, hình ảnh chủ đạo, hashtag bắt buộc, thời lượng video và quyền lợi dành cho nhà sáng tạo..."
+          placeholder={isEn
+            ? 'Describe product key messages, visual guidelines, required hashtags, video length, and creator perks...'
+            : 'Mô tả thông điệp sản phẩm, hình ảnh chủ đạo, hashtag bắt buộc, thời lượng video và quyền lợi dành cho nhà sáng tạo...'}
           style={{ borderRadius: 10, fontSize: 13, lineHeight: 1.5 }}
         />
       </div>

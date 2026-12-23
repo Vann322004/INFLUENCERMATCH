@@ -1,9 +1,10 @@
-import { wf, workflowLocale } from '../../i18n/workflow.ts';
+import { targets, label as kpiLabel } from '../crm/kpis';
+import { wf, workflowLocale, workflowMoney } from '../../i18n/workflow.ts';
 import { useTranslation } from 'react-i18next';
-import { useBookingFilters } from './BookingFilters';
-import { Alert, Avatar, Button, Card, Empty, Input, Modal, Pagination, Progress, Select, Skeleton, Space, Spin, Table, Tag } from 'antd';
-import type { TableColumnsType } from 'antd';
-import { ReloadOutlined, SearchOutlined } from '@ant-design/icons';
+import { BookingActions, BookingIdentity, BookingMetric, BookingRow, BookingStatus, BookingTable } from './BookingUi';
+import { useBookingFilters, workStatuses } from './BookingFilters';
+import { Alert, Avatar, Button, Empty, Input, Modal, Pagination, Select, Skeleton, Spin } from 'antd';
+import { CheckCircleOutlined, ClockCircleOutlined, FileDoneOutlined, ProjectOutlined, ReloadOutlined, SearchOutlined } from '@ant-design/icons';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { Link, useLocation, useNavigate, useSearchParams } from 'react-router-dom';
 import axios from 'axios';
@@ -16,7 +17,7 @@ import type { OperationalCollaborationItem } from './commandCenter';
 import { getErrorMessage } from '../../i18n/workflowErrors';
 import type { CampaignResponse } from '../../types/api/campaign.types';
 import type { CollaborationStatus, CollaborationSummary, ExecutionSnapshot, PendingAssignment } from '../../types/api/collaboration.types';
-import { RetryAlert, StatusTag, statusOptions } from './CollaborationExecutionPanel';
+import { RetryAlert, statusOptions } from './CollaborationExecutionPanel';
 import { emitRealtimeSync, useRealtimePageSync } from '../../hooks/useRealtimePageSync';
 import { invalidateBrandKey, peekBrandCache, runBrandCached } from '../../services/brandCache';
 import { invalidateCreatorKey, peekCreatorCache, runCreatorCached } from '../../services/creatorCache';
@@ -828,67 +829,6 @@ export function CreatorCollaborations() {
     }
   }
 
-  const columns: TableColumnsType<CollaborationSummary> = [
-    {
-      title: wf('campaign'),
-      key: 'campaign',
-      render: (_, row) => (
-        <div style={{ minWidth: 0 }}>
-          <strong style={{ color: '#0F172A', fontSize: 13.5, display: 'block', lineHeight: 1.4 }}>
-            {row.campaignName || wf('campaign')}
-          </strong>
-          <div style={{ color: '#64748B', fontSize: 12, marginTop: 2 }}>{row.brandName}</div>
-        </div>
-      ),
-    },
-    {
-      title: wf('channel'),
-      key: 'channels',
-      width: 175,
-      render: (_, row) => {
-        const list = row.channels?.length ? row.channels.map(channelLabel) : [row.platform || '—'];
-        return (
-          <Space size={4} wrap>
-            {list.map((label) => (
-              <Tag key={label} color="geekblue" style={{ margin: 0 }}>{label}</Tag>
-            ))}
-          </Space>
-        );
-      },
-    },
-    {
-      title: wf('agreedFee'),
-      key: 'fee',
-      width: 135,
-      render: (_, row) => (
-        <strong style={{ color: '#7C3AED', whiteSpace: 'nowrap' }}>{formatMoney(row.agreedFee, row.currency)}</strong>
-      ),
-    },
-    {
-      title: wf('status'), key: 'status', width: 150, render: (_, row) => {
-        if (row.contractStatus === 'WAITING_BRAND' && row.status !== 'CANCELLED') return <Tag>{wf('noContract')}</Tag>;
-        if (row.contractStatus === 'WAITING_CREATOR') return <Tag color="gold">{wf('unsigned')}</Tag>;
-        if (row.contractStatus === 'DECLINED') return <Tag color="red">{wf('contractDeclined')}</Tag>;
-        return <StatusTag status={row.status} />;
-      }
-    },
-    {
-      title: wf('actions'),
-      key: 'actions',
-      width: 125,
-      align: 'right',
-      render: (_, row) => (!row.contractStatus || row.contractStatus === 'SIGNED') && (
-        <Button
-          type="primary"
-          size="small"
-          onClick={() => list.open(row.id)}
-        >
-          {wf('viewCollaboration')}
-        </Button>
-      ),
-    },
-  ];
-
   const primaryCreatorCollab = list.rows[0] ?? rows?.[0];
 
   useRegisterCopilotContext({
@@ -906,33 +846,28 @@ export function CreatorCollaborations() {
   const activeCount = (rows ?? []).filter(running).length;
   const completedCount = (rows ?? []).filter(r => String(r.status).toUpperCase() === 'COMPLETED').length;
 
-  return <div className="creator-studio-stack">
-    <div className="creator-admin-rate-stats" style={{ marginBottom: 0 }}>
-      <section {...list.quick('')}>
-        <span>{wf('totalCollaborations')}</span>
-        <strong>{rows?.length ?? 0} {wf('campaigns')}</strong>
-        <small>{wf('confirmedDealsWithBrands')}</small>
-      </section>
-      <section {...list.quick('active')}>
-        <span>{wf('inProgressLabel1091')}</span>
-        <strong>{activeCount} {wf('collaborations')}</strong>
-        <small>{assignments.length > 0 ? wf('termsAwaitingConfirmation', { v0: assignments.length }) : wf('readyOrDelivering')}</small>
-      </section>
-      <section {...list.quick('COMPLETED')}>
-        <span>{wf('completedLabel1034')}</span>
-        <strong>{completedCount} {wf('collaborations')}</strong>
-        <small>{wf('acceptedAndKPIsCompleted')}</small>
-      </section>
+  const statuses = workStatuses();
+  const metric = (status: string) => {
+    const props = list.quick(status);
+    return { active: props['aria-pressed'], onClick: props.onClick };
+  };
+  return <div className="bk-stack">
+    <div className="bk-metrics">
+      <BookingMetric {...metric('')} tone="purple" icon={<ProjectOutlined />} label={wf('totalCollaborations')}
+        value={rows?.length ?? 0} caption={wf('bkViewAllWork')} />
+      <BookingMetric {...metric('active')} tone="blue" icon={<ClockCircleOutlined />} label={wf('bkActive')}
+        value={activeCount} caption={wf('bkUpcoming')} />
+      <BookingMetric tone="orange" icon={<FileDoneOutlined />} label={wf('bkWait')}
+        value={assignments.length} caption={assignments.length ? wf('bkTerms') : wf('bkNoTerms')}
+        onClick={assignments.length && !error ? () => document.getElementById('bk-terms')?.focus() : undefined} />
+      <BookingMetric {...metric('COMPLETED')} tone="green" icon={<CheckCircleOutlined />} label={wf('bkDone')}
+        value={completedCount} caption={wf('acceptedAndKPIsCompleted')} />
     </div>
-
-    {!error && assignments.length > 0 && <Card
-      className="creator-admin-rate-table"
-      styles={{ header: { background: '#FAF5FF', borderBottom: '1px solid #E9D5FF' } }}
-      title={wf('awaitingYourConfirmation')}
-    >
-      <div className="execution-stack">
-        {assignments.map(assignment => <div className="collab-assignment-row" key={assignment.collaborationId}>
-          <div><strong style={{ color: '#0F172A' }}>{assignment.campaignName}</strong><div style={{ color: '#64748B', fontSize: 13 }}>{assignment.brandName}</div></div>
+    {!error && assignments.length > 0 && <section className="bk-panel bk-terms" id="bk-terms" tabIndex={-1}>
+      <header><h3>{wf('awaitingYourConfirmation')}</h3></header>
+      <div>
+        {assignments.map(assignment => <div className="bk-assignment" key={assignment.collaborationId}>
+          <BookingIdentity title={assignment.campaignName || wf('campaign')} brand={assignment.brandName || wf('brand')} />
           <Button type="primary" onClick={() => {
             attempt.current = undefined;
             setAssignmentError('');
@@ -941,32 +876,39 @@ export function CreatorCollaborations() {
           }}>{wf('viewTerms')}</Button>
         </div>)}
       </div>
-    </Card>}
-    <Card
-      className="creator-admin-rate-table"
-      styles={{ header: { background: '#F8FAFC', borderBottom: '1px solid #E2E8F0' } }}
-      title={wf('brandCollaborations')}
-      extra={
-        <Button size="small" icon={<ReloadOutlined />} onClick={retry}>
-          {wf('refreshLabel754')}
-        </Button>
-      }
-    >
-      {error ? (
-        <RetryAlert error={error} retry={retry} />
-      ) : loading && !rows ? (
-        <div style={{ padding: '16px 0' }}>
-          <Skeleton active paragraph={{ rows: 4 }} />
-        </div>
-      ) : (
-        <Spin spinning={loading}>
+    </section>}
+    <section className="bk-panel">
+      <header><h3>{wf('brandCollaborations')}</h3>
+        <Button icon={<ReloadOutlined />} onClick={retry}>{wf('refreshLabel754')}</Button>
+      </header>
+      {error ? <Alert type="error" title={error} action={<Button onClick={retry}>{wf('retry')}</Button>} /> :
+        loading && !rows ? <Skeleton active paragraph={{ rows: 4 }} /> : <Spin spinning={loading}>
           {list.toolbar}
-          {rows && <Table<CollaborationSummary> rowKey="id" columns={columns} dataSource={list.rows} tableLayout="fixed" pagination={false}
-            locale={{ emptyText: <Empty image={Empty.PRESENTED_IMAGE_SIMPLE} description={rows.length ? wf('noMatchingCollaborationsLabel1098') : wf('noCollaborations')} /> }} />}
+          {!list.rows.length ? <Empty image={Empty.PRESENTED_IMAGE_SIMPLE}
+            description={rows?.length ? wf('noMatchingCollaborationsLabel1098') : wf('noCollaborations')} /> :
+            <BookingTable work>
+              {list.rows.map(row => {
+                const accessible = !row.contractStatus || row.contractStatus === 'SIGNED';
+                const complete = row.status === 'COMPLETED';
+                const status = row.contractStatus === 'WAITING_BRAND' && row.status !== 'CANCELLED' ? wf('noContract')
+                  : row.contractStatus === 'WAITING_CREATOR' ? wf('unsigned')
+                  : row.contractStatus === 'DECLINED' ? wf('contractDeclined') : statuses[row.status] ?? row.status;
+                const tone = row.contractStatus === 'DECLINED' || row.status === 'CANCELLED' ? 'red'
+                  : !accessible || row.status === 'AWAITING_REVIEW' ? 'orange'
+                  : complete ? 'green' : running(row) ? 'blue' : 'gray';
+                return <BookingRow key={row.id}
+                  identity={<BookingIdentity title={row.campaignName || wf('campaign')} brand={row.brandName || wf('brand')}
+                    platform={row.channels?.[0]?.platform ?? row.platform} />}
+                  second={<small>{row.channels?.length ? row.channels.map(channelLabel).join(' · ') : row.channelName || row.platform || '—'}</small>}
+                  third={<BookingStatus tone={tone}>{status}</BookingStatus>}
+                  fee={row.agreedFee != null && row.currency === 'VND' ? workflowMoney(row.agreedFee) : formatMoney(row.agreedFee, row.currency)}
+                  actions={accessible ? <BookingActions label={running(row) ? wf('bkManage') : wf('bkDetails')}
+                    primary={running(row)} onClick={() => list.open(row.id)} /> : <span className="bk-unavailable">—</span>} />;
+              })}
+            </BookingTable>}
           {list.pagination}
-        </Spin>
-      )}
-    </Card>
+        </Spin>}
+    </section>
     {selected && <Modal open title={wf('confirmCollaborationTerms')} okText={wf('confirmTerms')} cancelText={wf('close')}
       confirmLoading={saving} onOk={() => void accept()} okButtonProps={{ disabled: mustReload }}
       onCancel={() => { if (!pending.current) setSelected(undefined); }}>
@@ -976,9 +918,7 @@ export function CreatorCollaborations() {
         <div><strong>{selected.campaignName}</strong><div>{selected.brandName}</div></div>
         <div>{selected.channels.map(channelLabel).join(', ')}</div>
         <div>{wf('agreedFeeLabel1102')} {formatMoney(selected.fee, selected.currency)}</div>
-        <div>{wf('committedKPI')} {selected.kpiType && selected.kpiTarget != null
-          ? `${selected.kpiType} ≥ ${formatNumber(selected.kpiTarget)}`
-          : wf('noKPICommitmentKNotApplicable')}</div>
+        <div>{wf('committedKPI')} {targets(selected).map(k => kpiLabel(k.type) + ' ≥ ' + formatNumber(k.target)).join(' · ') || wf('noKPICommitmentKNotApplicable')}</div>
         <p className="collab-agreement-terms">{selected.terms}</p>
         <ul>{selected.deliverables.map((unit, index) => {
           const channel = selected.channels.find(item => item.creatorId === unit.creatorId);

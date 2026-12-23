@@ -6,6 +6,10 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { getErrorMessage } from '../../services/apiClient';
 import { campaignHistoryService } from '../../services/api/campaignHistoryService';
+import { campaignService } from '../../services/api/campaignService';
+import { rememberCampaign } from '../../services/campaignContext';
+import { CreateCampaignPreviewModal } from '../campaign/components/create/CreateCampaignPreviewModal';
+import '../campaign/CreateCampaignPage.css';
 import { historyPlatforms, type BriefPreview, type DuplicateBriefRequest, type HistoryBrief } from '../../types/api/campaignHistory.types';
 import { BriefFacts } from './HistoryFacts';
 import { HistoryReadState, problem, provenanceLabel, useHistoryRead } from './historyView';
@@ -58,6 +62,20 @@ function buildDraft(source: HistoryBrief, form: DraftForm): HistoryBrief {
   };
 }
 
+const vndInputProps = {
+  min: 0,
+  precision: 0,
+  controls: false,
+  formatter: (val?: string | number) =>
+    val != null && val !== ''
+      ? String(Math.round(Number(val))).replace(/\B(?=(\d{3})+(?!\d))/g, '.')
+      : '',
+  parser: (val?: string) => {
+    const digits = (val || '').replace(/\./g, '').replace(/[^\d]/g, '');
+    return digits ? Number(digits) : (undefined as unknown as number);
+  },
+};
+
 function Editor({ initial, campaignId, contextId, contextVersion, onClose }: {
   initial: BriefPreview; campaignId: string; contextId?: string; contextVersion?: number | null; onClose: () => void;
 }) {
@@ -70,7 +88,11 @@ function Editor({ initial, campaignId, contextId, contextVersion, onClose }: {
   const [sourceStale, setSourceStale] = useState(false);
   const [uncertain, setUncertain] = useState<Submission>();
   const [error, setError] = useState<string>();
+  const [confirmPreviewOpen, setConfirmPreviewOpen] = useState(false);
+  const [pendingFormValues, setPendingFormValues] = useState<DraftForm | null>(null);
+  const [showSourceDetails, setShowSourceDetails] = useState(false);
   const inFlight = useRef(false);
+  const afterCreateActionRef = useRef<'draft' | 'ready'>('ready');
   const changed = useRef(new Set<string>());
   const lifetime = useRef<AbortController | null>(null);
 
@@ -114,10 +136,33 @@ function Editor({ initial, campaignId, contextId, contextVersion, onClose }: {
       try {
         const created = await campaignHistoryService.duplicate(campaignId, submission.payload, submission.key);
         if (signal.aborted) return;
+        if (afterCreateActionRef.current === 'ready') {
+          try {
+            await campaignService.updateStatus(
+              created.campaign.id,
+              'READY_FOR_DISCOVERY',
+              (created.campaign as { campaignRevision?: number }).campaignRevision
+            );
+            if (signal.aborted) return;
+            rememberCampaign(created.campaign.id);
+            setConfirmPreviewOpen(false);
+            message.success('Đã tạo chiến dịch và sẵn sàng tìm kênh.');
+            onClose();
+            navigate('/discovery', { state: { campaignId: created.campaign.id } });
+          } catch {
+            if (signal.aborted) return;
+            setConfirmPreviewOpen(false);
+            message.warning('Đã tạo bản nháp. Vui lòng bổ sung thông tin còn thiếu để xác nhận.');
+            onClose();
+            navigate(`/campaigns/${created.campaign.id}/edit`);
+          }
+          return;
+        }
         message.success('Đã tạo bản nháp chiến dịch.');
         navigate(`/campaigns/${created.campaign.id}`);
       } catch (cause) {
         if (signal.aborted) return;
+        setConfirmPreviewOpen(false);
         const response = problem(cause);
         if (response.status === 409 && response.data?.code === 'CAMPAIGN_REVISION_CONFLICT') {
           setUncertain(undefined);
@@ -142,7 +187,7 @@ function Editor({ initial, campaignId, contextId, contextVersion, onClose }: {
     });
   }
 
-  function submit(values: DraftForm) {
+  function executeSubmission(values: DraftForm) {
     if (sourceStale || uncertain || inFlight.current) return;
     const { source, draft } = preview;
     void send({
@@ -154,18 +199,42 @@ function Editor({ initial, campaignId, contextId, contextVersion, onClose }: {
     });
   }
 
-  return <Modal open centered title="Dùng lại brief" width="min(760px, calc(100vw - 24px))" onCancel={busy ? undefined : onClose}
+  function submit(values: DraftForm) {
+    if (sourceStale || uncertain || inFlight.current) return;
+    if (afterCreateActionRef.current === 'ready') {
+      setPendingFormValues(values);
+      setConfirmPreviewOpen(true);
+      return;
+    }
+    executeSubmission(values);
+  }
+
+  const confirmDraft = pendingFormValues ? buildDraft(preview.draft, pendingFormValues) : preview.draft;
+  const fMin = confirmDraft.followerMin ?? 0;
+  const inferredTier = fMin >= 1_000_000 ? 'mega' : fMin >= 100_000 ? 'macro' : fMin >= 10_000 ? 'micro' : 'nano';
+
+  return <>
+  <Modal open={!confirmPreviewOpen} centered title="Tạo chiến dịch từ brief cũ" width="min(780px, calc(100vw - 32px))" onCancel={busy ? undefined : onClose}
     styles={{
-      body: { maxHeight: 'calc(100dvh - 150px)', overflowY: 'auto', overflowX: 'hidden', paddingRight: 4 },
+      body: { maxHeight: 'calc(100dvh - 210px)', overflowY: 'auto', overflowX: 'hidden', padding: '12px 20px' },
     }}
     closable={!busy} mask={{ closable: false }} keyboard={!busy} footer={[
       <Button key="close" onClick={onClose} disabled={busy}>Đóng</Button>,
+      ...(!uncertain && !sourceStale ? [
+        <Button key="draft" loading={busy} onClick={() => {
+          afterCreateActionRef.current = 'draft';
+          form.submit();
+        }}>{needsReview ? 'Xác nhận và lưu nháp' : 'Lưu bản nháp'}</Button>,
+      ] : []),
       <Button key="create" type="primary" loading={busy} onClick={() => {
         if (uncertain) void send(uncertain);
         else if (sourceStale) void run(refreshSource);
-        else form.submit();
+        else {
+          afterCreateActionRef.current = 'ready';
+          form.submit();
+        }
       }}>{uncertain ? 'Thử lại yêu cầu' : sourceStale ? 'Tải lại brief nguồn'
-        : needsReview ? 'Xác nhận và tạo bản nháp' : 'Tạo bản nháp'}</Button>,
+        : 'Tạo & Sẵn sàng tìm kênh'}</Button>,
     ]}>
     <div className="history-brief-editor">
       {error && <Alert showIcon type="error" title={error} />}
@@ -173,17 +242,48 @@ function Editor({ initial, campaignId, contextId, contextVersion, onClose }: {
       {needsReview && <Alert showIcon type="warning" title="Đã tải brief nguồn mới để đối chiếu."
         description="Các trường bạn đã sửa được giữ lại. Kiểm tra dữ liệu từ nguồn mới trước khi xác nhận." />}
       <div className="history-stack">
-        <div className="history-copy-source">
-          <strong>Nguồn brief · {preview.source.sourceKind === 'CONTEXT_SNAPSHOT'
-            ? contextVersion != null ? `Bản lưu phiên bản ${contextVersion}` : contextId ? 'Bản lưu đã chọn' : 'Bản lưu mới nhất'
-            : provenanceLabel(preview.source.sourceKind)}</strong>
+        <div
+          style={{
+            background: '#F5F3FF',
+            border: '1px solid #DDD6FE',
+            borderRadius: 12,
+            padding: '12px 14px',
+            display: 'flex',
+            flexDirection: 'column',
+            gap: 8,
+          }}
+        >
+          <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 10, flexWrap: 'wrap' }}>
+            <div style={{ minWidth: 0 }}>
+              <div style={{ fontSize: 11, fontWeight: 700, color: '#6D28D9', textTransform: 'uppercase', letterSpacing: '0.04em' }}>
+                Brief gốc · {preview.source.sourceKind === 'CONTEXT_SNAPSHOT'
+                  ? contextVersion != null ? `Phiên bản ${contextVersion}` : contextId ? 'Bản lưu đã chọn' : 'Bản lưu mới nhất'
+                  : provenanceLabel(preview.source.sourceKind)}
+              </div>
+              <div style={{ fontSize: 13.5, fontWeight: 600, color: '#0F172A', marginTop: 2 }}>
+                {preview.draft.productService || preview.draft.name}
+              </div>
+            </div>
+            <Button
+              size="small"
+              type="link"
+              style={{ paddingInline: 4, fontWeight: 600, color: '#6D28D9' }}
+              onClick={() => setShowSourceDetails(prev => !prev)}
+            >
+              {(showSourceDetails || needsReview) ? 'Thu gọn brief gốc' : 'Xem chi tiết brief gốc'}
+            </Button>
+          </div>
+          {preview.warnings.length > 0 && (
+            <div style={{ fontSize: 12, color: '#475569' }}>
+              {preview.warnings.map(item => warnings[item] ?? item).join(' · ')}
+            </div>
+          )}
+          {(showSourceDetails || needsReview) && (
+            <div style={{ marginTop: 4, paddingTop: 10, borderTop: '1px solid #E9D5FF' }}>
+              <BriefFacts brief={preview.draft} fields={needsReview ? undefined : readOnlyFields} />
+            </div>
+          )}
         </div>
-        {preview.warnings.length > 0 && <Alert showIcon type="info" title="Lưu ý về brief nguồn"
-          description={<ul className="history-reasons">{preview.warnings.map(item =>
-            <li key={item}>{warnings[item] ?? item}</li>)}</ul>} />}
-        <Card size="small" title={needsReview ? 'Brief nguồn mới để đối chiếu' : 'Nội dung brief nguồn'}>
-          <BriefFacts brief={preview.draft} fields={needsReview ? undefined : readOnlyFields} />
-        </Card>
         <Form form={form} layout="vertical" initialValues={formValues(initial.draft)} onFinish={submit}
           disabled={busy || sourceStale || !!uncertain}
           onValuesChange={(values: Partial<DraftForm>) => Object.keys(values).forEach(key => changed.current.add(key))}>
@@ -234,19 +334,19 @@ function Editor({ initial, campaignId, contextId, contextVersion, onClose }: {
                 disabledDate={disableDateBeforeTodayOrStart(watchedStartDate)}
               />
             </Form.Item>
-            <Form.Item name="totalBudget" label="Tổng ngân sách (VND)" rules={[{
+            <Form.Item className="history-wide" name="totalBudget" label="Tổng ngân sách (VND)" rules={[{
               validator: (_, value: number | null) => value == null || value > 0
                 ? Promise.resolve() : Promise.reject(new Error('Tổng ngân sách phải lớn hơn 0.')),
-            }]}><InputNumber min={0} precision={2} controls={false} /></Form.Item>
+            }]}><InputNumber {...vndInputProps} /></Form.Item>
             <Form.Item name="creatorFeeMin" label="Phí tối thiểu mỗi nhà sáng tạo (VND)" rules={[{ type: 'number', min: 0 }]}>
-              <InputNumber min={0} precision={2} controls={false} />
+              <InputNumber {...vndInputProps} />
             </Form.Item>
             <Form.Item name="creatorFeeMax" label="Phí tối đa mỗi nhà sáng tạo (VND)" dependencies={['creatorFeeMin']} rules={[
               { type: 'number', min: 0 }, ({ getFieldValue }) => ({
                 validator: (_, value: number | null) => value == null || getFieldValue('creatorFeeMin') == null || value >= getFieldValue('creatorFeeMin')
                   ? Promise.resolve() : Promise.reject(new Error('Phí tối đa phải từ phí tối thiểu trở lên.')),
               }),
-            ]}><InputNumber min={0} precision={2} controls={false} /></Form.Item>
+            ]}><InputNumber {...vndInputProps} /></Form.Item>
             <Form.Item name="creatorMode" label="Chế độ hợp tác">
               <Select allowClear options={[{ value: 'SINGLE', label: 'Một nhà sáng tạo' }, { value: 'MULTI', label: 'Nhiều nhà sáng tạo' }]} />
             </Form.Item>
@@ -262,7 +362,7 @@ function Editor({ initial, campaignId, contextId, contextVersion, onClose }: {
               }),
             ]}><InputNumber min={1} max={maxCount} precision={0} /></Form.Item>
           </div>
-          <Form.List name="deliverables">{(fields, { add, remove }) => <div className="history-stack">
+          <Form.List name="deliverables">{(fields, { add, remove }) => <div style={{ display: 'flex', flexDirection: 'column', gap: 8, minWidth: 0 }}>
             <strong>Ấn phẩm cấp chiến dịch</strong>
             {!preview.draft.platforms?.length && <p className="history-muted">
               Brief nguồn chưa có nền tảng. Có thể bổ sung nền tảng và ấn phẩm sau khi tạo bản nháp.
@@ -291,7 +391,28 @@ function Editor({ initial, campaignId, contextId, contextVersion, onClose }: {
         </Form>
       </div>
     </div>
-  </Modal>;
+  </Modal>
+  <CreateCampaignPreviewModal
+    open={confirmPreviewOpen}
+    mode="confirm"
+    isSubmitting={busy}
+    onClose={() => { if (!busy) setConfirmPreviewOpen(false); }}
+    onConfirm={() => { if (pendingFormValues) executeSubmission(pendingFormValues); }}
+    campaignName={confirmDraft.name ?? ''}
+    product={confirmDraft.productService ?? ''}
+    budgetTotal={confirmDraft.totalBudget ?? 0}
+    startDate={confirmDraft.startDate ?? ''}
+    endDate={confirmDraft.endDate ?? ''}
+    selectedPlatforms={(confirmDraft.platforms ?? []).map(p => p.toLowerCase())}
+    creatorQuantity={confirmDraft.targetCreatorCount ?? 1}
+    creatorTier={inferredTier}
+    selectedAges={confirmDraft.targetAudiences ?? []}
+    selectedGender="all"
+    locationState={(confirmDraft.locations ?? []).join(', ') || 'Vietnam'}
+    brief={confirmDraft.brief ?? ''}
+    deliverables={confirmDraft.deliverables ?? []}
+  />
+  </>;
 }
 
 export default function DuplicateBriefModal({ campaignId, contextId, contextVersion, onClose }: {

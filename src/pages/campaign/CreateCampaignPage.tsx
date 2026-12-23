@@ -14,6 +14,7 @@ import CampaignDeliverablesEditor from './components/create/CampaignDeliverables
 import CampaignImagePicker from './components/create/CampaignImagePicker';
 import '../../components/layout/CampaignWorkflow.css';
 import { useParams, useLocation, useNavigate } from 'react-router-dom';
+import { useTranslation } from 'react-i18next';
 
 import CreateCampaignHeader from './components/create/CreateCampaignHeader';
 import CreateCampaignStepper from './components/create/CreateCampaignStepper';
@@ -39,17 +40,21 @@ export default function CreateCampaignPage() {
     || (!context ? location.state?.campaignId || location.state?.id : null);
   const resolvedCampaignId = legacyId || (context?.sessionId === session ? context.campaignId : null);
   const step = Math.max(1, Math.min(3, Number(searchParams.get('step')) || 1));
+  const { i18n } = useTranslation();
+  const isEn = i18n.language?.startsWith('en');
   useEffect(() => {
     if (!legacyId) return;
     const target = campaignEditor(legacyId, step);
     navigate(target.path, { replace: true, state: target.state });
   }, [legacyId, step, navigate]);
-  if (!resolvedCampaignId && location.pathname.includes('/edit')) return <Alert type="warning" title="Chưa chọn chiến dịch để chỉnh sửa" description="Mở chiến dịch từ danh sách để tiếp tục." action={<Button onClick={() => navigate('/campaigns')}>Danh sách chiến dịch</Button>} />;
+  if (!resolvedCampaignId && location.pathname.includes('/edit')) return <Alert type="warning" title={isEn ? 'No campaign selected to edit' : 'Chưa chọn chiến dịch để chỉnh sửa'} description={isEn ? 'Open a campaign from the list to continue.' : 'Mở chiến dịch từ danh sách để tiếp tục.'} action={<Button onClick={() => navigate('/campaigns')}>{isEn ? 'Campaign list' : 'Danh sách chiến dịch'}</Button>} />;
   return <CampaignEditor key={session + ':' + (resolvedCampaignId || 'new')} resolvedCampaignId={resolvedCampaignId} />;
 }
 
 function CampaignEditor({ resolvedCampaignId }: { resolvedCampaignId: string | null }) {
   const navigate = useNavigate();
+  const { i18n } = useTranslation();
+  const isEn = i18n.language?.startsWith('en');
   const prefersReducedMotion = useReducedMotion();
   const isEditMode = Boolean(resolvedCampaignId);
   const [imageUploading, setImageUploading] = useState(false);
@@ -87,7 +92,7 @@ function CampaignEditor({ resolvedCampaignId }: { resolvedCampaignId: string | n
       />
 
       {/* 3. Main Content: Dynamic Form Blocks */}
-      {form.loadError && <Alert type="error" title={form.loadError} action={<Button onClick={() => window.location.reload()}>Tải lại</Button>} />}
+      {form.loadError && <Alert type="error" title={form.loadError} action={<Button onClick={() => window.location.reload()}>{isEn ? 'Reload' : 'Tải lại'}</Button>} />}
       <ConfigProvider componentDisabled={!!form.loadError || form.isLoadingCampaign || (isEditMode && form.campaignStatus !== 'DRAFT')}>
         <fieldset disabled={!!form.loadError || form.isLoadingCampaign || (isEditMode && form.campaignStatus !== 'DRAFT')} style={{ border: 0, padding: 0, margin: 0, minWidth: 0 }}>
           <Row gutter={[20, 20]}>
@@ -100,24 +105,24 @@ function CampaignEditor({ resolvedCampaignId }: { resolvedCampaignId: string | n
                     title={
                       <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', flexWrap: 'wrap', gap: 10 }}>
                         <div style={{ fontSize: 13, color: '#1E293B', lineHeight: 1.5 }}>
-                          <strong>Chế độ chỉnh sửa chiến dịch: </strong>
+                          <strong>{isEn ? 'Campaign edit mode: ' : 'Chế độ chỉnh sửa chiến dịch: '}</strong>
                           <span>
                             {form.isProductLocked
-                              ? 'Chiến dịch đã rời bản nháp. Bạn chỉ có thể xem lại thông tin, không sửa brief hoặc ngân sách.'
-                              : 'Bạn có thể tự do cập nhật mọi thông tin chiến lược, đối tượng và ngân sách của chiến dịch.'}
+                              ? (isEn ? 'This campaign is no longer a draft. You can only view details; brief and budget are locked.' : 'Chiến dịch đã rời bản nháp. Bạn chỉ có thể xem lại thông tin, không sửa brief hoặc ngân sách.')
+                              : (isEn ? 'You can freely update strategy, audience, and budget for this campaign.' : 'Bạn có thể tự do cập nhật mọi thông tin chiến lược, đối tượng và ngân sách của chiến dịch.')}
                           </span>
                         </div>
                         <Tag
                           style={{
-                            backgroundColor: getStatusBadge(form.campaignStatus).bg,
-                            borderColor: getStatusBadge(form.campaignStatus).border,
-                            color: getStatusBadge(form.campaignStatus).color,
+                            backgroundColor: getStatusBadge(form.campaignStatus, isEn).bg,
+                            borderColor: getStatusBadge(form.campaignStatus, isEn).border,
+                            color: getStatusBadge(form.campaignStatus, isEn).color,
                             fontWeight: 700,
                             borderRadius: 6,
                             margin: 0,
                           }}
                         >
-                          {getStatusBadge(form.campaignStatus).label}
+                          {getStatusBadge(form.campaignStatus, isEn).label}
                         </Tag>
                       </div>
                     }
@@ -140,10 +145,10 @@ function CampaignEditor({ resolvedCampaignId }: { resolvedCampaignId: string | n
                 />}
                 {form.currentStep > 1 && form.isAiAutofilled && (
                   <div className="ccreate-ai-summary-bar" role="status">
-                    <span>✨ Có nội dung AI gợi ý. Bạn có thể chỉnh sửa trực tiếp từng ô trước khi lưu.</span>
+                    <span>{isEn ? '✨ AI-suggested content is filled in. You can edit any field directly before saving.' : '✨ Có nội dung AI gợi ý. Bạn có thể chỉnh sửa trực tiếp từng ô trước khi lưu.'}</span>
                     {form.canUndoAi && (!isEditMode || form.campaignStatus === 'DRAFT') && (
                       <Button size="small" icon={<RotateCcw size={13} />} onClick={form.handleUndoAi}>
-                        Hoàn tác AI
+                        {isEn ? 'Undo AI' : 'Hoàn tác AI'}
                       </Button>
                     )}
                   </div>
@@ -158,13 +163,13 @@ function CampaignEditor({ resolvedCampaignId }: { resolvedCampaignId: string | n
                     {form.stepMissingItems.length === 0 ? (
                       <span className="ccreate-readiness-lead">
                         <CheckCircle2 size={15} />
-                        <strong>Đã đủ thông tin bắt buộc cho Bước {form.currentStep}.</strong>
+                        <strong>{isEn ? `All required fields for Step ${form.currentStep} are ready.` : `Đã đủ thông tin bắt buộc cho Bước ${form.currentStep}.`}</strong>
                       </span>
                     ) : (
                       <div className="ccreate-readiness-missing">
                         <span className="ccreate-readiness-lead">
                           <AlertCircle size={15} />
-                          <strong>Còn thiếu để qua bước:</strong>
+                          <strong>{isEn ? 'Missing to continue:' : 'Còn thiếu để qua bước:'}</strong>
                         </span>
                         <div className="ccreate-readiness-pills">
                           {form.stepMissingItems.map((item) => (
@@ -230,10 +235,10 @@ function CampaignEditor({ resolvedCampaignId }: { resolvedCampaignId: string | n
                       isAiAutofilled={form.isAiAutofilled}
                     />
                     <section className="ccreate-card ccreate-audience-description">
-                      <label htmlFor="campaign-audience-description">Mô tả khán giả mong muốn (tùy chọn)</label>
+                      <label htmlFor="campaign-audience-description">{isEn ? 'Target audience description (optional)' : 'Mô tả khán giả mong muốn (tùy chọn)'}</label>
                       <Input.TextArea id="campaign-audience-description" rows={3} value={form.audienceDescription}
                         onChange={event => form.setAudienceDescription(event.target.value)}
-                        placeholder="Mỗi nhóm một dòng, ví dụ: Sinh viên quan tâm mỹ phẩm bình dân" />
+                        placeholder={isEn ? 'One group per line, e.g. University students interested in affordable skincare' : 'Mỗi nhóm một dòng, ví dụ: Sinh viên quan tâm mỹ phẩm bình dân'} />
                     </section>
                     <CampaignDeliverablesEditor value={form.deliverables} onChange={form.setDeliverables} platforms={form.selectedPlatforms} />
                   </>
@@ -259,12 +264,12 @@ function CampaignEditor({ resolvedCampaignId }: { resolvedCampaignId: string | n
                           return (
                             <>
                               <label>
-                                Ngày bắt đầu
+                                {isEn ? 'Start Date' : 'Ngày bắt đầu'}
                                 <DatePicker
                                   style={{ width: '100%' }}
                                   format="DD/MM/YYYY"
                                   allowClear={false}
-                                  placeholder="Chọn ngày bắt đầu"
+                                  placeholder={isEn ? 'Select start date' : 'Chọn ngày bắt đầu'}
                                   value={startVal.isValid() ? startVal : dayjs()}
                                   disabledDate={disablePastDate}
                                   presets={FUTURE_DATE_PRESETS}
@@ -272,18 +277,18 @@ function CampaignEditor({ resolvedCampaignId }: { resolvedCampaignId: string | n
                                 />
                               </label>
                               <label>
-                                Ngày kết thúc
+                                {isEn ? 'End Date' : 'Ngày kết thúc'}
                                 <DatePicker
                                   style={{ width: '100%' }}
                                   format="DD/MM/YYYY"
                                   allowClear
-                                  placeholder="Chọn ngày kết thúc (tùy chọn)"
+                                  placeholder={isEn ? 'Select end date (optional)' : 'Chọn ngày kết thúc (tùy chọn)'}
                                   value={endVal}
                                   disabledDate={disableDateBeforeTodayOrStart(startStr)}
                                   presets={[
-                                    { label: 'Sau 2 tuần', value: () => baseForEnd.add(14, 'day') },
-                                    { label: 'Sau 4 tuần', value: () => baseForEnd.add(28, 'day') },
-                                    { label: 'Sau 8 tuần', value: () => baseForEnd.add(56, 'day') },
+                                    { label: isEn ? 'In 2 weeks' : 'Sau 2 tuần', value: () => baseForEnd.add(14, 'day') },
+                                    { label: isEn ? 'In 4 weeks' : 'Sau 4 tuần', value: () => baseForEnd.add(28, 'day') },
+                                    { label: isEn ? 'In 8 weeks' : 'Sau 8 tuần', value: () => baseForEnd.add(56, 'day') },
                                   ]}
                                   onChange={date => {
                                     if (!date) {
@@ -302,21 +307,21 @@ function CampaignEditor({ resolvedCampaignId }: { resolvedCampaignId: string | n
                             </>
                           );
                         })()}
-                        <label>Chọn nhanh thời lượng (tùy chọn)<Select allowClear value={form.campaignDuration || undefined} placeholder="Chọn thời lượng" onChange={val => form.setCampaignDuration(val ?? '')} options={[{ value: '2_weeks', label: '2 tuần (14 ngày)' }, { value: '4_weeks', label: '4 tuần (28 ngày)' }, { value: '8_weeks', label: '8 tuần (56 ngày)' }]} /></label>
+                        <label>{isEn ? 'Quick duration (optional)' : 'Chọn nhanh thời lượng (tùy chọn)'}<Select allowClear value={form.campaignDuration || undefined} placeholder={isEn ? 'Select duration' : 'Chọn thời lượng'} onChange={val => form.setCampaignDuration(val ?? '')} options={[{ value: '2_weeks', label: isEn ? '2 weeks (14 days)' : '2 tuần (14 ngày)' }, { value: '4_weeks', label: isEn ? '4 weeks (28 days)' : '4 tuần (28 ngày)' }, { value: '8_weeks', label: isEn ? '8 weeks (56 days)' : '8 tuần (56 ngày)' }]} /></label>
                       </div>
                       <div className="workflow-fields" style={{ marginTop: 20 }}>
-                        <label>Phí dự kiến / nhà sáng tạo — từ<InputNumber<number> min={0} precision={0} step={500000} controls={false}
-                          value={form.creatorFeeMin} placeholder="Không bắt buộc" suffix="₫"
+                        <label>{isEn ? 'Estimated fee / creator — from' : 'Phí dự kiến / nhà sáng tạo — từ'}<InputNumber<number> min={0} precision={0} step={500000} controls={false}
+                          value={form.creatorFeeMin} placeholder={isEn ? 'Optional' : 'Không bắt buộc'} suffix="₫"
                           formatter={value => value == null ? '' : `${value}`.replace(/\B(?=(\d{3})+(?!\d))/g, '.')}
                           parser={value => Number((value ?? '').replace(/\./g, ''))}
                           onChange={value => form.setCreatorFeeMin(value != null && value >= 0 && Number.isSafeInteger(value) ? value : undefined)} /></label>
-                        <label>Đến<InputNumber<number> min={0} precision={0} step={500000} controls={false}
-                          value={form.creatorFeeMax} placeholder="Không bắt buộc" suffix="₫"
+                        <label>{isEn ? 'To' : 'Đến'}<InputNumber<number> min={0} precision={0} step={500000} controls={false}
+                          value={form.creatorFeeMax} placeholder={isEn ? 'Optional' : 'Không bắt buộc'} suffix="₫"
                           formatter={value => value == null ? '' : `${value}`.replace(/\B(?=(\d{3})+(?!\d))/g, '.')}
                           parser={value => Number((value ?? '').replace(/\./g, ''))}
                           onChange={value => form.setCreatorFeeMax(value != null && value >= 0 && Number.isSafeInteger(value) ? value : undefined)} /></label>
                       </div>
-                      <p className="ad-note">Khoảng phí cho một nhà sáng tạo, có thể để trống. Phí chính thức được chốt khi thỏa thuận.</p>
+                      <p className="ad-note">{isEn ? 'Estimated fee range per creator (optional). Final fee is confirmed during negotiation.' : 'Khoảng phí cho một nhà sáng tạo, có thể để trống. Phí chính thức được chốt khi thỏa thuận.'}</p>
                     </CreateCampaignStep3>
                   </>
                 )}
@@ -350,7 +355,7 @@ function CampaignEditor({ resolvedCampaignId }: { resolvedCampaignId: string | n
         }}
         isSubmitting={form.isSubmitting || imageUploading}
         isSavingDraft={form.isSavingDraft}
-      /> : <Button onClick={() => window.history.back()}>Quay lại</Button>}
+      /> : <Button onClick={() => window.history.back()}>{isEn ? 'Back' : 'Quay lại'}</Button>}
 
       <CreateCampaignPreviewModal
         open={previewOpen}

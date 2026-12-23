@@ -1,4 +1,5 @@
 import { useMemo, useState, type ReactNode } from 'react';
+import { useTranslation } from 'react-i18next';
 import { Select, Tag, Tooltip } from 'antd';
 import {
   Bar,
@@ -36,23 +37,23 @@ import type { Comparison, CompareItem } from '../../../types/api/shortlist.types
 import CreatorAvatar from './discovery/CreatorAvatar';
 import { shortlistLabel } from './shortlistDisplay';
 
-const text = (value: string | null | undefined) => (value == null || value === '' ? 'Chưa có' : value);
+const text = (value: string | null | undefined, isEn = false) => (value == null || value === '' ? (isEn ? 'N/A' : 'Chưa có') : value);
 
-function formatInt(value: number | null | undefined) {
+function formatInt(value: number | null | undefined, isEn = false) {
   if (value == null || !Number.isFinite(value)) return '—';
-  return Math.round(value).toLocaleString('vi-VN');
+  return Math.round(value).toLocaleString(isEn ? 'en-US' : 'vi-VN');
 }
 
-function formatEr(value: number | null | undefined) {
+function formatEr(value: number | null | undefined, isEn = false) {
   if (value == null || !Number.isFinite(value)) return '—';
-  return `${(value * 100).toLocaleString('vi-VN', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}%`;
+  return `${(value * 100).toLocaleString(isEn ? 'en-US' : 'vi-VN', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}%`;
 }
 
-function formatCollectedAt(value: string | null | undefined) {
-  if (!value) return 'Chưa có';
+function formatCollectedAt(value: string | null | undefined, isEn = false) {
+  if (!value) return isEn ? 'N/A' : 'Chưa có';
   const ts = Date.parse(value);
-  if (!Number.isFinite(ts)) return 'Chưa có';
-  return new Date(ts).toLocaleDateString('vi-VN', { timeZone: 'Asia/Ho_Chi_Minh' });
+  if (!Number.isFinite(ts)) return isEn ? 'N/A' : 'Chưa có';
+  return new Date(ts).toLocaleDateString(isEn ? 'en-US' : 'vi-VN', { timeZone: 'Asia/Ho_Chi_Minh' });
 }
 
 function confidencePct(value: number | null | undefined): number | null {
@@ -73,103 +74,103 @@ interface CompareRow {
   tooltip?: (item: CompareItem) => string;
 }
 
-const fields: CompareRow[] = [
+const buildFields = (isEn: boolean): CompareRow[] => [
   {
     key: 'followers',
     group: 'performance',
-    label: 'Người theo dõi',
+    label: isEn ? 'Followers' : 'Người theo dõi',
     icon: <TeamOutlined />,
     numeric: item => item.metrics?.followers,
-    value: item => formatInt(item.metrics?.followers),
+    value: item => formatInt(item.metrics?.followers, isEn),
     renderType: 'metric',
   },
   {
     key: 'engagementRate',
     group: 'performance',
-    label: 'Tỷ lệ tương tác',
+    label: isEn ? 'Engagement rate' : 'Tỷ lệ tương tác',
     icon: <ThunderboltOutlined />,
     numeric: item => item.metrics?.engagementRate,
-    value: item => formatEr(item.metrics?.engagementRate),
+    value: item => formatEr(item.metrics?.engagementRate, isEn),
     renderType: 'metric',
   },
   {
     key: 'avgViews',
     group: 'performance',
-    label: 'Lượt xem TB / nội dung',
+    label: isEn ? 'Avg views / post' : 'Lượt xem TB / nội dung',
     icon: <EyeOutlined />,
     numeric: item => item.metrics?.avgViews,
-    value: item => formatInt(item.metrics?.avgViews),
+    value: item => formatInt(item.metrics?.avgViews, isEn),
     renderType: 'metric',
   },
   {
     key: 'avgLikes',
     group: 'performance',
-    label: 'Lượt thích TB',
+    label: isEn ? 'Avg likes' : 'Lượt thích TB',
     icon: <HeartOutlined />,
     numeric: item => item.metrics?.avgLikes,
-    value: item => formatInt(item.metrics?.avgLikes),
+    value: item => formatInt(item.metrics?.avgLikes, isEn),
     renderType: 'metric',
   },
   {
     key: 'avgComments',
     group: 'performance',
-    label: 'Bình luận TB',
+    label: isEn ? 'Avg comments' : 'Bình luận TB',
     icon: <CommentOutlined />,
     numeric: item => item.metrics?.avgComments,
-    value: item => formatInt(item.metrics?.avgComments),
+    value: item => formatInt(item.metrics?.avgComments, isEn),
     renderType: 'metric',
   },
   {
     key: 'avgShares',
     group: 'performance',
-    label: 'Chia sẻ TB',
+    label: isEn ? 'Avg shares' : 'Chia sẻ TB',
     icon: <ShareAltOutlined />,
     numeric: item => item.metrics?.avgShares,
-    value: item => formatInt(item.metrics?.avgShares),
+    value: item => formatInt(item.metrics?.avgShares, isEn),
     renderType: 'metric',
   },
   {
     key: 'dataConfidence',
     group: 'profile',
-    label: 'Độ tin cậy dữ liệu',
+    label: isEn ? 'Data confidence' : 'Độ tin cậy dữ liệu',
     icon: <SafetyCertificateOutlined />,
     value: item => {
       const pct = confidencePct(item.metrics?.dataConfidence);
-      return pct != null ? `${pct}%` : 'Chưa xác định';
+      return pct != null ? `${pct}%` : (isEn ? 'Unknown' : 'Chưa xác định');
     },
     renderType: 'confidence',
     tooltip: item => {
-      const source = item.sourceType ? shortlistLabel(item.sourceType) : 'Dữ liệu công khai';
-      const verified = item.verifiedByInfluencerMatch ? 'Đã xác minh' : 'Chưa xác minh';
-      return `Nguồn: ${source} · ${verified}`;
+      const source = item.sourceType ? shortlistLabel(item.sourceType) : (isEn ? 'Public data' : 'Dữ liệu công khai');
+      const verified = item.verifiedByInfluencerMatch ? (isEn ? 'Verified' : 'Đã xác minh') : (isEn ? 'Unverified' : 'Chưa xác minh');
+      return `${isEn ? 'Source:' : 'Nguồn:'} ${source} · ${verified}`;
     },
   },
   {
     key: 'freshness',
     group: 'profile',
-    label: 'Cập nhật dữ liệu',
+    label: isEn ? 'Data updated' : 'Cập nhật dữ liệu',
     icon: <CalendarOutlined />,
-    value: item => formatCollectedAt(item.metrics?.collectedAt),
+    value: item => formatCollectedAt(item.metrics?.collectedAt, isEn),
     renderType: 'text',
   },
   {
     key: 'feeStatus',
     group: 'profile',
-    label: 'Trạng thái báo giá',
+    label: isEn ? 'Quote status' : 'Trạng thái báo giá',
     icon: <TagOutlined />,
     value: item => {
       const status = item.feeAssessmentStatus?.trim().toUpperCase();
-      if (!status || status === 'MISSING' || status === 'UNAVAILABLE' || status === 'UNKNOWN') return 'Chưa có báo giá';
-      if (status === 'AVAILABLE' || status === 'READY' || status === 'RATE_CARD') return 'Đã có báo giá';
-      if (status === 'ESTIMATED') return 'Giá tham khảo';
-      return shortlistLabel(status, 'Chưa có báo giá');
+      if (!status || status === 'MISSING' || status === 'UNAVAILABLE' || status === 'UNKNOWN') return isEn ? 'No quote yet' : 'Chưa có báo giá';
+      if (status === 'AVAILABLE' || status === 'READY' || status === 'RATE_CARD') return isEn ? 'Quote available' : 'Đã có báo giá';
+      if (status === 'ESTIMATED') return isEn ? 'Estimated fee' : 'Giá tham khảo';
+      return shortlistLabel(status, isEn ? 'No quote yet' : 'Chưa có báo giá');
     },
     renderType: 'pill',
   },
   {
     key: 'triage',
     group: 'workflow',
-    label: 'Ưu tiên & Trạng thái',
+    label: isEn ? 'Priority & Status' : 'Ưu tiên & Trạng thái',
     icon: <InfoCircleOutlined />,
     value: item => `${shortlistLabel(item.priority)} · ${shortlistLabel(item.status)}`,
     renderType: 'text',
@@ -177,9 +178,9 @@ const fields: CompareRow[] = [
   {
     key: 'note',
     group: 'workflow',
-    label: 'Ghi chú chiến dịch',
+    label: isEn ? 'Campaign note' : 'Ghi chú chiến dịch',
     icon: <InfoCircleOutlined />,
-    value: item => item.note?.trim() || 'Chưa có ghi chú',
+    value: item => item.note?.trim() || (isEn ? 'No note yet' : 'Chưa có ghi chú'),
     renderType: 'text',
   },
 ];
@@ -192,22 +193,26 @@ const formatPlatformLabel = (platform?: string | null) => {
   return platform ? platform.trim() : '';
 };
 
-const creatorDisplayName = (c: CompareItem) => c.displayName || c.userName || 'Nhà sáng tạo';
+const creatorDisplayName = (c: CompareItem, isEn = false) => c.displayName || c.userName || (isEn ? 'Creator' : 'Nhà sáng tạo');
 
 type VisualMetricKey = 'engagementRate' | 'followers' | 'avgViews' | 'avgLikes' | 'avgShares' | 'dataConfidence';
 
-const VISUAL_METRICS: { value: VisualMetricKey; label: string; format: (c: CompareItem) => string; getNum: (c: CompareItem) => number }[] = [
-  { value: 'engagementRate', label: 'Tỷ lệ tương tác', format: c => formatEr(c.metrics?.engagementRate), getNum: c => c.metrics?.engagementRate ?? 0 },
-  { value: 'followers', label: 'Người theo dõi', format: c => formatInt(c.metrics?.followers), getNum: c => c.metrics?.followers ?? 0 },
-  { value: 'avgViews', label: 'Lượt xem TB', format: c => formatInt(c.metrics?.avgViews), getNum: c => c.metrics?.avgViews ?? 0 },
-  { value: 'avgLikes', label: 'Lượt thích TB', format: c => formatInt(c.metrics?.avgLikes), getNum: c => c.metrics?.avgLikes ?? 0 },
-  { value: 'avgShares', label: 'Chia sẻ TB', format: c => formatInt(c.metrics?.avgShares), getNum: c => c.metrics?.avgShares ?? 0 },
-  { value: 'dataConfidence', label: 'Độ tin cậy dữ liệu', format: c => { const pct = confidencePct(c.metrics?.dataConfidence); return pct != null ? `${pct}%` : '—'; }, getNum: c => confidencePct(c.metrics?.dataConfidence) ?? 0 },
+const getVisualMetrics = (isEn: boolean): { value: VisualMetricKey; label: string; format: (c: CompareItem) => string; getNum: (c: CompareItem) => number }[] => [
+  { value: 'engagementRate', label: isEn ? 'Engagement rate' : 'Tỷ lệ tương tác', format: c => formatEr(c.metrics?.engagementRate, isEn), getNum: c => c.metrics?.engagementRate ?? 0 },
+  { value: 'followers', label: isEn ? 'Followers' : 'Người theo dõi', format: c => formatInt(c.metrics?.followers, isEn), getNum: c => c.metrics?.followers ?? 0 },
+  { value: 'avgViews', label: isEn ? 'Avg views' : 'Lượt xem TB', format: c => formatInt(c.metrics?.avgViews, isEn), getNum: c => c.metrics?.avgViews ?? 0 },
+  { value: 'avgLikes', label: isEn ? 'Avg likes' : 'Lượt thích TB', format: c => formatInt(c.metrics?.avgLikes, isEn), getNum: c => c.metrics?.avgLikes ?? 0 },
+  { value: 'avgShares', label: isEn ? 'Avg shares' : 'Chia sẻ TB', format: c => formatInt(c.metrics?.avgShares, isEn), getNum: c => c.metrics?.avgShares ?? 0 },
+  { value: 'dataConfidence', label: isEn ? 'Data confidence' : 'Độ tin cậy dữ liệu', format: c => { const pct = confidencePct(c.metrics?.dataConfidence); return pct != null ? `${pct}%` : '—'; }, getNum: c => confidencePct(c.metrics?.dataConfidence) ?? 0 },
 ];
 
 export default function ShortlistComparison({ data }: { data: Comparison }) {
+  const { i18n } = useTranslation();
+  const isEn = i18n.language?.toLowerCase().startsWith('en') ?? false;
   const navigate = useNavigate();
   const creators = data.creators.slice(0, 5);
+  const fields = useMemo(() => buildFields(isEn), [isEn]);
+  const VISUAL_METRICS = useMemo(() => getVisualMetrics(isEn), [isEn]);
 
   const [activeTab, setActiveTab] = useState<CompareTab>('overview');
   const [focusedRadarId, setFocusedRadarId] = useState<string | null>(null);
@@ -252,27 +257,27 @@ export default function ShortlistComparison({ data }: { data: Comparison }) {
       Math.round(Math.max(0, Math.min(100, (value / maxValue) * 100)));
     return [
       {
-        metric: 'Tương tác',
+        metric: isEn ? 'Engagement' : 'Tương tác',
         ...Object.fromEntries(creators.map(c => [c.creatorId, normalize(c.metrics?.engagementRate ?? 0, maxEngagement)])),
       },
       {
-        metric: 'Độ phủ',
+        metric: isEn ? 'Reach' : 'Độ phủ',
         ...Object.fromEntries(creators.map(c => [c.creatorId, Math.round(((c.metrics?.followers ?? 0) / maxFollowers) * 100)])),
       },
       {
-        metric: 'Lượt xem',
+        metric: isEn ? 'Views' : 'Lượt xem',
         ...Object.fromEntries(creators.map(c => [c.creatorId, Math.round(((c.metrics?.avgViews ?? 0) / maxViews) * 100)])),
       },
       {
-        metric: 'Lượt thích',
+        metric: isEn ? 'Likes' : 'Lượt thích',
         ...Object.fromEntries(creators.map(c => [c.creatorId, Math.round(((c.metrics?.avgLikes ?? 0) / maxLikes) * 100)])),
       },
       {
-        metric: 'Bình luận',
+        metric: isEn ? 'Comments' : 'Bình luận',
         ...Object.fromEntries(creators.map(c => [c.creatorId, Math.round(((c.metrics?.avgComments ?? 0) / maxComments) * 100)])),
       },
     ];
-  }, [creators]);
+  }, [creators, isEn]);
 
   const overviewMetricData = useMemo(() => {
     const maxFollowers = Math.max(1, ...creators.map(c => c.metrics?.followers ?? 0));
@@ -284,36 +289,36 @@ export default function ShortlistComparison({ data }: { data: Comparison }) {
       Math.round(Math.max(0, Math.min(100, (value / maxValue) * 100)));
     return [
       {
-        metric: 'Theo dõi',
+        metric: isEn ? 'Followers' : 'Theo dõi',
         ...Object.fromEntries(creators.map(c => [c.creatorId, normalize(c.metrics?.followers ?? 0, maxFollowers)])),
       },
       {
-        metric: 'Tương tác',
+        metric: isEn ? 'Engagement' : 'Tương tác',
         ...Object.fromEntries(creators.map(c => [c.creatorId, normalize(c.metrics?.engagementRate ?? 0, maxEngagement)])),
       },
       {
-        metric: 'Lượt xem',
+        metric: isEn ? 'Views' : 'Lượt xem',
         ...Object.fromEntries(creators.map(c => [c.creatorId, Math.round(((c.metrics?.avgViews ?? 0) / maxViews) * 100)])),
       },
       {
-        metric: 'Lượt thích',
+        metric: isEn ? 'Likes' : 'Lượt thích',
         ...Object.fromEntries(creators.map(c => [c.creatorId, Math.round(((c.metrics?.avgLikes ?? 0) / maxLikes) * 100)])),
       },
       {
-        metric: 'Chia sẻ',
+        metric: isEn ? 'Shares' : 'Chia sẻ',
         ...Object.fromEntries(creators.map(c => [c.creatorId, Math.round(((c.metrics?.avgShares ?? 0) / maxShares) * 100)])),
       },
     ];
-  }, [creators]);
+  }, [creators, isEn]);
 
   const overviewScatterData = useMemo(
     () => creators.map(c => ({
-      name: creatorDisplayName(c),
+      name: creatorDisplayName(c, isEn),
       x: Number(((c.metrics?.engagementRate ?? 0) * 100).toFixed(2)),
       y: c.metrics?.followers ?? 0,
       z: c.metrics?.avgViews ?? 0,
     })),
-    [creators]
+    [creators, isEn]
   );
 
   const chartColors = ['#7C3AED', '#2563EB', '#059669', '#D97706', '#64748B'];
@@ -338,7 +343,7 @@ export default function ShortlistComparison({ data }: { data: Comparison }) {
 
   return (
     <div className="sl-compare-v2-root">
-      <div className="sl-compare-tabs" role="tablist" aria-label="Nhóm tiêu chí so sánh">
+      <div className="sl-compare-tabs" role="tablist" aria-label={isEn ? 'Comparison sections' : 'Nhóm tiêu chí so sánh'}>
         <button
           type="button"
           role="tab"
@@ -346,7 +351,7 @@ export default function ShortlistComparison({ data }: { data: Comparison }) {
           className={`sl-compare-tab-pill${activeTab === 'overview' ? ' is-active' : ''}`}
           onClick={() => setActiveTab('overview')}
         >
-          Tổng quan
+          {isEn ? 'Overview' : 'Tổng quan'}
         </button>
         <button
           type="button"
@@ -355,7 +360,7 @@ export default function ShortlistComparison({ data }: { data: Comparison }) {
           className={`sl-compare-tab-pill${activeTab === 'detail' ? ' is-active' : ''}`}
           onClick={() => setActiveTab('detail')}
         >
-          Hiệu suất &amp; Hồ sơ
+          {isEn ? 'Performance & Profile' : 'Hiệu suất & Hồ sơ'}
         </button>
       </div>
 
@@ -366,10 +371,10 @@ export default function ShortlistComparison({ data }: { data: Comparison }) {
               <section className="sl-overview-radar-card">
                 <div className="sl-overview-card-head">
                   <div>
-                    <span className="sl-overview-kicker">Tổng quan năng lực</span>
-                    <h3>Bản đồ đối sánh hiệu suất</h3>
+                    <span className="sl-overview-kicker">{isEn ? 'Capability Overview' : 'Tổng quan năng lực'}</span>
+                    <h3>{isEn ? 'Performance Comparison Map' : 'Bản đồ đối sánh hiệu suất'}</h3>
                   </div>
-                  <span className="sl-overview-count">{creators.length} kênh</span>
+                  <span className="sl-overview-count">{creators.length} {isEn ? 'channels' : 'kênh'}</span>
                 </div>
                 <div className="sl-overview-radar-layout">
                   <div className="sl-overview-radar-chart">
@@ -398,7 +403,7 @@ export default function ShortlistComparison({ data }: { data: Comparison }) {
                           return (
                             <Radar
                               key={c.creatorId}
-                              name={creatorDisplayName(c)}
+                              name={creatorDisplayName(c, isEn)}
                               dataKey={c.creatorId}
                               stroke={chartColors[index % chartColors.length]}
                               fill={chartColors[index % chartColors.length]}
@@ -429,9 +434,9 @@ export default function ShortlistComparison({ data }: { data: Comparison }) {
                           }}
                         >
                           <span className="sl-overview-person-dot" style={{ background: chartColors[index % chartColors.length] }} />
-                          <CreatorAvatar size={28} src={c.avatarUrl || undefined} name={creatorDisplayName(c)} />
-                          <strong>{creatorDisplayName(c)}</strong>
-                          <span>{formatInt(c.metrics?.followers)} người theo dõi</span>
+                          <CreatorAvatar size={28} src={c.avatarUrl || undefined} name={creatorDisplayName(c, isEn)} />
+                          <strong>{creatorDisplayName(c, isEn)}</strong>
+                          <span>{formatInt(c.metrics?.followers, isEn)} {isEn ? 'followers' : 'người theo dõi'}</span>
                         </div>
                       );
                     })}
@@ -443,19 +448,25 @@ export default function ShortlistComparison({ data }: { data: Comparison }) {
                 <section className="sl-overview-chart-card">
                   <div className="sl-overview-card-head compact">
                     <div>
-                      <span className="sl-overview-kicker">Hiệu suất &amp; Tỷ lệ tương tác</span>
-                      <h3>Mối quan hệ hai chiều</h3>
+                      <span className="sl-overview-kicker">{isEn ? 'Performance & Engagement Rate' : 'Hiệu suất & Tỷ lệ tương tác'}</span>
+                      <h3>{isEn ? '2D Relationship' : 'Mối quan hệ hai chiều'}</h3>
                     </div>
                   </div>
                   <div className="sl-overview-scatter-chart">
                     <ResponsiveContainer width="100%" height="100%" debounce={80}>
                       <ScatterChart margin={{ top: 10, right: 12, bottom: 18, left: 0 }}>
                         <CartesianGrid stroke="#E2E8F0" />
-                        <XAxis type="number" dataKey="x" name="Tương tác" unit="%" tick={{ fill: '#64748B', fontSize: 10 }} />
-                        <YAxis type="number" dataKey="y" name="Người theo dõi" tick={{ fill: '#64748B', fontSize: 10 }} tickFormatter={value => formatInt(value)} />
+                        <XAxis type="number" dataKey="x" name={isEn ? 'Engagement' : 'Tương tác'} unit="%" tick={{ fill: '#64748B', fontSize: 10 }} />
+                        <YAxis type="number" dataKey="y" name={isEn ? 'Followers' : 'Người theo dõi'} tick={{ fill: '#64748B', fontSize: 10 }} tickFormatter={value => formatInt(value, isEn)} />
                         <ChartTooltip
                           cursor={{ strokeDasharray: '3 3' }}
-                          formatter={(value, name) => [name === 'x' ? `${value}%` : formatInt(Number(value)), name === 'x' ? 'Tương tác' : 'Người theo dõi']}
+                          formatter={(value, name, item) => {
+                            const isEr = item?.dataKey === 'x' || name === 'Tương tác' || name === 'Engagement';
+                            return [
+                              isEr ? `${value}%` : formatInt(Number(value), isEn),
+                              isEr ? (isEn ? 'Engagement rate' : 'Tỷ lệ tương tác') : (isEn ? 'Followers' : 'Người theo dõi'),
+                            ];
+                          }}
                           wrapperStyle={{ zIndex: 30, pointerEvents: 'none' }}
                           contentStyle={{
                             padding: '6px 9px',
@@ -476,9 +487,9 @@ export default function ShortlistComparison({ data }: { data: Comparison }) {
                   </div>
                   <div className="sl-overview-custom-legend">
                     {creators.map((c, index) => (
-                      <span key={c.creatorId} title={creatorDisplayName(c)}>
+                      <span key={c.creatorId} title={creatorDisplayName(c, isEn)}>
                         <i style={{ background: chartColors[index % chartColors.length] }} />
-                        <b>{creatorDisplayName(c)}</b>
+                        <b>{creatorDisplayName(c, isEn)}</b>
                       </span>
                     ))}
                   </div>
@@ -487,8 +498,8 @@ export default function ShortlistComparison({ data }: { data: Comparison }) {
                 <section className="sl-overview-chart-card">
                   <div className="sl-overview-card-head compact">
                     <div>
-                      <span className="sl-overview-kicker">Biểu đồ cột nhóm</span>
-                      <h3>Chỉ số thực tế tương đối</h3>
+                      <span className="sl-overview-kicker">{isEn ? 'Grouped Bar Chart' : 'Biểu đồ cột nhóm'}</span>
+                      <h3>{isEn ? 'Relative Metrics' : 'Chỉ số thực tế tương đối'}</h3>
                     </div>
                   </div>
                   <div className="sl-overview-bar-chart">
@@ -501,7 +512,7 @@ export default function ShortlistComparison({ data }: { data: Comparison }) {
                           <Bar
                             key={c.creatorId}
                             dataKey={c.creatorId}
-                            name={creatorDisplayName(c)}
+                            name={creatorDisplayName(c, isEn)}
                             fill={chartColors[index % chartColors.length]}
                             radius={[3, 3, 0, 0]}
                             maxBarSize={18}
@@ -527,9 +538,9 @@ export default function ShortlistComparison({ data }: { data: Comparison }) {
                   </div>
                   <div className="sl-overview-custom-legend">
                     {creators.map((c, index) => (
-                      <span key={c.creatorId} title={creatorDisplayName(c)}>
+                      <span key={c.creatorId} title={creatorDisplayName(c, isEn)}>
                         <i style={{ background: chartColors[index % chartColors.length] }} />
-                        <b>{creatorDisplayName(c)}</b>
+                        <b>{creatorDisplayName(c, isEn)}</b>
                       </span>
                     ))}
                   </div>
@@ -537,17 +548,17 @@ export default function ShortlistComparison({ data }: { data: Comparison }) {
               </div>
               <div className="sl-overview-widgets">
                 <section className="sl-panel sl-compare-insight-card">
-                  <h3 className="sl-compare-side-title"><CrownOutlined style={{ color: '#7C3AED' }} /> Nhận định nhanh</h3>
+                  <h3 className="sl-compare-side-title"><CrownOutlined style={{ color: '#7C3AED' }} /> {isEn ? 'Quick Insights' : 'Nhận định nhanh'}</h3>
                   <div className="sl-compare-insight-list">
-                    {insights.reachLeader && <div className="sl-compare-insight-item"><span className="sl-compare-insight-icon is-amber"><CrownOutlined /></span><div><strong>Độ phủ:</strong>{' '}<span>{creatorDisplayName(insights.reachLeader)} ({formatInt(insights.reachLeader.metrics?.followers)})</span></div></div>}
-                    {insights.erLeader && <div className="sl-compare-insight-item"><span className="sl-compare-insight-icon is-emerald"><RiseOutlined /></span><div><strong>Tương tác:</strong>{' '}<span>{creatorDisplayName(insights.erLeader)} ({formatEr(insights.erLeader.metrics?.engagementRate)})</span></div></div>}
-                    {insights.confidenceLeader && <div className="sl-compare-insight-item"><span className="sl-compare-insight-icon is-blue"><SafetyCertificateOutlined /></span><div><strong>Tin cậy:</strong>{' '}<span>{creatorDisplayName(insights.confidenceLeader)} ({confidencePct(insights.confidenceLeader.metrics?.dataConfidence) ?? 0}%)</span></div></div>}
+                    {insights.reachLeader && <div className="sl-compare-insight-item"><span className="sl-compare-insight-icon is-amber"><CrownOutlined /></span><div><strong>{isEn ? 'Reach:' : 'Độ phủ:'}</strong>{' '}<span>{creatorDisplayName(insights.reachLeader, isEn)} ({formatInt(insights.reachLeader.metrics?.followers, isEn)})</span></div></div>}
+                    {insights.erLeader && <div className="sl-compare-insight-item"><span className="sl-compare-insight-icon is-emerald"><RiseOutlined /></span><div><strong>{isEn ? 'Engagement:' : 'Tương tác:'}</strong>{' '}<span>{creatorDisplayName(insights.erLeader, isEn)} ({formatEr(insights.erLeader.metrics?.engagementRate, isEn)})</span></div></div>}
+                    {insights.confidenceLeader && <div className="sl-compare-insight-item"><span className="sl-compare-insight-icon is-blue"><SafetyCertificateOutlined /></span><div><strong>{isEn ? 'Confidence:' : 'Tin cậy:'}</strong>{' '}<span>{creatorDisplayName(insights.confidenceLeader, isEn)} ({confidencePct(insights.confidenceLeader.metrics?.dataConfidence) ?? 0}%)</span></div></div>}
                   </div>
                 </section>
 
                 <section className="sl-panel sl-compare-visual-card">
                   <div className="sl-compare-visual-head">
-                    <h3 className="sl-compare-side-title"><BarChartOutlined style={{ color: '#64748B' }} /> So sánh trực quan</h3>
+                    <h3 className="sl-compare-side-title"><BarChartOutlined style={{ color: '#64748B' }} /> {isEn ? 'Visual Comparison' : 'So sánh trực quan'}</h3>
                     <Select size="small" placement="bottomRight" popupMatchSelectWidth={false} value={visualMetric} onChange={setVisualMetric} options={VISUAL_METRICS.map(m => ({ value: m.value, label: m.label }))} style={{ minWidth: 140 }} />
                   </div>
                   <div className="sl-compare-visual-bars">
@@ -555,9 +566,9 @@ export default function ShortlistComparison({ data }: { data: Comparison }) {
                       const val = activeVisualSpec.getNum(c);
                       const pct = sortedVisualCreators.maxVal > 0 && val > 0 ? Math.max(8, Math.round((val / sortedVisualCreators.maxVal) * 100)) : 0;
                       return <div key={c.creatorId} className="sl-compare-visual-row">
-                        <CreatorAvatar size={28} src={c.avatarUrl || undefined} name={creatorDisplayName(c)} />
+                        <CreatorAvatar size={28} src={c.avatarUrl || undefined} name={creatorDisplayName(c, isEn)} />
                         <div className="sl-compare-visual-track-wrap">
-                          <div className="sl-compare-visual-meta"><span>{creatorDisplayName(c)}</span><strong>{activeVisualSpec.format(c)}</strong></div>
+                          <div className="sl-compare-visual-meta"><span>{creatorDisplayName(c, isEn)}</span><strong>{activeVisualSpec.format(c)}</strong></div>
                           <div className="sl-compare-visual-track"><div className="sl-compare-visual-fill" style={{ width: `${pct}%`, background: idx === 0 ? '#6D28D9' : '#CBD5E1' }} /></div>
                         </div>
                       </div>;
@@ -566,11 +577,11 @@ export default function ShortlistComparison({ data }: { data: Comparison }) {
                 </section>
 
                 <section className="sl-panel sl-compare-readiness-card">
-                  <h3 className="sl-compare-side-title"><SafetyCertificateOutlined style={{ color: '#64748B' }} /> Độ sẵn sàng dữ liệu</h3>
+                  <h3 className="sl-compare-side-title"><SafetyCertificateOutlined style={{ color: '#64748B' }} /> {isEn ? 'Data Readiness' : 'Độ sẵn sàng dữ liệu'}</h3>
                   <div className="sl-compare-readiness-list">
-                    <div className="sl-compare-readiness-row"><span>Đã xác minh kênh</span><strong>{creators.filter(c => c.verifiedByInfluencerMatch).length}/{creators.length} kênh</strong></div>
-                    <div className="sl-compare-readiness-row"><span>Dữ liệu mới cập nhật</span><strong>{creators.filter(c => c.metrics?.freshnessStatus === 'FRESH').length}/{creators.length} kênh</strong></div>
-                    <div className="sl-compare-readiness-row"><span>Đã có báo giá</span><strong>{creators.filter(c => ['AVAILABLE', 'READY', 'RATE_CARD'].includes(c.feeAssessmentStatus?.trim().toUpperCase() ?? '')).length}/{creators.length} kênh</strong></div>
+                    <div className="sl-compare-readiness-row"><span>{isEn ? 'Verified channels' : 'Đã xác minh kênh'}</span><strong>{creators.filter(c => c.verifiedByInfluencerMatch).length}/{creators.length} {isEn ? 'channels' : 'kênh'}</strong></div>
+                    <div className="sl-compare-readiness-row"><span>{isEn ? 'Freshly updated data' : 'Dữ liệu mới cập nhật'}</span><strong>{creators.filter(c => c.metrics?.freshnessStatus === 'FRESH').length}/{creators.length} {isEn ? 'channels' : 'kênh'}</strong></div>
+                    <div className="sl-compare-readiness-row"><span>{isEn ? 'Quote available' : 'Đã có báo giá'}</span><strong>{creators.filter(c => ['AVAILABLE', 'READY', 'RATE_CARD'].includes(c.feeAssessmentStatus?.trim().toUpperCase() ?? '')).length}/{creators.length} {isEn ? 'channels' : 'kênh'}</strong></div>
                   </div>
                 </section>
               </div>
@@ -583,19 +594,19 @@ export default function ShortlistComparison({ data }: { data: Comparison }) {
             style={{ ['--compare-cols' as string]: creators.length }}
           >
             <div className="sl-compare-matrix-head">
-              <div className="sl-compare-cell sl-compare-label-col">Tiêu chí</div>
+              <div className="sl-compare-cell sl-compare-label-col">{isEn ? 'Criteria' : 'Tiêu chí'}</div>
               {creators.map(item => {
                 const wins = winCounts.get(item.creatorId) ?? 0;
                 const isLeader = maxWins > 0 && wins === maxWins;
                 return (
                   <div key={item.creatorId} className={`sl-compare-cell sl-compare-creator-col${isLeader ? ' is-leader' : ''}`}>
                     <div className="sl-compare-creator-top">
-                      <CreatorAvatar size={40} src={item.avatarUrl || undefined} name={creatorDisplayName(item)} />
+                      <CreatorAvatar size={40} src={item.avatarUrl || undefined} name={creatorDisplayName(item, isEn)} />
                       <div className="sl-compare-creator-info">
-                        <strong title={creatorDisplayName(item)}>{creatorDisplayName(item)}</strong>
+                        <strong title={creatorDisplayName(item, isEn)}>{creatorDisplayName(item, isEn)}</strong>
                         <span>{item.userName ? '@' + item.userName.replace(/^@+/, '') : '—'}</span>
                         <span className="sl-compare-creator-subline">
-                          {formatPlatformLabel(item.platform) || 'Nền tảng chưa rõ'}
+                          {formatPlatformLabel(item.platform) || (isEn ? 'Unknown platform' : 'Nền tảng chưa rõ')}
                         </span>
                       </div>
                     </div>
@@ -605,7 +616,7 @@ export default function ShortlistComparison({ data }: { data: Comparison }) {
                         className="sl-compare-profile-link"
                         onClick={() => navigate(`/creators/${item.creatorId}?campaignId=${encodeURIComponent(data.campaignId)}`, { state: { from: 'compare', returnTo: '/creators/shortlist/compare', campaignId: data.campaignId } })}
                       >
-                        Xem hồ sơ
+                        {isEn ? 'View profile' : 'Xem hồ sơ'}
                       </button>
                     </div>
                   </div>
@@ -656,7 +667,7 @@ export default function ShortlistComparison({ data }: { data: Comparison }) {
                       <div key={item.creatorId} className={`sl-compare-cell${isBest ? ' is-best' : ''}`}>
                         <div className="sl-compare-val-row">
                           <span className="sl-compare-val-text">{display}</span>
-                          {isBest && <span className="sl-compare-best-dot">Cao nhất</span>}
+                          {isBest && <span className="sl-compare-best-dot">{isEn ? 'Highest' : 'Cao nhất'}</span>}
                         </div>
                         {row.numeric && (
                           <div className="sl-compare-bar-track" aria-hidden>
@@ -679,13 +690,13 @@ export default function ShortlistComparison({ data }: { data: Comparison }) {
             {creators.map(item => (
               <article key={item.creatorId} className="sl-compare-mobile-card">
                 <header className="sl-compare-mobile-head">
-                  <CreatorAvatar size={40} src={item.avatarUrl || undefined} name={creatorDisplayName(item)} />
+                  <CreatorAvatar size={40} src={item.avatarUrl || undefined} name={creatorDisplayName(item, isEn)} />
                   <div>
-                    <strong>{creatorDisplayName(item)}</strong>
-                    <span>{item.userName ? '@' + item.userName.replace(/^@+/, '') : '—'} · {text(item.platform)}</span>
+                    <strong>{creatorDisplayName(item, isEn)}</strong>
+                    <span>{item.userName ? '@' + item.userName.replace(/^@+/, '') : '—'} · {text(item.platform, isEn)}</span>
                   </div>
                   <Tag color={item.verifiedByInfluencerMatch ? 'green' : 'default'} style={{ marginLeft: 'auto', marginInlineEnd: 0 }}>
-                    {item.verifiedByInfluencerMatch ? 'Đã xác minh' : 'Chưa xác minh'}
+                    {item.verifiedByInfluencerMatch ? (isEn ? 'Verified' : 'Đã xác minh') : (isEn ? 'Unverified' : 'Chưa xác minh')}
                   </Tag>
                 </header>
                 <dl className="sl-compare-mobile-grid">

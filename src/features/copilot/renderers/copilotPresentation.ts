@@ -150,12 +150,36 @@ export function presentCopilotText(value: string, en: boolean): string {
     .replace(/\bPROCESSING\b/g, 'đang chuẩn bị')
     .replace(/\bFAILED\b/g, 'chưa lấy được tự động')
     .replace(/\bCopilot\b/gi, 'Trợ lý Match')
+    .replace(/\bMatchScore\b/gi, 'Điểm phù hợp')
+    .replace(/\bConfidence\b/gi, 'Độ tin cậy')
+    .replace(/\bPrimary\b/gi, 'Phù hợp cao')
+    .replace(/\bProvisional\b/gi, 'Tiềm năng')
+    .replace(/\bExcluded\b/gi, 'Chưa đạt điều kiện')
+    .replace(/\bCreators?\b/gi, 'Nhà sáng tạo')
+    .replace(/\bBrands?\b/gi, 'Thương hiệu')
+    .replace(/\bPreflight\b/gi, 'Kiểm tra điều kiện')
     .replace(/Gợi ý nhà sáng tạo yêu cầu (?:chuẩn bị dữ liệu|mức độ chuẩn bị dữ liệu) (?:ở trạng thái )?đã sẵn sàng\.?/gi, 'Cần chuẩn bị xong dữ liệu chiến dịch trước khi có thể gợi ý nhà sáng tạo.');
 
-  return text
+  const cleaned = text
+    .replace(/(?:Copilot|Trợ lý Match) chưa được triển khai cho phân hệ này\s*\(UNSUPPORTED\)\.?/gi, 'Trang này chưa có dữ liệu chiến dịch cụ thể. Bạn hãy mở một chiến dịch để mình hỗ trợ chi tiết nhé!')
+    .replace(/Lõi (?:Copilot|Trợ lý Match) dùng chung chỉ định tuyến tới các domain adapter đã được triển khai\.?/gi, '')
+    .replace(/Shared (?:Copilot|Match Assistant) core only routes to implemented domain adapters\.?/gi, '')
+    .replace(/:\s*MatchScore thể hiện độ phù hợp tổng thể[\s\S]*$/i, '.')
+    .replace(/:\s*MatchScore reflects overall fit[\s\S]*$/i, '.')
     .replace(/Mức độ chuẩn bị dữ liệu hiện tại của chiến dịch là đã sẵn sàng\.?/gi, 'Chiến dịch đã chuẩn bị xong dữ liệu để gợi ý nhà sáng tạo.')
     .replace(/Trạng thái chuẩn bị dữ liệu hiện tại của chiến dịch là đã sẵn sàng\.?/gi, 'Chiến dịch đã chuẩn bị xong dữ liệu để gợi ý nhà sáng tạo.')
-    .replace(/\s+([.,;:!?])/g, '$1');
+    .replace(/\s*\(AI diễn giải tạm thời không khả dụng\)\.?/gi, '')
+    .replace(/Đang dùng chế độ tổng hợp xác thực\.?/gi, '')
+    .replace(/\s+([.,;:!?])/g, '$1')
+    .trim();
+
+  if (cleaned.length > 260) {
+    const sentences = cleaned.split(/(?<=[.!?])\s+/).filter(Boolean);
+    if (sentences.length > 2) {
+      return sentences.slice(0, 2).join(' ');
+    }
+  }
+  return cleaned;
 }
 
 export function presentFactLabel(fact: CopilotFact, en: boolean): string {

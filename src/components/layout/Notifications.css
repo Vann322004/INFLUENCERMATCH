@@ -29,3 +29,30 @@
   .notification-panel .ant-btn, .notification-bell { min-height: 44px; }
   .notification-bell { min-width: 44px; }
 }
+
+.ant-notification-topRight {
+  top: 68px !important;
+  right: 20px !important;
+}
+
+.notification-live-toast {
+  width: 330px !important;
+  padding: 12px 14px !important;
+  border-radius: 12px !important;
+  border: 1px solid #DDD6FE !important;
+  border-left: 4px solid #6D28D9 !important;
+  box-shadow: 0 10px 25px -5px rgba(15, 23, 42, 0.12) !important;
+}
+
+.notification-live-toast .ant-notification-notice-message {
+  font-size: 13.5px !important;
+  font-weight: 700 !important;
+  color: #0F172A !important;
+  margin-bottom: 4px !important;
+}
+
+.notification-live-toast .ant-notification-notice-description {
+  font-size: 12.5px !important;
+  color: #475569 !important;
+  line-height: 1.45 !important;
+}

@@ -1,7 +1,9 @@
 import { useEffect, useMemo, useState } from 'react';
+import { useTranslation } from 'react-i18next';
 import { Button, Empty, Modal, Select } from 'antd';
 import { CheckCircleOutlined, SwapOutlined } from '@ant-design/icons';
 import CreatorAvatar from '../../pages/creator/components/discovery/CreatorAvatar';
+import { formatCreatorNicheLabel } from '../../pages/creator/components/discovery/discoveryUtils';
 import { DOWNWARD_SELECT_PLACEMENTS } from '../../utils/selectPlacements';
 import type { CreatorRecommendationItemDto, RecommendationRun } from '../../types/api/aiRecommendation.types';
 
@@ -14,13 +16,13 @@ interface RecommendationCompareModalProps {
   onClose: () => void;
 }
 
-const fmtScore = (value?: number | null) =>
+const fmtScore = (value?: number | null, isEn = false) =>
   typeof value === 'number' && Number.isFinite(value)
-    ? value.toLocaleString('vi-VN', { minimumFractionDigits: 1, maximumFractionDigits: 1 })
+    ? value.toLocaleString(isEn ? 'en-US' : 'vi-VN', { minimumFractionDigits: 1, maximumFractionDigits: 1 })
     : '—';
 
-const fmtInt = (value?: number | null) =>
-  typeof value === 'number' && Number.isFinite(value) ? Math.round(value).toLocaleString('vi-VN') : '—';
+const fmtInt = (value?: number | null, isEn = false) =>
+  typeof value === 'number' && Number.isFinite(value) ? Math.round(value).toLocaleString(isEn ? 'en-US' : 'vi-VN') : '—';
 
 function getM4Score(item?: CreatorRecommendationItemDto | null): number | null {
   const b = item?.scoreBreakdown;
@@ -36,6 +38,8 @@ export default function RecommendationCompareModal({
   onSelectRun,
   onClose,
 }: RecommendationCompareModalProps) {
+  const { i18n } = useTranslation();
+  const isEn = i18n.language?.toLowerCase().startsWith('en') ?? false;
   const comparableRuns = useMemo(
     () => runs.filter(r => r.status === 'COMPLETED' && Array.isArray(r.scoringSnapshot) && r.scoringSnapshot.length > 0),
     [runs]
@@ -96,6 +100,17 @@ export default function RecommendationCompareModal({
     beforeRun.contextVersion === afterRun.contextVersion &&
     (beforeRun.scoringPolicyVersion ?? '') === (afterRun.scoringPolicyVersion ?? '');
 
+  const isMmrCompare =
+    !!beforeRun &&
+    !!afterRun &&
+    beforeRun.runMetadata?.rankingMode !== afterRun.runMetadata?.rankingMode &&
+    (beforeRun.runMetadata?.rankingMode === 'DIVERSIFIED_MATCH' ||
+      afterRun.runMetadata?.rankingMode === 'DIVERSIFIED_MATCH');
+  const mmrLambda =
+    afterRun?.runMetadata?.rankingMode === 'DIVERSIFIED_MATCH'
+      ? afterRun.runMetadata?.lambdaUsed
+      : beforeRun?.runMetadata?.lambdaUsed;
+
   const hasAnyScoreChange = useMemo(
     () =>
       rows.some(
@@ -114,7 +129,7 @@ export default function RecommendationCompareModal({
 
   const runOptions = comparableRuns.map((run, idx) => ({
     value: run.id,
-    label: `Lượt #${comparableRuns.length - idx} · ${formatDate(run.createdAt).replace(/\s*\(UTC\+7\)/i, '')}`,
+    label: `${isEn ? 'Run' : 'Lượt'} #${comparableRuns.length - idx} · ${formatDate(run.createdAt).replace(/\s*\(UTC\+7\)/i, '')}`,
   }));
 
   return (
@@ -127,17 +142,19 @@ export default function RecommendationCompareModal({
             <div style={{ fontSize: 12, color: '#64748B', textAlign: 'left', flex: '1 1 280px' }}>
               {topGainer ? (
                 <>
-                  <strong style={{ color: '#0F172A' }}>Thay đổi nổi bật:</strong>{' '}
+                  <strong style={{ color: '#0F172A' }}>{isEn ? 'Notable change:' : 'Thay đổi nổi bật:'}</strong>{' '}
                   <strong style={{ color: '#0F172A' }}>{topGainer.item.displayName || topGainer.item.userName}</strong>{' '}
-                  tăng <strong style={{ color: '#059669' }}>+{fmtScore(topGainer.delta)} điểm</strong> ở Lượt #{afterRunNumber}.
+                  {isEn ? 'gained' : 'tăng'} <strong style={{ color: '#059669' }}>+{fmtScore(topGainer.delta, isEn)} {isEn ? 'pts' : 'điểm'}</strong> {isEn ? `in Run #${afterRunNumber}` : `ở Lượt #${afterRunNumber}`}.
                 </>
               ) : (
-                `Điểm phù hợp tổng hợp từ lịch sử hợp tác (M1) và gu thương hiệu (M4) trên ${rows.length} kênh đã chấm.`
+                isEn
+                  ? `Composite match score from collaboration history (M1) and brand affinity (M4) across ${rows.length} scored channels.`
+                  : `Điểm phù hợp tổng hợp từ lịch sử hợp tác (M1) và gu thương hiệu (M4) trên ${rows.length} kênh đã chấm.`
               )}
             </div>
             <div style={{ display: 'flex', gap: 8 }}>
               <Button onClick={onClose} style={{ borderRadius: 8 }}>
-                Đóng
+                {isEn ? 'Close' : 'Đóng'}
               </Button>
               {onSelectRun && afterRun && (
                 <Button
@@ -148,7 +165,7 @@ export default function RecommendationCompareModal({
                   }}
                   style={{ borderRadius: 8, fontWeight: 600 }}
                 >
-                  Xem kết quả Lượt #{afterRunNumber}
+                  {isEn ? `View Run #${afterRunNumber}` : `Xem kết quả Lượt #${afterRunNumber}`}
                 </Button>
               )}
             </div>
@@ -181,17 +198,17 @@ export default function RecommendationCompareModal({
           </span>
           <div style={{ minWidth: 0 }}>
             <div style={{ fontSize: 15.5, fontWeight: 700, color: '#0F172A', lineHeight: 1.25 }}>
-              So sánh thay đổi giữa 2 lượt chạy
+              {isEn ? 'Compare changes between 2 runs' : 'So sánh thay đổi giữa 2 lượt chạy'}
             </div>
             <div style={{ fontSize: 12, fontWeight: 400, color: '#64748B', marginTop: 2, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
-              Chiến dịch: {campaignName}
+              {isEn ? 'Campaign:' : 'Chiến dịch:'} {campaignName}
             </div>
           </div>
         </div>
       }
     >
       {comparableRuns.length === 0 ? (
-        <Empty description="Chưa có lượt đánh giá hoàn tất nào để so sánh." />
+        <Empty description={isEn ? 'No completed evaluation runs available to compare.' : 'Chưa có lượt đánh giá hoàn tất nào để so sánh.'} />
       ) : (
         <div style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
           {/* Thanh chọn lượt chạy + trạng thái */}
@@ -207,7 +224,7 @@ export default function RecommendationCompareModal({
             }}
           >
             <div style={{ display: 'flex', alignItems: 'center', gap: 6, flexWrap: 'wrap', minWidth: 0 }}>
-              <span style={{ fontSize: 11, fontWeight: 700, color: '#64748B' }}>TRƯỚC</span>
+              <span style={{ fontSize: 11, fontWeight: 700, color: '#64748B' }}>{isEn ? 'BEFORE' : 'TRƯỚC'}</span>
               <Select
                 size="small"
                 value={beforeRun?.id}
@@ -218,7 +235,7 @@ export default function RecommendationCompareModal({
                 style={{ width: 205 }}
               />
               <span style={{ color: '#9333EA', fontWeight: 700 }}>→</span>
-              <span style={{ fontSize: 11, fontWeight: 700, color: '#6D28D9' }}>SAU</span>
+              <span style={{ fontSize: 11, fontWeight: 700, color: '#6D28D9' }}>{isEn ? 'AFTER' : 'SAU'}</span>
               <Select
                 size="small"
                 value={afterRun?.id}
@@ -241,7 +258,7 @@ export default function RecommendationCompareModal({
                   fontWeight: 600,
                 }}
               >
-                Mới có 1 lượt đánh giá
+                {isEn ? 'Only 1 evaluation run so far' : 'Mới có 1 lượt đánh giá'}
               </span>
             ) : sameContext ? (
               <span
@@ -251,14 +268,20 @@ export default function RecommendationCompareModal({
                   gap: 5,
                   padding: '3px 11px',
                   borderRadius: 999,
-                  background: '#ECFDF5',
-                  color: '#047857',
+                  background: isMmrCompare ? '#F5F3FF' : '#ECFDF5',
+                  color: isMmrCompare ? '#6D28D9' : '#047857',
                   fontSize: 11.5,
                   fontWeight: 600,
                 }}
               >
                 <CheckCircleOutlined />
-                {hasAnyScoreChange ? 'Cùng tiêu chí · Đã cập nhật điểm mới' : 'Cùng tiêu chí · Không có thay đổi điểm'}
+                {isMmrCompare
+                  ? (isEn
+                    ? `MMR Rerank (λ = ${(mmrLambda ?? 0.7).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}) · Same scores, diversified order`
+                    : `MMR (λ = ${(mmrLambda ?? 0.7).toLocaleString('vi-VN', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}) · Giữ nguyên điểm, đa dạng theo nội dung & ngành`)
+                  : hasAnyScoreChange
+                    ? (isEn ? 'Same criteria · Updated scores' : 'Cùng tiêu chí · Đã cập nhật điểm mới')
+                    : (isEn ? 'Same criteria · No score changes' : 'Cùng tiêu chí · Không có thay đổi điểm')}
               </span>
             ) : (
               <span
@@ -271,7 +294,7 @@ export default function RecommendationCompareModal({
                   fontWeight: 600,
                 }}
               >
-                Khác tiêu chí chiến dịch giữa 2 lượt
+                {isEn ? 'Different campaign criteria across runs' : 'Khác tiêu chí chiến dịch giữa 2 lượt'}
               </span>
             )}
           </div>
@@ -281,11 +304,11 @@ export default function RecommendationCompareModal({
             <table style={{ width: '100%', minWidth: 740, borderCollapse: 'collapse', fontSize: 12.5 }}>
               <thead style={{ position: 'sticky', top: 0, zIndex: 1, background: '#FFFFFF' }}>
                 <tr style={{ borderBottom: '1px solid #E2E8F0', textAlign: 'left', color: '#64748B', fontSize: 11.5, fontWeight: 600 }}>
-                  <th style={{ padding: '8px 10px' }}>Nhà sáng tạo</th>
-                  <th style={{ padding: '8px 10px' }}>Lịch sử (M1)</th>
-                  <th style={{ padding: '8px 10px' }}>Gu thương hiệu (M4)</th>
-                  <th style={{ padding: '8px 10px' }}>Điểm phù hợp</th>
-                  <th style={{ padding: '8px 10px', textAlign: 'right' }}>Trạng thái</th>
+                  <th style={{ padding: '8px 10px' }}>{isEn ? 'Creator' : 'Nhà sáng tạo'}</th>
+                  <th style={{ padding: '8px 10px' }}>{isEn ? 'History (M1)' : 'Lịch sử (M1)'}</th>
+                  <th style={{ padding: '8px 10px' }}>{isEn ? 'Brand Fit (M4)' : 'Gu thương hiệu (M4)'}</th>
+                  <th style={{ padding: '8px 10px' }}>{isEn ? 'Match Score' : 'Điểm phù hợp'}</th>
+                  <th style={{ padding: '8px 10px', textAlign: 'right' }}>{isEn ? 'Status' : 'Trạng thái'}</th>
                 </tr>
               </thead>
               <tbody>
@@ -318,7 +341,19 @@ export default function RecommendationCompareModal({
                               {row.item.displayName || row.item.userName}
                             </div>
                             <div style={{ fontSize: 11.5, color: '#64748B' }}>
-                              @{row.item.userName.replace(/^@+/, '')} · {row.item.platform}
+                              {(() => {
+                                const primaryNiche = [row.item.niche, row.item.category]
+                                  .flatMap(v => (v ? v.split(/[,;]/) : []))
+                                  .map(s => formatCreatorNicheLabel(s.trim(), isEn))
+                                  .find(Boolean);
+                                return [
+                                  `@${row.item.userName.replace(/^@+/, '')}`,
+                                  row.item.platform,
+                                  primaryNiche,
+                                ]
+                                  .filter(Boolean)
+                                  .join(' · ');
+                              })()}
                             </div>
                           </div>
                         </div>
@@ -326,28 +361,32 @@ export default function RecommendationCompareModal({
 
                       <td style={{ padding: '10px 10px' }}>
                         <div style={{ fontWeight: 600, color: hasM1After ? '#059669' : '#475569' }}>
-                          {m1Changed ? `${fmtScore(bm1)} → ${fmtScore(am1)}` : fmtScore(am1)}
+                          {m1Changed ? `${fmtScore(bm1, isEn)} → ${fmtScore(am1, isEn)}` : fmtScore(am1, isEn)}
                         </div>
                         <div style={{ fontSize: 11, color: '#64748B', marginTop: 1 }}>
                           {hasM1After
-                            ? `${fmtInt(am?.eligibleEvaluatedCollaborations)} hợp tác · ${fmtInt(am?.distinctBrandCount)} thương hiệu`
-                            : 'Chưa có dữ liệu hợp tác'}
+                            ? (isEn
+                              ? `${fmtInt(am?.eligibleEvaluatedCollaborations, isEn)} collabs · ${fmtInt(am?.distinctBrandCount, isEn)} brands`
+                              : `${fmtInt(am?.eligibleEvaluatedCollaborations)} hợp tác · ${fmtInt(am?.distinctBrandCount)} thương hiệu`)
+                            : (isEn ? 'No collaboration data yet' : 'Chưa có dữ liệu hợp tác')}
                         </div>
                       </td>
 
                       <td style={{ padding: '10px 10px' }}>
                         <div style={{ fontWeight: 600, color: '#0F172A' }}>
-                          {m4Changed ? `${fmtScore(bm4)} → ${fmtScore(am4)}` : fmtScore(am4)}
+                          {m4Changed ? `${fmtScore(bm4, isEn)} → ${fmtScore(am4, isEn)}` : fmtScore(am4, isEn)}
                         </div>
                         <div style={{ fontSize: 11, color: '#64748B', marginTop: 1 }}>
-                          {am?.m4LearnedScore != null ? 'Khớp gu thương hiệu' : 'Theo tiêu chí chiến dịch'}
+                          {am?.m4LearnedScore != null
+                            ? (isEn ? 'Matched brand taste' : 'Khớp gu thương hiệu')
+                            : (isEn ? 'By campaign criteria' : 'Theo tiêu chí chiến dịch')}
                         </div>
                       </td>
 
                       <td style={{ padding: '10px 10px' }}>
                         <div style={{ display: 'flex', alignItems: 'center', gap: 6, flexWrap: 'wrap' }}>
                           <strong style={{ color: '#6D28D9', fontSize: 14 }}>
-                            {hasDelta ? `${fmtScore(row.beforeFinal)} → ${fmtScore(row.afterFinal)}` : fmtScore(row.afterFinal)}
+                            {hasDelta ? `${fmtScore(row.beforeFinal, isEn)} → ${fmtScore(row.afterFinal, isEn)}` : fmtScore(row.afterFinal, isEn)}
                           </strong>
                           <span
                             style={{
@@ -372,7 +411,7 @@ export default function RecommendationCompareModal({
                                 fontWeight: 700,
                               }}
                             >
-                              {row.delta! > 0 ? `+${fmtScore(row.delta)}` : fmtScore(row.delta)}
+                              {row.delta! > 0 ? `+${fmtScore(row.delta, isEn)}` : fmtScore(row.delta, isEn)}
                             </span>
                           )}
                         </div>
@@ -390,7 +429,7 @@ export default function RecommendationCompareModal({
                             color: hasM1After ? '#047857' : '#475569',
                           }}
                         >
-                          {hasM1After ? 'Đã có lịch sử' : 'Tham khảo'}
+                          {hasM1After ? (isEn ? 'Has history' : 'Đã có lịch sử') : (isEn ? 'Provisional' : 'Tham khảo')}
                         </span>
                       </td>
                     </tr>

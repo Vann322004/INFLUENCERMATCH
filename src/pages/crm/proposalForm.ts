@@ -1,3 +1,4 @@
+import { targets, types, type Kpi } from './kpis';
 import { wf } from '../../i18n/workflow.ts';
 import type { Deal, ProposalUnit } from '../../services/api/dealService';
 
@@ -6,15 +7,17 @@ export interface ProposalForm {
   fee: number;
   terms: string;
   units: UnitForm[];
+  kpis?: Kpi[];
   kpiType?: string;
   kpiTarget?: number | null;
 }
 
 export function proposalPayload(values: ProposalForm, deal: Deal) {
   if (!Number.isSafeInteger(values.fee) || values.fee <= 0 || !values.terms?.trim() || values.terms.trim().length > 4000) throw new Error(wf('enterAValidVNDFeeAndTerms'));
-  if ((values.kpiType && (!['VIEWS', 'CLICKS', 'LIKES', 'COMMENTS', 'SHARES'].includes(values.kpiType)
-      || !Number.isSafeInteger(values.kpiTarget) || (values.kpiTarget ?? 0) <= 0))
-    || (!values.kpiType && values.kpiTarget != null)) throw new Error(wf('selectKPITypeAndAPositiveInteger'));
+  const kpis = targets(values).map(({type,target}) => ({type,target}));
+  if (kpis.length > 5 || new Set(kpis.map(k => k.type)).size !== kpis.length ||
+      kpis.some(k => !types.some(type => type === k.type) || !Number.isSafeInteger(k.target) || k.target <= 0))
+    throw new Error(wf('selectKPITypeAndAPositiveInteger'));
   if (!values.units?.length || values.units.length > 100) throw new Error(wf('specifyToDeliverables'));
   const deliverables: ProposalUnit[] = values.units.map(unit => {
     const acceptanceChecklist = unit.checklist?.split('\n').map(line => line.trim()).filter(Boolean) ?? [];
@@ -33,8 +36,7 @@ export function proposalPayload(values: ProposalForm, deal: Deal) {
     currency: 'VND',
     terms: values.terms.trim(),
     deliverables,
-    kpiType: values.kpiType || null,
-    kpiTarget: values.kpiType ? values.kpiTarget : null,
+    kpis,
   };
 }
 
@@ -84,8 +86,7 @@ export function invitationTemplateValues(
   return {
     fee: template.fee,
     terms: template.terms,
-    kpiType: 'VIEWS',
-    kpiTarget: template.views,
+    kpis: template.views ? [{type:'VIEWS', target:template.views}] : [],
     units: channels.map(({ creatorId }) => ({
       creatorId,
       contentType: template.label,

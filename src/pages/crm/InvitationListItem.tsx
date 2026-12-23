@@ -1,7 +1,7 @@
 import { wf, workflowMoney } from '../../i18n/workflow.ts';
 import { useTranslation } from 'react-i18next';
 import NegotiationSummary from './NegotiationSummary';
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { Fragment, useCallback, useEffect, useRef, useState } from 'react';
 import { App, Button, Tooltip } from 'antd';
 import { CheckCircleFilled, ClockCircleOutlined, EyeOutlined, MailOutlined, VideoCameraOutlined } from '@ant-design/icons';
 import CreatorAvatar from '../creator/components/discovery/CreatorAvatar';
@@ -13,8 +13,9 @@ import { getErrorMessage } from '../../i18n/workflowErrors';
 
 const deliveryCache = new Map<string, Delivery | null>();
 
-export default function InvitationListItem({ deal, name, readOnly, onOpen, onOpenContract }: {
-  deal: Deal; name: string; readOnly: boolean; onOpen: () => void;
+export default function InvitationListItem({ deal, name, avatar, readOnly, onOpen, onOpenContract, analysisControl }: {
+  analysisControl?: import("react").ReactNode;
+  deal: Deal; name: string; avatar?: string; readOnly: boolean; onOpen: () => void;
   onOpenContract: (id: string, readOnly: boolean) => void;
 }) {
   useTranslation('outreach');
@@ -75,12 +76,6 @@ export default function InvitationListItem({ deal, name, readOnly, onOpen, onOpe
   const needsBrandConfirm = !final && accepted && !budgetExpired;
   const canCopyManualLink = !budgetExpired && loaded && delivery?.emailStatus === 'MANUAL_REQUIRED' && delivery.active !== false;
 
-  const responseTagColor = final
-    ? ['DECLINED', 'CANCELLED'].includes(deal.status) ? 'red' : 'purple'
-    : isCounteroffer || budgetExpired ? 'orange'
-    : needsBrandConfirm ? 'green'
-    : 'default';
-
   const copyManualLink = async () => {
     if (!delivery?.invitationId || copyingLink) return;
     setCopyingLink(true);
@@ -120,15 +115,24 @@ export default function InvitationListItem({ deal, name, readOnly, onOpen, onOpe
     : needsBrandConfirm || connectStatus === 'INTERESTED' ? 'is-success'
     : 'is-neutral';
 
-  const step1Done = Boolean(delivery?.sentAt || ['SENT', 'QUEUED', 'PROCESSING'].includes(delivery?.emailStatus ?? '') || accepted || final);
-  const step2Done = Boolean(accepted || isCounteroffer || final);
   const step3Done = Boolean(deal.status === 'CONFIRMED' || deal.status === 'ACTIVE' || deal.status === 'COMPLETED');
+  const step2Done = step3Done || accepted;
+  const step1Done = step2Done || isCounteroffer || !!deal.lastSentProposal || !!delivery?.sentAt
+    || ['SENT','MANUAL_REQUIRED'].includes(delivery?.emailStatus ?? '');
+  const stopped = !step3Done && (final || budgetExpired || deal.invitationExpirationReason === 'TIMEOUT' || delivery?.invitationStatus === 'EXPIRED');
+  const stages = [
+    step1Done ? wf('pipeSent') : deal.proposal || delivery ? view.dispatch : wf('pipeStart'),
+    step2Done ? wf('acceptedLabel494') : isCounteroffer ? wf('pipeNegotiating') : wf('pipeWaiting'),
+    step3Done ? wf('pipeDone') : step2Done ? wf('pipeConfirm') : wf('pipeEnd'),
+  ];
+  const completed = step3Done ? 3 : step2Done ? 2 : step1Done ? 1 : 0;
 
   return (
-    <article className={`contact-deal contact-invitation-row${needsBrandConfirm ? ' is-needs-confirm' : ''}`}>
+    <article id={'crm-deal-' + deal.id} className={`contact-deal contact-invitation-row${needsBrandConfirm ? ' is-needs-confirm' : ''}`}>
+      {analysisControl}
       <div className="contact-inv-head">
         <div className="contact-inv-ident">
-          <CreatorAvatar size={38} name={name} />
+          <CreatorAvatar size={38} src={avatar} name={name} />
           <div style={{ minWidth: 0 }}>
             <strong>{name}</strong>
             {subMeta && <small>{subMeta}</small>}
@@ -160,23 +164,19 @@ export default function InvitationListItem({ deal, name, readOnly, onOpen, onOpe
         </div>
       </div>
 
-      <div className="contact-inv-steps">
-        <span className={step1Done ? 'is-done' : ''}>
-          <CheckCircleFilled /> {loaded || budgetExpired ? view.dispatch : wf('checking')}
-        </span>
-        <span className="contact-inv-step-line" />
-        <span className={step2Done ? 'is-active' : ''}>
-          <ClockCircleOutlined /> {isCounteroffer ? wf('counteroffer') : accepted ? wf('acceptedLabel494') : wf('pending')}
-        </span>
-        <span className="contact-inv-step-line" />
-        <span className={step3Done ? 'is-done' : ''}>
-          {step3Done ? <CheckCircleFilled /> : <span className="contact-inv-dot" />} {wf('confirm')}
-        </span>
-      </div>
+      {!stopped && <div className="contact-inv-steps">
+        {stages.map((label, index) => <Fragment key={index}>
+          {index > 0 && <span className={'contact-inv-step-line' + (index < completed ? ' is-complete' : '')} />}
+          <span className={index < completed ? 'is-done' : index === completed ? 'is-active' : ''}>
+            {index < completed ? <CheckCircleFilled /> : index === completed ? <ClockCircleOutlined /> : <span className="contact-inv-dot" />}
+            {label}
+          </span>
+        </Fragment>)}
+      </div>}
 
       <div className="contact-inv-footer">
         <span className="contact-inv-route-note">
-          {loaded ? view.route : status.status === 'error' ? wf('deliveryOptionsUnavailable') : wf('checkingLabel498')}
+          {!final && !stopped && (loaded ? view.route : status.status === 'error' ? wf('deliveryOptionsUnavailable') : wf('checkingLabel498'))}
         </span>
         <div className="contact-invitation-buttons">
           <Button size="small" icon={<EyeOutlined />} type={!readOnly && (needsBrandConfirm || isCounteroffer) ? 'primary' : 'default'} onClick={onOpen}>

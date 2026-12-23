@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
+import { useTranslation } from 'react-i18next';
 import { Alert, Button, Input, InputNumber, Modal, Slider, Tooltip } from 'antd';
 import {
   CheckOutlined,
@@ -43,10 +44,10 @@ const formatErPct = (value?: number | null) => {
   return `${pct.toLocaleString('vi-VN', { maximumFractionDigits: 1 })}%`;
 };
 
-const STRATEGY_CARDS: Array<{ value: OptimizationStrategy; title: string; subtitle: string }> = [
-  { value: 'MATCH', title: 'Phù hợp nhất', subtitle: 'Khớp chiến dịch' },
-  { value: 'CONFIDENCE', title: 'Tin cậy cao', subtitle: 'Ít rủi ro' },
-  { value: 'VALUE', title: 'Tiết kiệm', subtitle: 'Tối ưu phí' },
+const getStrategyCards = (isEn: boolean): Array<{ value: OptimizationStrategy; title: string; subtitle: string }> => [
+  { value: 'MATCH', title: isEn ? 'Best match' : 'Phù hợp nhất', subtitle: isEn ? 'Campaign fit' : 'Khớp chiến dịch' },
+  { value: 'CONFIDENCE', title: isEn ? 'High confidence' : 'Tin cậy cao', subtitle: isEn ? 'Lower risk' : 'Ít rủi ro' },
+  { value: 'VALUE', title: isEn ? 'Cost effective' : 'Tiết kiệm', subtitle: isEn ? 'Optimize fee' : 'Tối ưu phí' },
 ];
 
 interface BudgetOptimizerPanelProps {
@@ -71,6 +72,8 @@ export default function BudgetOptimizerPanel({
     (typeof campaign.budgetMax === 'number' && campaign.budgetMax > 0 ? campaign.budgetMax : null) ??
     20_000_000;
 
+  const { i18n } = useTranslation();
+  const isEn = i18n.language?.toLowerCase().startsWith('en');
   const [open, setOpen] = useState(false);
   const [reportOpen, setReportOpen] = useState(false);
   const [pickerOpen, setPickerOpen] = useState(false);
@@ -258,32 +261,32 @@ export default function BudgetOptimizerPanel({
   return (
     <section
       className={`rec-budget-optimizer rec-workspace-card${open ? ' is-open' : ''}`}
-      aria-label="Tối ưu danh sách nhà sáng tạo theo ngân sách"
+      aria-label={isEn ? 'Optimize creator list by budget' : 'Tối ưu danh sách nhà sáng tạo theo ngân sách'}
     >
       {open ? (
         <div className="rec-budget-header">
           <div className="rec-budget-heading">
             <span className="rec-budget-icon" aria-hidden="true"><DollarOutlined /></span>
             <div>
-              <span style={{ color: '#6D28D9' }}>DỰ TOÁN NGÂN SÁCH</span>
-              <strong>Gợi ý kênh theo ngân sách</strong>
+              <span style={{ color: '#6D28D9' }}>{isEn ? 'BUDGET PLANNER' : 'DỰ TOÁN NGÂN SÁCH'}</span>
+              <strong>{isEn ? 'Budget-based channel recommendations' : 'Gợi ý kênh theo ngân sách'}</strong>
             </div>
           </div>
           <div className="rec-budget-header-actions">
             <span className="rec-opt-count-pill">
-              {optimization.selected.length} kênh
+              {optimization.selected.length} {isEn ? 'channels' : 'kênh'}
             </span>
             <Button size="small" onClick={() => setOpen(false)}>
-              Thu gọn
+              {isEn ? 'Collapse' : 'Thu gọn'}
             </Button>
           </div>
         </div>
       ) : (
         <div className="rec-opt-collapsed-bar">
           <div className="rec-opt-collapsed-stats">
-            <span className="rec-opt-inline-title">DỰ TOÁN NGÂN SÁCH</span>
+            <span className="rec-opt-inline-title">{isEn ? 'BUDGET PLANNER' : 'DỰ TOÁN NGÂN SÁCH'}</span>
             <span className="rec-opt-collapsed-budget">
-              Ngân sách: <strong>{formatVnd(budgetVnd)}</strong>
+              {isEn ? 'Budget:' : 'Ngân sách:'} <strong>{formatVnd(budgetVnd)}</strong>
             </span>
             <div className="rec-opt-collapsed-progress">
               <div className="rec-opt-collapsed-track">
@@ -291,14 +294,14 @@ export default function BudgetOptimizerPanel({
               </div>
               <span>{usedPct}%</span>
             </div>
-            <span className="rec-opt-collapsed-meta">Còn lại: {formatVnd(optimization.remainingVnd)}</span>
-            <span className="rec-opt-collapsed-cost">Dự kiến: {formatVnd(optimization.allocatedVnd)}</span>
-            {loadingRates && <span className="rec-budget-loading">Đang tải báo giá...</span>}
+            <span className="rec-opt-collapsed-meta">{isEn ? 'Remaining:' : 'Còn lại:'} {formatVnd(optimization.remainingVnd)}</span>
+            <span className="rec-opt-collapsed-cost">{isEn ? 'Estimated:' : 'Dự kiến:'} {formatVnd(optimization.allocatedVnd)}</span>
+            {loadingRates && <span className="rec-budget-loading">{isEn ? 'Loading quotes...' : 'Đang tải báo giá...'}</span>}
           </div>
 
           <div className="rec-opt-collapsed-actions">
             <span className="rec-opt-count-pill">
-              {optimization.selected.length} kênh
+              {optimization.selected.length} {isEn ? 'channels' : 'kênh'}
             </span>
             {selectedIds.length > 0 && (
               <Button
@@ -307,7 +310,9 @@ export default function BudgetOptimizerPanel({
                 onClick={() => onApplySelection(selectedIds)}
                 style={{ height: 32, borderRadius: 8, fontWeight: 600 }}
               >
-                {alreadyApplied ? `Đã chọn ${selectedIds.length} kênh` : `Chọn ${selectedIds.length} kênh`}
+                {alreadyApplied
+                  ? (isEn ? `Selected ${selectedIds.length}` : `Đã chọn ${selectedIds.length} kênh`)
+                  : (isEn ? `Select ${selectedIds.length}` : `Chọn ${selectedIds.length} kênh`)}
               </Button>
             )}
             <Button
@@ -316,7 +321,7 @@ export default function BudgetOptimizerPanel({
               onClick={() => setOpen(true)}
               style={{ height: 32, borderRadius: 8, fontWeight: 600 }}
             >
-              Mở bảng dự toán
+              {isEn ? 'Open planner' : 'Mở bảng dự toán'}
             </Button>
           </div>
         </div>
@@ -328,7 +333,7 @@ export default function BudgetOptimizerPanel({
           <div className="rec-opt-left-pane">
             <div className="rec-opt-section">
               <div className="rec-opt-control-head">
-                <label>1. Ngân sách</label>
+                <label>{isEn ? '1. Budget' : '1. Ngân sách'}</label>
                 <div className="rec-opt-presets">
                   {budgetPresets.map(preset => (
                     <button
@@ -337,7 +342,7 @@ export default function BudgetOptimizerPanel({
                       className={`rec-opt-preset-chip${budgetVnd === preset ? ' is-active' : ''}`}
                       onClick={() => setBudgetVnd(preset)}
                     >
-                      {Math.round(preset / 1_000_000)}tr
+                      {Math.round(preset / 1_000_000)}{isEn ? 'M' : 'tr'}
                     </button>
                   ))}
                 </div>
@@ -366,15 +371,15 @@ export default function BudgetOptimizerPanel({
                 />
                 <div className="rec-opt-slider-marks">
                   <span>500K</span>
-                  <span>{Math.round(sliderMax / 1_000_000)}tr</span>
+                  <span>{Math.round(sliderMax / 1_000_000)}{isEn ? 'M' : 'tr'}</span>
                 </div>
               </div>
             </div>
 
             <div className="rec-opt-section">
-              <label className="rec-opt-section-label">2. Ưu tiên</label>
+              <label className="rec-opt-section-label">{isEn ? '2. Priority' : '2. Ưu tiên'}</label>
               <div className="rec-opt-strategy-cards">
-                {STRATEGY_CARDS.map(card => (
+                {getStrategyCards(isEn).map(card => (
                   <button
                     key={card.value}
                     type="button"
@@ -390,8 +395,8 @@ export default function BudgetOptimizerPanel({
 
             <div className="rec-opt-max-row">
               <div>
-                <label className="rec-opt-section-label">3. Số kênh tối đa</label>
-                <span className="rec-opt-subhint">Giới hạn danh sách</span>
+                <label className="rec-opt-section-label">{isEn ? '3. Max channels' : '3. Số kênh tối đa'}</label>
+                <span className="rec-opt-subhint">{isEn ? 'List limit' : 'Giới hạn danh sách'}</span>
               </div>
               <div className="rec-opt-stepper">
                 <button
@@ -401,7 +406,7 @@ export default function BudgetOptimizerPanel({
                     if (effectiveMaxCreators == null) return;
                     setMaxCreators(effectiveMaxCreators <= 1 ? null : effectiveMaxCreators - 1);
                   }}
-                  aria-label="Giảm số kênh tối đa"
+                  aria-label={isEn ? 'Decrease max channels' : 'Giảm số kênh tối đa'}
                 >
                   <MinusOutlined />
                 </button>
@@ -410,7 +415,7 @@ export default function BudgetOptimizerPanel({
                   type="button"
                   disabled={campaign.creatorMode === 'SINGLE' || (effectiveMaxCreators ?? 0) >= 20}
                   onClick={() => setMaxCreators(effectiveMaxCreators == null ? 3 : Math.min(20, effectiveMaxCreators + 1))}
-                  aria-label="Tăng số kênh tối đa"
+                  aria-label={isEn ? 'Increase max channels' : 'Tăng số kênh tối đa'}
                 >
                   <PlusOutlined />
                 </button>
@@ -418,7 +423,9 @@ export default function BudgetOptimizerPanel({
             </div>
 
             <p className="rec-opt-left-note">
-              Ưu tiên bảng giá niêm yết &amp; lịch sử hợp tác; bấm vào mức phí dự toán để điều chỉnh.
+              {isEn
+                ? 'Prioritizes published rate cards & collaboration history; click any estimated fee to adjust.'
+                : 'Ưu tiên bảng giá niêm yết & lịch sử hợp tác; bấm vào mức phí dự toán để điều chỉnh.'}
             </p>
           </div>
 
@@ -428,17 +435,19 @@ export default function BudgetOptimizerPanel({
               <div className="rec-opt-progress-head">
                 <div className="rec-opt-progress-figures">
                   <span className="rec-opt-progress-label">
-                    {optimization.unpriced.length > 0 ? 'TẠM TÍNH ĐÃ CÓ GIÁ' : 'DỰ KIẾN CHI'}
+                    {optimization.unpriced.length > 0
+                      ? (isEn ? 'PRICED ESTIMATE' : 'TẠM TÍNH ĐÃ CÓ GIÁ')
+                      : (isEn ? 'ESTIMATED SPEND' : 'DỰ KIẾN CHI')}
                   </span>
                   <strong className="rec-opt-progress-spent">{formatVnd(optimization.allocatedVnd)}</strong>
                   <span className="rec-opt-progress-total">/ {formatVnd(budgetVnd)}</span>
                 </div>
                 <span className={`rec-opt-remaining-pill${optimization.remainingVnd < 0 ? ' is-over' : ''}`}>
                   {optimization.remainingVnd < 0
-                    ? `Vượt ${formatVnd(Math.abs(optimization.remainingVnd))}`
+                    ? (isEn ? `Over ${formatVnd(Math.abs(optimization.remainingVnd))}` : `Vượt ${formatVnd(Math.abs(optimization.remainingVnd))}`)
                     : optimization.unpriced.length > 0
-                      ? `Còn ${formatVnd(optimization.remainingVnd)} · Thiếu ${optimization.unpriced.length} báo giá`
-                      : `Còn ${formatVnd(optimization.remainingVnd)}`}
+                      ? (isEn ? `Left ${formatVnd(optimization.remainingVnd)} · ${optimization.unpriced.length} unquoted` : `Còn ${formatVnd(optimization.remainingVnd)} · Thiếu ${optimization.unpriced.length} báo giá`)
+                      : (isEn ? `Left ${formatVnd(optimization.remainingVnd)}` : `Còn ${formatVnd(optimization.remainingVnd)}`)}
                 </span>
               </div>
               <div className="rec-opt-progress-track">
@@ -447,7 +456,7 @@ export default function BudgetOptimizerPanel({
             </div>
 
             {optimization.infeasibleReason && (
-              <Alert type="warning" showIcon title="Không thể lập tổ hợp khả thi" description={optimization.infeasibleReason} />
+              <Alert type="warning" showIcon title={isEn ? 'Unable to build a feasible combination' : 'Không thể lập tổ hợp khả thi'} description={optimization.infeasibleReason} />
             )}
 
             {optimization.selected.length > 0 ? (
@@ -463,16 +472,16 @@ export default function BudgetOptimizerPanel({
                         <div className="rec-opt-team-identity">
                           <div className="rec-opt-team-name-line">
                             <strong>{cand.item.displayName || cand.item.userName}</strong>
-                            <Tooltip title="Độ phù hợp chiến dịch">
+                            <Tooltip title={isEn ? 'Campaign match score' : 'Độ phù hợp chiến dịch'}>
                               <span className="rec-opt-score-pill">
-                                {cand.score.toLocaleString('vi-VN', { maximumFractionDigits: 1 })}/100
+                                {cand.score.toLocaleString(isEn ? 'en-US' : 'vi-VN', { maximumFractionDigits: 1 })}/100
                               </span>
                             </Tooltip>
                           </div>
                           <span>
                             @{cand.item.userName.replace(/^@+/, '')}
-                            {followersText ? ` · ${followersText} theo dõi` : ''}
-                            {erText ? ` · ${erText} tương tác` : ''}
+                            {followersText ? ` · ${followersText} ${isEn ? 'followers' : 'theo dõi'}` : ''}
+                            {erText ? ` · ${erText} ${isEn ? 'ER' : 'tương tác'}` : ''}
                           </span>
                         </div>
                       </div>
@@ -498,7 +507,7 @@ export default function BudgetOptimizerPanel({
                             style={{ width: 124 }}
                           />
                         ) : cand.priceSource === 'RATE_CARD' ? (
-                          <Tooltip title={cand.feeBasis || (cand.packageName ? `Bảng giá niêm yết: ${cand.packageName}` : 'Bảng giá niêm yết của nhà sáng tạo')}>
+                          <Tooltip title={cand.feeBasis || (cand.packageName ? (isEn ? `Rate card: ${cand.packageName}` : `Bảng giá niêm yết: ${cand.packageName}`) : (isEn ? 'Creator published rate card' : 'Bảng giá niêm yết của nhà sáng tạo'))}>
                             <span className="rec-opt-fee-pill is-ratecard">
                               {formatVnd(cand.costVnd ?? 0)}
                             </span>
@@ -507,10 +516,12 @@ export default function BudgetOptimizerPanel({
                           <Tooltip
                             title={
                               cand.priceSource === 'HISTORICAL_MEDIAN'
-                                ? `Phí dự toán (trung vị lịch sử)${cand.feeBasis ? `: ${cand.feeBasis}` : ''}. Bấm để điều chỉnh.`
+                                ? (isEn ? `Estimated fee (historical median)${cand.feeBasis ? `: ${cand.feeBasis}` : ''}. Click to adjust.` : `Phí dự toán (trung vị lịch sử)${cand.feeBasis ? `: ${cand.feeBasis}` : ''}. Bấm để điều chỉnh.`)
                                 : cand.priceSource === 'MARKET_BENCHMARK'
-                                  ? `${cand.benchmarkLevel === 'GENERAL' ? 'Tham chiếu thị trường chung (Độ tin cậy giá: Thấp)' : 'Phí dự toán thị trường (Độ tin cậy giá: Trung bình)'}${cand.feeBasis ? `: ${cand.feeBasis}` : ''}. Bấm để điều chỉnh.`
-                                  : 'Phí tạm tính do Brand nhập. Bấm để điều chỉnh.'
+                                  ? (isEn
+                                    ? `${cand.benchmarkLevel === 'GENERAL' ? 'General market reference (Price confidence: Low)' : 'Market benchmark estimate (Price confidence: Medium)'}${cand.feeBasis ? `: ${cand.feeBasis}` : ''}. Click to adjust.`
+                                    : `${cand.benchmarkLevel === 'GENERAL' ? 'Tham chiếu thị trường chung (Độ tin cậy giá: Thấp)' : 'Phí dự toán thị trường (Độ tin cậy giá: Trung bình)'}${cand.feeBasis ? `: ${cand.feeBasis}` : ''}. Bấm để điều chỉnh.`)
+                                  : (isEn ? 'Brand-entered estimated fee. Click to adjust.' : 'Phí tạm tính do Brand nhập. Bấm để điều chỉnh.')
                             }
                           >
                             <button
@@ -524,7 +535,7 @@ export default function BudgetOptimizerPanel({
                           </Tooltip>
                         )}
 
-                        <Tooltip title={pinnedSet.has(cand.item.creatorId) ? 'Bỏ giữ lại' : 'Giữ kênh này trong danh sách'}>
+                        <Tooltip title={pinnedSet.has(cand.item.creatorId) ? (isEn ? 'Unpin' : 'Bỏ giữ lại') : (isEn ? 'Pin channel in list' : 'Giữ kênh này trong danh sách')}>
                           <Button
                             size="small"
                             type={pinnedSet.has(cand.item.creatorId) ? 'primary' : 'text'}
@@ -538,7 +549,7 @@ export default function BudgetOptimizerPanel({
                             }
                           />
                         </Tooltip>
-                        <Tooltip title="Bỏ qua kênh này">
+                        <Tooltip title={isEn ? 'Exclude this channel' : 'Bỏ qua kênh này'}>
                           <Button
                             size="small"
                             type="text"
@@ -547,7 +558,7 @@ export default function BudgetOptimizerPanel({
                               setPinnedIds(prev => prev.filter(id => id !== cand.item.creatorId));
                               setExcludedIds(prev => [...prev, cand.item.creatorId]);
                             }}
-                            aria-label={`Bỏ ${cand.item.displayName} khỏi tổ hợp`}
+                            aria-label={isEn ? `Remove ${cand.item.displayName}` : `Bỏ ${cand.item.displayName} khỏi tổ hợp`}
                           />
                         </Tooltip>
                       </div>
@@ -559,12 +570,16 @@ export default function BudgetOptimizerPanel({
               <div className="rec-opt-empty-banner">
                 <span>
                   {optimization.unpriced.length > 0
-                    ? `${optimization.unpriced.length} kênh chưa có báo giá sẵn. Bấm nút bên cạnh để ước tính chi phí theo quy mô kênh.`
-                    : 'Chưa có danh sách phù hợp với ngân sách hiện tại. Bạn hãy thử tăng ngân sách hoặc hiện lại các kênh đã bỏ qua.'}
+                    ? (isEn
+                      ? `${optimization.unpriced.length} channels have no published quote yet. Click the button beside to estimate by channel size.`
+                      : `${optimization.unpriced.length} kênh chưa có báo giá sẵn. Bấm nút bên cạnh để ước tính chi phí theo quy mô kênh.`)
+                    : (isEn
+                      ? 'No combination fits the current budget. Try increasing the budget or restoring excluded channels.'
+                      : 'Chưa có danh sách phù hợp với ngân sách hiện tại. Bạn hãy thử tăng ngân sách hoặc hiện lại các kênh đã bỏ qua.')}
                 </span>
                 {optimization.unpriced.length > 0 && (
                   <span style={{ fontSize: 12, color: '#92400E', fontWeight: 500 }}>
-                    {optimization.unpriced.length} kênh cần yêu cầu báo giá (QUOTE_REQUIRED)
+                    {optimization.unpriced.length} {isEn ? 'channels require a quote' : 'kênh cần yêu cầu báo giá'}
                   </span>
                 )}
               </div>
@@ -578,12 +593,12 @@ export default function BudgetOptimizerPanel({
                     className="rec-opt-text-link is-primary"
                     onClick={() => { setAltSearch(''); setPickerOpen(true); }}
                   >
-                    <SwapOutlined /> Đổi / thêm kênh ({alternativeCandidates.length})
+                    <SwapOutlined /> {isEn ? `Swap / add channel (${alternativeCandidates.length})` : `Đổi / thêm kênh (${alternativeCandidates.length})`}
                   </button>
                 )}
                 {hasEstimatedFees && (
                   <button type="button" className="rec-opt-text-link" onClick={() => setCustomPrices({})}>
-                    Đặt lại phí
+                    {isEn ? 'Reset fees' : 'Đặt lại phí'}
                   </button>
                 )}
                 {(excludedIds.length > 0 || pinnedIds.length > 0) && (
@@ -592,7 +607,7 @@ export default function BudgetOptimizerPanel({
                     className="rec-opt-text-link"
                     onClick={() => { setExcludedIds([]); setPinnedIds([]); }}
                   >
-                    <ReloadOutlined /> Khôi phục ({excludedIds.length + pinnedIds.length})
+                    <ReloadOutlined /> {isEn ? `Restore (${excludedIds.length + pinnedIds.length})` : `Khôi phục (${excludedIds.length + pinnedIds.length})`}
                   </button>
                 )}
               </div>
@@ -604,7 +619,7 @@ export default function BudgetOptimizerPanel({
                 disabled={optimization.selected.length === 0}
                 onClick={() => setReportOpen(true)}
               >
-                Tải báo cáo
+                {isEn ? 'Download report' : 'Tải báo cáo'}
               </Button>
               <Button
                 type="primary"
@@ -613,7 +628,9 @@ export default function BudgetOptimizerPanel({
                 disabled={disabled || selectedIds.length === 0}
                 onClick={() => onApplySelection(selectedIds)}
               >
-                {alreadyApplied ? `Đã áp dụng (${selectedIds.length})` : `Áp dụng (${selectedIds.length} kênh)`}
+                {alreadyApplied
+                  ? (isEn ? `Applied (${selectedIds.length})` : `Đã áp dụng (${selectedIds.length})`)
+                  : (isEn ? `Apply (${selectedIds.length} channels)` : `Áp dụng (${selectedIds.length} kênh)`)}
               </Button>
             </div>
           </div>
@@ -628,15 +645,15 @@ export default function BudgetOptimizerPanel({
         width={460}
         title={
           <div style={{ display: 'flex', alignItems: 'baseline', justifyContent: 'space-between', paddingRight: 24 }}>
-            <span style={{ fontSize: 15, fontWeight: 700, color: '#0F172A' }}>Chọn thêm hoặc đổi kênh</span>
-            <span style={{ fontSize: 12, fontWeight: 500, color: '#64748B' }}>{alternativeCandidates.length} kênh khả dụng</span>
+            <span style={{ fontSize: 15, fontWeight: 700, color: '#0F172A' }}>{isEn ? 'Add or swap channel' : 'Chọn thêm hoặc đổi kênh'}</span>
+            <span style={{ fontSize: 12, fontWeight: 500, color: '#64748B' }}>{alternativeCandidates.length} {isEn ? 'available' : 'kênh khả dụng'}</span>
           </div>
         }
       >
         <Input
           allowClear
           prefix={<SearchOutlined style={{ color: '#94A3B8' }} />}
-          placeholder="Tìm theo tên hoặc @username..."
+          placeholder={isEn ? 'Search by name or @username...' : 'Tìm theo tên hoặc @username...'}
           value={altSearch}
           onChange={e => setAltSearch(e.target.value)}
           style={{ marginBottom: 10, borderRadius: 8 }}
@@ -647,8 +664,8 @@ export default function BudgetOptimizerPanel({
               const feeText = cand.costVnd && cand.costVnd > 0
                 ? formatVnd(cand.costVnd)
                 : cand.informationalReferenceVnd
-                  ? `Tham chiếu chung (không ràng buộc): ${formatVnd(cand.informationalReferenceVnd)} · Cần báo giá`
-                  : 'Yêu cầu báo giá (QUOTE_REQUIRED)';
+                  ? (isEn ? `General reference (non-binding): ${formatVnd(cand.informationalReferenceVnd)} · Quote needed` : `Tham chiếu chung (không ràng buộc): ${formatVnd(cand.informationalReferenceVnd)} · Cần báo giá`)
+                  : (isEn ? 'Quote required' : 'Yêu cầu báo giá');
               const isExcluded = excludedSet.has(cand.item.creatorId);
               return (
                 <div key={cand.item.creatorId} className="rec-opt-alt-item">
@@ -657,8 +674,8 @@ export default function BudgetOptimizerPanel({
                     <div style={{ minWidth: 0 }}>
                       <strong>{cand.item.displayName || cand.item.userName}</strong>
                       <span>
-                        @{cand.item.userName.replace(/^@+/, '')} · {cand.score.toLocaleString('vi-VN', { maximumFractionDigits: 1 })}/100 · {feeText}
-                        {isExcluded ? ' · Đã ẩn' : ''}
+                        @{cand.item.userName.replace(/^@+/, '')} · {cand.score.toLocaleString(isEn ? 'en-US' : 'vi-VN', { maximumFractionDigits: 1 })}/100 · {feeText}
+                        {isExcluded ? (isEn ? ' · Hidden' : ' · Đã ẩn') : ''}
                       </span>
                     </div>
                   </div>
@@ -670,7 +687,7 @@ export default function BudgetOptimizerPanel({
                           setAcceptedGeneralIds(prev => ({ ...prev, [cand.item.creatorId]: true }))
                         }
                       >
-                        Dùng tham chiếu chung
+                        {isEn ? 'Use reference' : 'Dùng tham chiếu chung'}
                       </Button>
                     )}
                     <Button
@@ -678,7 +695,7 @@ export default function BudgetOptimizerPanel({
                       type="primary"
                       onClick={() => handleSelectAlternative(cand)}
                     >
-                      Chọn
+                      {isEn ? 'Select' : 'Chọn'}
                     </Button>
                   </div>
                 </div>
@@ -686,7 +703,7 @@ export default function BudgetOptimizerPanel({
             })
           ) : (
             <div style={{ padding: '20px 0', textAlign: 'center', fontSize: 12.5, color: '#64748B' }}>
-              Không tìm thấy kênh phù hợp.
+              {isEn ? 'No matching channels found.' : 'Không tìm thấy kênh phù hợp.'}
             </div>
           )}
         </div>

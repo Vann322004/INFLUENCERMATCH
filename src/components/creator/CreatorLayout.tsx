@@ -1,3 +1,5 @@
+import { useCreatorAccountAvatar } from '../../services/creatorAccountAvatar';
+import { authService } from '../../services/api/authService';
 import React from 'react';
 import { Layout } from 'antd';
 import { Outlet, useMatch } from 'react-router-dom';
@@ -11,6 +13,7 @@ interface CreatorLayoutProps {
 }
 
 export default function CreatorLayout({ pageTitle }: CreatorLayoutProps) {
+  const accountAvatar = useCreatorAccountAvatar(authService.getCurrentUser()?.id);
   const collaborationDetail = useMatch('/creator/bookings/:collaborationId');
   return (
     <Layout
@@ -22,7 +25,7 @@ export default function CreatorLayout({ pageTitle }: CreatorLayoutProps) {
         background: 'var(--im-workspace-bg)',
       }}
     >
-      <CreatorSidebar />
+      <CreatorSidebar accountAvatar={accountAvatar} />
       <Layout style={{ background: 'transparent', height: '100vh', overflow: 'hidden' }}>
         <CreatorHeader title={pageTitle ?? (collaborationDetail ? 'Chi tiết Hợp tác' : undefined)} />
         <Content
@@ -35,7 +38,7 @@ export default function CreatorLayout({ pageTitle }: CreatorLayoutProps) {
           }}
         >
           <div className="app-page-wrapper" style={{ maxWidth: '100%' }}>
-            <Outlet />
+            <Outlet context={{ accountAvatar }} />
           </div>
         </Content>
       </Layout>

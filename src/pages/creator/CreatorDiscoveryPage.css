@@ -2550,3 +2550,220 @@ html:has(.cdiscovery-container) {
   color: var(--im-text, #0F172A);
   font-weight: 700;
 }
+
+/* Compact search & results header so creator cards stay prominent */
+.cdiscovery-search-filter-card {
+  padding: 12px 16px !important;
+  gap: 10px !important;
+}
+
+.cdiscovery-filter-row-top {
+  gap: 8px !important;
+}
+
+.cdiscovery-results-toolbar,
+.cdiscovery-toolbar-row {
+  padding-top: 8px !important;
+  padding-bottom: 8px !important;
+}
+
+@media (min-width: 992px) {
+  .cdiscovery-search-filter-card .cdiscovery-filter-row-top {
+    display: flex !important;
+    flex-wrap: nowrap !important;
+    align-items: center !important;
+  }
+  .cdiscovery-search-filter-card .cdiscovery-search-input-group {
+    flex: 1 1 auto !important;
+    min-width: 200px !important;
+  }
+}
+
+@media (min-width: 992px) {
+  .cdiscovery-search-filter-card .cdiscovery-sort-label {
+    display: none;
+  }
+  .cdiscovery-search-filter-card .cdiscovery-sort-select {
+    width: 175px !important;
+    min-width: 175px !important;
+  }
+  .cdiscovery-search-filter-card .cdiscovery-search-input-group {
+    flex: 1 1 320px !important;
+    min-width: 280px !important;
+  }
+}
+
+@media (min-width: 992px) {
+  .cdiscovery-search-filter-card .cdiscovery-sort-group {
+    flex: 0 0 auto !important;
+    width: auto !important;
+  }
+  .cdiscovery-search-filter-card .cdiscovery-sort-select {
+    width: 155px !important;
+    min-width: 155px !important;
+  }
+  .cdiscovery-search-filter-card .cdiscovery-search-input-group {
+    flex: 1 1 0% !important;
+    min-width: 0 !important;
+    display: flex !important;
+  }
+  .cdiscovery-search-filter-card .cdiscovery-search-input {
+    flex: 1 1 auto !important;
+    width: 100% !important;
+  }
+}
+
+@media (min-width: 992px) {
+  .cdiscovery-results-toolbar {
+    display: flex !important;
+    align-items: center !important;
+    justify-content: space-between !important;
+    flex-wrap: nowrap !important;
+    gap: 10px !important;
+  }
+  .cdiscovery-results-left {
+    display: flex !important;
+    align-items: center !important;
+    flex-wrap: wrap !important;
+    gap: 6px 12px !important;
+    flex: 1 1 auto !important;
+    min-width: 0 !important;
+  }
+  .cdiscovery-results-heading {
+    font-size: 14px !important;
+    font-weight: 600 !important;
+    white-space: nowrap !important;
+  }
+  .cdiscovery-results-left .ant-checkbox-wrapper {
+    white-space: nowrap !important;
+    font-size: 13px !important;
+  }
+  .cdiscovery-results-right {
+    display: flex !important;
+    align-items: center !important;
+    flex-wrap: nowrap !important;
+    gap: 8px !important;
+    flex-shrink: 0 !important;
+  }
+}
+
+/* Align creator card sections evenly across grid columns */
+.cdiscovery-creator-card {
+  display: flex !important;
+  flex-direction: column !important;
+  height: 100% !important;
+}
+
+.cdiscovery-creator-card .cdiscovery-card-tags,
+.cdiscovery-card-niche-row {
+  min-height: 28px !important;
+  display: flex !important;
+  align-items: center !important;
+  flex-wrap: wrap !important;
+  gap: 6px !important;
+}
+
+.cdiscovery-creator-card .cdiscovery-card-bio {
+  min-height: 42px !important;
+  display: -webkit-box !important;
+  -webkit-line-clamp: 2 !important;
+  -webkit-box-orient: vertical !important;
+  overflow: hidden !important;
+}
+
+.cdiscovery-creator-card .cdiscovery-card-actions,
+.cdiscovery-creator-card .cdiscovery-card-footer {
+  margin-top: auto !important;
+}
+
+.cdiscovery-results-left .ant-checkbox-inner {
+  border-radius: 4px !important;
+  width: 16px !important;
+  height: 16px !important;
+}
+
+/* Exact CreatorCard section alignment across grid columns */
+.cdiscovery-creator-card {
+  display: flex !important;
+  flex-direction: column !important;
+  justify-content: flex-start !important;
+  height: 100% !important;
+}
+
+.cdiscovery-creator-card .cdiscovery-card-top-row {
+  min-height: 46px !important;
+  align-items: center !important;
+}
+
+.cdiscovery-creator-card .cdiscovery-card-tags-row {
+  min-height: 28px !important;
+  align-items: center !important;
+  align-content: flex-start !important;
+}
+
+.cdiscovery-creator-card .cdiscovery-card-bio-text {
+  min-height: 40px !important;
+  display: -webkit-box !important;
+  -webkit-line-clamp: 2 !important;
+  -webkit-box-orient: vertical !important;
+  overflow: hidden !important;
+}
+
+.cdiscovery-creator-card .cdiscovery-card-actions-row {
+  margin-top: auto !important;
+  padding-top: 8px !important;
+}
+
+.cdiscovery-cards-grid .cdiscovery-creator-card,
+.cdiscovery-creator-card {
+  display: flex !important;
+  flex-direction: column !important;
+  justify-content: flex-start !important;
+  gap: 10px !important;
+  height: 100% !important;
+}
+
+.cdiscovery-creator-card > * {
+  flex-shrink: 0;
+  margin-top: 0 !important;
+  margin-bottom: 0 !important;
+}
+
+.cdiscovery-creator-card > .cdiscovery-card-actions-row {
+  margin-top: auto !important;
+}
+
+/* Exact alignment for .cdiscovery-card */
+.cdiscovery-card {
+  display: flex !important;
+  flex-direction: column !important;
+  justify-content: flex-start !important;
+  gap: 10px !important;
+  height: 100% !important;
+}
+
+.cdiscovery-card > * {
+  flex-shrink: 0;
+  margin-top: 0 !important;
+  margin-bottom: 0 !important;
+}
+
+.cdiscovery-card .cdiscovery-card-top-row {
+  min-height: 46px !important;
+  align-items: center !important;
+}
+
+.cdiscovery-card .cdiscovery-card-tags-row {
+  min-height: 28px !important;
+  align-items: center !important;
+  align-content: flex-start !important;
+}
+
+.cdiscovery-card .cdiscovery-card-bio-text {
+  min-height: 40px !important;
+}
+
+.cdiscovery-card > .cdiscovery-card-actions-row {
+  margin-top: auto !important;
+  padding-top: 8px !important;
+}

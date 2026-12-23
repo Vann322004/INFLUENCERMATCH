@@ -1,3 +1,4 @@
+import { targets } from './kpis';
 import { wf, workflowLocale } from '../../i18n/workflow.ts';
 import type { DealProposal, ProposalUnit } from '../../services/api/dealService';
 
@@ -38,7 +39,9 @@ export interface DeliverableDiff {
 
 export interface ProposalComparisonResult {
   feeDiff: number;
-  feePct: number;
+  feePct: number | null;
+  kpiDiff: number | null;
+  kpiPct: number | null;
   feeChanged: boolean;
   kpiChanged: boolean;
   termsChanged: boolean;
@@ -47,12 +50,15 @@ export interface ProposalComparisonResult {
 
 export function compareProposals(current: DealProposal, previous: DealProposal): ProposalComparisonResult {
   const feeDiff = current.fee - previous.fee;
-  const feePct = previous.fee > 0 ? Math.round((feeDiff / previous.fee) * 100) : 0;
+  const feePct = previous.fee > 0 ? feeDiff * 100 / previous.fee : null;
+  const kpiDiff = previous.kpiType && previous.kpiType === current.kpiType &&
+    previous.kpiTarget != null && current.kpiTarget != null
+    ? current.kpiTarget - previous.kpiTarget : null;
+  const kpiPct = kpiDiff != null && previous.kpiTarget != null && previous.kpiTarget > 0
+    ? kpiDiff * 100 / previous.kpiTarget : null;
   const feeChanged = feeDiff !== 0;
 
-  const kpiChanged =
-    (previous.kpiType ?? null) !== (current.kpiType ?? null) ||
-    (previous.kpiTarget ?? null) !== (current.kpiTarget ?? null);
+  const kpiChanged = JSON.stringify(targets(previous)) !== JSON.stringify(targets(current));
 
   const termsChanged = previous.terms.trim() !== current.terms.trim();
 
@@ -127,7 +133,7 @@ export function compareProposals(current: DealProposal, previous: DealProposal):
     }
   });
 
-  return { feeDiff, feePct, feeChanged, kpiChanged, termsChanged, unitDiffs };
+  return { feeDiff, feePct, kpiDiff, kpiPct, feeChanged, kpiChanged, termsChanged, unitDiffs };
 }
 
 export function buildQuickAdjustmentFormValues(
@@ -135,6 +141,7 @@ export function buildQuickAdjustmentFormValues(
   selected: readonly AdjustKey[],
   overrides: {
     fee?: number;
+    kpis?: DealProposal['kpis'];
     kpiType?: DealProposal['kpiType'];
     kpiTarget?: number | null;
     dueDates?: string[];
@@ -163,8 +170,7 @@ export function buildQuickAdjustmentFormValues(
   return {
     fee: nextFee,
     terms: nextTerms,
-    kpiType: nextKpiType ?? undefined,
-    kpiTarget: nextKpiTarget ?? null,
+    kpis: selected.includes('kpi') ? targets({kpis:overrides.kpis,kpiType:nextKpiType,kpiTarget:nextKpiTarget}) : targets(proposal),
     units,
   };
 }

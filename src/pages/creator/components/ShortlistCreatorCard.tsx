@@ -9,28 +9,28 @@ import { formatVietnamDate } from '../../../utils/dateUtils';
 import { shortlistLabel, shortlistNumber } from './shortlistDisplay';
 import '../CreatorShortlistPage.css';
 
-export const formatFollowers = (followers?: number | null) => {
-  if (followers == null || !Number.isFinite(followers)) return 'Chưa có dữ liệu';
+export const formatFollowers = (followers?: number | null, isEn = false) => {
+  if (followers == null || !Number.isFinite(followers)) return isEn ? 'No data' : 'Chưa có dữ liệu';
   if (followers >= 1_000_000) return `${(followers / 1_000_000).toFixed(1)}M`;
   if (followers >= 1_000) return `${Math.round(followers / 1_000)}K`;
-  return followers.toLocaleString('vi-VN');
+  return followers.toLocaleString(isEn ? 'en-US' : 'vi-VN');
 };
 
-export const formatEngagement = (er?: number | null) => {
-  if (er == null || !Number.isFinite(er)) return 'Chưa có dữ liệu';
-  return (er * 100).toLocaleString('vi-VN', { minimumFractionDigits: 2, maximumFractionDigits: 2 }) + '%';
+export const formatEngagement = (er?: number | null, isEn = false) => {
+  if (er == null || !Number.isFinite(er)) return isEn ? 'No data' : 'Chưa có dữ liệu';
+  return (er * 100).toLocaleString(isEn ? 'en-US' : 'vi-VN', { minimumFractionDigits: 2, maximumFractionDigits: 2 }) + '%';
 };
 
-export const formatFee = (item: { actualFee?: number | null; estimatedFeeMin?: number | null; estimatedFeeMax?: number | null }) => {
+export const formatFee = (item: { actualFee?: number | null; estimatedFeeMin?: number | null; estimatedFeeMax?: number | null }, isEn = false) => {
   if (item.actualFee != null) return `${shortlistNumber(item.actualFee)} ₫`;
   if (item.estimatedFeeMin != null && item.estimatedFeeMax != null) {
     return item.estimatedFeeMin === item.estimatedFeeMax
       ? `${shortlistNumber(item.estimatedFeeMin)} ₫`
       : `${shortlistNumber(item.estimatedFeeMin)} – ${shortlistNumber(item.estimatedFeeMax)} ₫`;
   }
-  if (item.estimatedFeeMin != null) return `Từ ${shortlistNumber(item.estimatedFeeMin)} ₫`;
-  if (item.estimatedFeeMax != null) return `Đến ${shortlistNumber(item.estimatedFeeMax)} ₫`;
-  return 'Chưa có báo giá';
+  if (item.estimatedFeeMin != null) return `${isEn ? 'From' : 'Từ'} ${shortlistNumber(item.estimatedFeeMin)} ₫`;
+  if (item.estimatedFeeMax != null) return `${isEn ? 'Up to' : 'Đến'} ${shortlistNumber(item.estimatedFeeMax)} ₫`;
+  return isEn ? 'No quote yet' : 'Chưa có báo giá';
 };
 
 export default function ShortlistCreatorCard({
@@ -67,7 +67,11 @@ export default function ShortlistCreatorCard({
   const longBio = hasBio && bio.length > 96;
   const removed = item.status === 'REMOVED';
   const addedDate = formatVietnamDate(item.addedAt);
-  const sourceLabel = item.source === 'MANUAL_DISCOVERY' ? 'Khám phá' : ['AI_RECOMMENDATION', 'AI_RECOMMENDED'].includes(item.source ?? '') ? 'Gợi ý AI' : null;
+  const sourceLabel = item.source === 'MANUAL_DISCOVERY'
+    ? (isEn ? 'Discovery' : 'Khám phá')
+    : ['AI_RECOMMENDATION', 'AI_RECOMMENDED'].includes(item.source ?? '')
+      ? (isEn ? 'AI Picks' : 'Gợi ý AI')
+      : null;
   const priorityKey = (item.priority || 'MEDIUM').toLowerCase();
 
   return (
@@ -79,14 +83,14 @@ export default function ShortlistCreatorCard({
             className={`sl-channel-status sl-channel-status-${item.status.toLowerCase()}`}
             title={shortlistLabel(item.status)}
           >
-            {item.status === 'CONTACTED' ? 'Đã liên hệ' : shortlistLabel(item.status)}
+            {item.status === 'CONTACTED' ? (isEn ? 'Invited' : 'Đã liên hệ') : shortlistLabel(item.status)}
           </span>
           {sourceLabel && <span className="sl-channel-source">· {sourceLabel}</span>}
         </div>
         <Checkbox
           checked={checked}
           disabled={removed || busy}
-          aria-label={'Chọn ' + (item.creatorName || 'kênh chưa có tên')}
+          aria-label={(isEn ? 'Select ' : 'Chọn ') + (item.creatorName || (isEn ? 'unnamed channel' : 'kênh chưa có tên'))}
           onChange={event => onToggle(event.target.checked)}
         />
       </div>
@@ -103,34 +107,34 @@ export default function ShortlistCreatorCard({
         <div className="sl-channel-author">
           <h3>
             <button type="button" title={item.creatorName || undefined} onClick={onView}>
-              {item.creatorName || 'Kênh chưa có tên'}
+              {item.creatorName || (isEn ? 'Unnamed channel' : 'Kênh chưa có tên')}
             </button>
-            {item.verifiedByInfluencerMatch && <CheckCircleFilled title="Đã xác minh" />}
+            {item.verifiedByInfluencerMatch && <CheckCircleFilled title={isEn ? 'Verified' : 'Đã xác minh'} />}
           </h3>
-          <p>{item.userName ? '@' + item.userName.replace(/^@+/, '') : 'Chưa có tên tài khoản'}</p>
+          <p>{item.userName ? '@' + item.userName.replace(/^@+/, '') : (isEn ? 'No handle' : 'Chưa có tên tài khoản')}</p>
         </div>
         <Dropdown
           trigger={['click']}
           menu={{
             items: [
-              { key: 'view', label: 'Xem hồ sơ' },
-              { key: 'edit', label: 'Ghi chú và mức ưu tiên', disabled: busy || removed },
-              { key: 'remove', label: 'Bỏ khỏi danh sách', disabled: busy || removed, danger: true },
+              { key: 'view', label: isEn ? 'View profile' : 'Xem hồ sơ' },
+              { key: 'edit', label: isEn ? 'Notes & priority' : 'Ghi chú và mức ưu tiên', disabled: busy || removed },
+              { key: 'remove', label: isEn ? 'Remove from shortlist' : 'Bỏ khỏi danh sách', disabled: busy || removed, danger: true },
             ],
             onClick: ({ key }) => {
               if (key === 'view') onView();
               else if (key === 'edit') onEdit();
               else modal.confirm({
-                title: 'Bỏ kênh khỏi danh sách đã chọn?',
-                content: 'Bạn có thể khôi phục kênh sau từ danh sách.',
-                okText: 'Bỏ khỏi danh sách',
-                cancelText: 'Hủy',
+                title: isEn ? 'Remove channel from shortlist?' : 'Bỏ kênh khỏi danh sách đã chọn?',
+                content: isEn ? 'You can restore this channel later from the list.' : 'Bạn có thể khôi phục kênh sau từ danh sách.',
+                okText: isEn ? 'Remove' : 'Bỏ khỏi danh sách',
+                cancelText: isEn ? 'Cancel' : 'Hủy',
                 onOk: onRemove,
               });
             },
           }}
         >
-          <Button type="text" icon={<MoreOutlined />} aria-label={'Thao tác với ' + (item.creatorName || 'kênh')} />
+          <Button type="text" icon={<MoreOutlined />} aria-label={(isEn ? 'Actions for ' : 'Thao tác với ') + (item.creatorName || (isEn ? 'channel' : 'kênh'))} />
         </Dropdown>
       </header>
 
@@ -140,29 +144,29 @@ export default function ShortlistCreatorCard({
             <span key={category} title={category}>{category}</span>
           ))
         ) : (
-          <span className="sl-channel-missing">Chưa có ngành hàng</span>
+          <span className="sl-channel-missing">{isEn ? 'No niche yet' : 'Chưa có ngành hàng'}</span>
         )}
       </div>
 
       <div className="sl-channel-stats-card">
         <dl className="sl-channel-metrics">
           <div>
-            <dt>Người theo dõi</dt>
-            <dd title={shortlistNumber(item.followers)}>{formatFollowers(item.followers)}</dd>
+            <dt>{isEn ? 'Followers' : 'Người theo dõi'}</dt>
+            <dd title={shortlistNumber(item.followers)}>{formatFollowers(item.followers, isEn)}</dd>
           </div>
           <div>
-            <dt>Tỷ lệ tương tác</dt>
-            <dd>{formatEngagement(item.engagementRate)}</dd>
+            <dt>{isEn ? 'Engagement rate' : 'Tỷ lệ tương tác'}</dt>
+            <dd>{formatEngagement(item.engagementRate, isEn)}</dd>
           </div>
         </dl>
         <div
           className="sl-channel-fee"
           title={item.actualFee != null
-            ? 'Mức báo giá đã ghi nhận từ Creator.'
-            : 'Mức giá tham khảo ước tính theo quy mô kênh; chi phí chính thức sẽ chốt khi thỏa thuận.'}
+            ? (isEn ? 'Quoted fee recorded from Creator.' : 'Mức báo giá đã ghi nhận từ Creator.')
+            : (isEn ? 'Estimated reference price by channel tier; final fee is confirmed during negotiation.' : 'Mức giá tham khảo ước tính theo quy mô kênh; chi phí chính thức sẽ chốt khi thỏa thuận.')}
         >
-          <span>{item.actualFee != null ? 'Báo giá kênh' : 'Giá tham khảo'}</span>
-          <strong>{item.actualFee == null && (item.estimatedFeeMin != null || item.estimatedFeeMax != null) ? `~ ${formatFee(item)}` : formatFee(item)}</strong>
+          <span>{item.actualFee != null ? (isEn ? 'Channel quote' : 'Báo giá kênh') : (isEn ? 'Ref. price' : 'Giá tham khảo')}</span>
+          <strong>{item.actualFee == null && (item.estimatedFeeMin != null || item.estimatedFeeMax != null) ? `~ ${formatFee(item, isEn)}` : formatFee(item, isEn)}</strong>
         </div>
       </div>
 
@@ -173,7 +177,7 @@ export default function ShortlistCreatorCard({
           </p>
           {longBio && (
             <button type="button" className="sl-channel-bio-toggle" onClick={() => setBioExpanded(prev => !prev)}>
-              {bioExpanded ? 'Thu gọn' : 'Xem thêm'}
+              {bioExpanded ? (isEn ? 'Show less' : 'Thu gọn') : (isEn ? 'Read more' : 'Xem thêm')}
             </button>
           )}
         </div>
@@ -182,10 +186,10 @@ export default function ShortlistCreatorCard({
       {item.note?.trim() && (
         <div className="sl-channel-note">
           <div className="sl-channel-note-heading">
-            <span>Ghi chú</span>
+            <span>{isEn ? 'Note' : 'Ghi chú'}</span>
             {!removed && (
               <button type="button" disabled={busy} onClick={onEdit}>
-                <EditOutlined /> Sửa
+                <EditOutlined /> {isEn ? 'Edit' : 'Sửa'}
               </button>
             )}
           </div>
@@ -201,12 +205,12 @@ export default function ShortlistCreatorCard({
           onClick={onEdit}
         >
           <span className="sl-priority-dot" aria-hidden="true" />
-          Ưu tiên: <strong>{shortlistLabel(item.priority)}</strong>
+          {isEn ? 'Priority:' : 'Ưu tiên:'} <strong>{shortlistLabel(item.priority)}</strong>
         </button>
         <div className="sl-channel-context-right">
           {!removed && !item.note?.trim() && (
             <button type="button" className="sl-channel-inline-note-btn" disabled={busy} onClick={onEdit}>
-              + Ghi chú
+              {isEn ? '+ Note' : '+ Ghi chú'}
             </button>
           )}
           {addedDate && <span className="sl-channel-date">{addedDate}</span>}
@@ -214,9 +218,9 @@ export default function ShortlistCreatorCard({
       </div>
 
       <footer className="sl-channel-actions">
-        <Button className="sl-channel-view-btn" onClick={onView}>Xem hồ sơ</Button>
+        <Button className="sl-channel-view-btn" onClick={onView}>{isEn ? 'View profile' : 'Xem hồ sơ'}</Button>
         {removed ? (
-          <Button disabled={busy} onClick={onRestore}>Khôi phục</Button>
+          <Button disabled={busy} onClick={onRestore}>{isEn ? 'Restore' : 'Khôi phục'}</Button>
         ) : (
           <Button
             className="sl-channel-select"
@@ -224,7 +228,7 @@ export default function ShortlistCreatorCard({
             icon={checked ? <CheckOutlined /> : undefined}
             onClick={() => onToggle(!checked)}
           >
-            {checked ? 'Đã chọn' : 'Chọn để gợi ý'}
+            {checked ? (isEn ? 'Selected' : 'Đã chọn') : (isEn ? 'Select for AI' : 'Chọn để gợi ý')}
           </Button>
         )}
       </footer>

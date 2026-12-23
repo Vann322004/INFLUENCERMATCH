@@ -16,6 +16,7 @@ import {
 import type { MenuProps } from 'antd';
 import {
   Activity,
+  Archive,
   ArrowRight,
   ChevronLeft,
   ChevronUp,
@@ -582,6 +583,30 @@ export default function CampaignPage() {
     }
   };
 
+  const handleArchiveCampaign = (item: CampaignItemUI) => {
+    if (!canArchiveCampaign || ['COMPLETED', 'ARCHIVED', 'CLOSED'].includes(item.status)) return;
+    Modal.confirm({
+      title: isEn ? 'Archive campaign?' : 'Lưu trữ chiến dịch?',
+      content: isEn
+        ? `Archive "${item.name}"? It will be hidden from the active list while preserving its history.`
+        : `Chuyển "${item.name}" sang trạng thái Lưu trữ? Chiến dịch sẽ được ẩn khỏi danh sách hiện hành nhưng vẫn giữ nguyên dữ liệu lịch sử.`,
+      okText: isEn ? 'Archive' : 'Lưu trữ',
+      cancelText: isEn ? 'Cancel' : 'Hủy',
+      async onOk() {
+        try {
+          message.loading({ content: isEn ? 'Archiving...' : 'Đang lưu trữ chiến dịch...', key: 'arch_camp' });
+          await campaignService.archiveCampaign(item.id);
+          if (activeCampaignId() === item.id) forgetCampaign();
+          message.success({ content: isEn ? 'Campaign archived.' : 'Đã lưu trữ chiến dịch.', key: 'arch_camp' });
+          await fetchCampaigns(true);
+        } catch (error) {
+          message.error({ content: getErrorMessage(error, isEn ? 'Unable to archive campaign.' : 'Không thể lưu trữ chiến dịch.'), key: 'arch_camp' });
+          throw error;
+        }
+      },
+    });
+  };
+
   const handleDeleteCampaign = (item: CampaignItemUI) => {
     if (item.status !== 'DRAFT' || !canArchiveCampaign) return;
     Modal.confirm({
@@ -605,7 +630,25 @@ export default function CampaignPage() {
             key: 'del_camp',
           });
           await fetchCampaigns(true);
-        } catch (error) {
+        } catch (error: any) {
+          if (error?.response?.data?.code === 'CAMPAIGN_DELETE_BLOCKED') {
+            message.destroy('del_camp');
+            Modal.confirm({
+              title: isEn ? 'Cannot permanently delete draft' : 'Không thể xóa vĩnh viễn bản nháp',
+              content: isEn
+                ? `"${item.name}" already has linked data (e.g. duplicated history or AI context). Archive it instead to hide it from your list?`
+                : `Bản nháp "${item.name}" đã phát sinh dữ liệu liên kết (nhân bản hoặc bối cảnh AI) nên không thể xóa vĩnh viễn. Bạn có muốn chuyển sang Lưu trữ để ẩn khỏi danh sách không?`,
+              okText: isEn ? 'Archive instead' : 'Lưu trữ ngay',
+              cancelText: isEn ? 'Close' : 'Đóng',
+              async onOk() {
+                await campaignService.archiveCampaign(item.id);
+                if (activeCampaignId() === item.id) forgetCampaign();
+                message.success(isEn ? 'Campaign archived.' : 'Đã lưu trữ chiến dịch.');
+                await fetchCampaigns(true);
+              },
+            });
+            return;
+          }
           message.error({
             content: getErrorMessage(
               error,
@@ -638,6 +681,14 @@ export default function CampaignPage() {
         },
       }] : []),
     ];
+    if (['DRAFT', 'READY_FOR_DISCOVERY'].includes(item.status) && canArchiveCampaign) {
+      menu.push({
+        key: 'archive',
+        icon: <Archive size={14} />,
+        label: isEn ? 'Archive' : 'Lưu trữ',
+        onClick: () => handleArchiveCampaign(item),
+      });
+    }
     if (item.status === 'DRAFT' && canArchiveCampaign) {
       menu.push({
         key: 'delete',
@@ -814,34 +865,39 @@ export default function CampaignPage() {
               <span>{primaryCtaLabel}</span>
               <ArrowRight size={14} />
             </button>
-            <div
-              style={{
-                display: 'grid',
-                gridTemplateColumns: item.statusType === 'completed' ? '1fr' : '1fr 1fr',
-                gap: 8,
-              }}
-            >
-              {item.statusType !== 'completed' && (
-                <button
-                  type="button"
-                  className="im-cs-btn-secondary"
-                  onClick={() => handleOpenDetail(item)}
-                >
-                  <ExternalLink size={13} />
-                  <span>{t('brand:campaignsPage.ctaOpenDetail')}</span>
-                </button>
-              )}
-              {isEditableCampaign(item) && (
-                <button
-                  type="button"
-                  className="im-cs-btn-secondary"
-                  onClick={() => handleOpenEdit(item)}
-                >
-                  <Edit3 size={13} />
-                  <span>{t('brand:campaignsPage.ctaEdit')}</span>
-                </button>
-              )}
-            </div>
+            {(item.statusType !== 'completed' || isEditableCampaign(item)) && (
+              <div
+                style={{
+                  display: 'grid',
+                  gridTemplateColumns:
+                    item.statusType !== 'completed' && isEditableCampaign(item) ? '1fr 1fr' : '1fr',
+                  gap: 8,
+                }}
+              >
+                {item.statusType !== 'completed' && (
+                  <button
+                    type="button"
+                    className="im-cs-btn-secondary"
+                    style={{ width: '100%' }}
+                    onClick={() => handleOpenDetail(item)}
+                  >
+                    <ExternalLink size={13} />
+                    <span>{t('brand:campaignsPage.ctaOpenDetail')}</span>
+                  </button>
+                )}
+                {isEditableCampaign(item) && (
+                  <button
+                    type="button"
+                    className="im-cs-btn-secondary"
+                    style={{ width: '100%' }}
+                    onClick={() => handleOpenEdit(item)}
+                  >
+                    <Edit3 size={13} />
+                    <span>{t('brand:campaignsPage.ctaEdit')}</span>
+                  </button>
+                )}
+              </div>
+            )}
           </div>
         </div>
       </motion.div>

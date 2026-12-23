@@ -77,12 +77,12 @@ export default function CampaignDetailPage() {
   return (
     <MotionConfig reducedMotion="user">
     <div className="campaign-detail-container" style={{ maxWidth: 1400, width: '100%', minWidth: 0, margin: '0 auto', padding: '0 0 24px' }}>
-      <Modal open={isCloseModalOpen} title="Đóng chiến dịch?" okText="Đóng chiến dịch" cancelText="Quay lại"
+      <Modal open={isCloseModalOpen} title={isEn ? 'Close campaign?' : 'Đóng chiến dịch?'} okText={isEn ? 'Close campaign' : 'Đóng chiến dịch'} cancelText={isEn ? 'Back' : 'Quay lại'}
         onCancel={() => !closing && setIsCloseModalOpen(false)} onOk={() => void closeCampaign()}
         confirmLoading={closing} okButtonProps={{ danger: true, disabled: !closureReason.trim() }}>
-        <p>Chỉ đóng khi không có hợp tác hoàn tất và đã xử lý các lời mời, hợp tác còn mở. Dữ liệu cũ được giữ lại.</p>
-        <Input.TextArea aria-label="Lý do đóng chiến dịch" value={closureReason} onChange={event => setClosureReason(event.target.value)} maxLength={2000} placeholder="Lý do đóng chiến dịch" />
-        <Button type="link" onClick={openPendingCollaborations}>Xem các hợp tác</Button><Button type="link" onClick={openPendingDeals}>Xử lý lời mời</Button>
+        <p>{isEn ? 'Close only when no collaboration is completed and open invitations or collaborations are handled. Historical data is preserved.' : 'Chỉ đóng khi không có hợp tác hoàn tất và đã xử lý các lời mời, hợp tác còn mở. Dữ liệu cũ được giữ lại.'}</p>
+        <Input.TextArea aria-label={isEn ? 'Reason for closing campaign' : 'Lý do đóng chiến dịch'} value={closureReason} onChange={event => setClosureReason(event.target.value)} maxLength={2000} placeholder={isEn ? 'Reason for closing campaign' : 'Lý do đóng chiến dịch'} />
+        <Button type="link" onClick={openPendingCollaborations}>{isEn ? 'View collaborations' : 'Xem các hợp tác'}</Button><Button type="link" onClick={openPendingDeals}>{isEn ? 'Handle invitations' : 'Xử lý lời mời'}</Button>
       </Modal>
       {/* Workspace Workflow Bar for End-to-End navigation */}
       {!workspace.id && (
@@ -98,10 +98,10 @@ export default function CampaignDetailPage() {
           action={<Button onClick={reload}>{isEn ? 'Retry' : 'Thử lại'}</Button>}
         />
       )}
-      {completionBlocked && <Alert showIcon type="warning" title="Chiến dịch chưa đủ điều kiện hoàn thành" description={completionBlocked} action={<div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}><Button onClick={openPendingCollaborations}>Xem các hợp tác</Button><Button onClick={openPendingDeals}>Xử lý lời mời còn mở</Button></div>} />}
-      {loadError ? <Alert type="error" title="Không tải được chiến dịch" description={loadError} action={<Button onClick={reload}>Thử lại</Button>} /> : !resolvedId ? null : isLoadingDetail && !rawCampaign ? (
+      {completionBlocked && <Alert showIcon type="warning" title={isEn ? 'Campaign is not ready to complete' : 'Chiến dịch chưa đủ điều kiện hoàn thành'} description={completionBlocked} action={<div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}><Button onClick={openPendingCollaborations}>{isEn ? 'View collaborations' : 'Xem các hợp tác'}</Button><Button onClick={openPendingDeals}>{isEn ? 'Handle open invitations' : 'Xử lý lời mời còn mở'}</Button></div>} />}
+      {loadError ? <Alert type="error" title={isEn ? 'Unable to load campaign' : 'Không tải được chiến dịch'} description={loadError} action={<Button onClick={reload}>{isEn ? 'Retry' : 'Thử lại'}</Button>} /> : !resolvedId ? null : isLoadingDetail && !rawCampaign ? (
         <div style={{ padding: '60px 0', textAlign: 'center' }}>
-          <Spin size="large" tip="Đang tải dữ liệu chiến dịch..." />
+          <Spin size="large" description={isEn ? 'Loading campaign data...' : 'Đang tải dữ liệu chiến dịch...'} />
         </div>
       ) : (
         <>
@@ -109,9 +109,9 @@ export default function CampaignDetailPage() {
           {activationNeedsDeliverables && <Alert
             type="warning"
             showIcon
-            title="Cần bổ sung ấn phẩm bàn giao trước khi kích hoạt"
-            description="Thêm nền tảng, loại nội dung và số lượng, sau đó lưu chiến dịch."
-            action={rawCampaign?.status === 'DRAFT' ? <Button type="primary" onClick={editDeliverables}>Bổ sung ấn phẩm</Button> : undefined}
+            title={isEn ? 'Add deliverables before activating' : 'Cần bổ sung ấn phẩm bàn giao trước khi kích hoạt'}
+            description={isEn ? 'Add platform, content type, and quantity, then save the campaign.' : 'Thêm nền tảng, loại nội dung và số lượng, sau đó lưu chiến dịch.'}
+            action={rawCampaign?.status === 'DRAFT' ? <Button type="primary" onClick={editDeliverables}>{isEn ? 'Add deliverables' : 'Bổ sung ấn phẩm'}</Button> : undefined}
             style={{ marginBottom: 16 }}
           />}
           <CampaignHeroBanner

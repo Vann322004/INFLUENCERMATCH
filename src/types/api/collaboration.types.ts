@@ -204,7 +204,15 @@ export interface FinalReview extends ReviewValues {
   reviewedAt: string;
 }
 
-export interface ExecutionSnapshot {
+export interface KpiProgressData {
+  kpiResults?: {type:string; target:number; actual:number|null; completionPercent:number|null; status:'ACHIEVED'|'NOT_ACHIEVED'|'UNAVAILABLE'}[];
+  totalKpis?: number;
+  evaluatedKpis?: number;
+  achievedKpis?: number;
+  kpiAchievementRate?: number | null;
+}
+
+export interface ExecutionSnapshot extends KpiProgressData {
   econtractPending?: boolean;
   hasFinalContract?: boolean;
   managementMode?: 'COLLABORATIVE' | 'BRAND_MANAGED';
@@ -263,6 +271,7 @@ export interface PendingAssignment {
   fee: number;
   currency: string;
   terms: string;
+  kpis?: {type:string;target:number}[];
   kpiType?: 'VIEWS' | 'CLICKS' | 'LIKES' | 'COMMENTS' | 'SHARES' | null;
   kpiTarget?: number | null;
 }

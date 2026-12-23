@@ -1,3 +1,6 @@
+import { uploadCreatorAccountAvatar } from '../../../services/creatorAccountAvatar';
+import { isAxiosError } from 'axios';
+import { CreatorMatch } from './CreatorMatch';
 import { wf, workflowLocale, workflowMoney } from '../../../i18n/workflow.ts';
 import { useTranslation } from 'react-i18next';
 import ImageUploadButton from '../../../components/common/ImageUploadButton';
@@ -21,11 +24,11 @@ import {
   Progress,
   Divider,
   Space,
-  message,
+  App,
   Popconfirm,
   Descriptions,
   Tooltip,
-  Table,
+  Table, Tabs,
 } from 'antd';
 import {
   SafetyCertificateOutlined,
@@ -46,7 +49,7 @@ import {
   VideoCameraOutlined,
   FireOutlined,
 } from '@ant-design/icons';
-import { useLocation, useNavigate } from 'react-router-dom';
+import { useLocation, useNavigate, useOutletContext } from 'react-router-dom';
 import {
   Bar,
   BarChart,
@@ -58,7 +61,7 @@ import {
   YAxis,
 } from 'recharts';
 import {
-  creatorPortalService,
+  creatorPortalService, RATE_CARD_TEMPLATES,
   type AggregatedReachResponse,
   CreatorIdentityVerification,
   CreatorRateCardPackage,
@@ -72,6 +75,23 @@ import './CreatorPortalPage.css';
 import CreatorCooperationPage from './CreatorCooperationPage';
 
 export default function CreatorPortalPage() {
+  return <PortalContent key={authService.getCurrentUser()?.id} />;
+}
+
+function rateError(error: unknown, writing: boolean) {
+  if (isAxiosError(error)) {
+    switch (error.response?.status) {
+      case 401: case 403: return 'rcDenied';
+      case 409: case 412: case 428: return 'rcConflict';
+      case 400: case 422: return 'rcInvalid';
+      case undefined: return 'rcNetwork';
+    }
+  }
+  return writing ? 'rcSaveFailed' : 'rcProfileError';
+}
+
+function PortalContent() {
+  const { message } = App.useApp();
   useTranslation('outreach');
   const location = useLocation();
   const navigate = useNavigate();
@@ -113,7 +133,20 @@ export default function CreatorPortalPage() {
     () => peekCreatorCache<LinkedChannel[]>('portal-linked-channels')?.value ?? null,
   );
   const [linkedError, setLinkedError] = useState('');
-  const [rateCards, setRateCards] = useState<CreatorRateCardPackage[]>(creatorPortalService.getRateCards());
+  const [rateCards, setRateCards] = useState<CreatorRateCardPackage[]>([]);
+  const [templates, setTemplates] = useState(RATE_CARD_TEMPLATES);
+  const [samples, setSamples] = useState(false);
+  const [selection, setSelection] = useState<string[]>([]);
+  const [confirmPublish, setConfirmPublish] = useState(false);
+  const [profileState, setProfileState] = useState<'loading'|'error'|'ready'>('loading');
+  const [profileError, setProfileError] = useState<'rcProfileError'|'rcConflict'|'rcDenied'|'rcNetwork'|'rcInvalid'|'rcSaveFailed'>('rcProfileError');
+  const [reloadProfile, setReloadProfile] = useState(0);
+  const [saving, setSaving] = useState(false);
+  const savingRef = useRef(false);
+  const published = new Set(rateCards.map(card => card.id));
+  const selectedTemplates = templates.filter(card => selection.includes(card.id) && !published.has(card.id));
+  const catalog = samples ? templates : rateCards;
+  const ready = profileState === 'ready' && !saving;
   const [rateCardSearch, setRateCardSearch] = useState('');
   const [rateCardPlatform, setRateCardPlatform] = useState<string>('ALL');
   const profileEtagRef = useRef<string | undefined>(undefined);
@@ -121,6 +154,7 @@ export default function CreatorPortalPage() {
     () => peekCreatorCache<AggregatedReachResponse>('portal-reach')?.value ?? null,
   );
   const user = authService.getCurrentUser();
+  const { accountAvatar } = useOutletContext<{ accountAvatar?: string }>();
   const activeCreator = user?.role === 'CREATOR' && user.status === 'ACTIVE';
   const canVerify = activeCreator && (user.permissions?.includes('CLAIM_CREATOR_PROFILE') ?? false);
   const canViewClaims = activeCreator && (user.permissions?.includes('VIEW_OWN_CREATOR_CLAIM') ?? false);
@@ -143,20 +177,24 @@ export default function CreatorPortalPage() {
   const [verifyModalOpen, setVerifyModalOpen] = useState(false);
   const [verifyForm] = Form.useForm();
 
+  const linkedRequest = useRef(0);
   const fetchLinkedCached = useCallback(async (force: boolean, signal?: AbortSignal) => {
+    const request = ++linkedRequest.current;
+    const isCurrent = () => !signal?.aborted && request === linkedRequest.current;
     setLinkedError('');
     if (force) invalidateCreatorKey('portal-linked-channels');
     try {
       const items = await runCreatorCached(
         'portal-linked-channels',
         () => channelVerificationService.listLinked(),
-        { ttl: 120_000, tags: ['creator-channels'] },
+        { ttl: 120_000, tags: ['creator-channels'], retryInvalidated: isCurrent },
       );
-      if (signal?.aborted) return null;
+      if (!isCurrent()) return null;
+      setLinkedError('');
       setLinked(items);
       return items;
     } catch (error) {
-      if (!signal?.aborted) {
+      if (isCurrent()) {
         if (!peekCreatorCache('portal-linked-channels')) setLinked(null);
         setLinkedError(getErrorMessage(error, wf('cannotLoadLinkedChannels')));
       }
@@ -189,22 +227,73 @@ export default function CreatorPortalPage() {
     ).then((data) => {
       if (!controller.signal.aborted) setReach(data);
     });
-    void runCreatorCached(
-      'portal-profile',
-      () => creatorPortalService.fetchProfileApi(),
-      { ttl: 120_000, tags: ['creator-profile'] },
-    ).then((res) => {
-      if (controller.signal.aborted || !res) return;
-      if (res.etag) profileEtagRef.current = res.etag;
-      const savedCards = res.profile?.profile?.rateCards;
-      if (Array.isArray(savedCards) && savedCards.length > 0) {
-        setRateCards(savedCards);
-      }
-    });
-    return () => controller.abort();
+    return () => {
+      linkedRequest.current++;
+      controller.abort();
+    };
   }, [canVerify, user?.id, fetchLinkedCached]);
 
   useRealtimePageSync(() => { void reloadLinked(); }, canVerify, { syncOnFocus: true, pollIntervalMs: 30_000 });
+
+  useEffect(() => {
+    if (!activeCreator || !user?.id) return;
+    const controller = new AbortController();
+    void creatorPortalService.fetchProfileApi(user.id, controller.signal).then(snapshot => {
+      if (controller.signal.aborted) return;
+      profileEtagRef.current = snapshot.etag;
+      setRateCards(snapshot.cards);
+      setSelection(ids => ids.filter(id => !snapshot.cards.some(card => card.id === id)));
+      setProfileState('ready');
+    }).catch(error => {
+      if (controller.signal.aborted) return;
+      setProfileError(rateError(error, false));
+      setProfileState('error');
+    });
+    return () => controller.abort();
+  }, [activeCreator, user?.id, reloadProfile]);
+
+  const retryProfile = () => {
+    setProfileState('loading');
+    setReloadProfile(n => n + 1);
+  };
+
+  const persistCards = async (updated: CreatorRateCardPackage[]) => {
+    if (!user?.id || !ready || savingRef.current || !profileEtagRef.current) return false;
+    if (updated.length > 20) {
+      message.error(wf('rcLimit'));
+      return false;
+    }
+    savingRef.current = true;
+    setSaving(true);
+    try {
+      const result = await creatorPortalService.updateProfileApi(user.id, updated, profileEtagRef.current);
+      if (authService.getCurrentUser()?.id !== user.id) return false;
+      profileEtagRef.current = result.etag;
+      invalidateCreatorKey('portal-profile');
+      setRateCards(result.cards);
+      return true;
+    } catch (error) {
+      const reason = rateError(error, true);
+      message.error(wf(reason));
+      setConfirmPublish(false);
+      setProfileError(reason);
+      if (reason !== 'rcInvalid') setProfileState('error');
+      return false;
+    } finally {
+      savingRef.current = false;
+      setSaving(false);
+    }
+  };
+
+  const publishSelected = async () => {
+    if (!selectedTemplates.length || !await persistCards([...rateCards, ...selectedTemplates])) return;
+    setSelection([]);
+    setSamples(false);
+    setRateCardSearch('');
+    setRateCardPlatform('ALL');
+    setConfirmPublish(false);
+    message.success(wf('rcPublished'));
+  };
 
   const handleOpenClaimModal = () => navigate('/creator/social-accounts?claim=new');
 
@@ -242,7 +331,7 @@ export default function CreatorPortalPage() {
       const values = await rateCardForm.validateFields();
       const deliverables = values.deliverablesText
         ? values.deliverablesText.split('\n').filter((d: string) => d.trim().length > 0)
-        : [wf('highQualityVideo'), wf('originalFileDelivery')];
+        : [];
 
       const payload: CreatorRateCardPackage = {
         id: editingRateCard ? editingRateCard.id : 'rc_' + Date.now(),
@@ -257,21 +346,21 @@ export default function CreatorPortalPage() {
         isPopular: editingRateCard ? editingRateCard.isPopular : false,
       };
 
-      const updated = creatorPortalService.upsertRateCard(payload);
-      setRateCards(updated);
-      const saved = await creatorPortalService.updateProfileApi({ rateCards: updated }, profileEtagRef.current);
-      if (saved?.etag) profileEtagRef.current = saved.etag;
-      message.success(editingRateCard ? wf('packageUpdated') : wf('packageAdded'));
+      const replace = (card: CreatorRateCardPackage) => card.id === payload.id ? payload : card;
+      if (samples && editingRateCard) {
+        setTemplates(templates.map(replace));
+        setSelection(previous => [...new Set([...previous, payload.id])]);
+      } else {
+        if (!await persistCards(editingRateCard ? rateCards.map(replace) : [...rateCards, payload])) return;
+        setSamples(false);
+        message.success(editingRateCard ? wf('packageUpdated') : wf('packageAdded'));
+      }
       setRateCardModalOpen(false);
-    } catch {}
+    } catch { /* Form shows validation errors inline. */ }
   };
 
   const handleDeleteRateCard = async (id: string) => {
-    const updated = creatorPortalService.deleteRateCard(id);
-    setRateCards(updated);
-    const saved = await creatorPortalService.updateProfileApi({ rateCards: updated }, profileEtagRef.current);
-    if (saved?.etag) profileEtagRef.current = saved.etag;
-    message.success(wf('packageRemoved'));
+    if (await persistCards(rateCards.filter(card => card.id !== id))) message.success(wf('packageRemoved'));
   };
 
   // 4. Handlers cho Xác minh CCCD
@@ -340,7 +429,12 @@ export default function CreatorPortalPage() {
 
             <div className="creator-hero-left">
               <div className="creator-avatar-ring-wrap">
-                <CreatorAvatar size={78} src={channels[0]?.avatarUrl ?? undefined} name={channels[0]?.displayName || user?.fullName} />
+                <CreatorAvatar size={78} src={accountAvatar} name={user?.fullName} />
+                {activeCreator && <div className="creator-account-camera">
+                  <ImageUploadButton label={wf('changePhoto')} disabled={avatarUploading}
+                    onBusyChange={setAvatarUploading}
+                    upload={(file, signal) => uploadCreatorAccountAvatar(user.id, file, signal)} />
+                </div>}
                 <span
                   className={`creator-status-dot ${isVerified ? 'verified' : 'unverified'}`}
                   title={isVerified ? wf('verifiedChannelOnInfluencerMatch') : wf('verificationUnconfirmed')}
@@ -691,6 +785,7 @@ export default function CreatorPortalPage() {
       {/* ========================================================================= */}
       {activeTab === 'ratecard' && (
         <div className="creator-admin-rate-page">
+          <CreatorMatch type="RATE_CARD" />
           <header className="creator-admin-rate-header">
             <div>
               <h1>{wf('rateCardLabel859')}</h1>
@@ -699,8 +794,8 @@ export default function CreatorPortalPage() {
             <Button
               type="primary"
               icon={<PlusOutlined />}
-              onClick={handleOpenAddRateCard}
-              style={{ background: '#7C3AED', borderColor: '#7C3AED', fontWeight: 600, borderRadius: 8 }}
+              disabled={!ready} onClick={handleOpenAddRateCard}
+              style={{ fontWeight: 600, borderRadius: 8 }}
             >
               {wf('addPackage')}
             </Button>
@@ -714,7 +809,7 @@ export default function CreatorPortalPage() {
             </section>
             <section>
               <span>{wf('averagePrice')}</span>
-              <strong>{workflowMoney(avgRateCardPrice)}</strong>
+              <strong>{rateCards.length ? workflowMoney(avgRateCardPrice) : '—'}</strong>
               <small>{wf('basedOn')} {rateCards.length} {wf('currentPackages')}</small>
             </section>
             <section>
@@ -724,7 +819,27 @@ export default function CreatorPortalPage() {
             </section>
           </div>
 
+          {profileState === 'error' && <Alert type="error" showIcon title={wf(profileError)}
+            action={<Button onClick={retryProfile}>{wf('retry')}</Button>}/>}
           <div className="creator-admin-rate-table">
+            <div style={{paddingInline:16}}>
+              <Tabs activeKey={samples ? 'samples' : 'live'} onChange={tab => {
+                setSamples(tab === 'samples'); setRateCardSearch(''); setRateCardPlatform('ALL');
+              }} items={[
+                {key:'live', label:wf('rcLive')+' ('+rateCards.length+')'},
+                {key:'samples', label:wf('rcTemplates')+' ('+templates.length+')'},
+              ]}/>
+              {samples && <Space wrap>
+                <span>{wf('rcTemplateHint')}</span>
+                <Button type="primary" disabled={!ready || !selectedTemplates.length}
+                  onClick={() => setConfirmPublish(true)}>{wf('rcPublish')} ({selectedTemplates.length})</Button>
+              </Space>}
+            </div>
+            <Modal open={confirmPublish} title={wf('rcConfirmPublish')} onOk={publishSelected}
+              okText={wf('rcPublish')} cancelText={wf('cancel')} confirmLoading={saving}
+              okButtonProps={{disabled:!ready}} onCancel={() => !saving && setConfirmPublish(false)}>
+              {selectedTemplates.map(pkg => <p key={pkg.id}>{pkg.name} · <strong>{workflowMoney(pkg.priceVnd)}</strong></p>)}
+            </Modal>
             <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 12, flexWrap: 'wrap', padding: '14px 16px', borderBottom: '1px solid #EEF2F6' }}>
               <div style={{ display: 'flex', alignItems: 'center', gap: 10, flexWrap: 'wrap', flex: 1 }}>
                 <Input
@@ -750,7 +865,7 @@ export default function CreatorPortalPage() {
               <span style={{ fontSize: 12.5, color: '#64748B' }}>
                 {(() => {
                   const q = rateCardSearch.trim().toLowerCase();
-                  const count = rateCards.filter(pkg => {
+                  const count = catalog.filter(pkg => {
                     if (rateCardPlatform !== 'ALL' && pkg.platform !== rateCardPlatform) return false;
                     if (!q) return true;
                     return [pkg.name, pkg.description, pkg.platform, pkg.format, ...pkg.deliverables]
@@ -764,7 +879,13 @@ export default function CreatorPortalPage() {
 
             <Table<CreatorRateCardPackage>
               rowKey="id"
-              dataSource={rateCards.filter(pkg => {
+              loading={profileState === 'loading'}
+              rowSelection={samples ? {
+                selectedRowKeys:selection, preserveSelectedRowKeys:true,
+                onChange: keys => setSelection(keys.map(String)),
+                getCheckboxProps: pkg => ({disabled:!ready || published.has(pkg.id)}),
+              } : undefined}
+              dataSource={catalog.filter(pkg => {
                 if (rateCardPlatform !== 'ALL' && pkg.platform !== rateCardPlatform) return false;
                 const q = rateCardSearch.trim().toLowerCase();
                 if (!q) return true;
@@ -835,12 +956,12 @@ export default function CreatorPortalPage() {
                   key: 'actions',
                   width: 140,
                   align: 'right',
-                  render: (_, pkg) => (
+                  render: (_, pkg) => samples && published.has(pkg.id) ? <Tag color="green">{wf('rcLive')}</Tag> : (
                     <Space size={6}>
-                      <Button size="small" onClick={() => handleOpenEditRateCard(pkg)}>{wf('edit')}</Button>
-                      <Popconfirm title={wf('deleteThisPackage')} okText={wf('delete')} cancelText={wf('cancel')} onConfirm={() => handleDeleteRateCard(pkg.id)}>
-                        <Button size="small" danger>{wf('delete')}</Button>
-                      </Popconfirm>
+                      <Button size="small" disabled={!ready} onClick={() => handleOpenEditRateCard(pkg)}>{wf('edit')}</Button>
+                      {!samples && <Popconfirm title={wf('deleteThisPackage')} okText={wf('delete')} cancelText={wf('cancel')} onConfirm={() => handleDeleteRateCard(pkg.id)}>
+                        <Button size="small" disabled={!ready} danger>{wf('delete')}</Button>
+                      </Popconfirm>}
                     </Space>
                   ),
                 },
@@ -880,13 +1001,17 @@ export default function CreatorPortalPage() {
             <span>{editingRateCard ? wf('editPackage') : wf('addPackage')}</span>
           </div>
         }
-        open={rateCardModalOpen}
+        footer={(_, {OkBtn, CancelBtn}) => <>
+          {profileState === 'error' && <Button onClick={retryProfile}>{wf('retry')}</Button>}
+          <CancelBtn/><OkBtn/>
+        </>}
+        open={rateCardModalOpen} confirmLoading={saving} okButtonProps={{disabled:!ready}}
         onCancel={() => setRateCardModalOpen(false)}
         onOk={() => void handleSaveRateCard()}
-        okText={wf('savePackage')}
+        okText={samples && editingRateCard ? wf('rcKeepEdit') : wf('savePackage')}
         cancelText={wf('cancel')}
         width={660}
-        destroyOnClose
+        destroyOnHidden
       >
         <Form form={rateCardForm} layout="vertical" className="rate-card-modal-form">
           <Form.Item name="name" label={wf('packageName')} rules={[{ required: true, message: wf('enterPackageName') }]}>
@@ -970,7 +1095,7 @@ export default function CreatorPortalPage() {
         okText={wf('submitForReview')}
         cancelText={wf('cancel')}
         width={520}
-        destroyOnClose
+        destroyOnHidden
       >
         <Form form={verifyForm} layout="vertical" style={{ marginTop: 14 }}>
           <Form.Item name="fullName" label={wf('fullLegalName')} rules={[{ required: true }]}>

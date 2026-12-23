@@ -1,3 +1,4 @@
+import CreatorAvatar from '../../pages/creator/components/discovery/CreatorAvatar';
 import { wf } from '../../i18n/workflow';
 import { useTranslation } from 'react-i18next';
 import React, { useState, useEffect } from 'react';
@@ -30,7 +31,7 @@ export const CREATOR_MENU_ITEMS = [
  * Sidebar Creator Portal — đồng bộ 100% cấu trúc, hiệu ứng morph logo,
  * ChatGptTooltip và trạng thái chọn với Brand, Data Manager và Admin.
  */
-export default function CreatorSidebar() {
+export default function CreatorSidebar({ accountAvatar }: { accountAvatar?: string }) {
   useTranslation('outreach');
   const navigate = useNavigate();
   const location = useLocation();
@@ -58,12 +59,9 @@ export default function CreatorSidebar() {
   const currentUser = authService.getCurrentUser();
   const userName = currentUser?.fullName || currentUser?.email || wf('creatorLabel504');
 
-  const initials = (() => {
-    const parts = (currentUser?.fullName || '').trim().split(/\s+/).filter(Boolean);
-    if (parts.length >= 2) return (parts[0][0] + parts[parts.length - 1][0]).toUpperCase();
-    if (parts.length === 1) return parts[0].slice(0, 2).toUpperCase();
-    return 'KC';
-  })();
+  const avatar = (size: number) => (
+    <CreatorAvatar size={size} src={accountAvatar} name={currentUser?.fullName} style={{ fontSize: 14, border: 0 }} />
+  );
 
   const getActiveKey = () => {
     const path = location.pathname;
@@ -155,9 +153,7 @@ export default function CreatorSidebar() {
               <div>
                 <ChatGptTooltip title={`${userName} (${wf('creatorLabel504')})`}>
                   <div className="sidebar-rail-avatar-btn">
-                    <span style={{ color: '#FFFFFF', fontWeight: 800, fontSize: 12 }}>
-                      {initials}
-                    </span>
+                    {avatar(34)}
                   </div>
                 </ChatGptTooltip>
               </div>
@@ -210,7 +206,7 @@ export default function CreatorSidebar() {
           <div className="sidebar-bottom-user-section">
             <Dropdown menu={{ items: userDropdown }} placement="topRight" trigger={['click']}>
               <div className="sidebar-user-info-row" style={{ cursor: 'pointer' }}>
-                <div className="sidebar-user-avatar">{initials}</div>
+                <div className="sidebar-user-avatar">{avatar(38)}</div>
                 <div className="sidebar-user-details" style={{ flex: 1, minWidth: 0 }}>
                   <div className="sidebar-user-name">{userName}</div>
                   <div className="sidebar-user-role">{wf('creatorLabel504')}</div>

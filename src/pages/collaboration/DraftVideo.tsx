@@ -7,10 +7,10 @@ import {
   RotateCcw,
   RotateCw,
 } from 'lucide-react';
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react';
 import { getErrorMessage } from '../../services/apiClient';
 import { emitRealtimeSync, useRealtimePageSync } from '../../hooks/useRealtimePageSync';
-import type { SubmissionComment, VideoPlayback } from '../../types/api/collaboration.types';
+import type { Deliverable, SubmissionComment, VideoPlayback } from '../../types/api/collaboration.types';
 import { formatVideoTimestamp, mergeSubmissionComments, sortSubmissionComments } from './videoFeedbackUtils';
 
 const MAX_DRAFT_VIDEO_BYTES = 100_000_000;
@@ -87,6 +87,10 @@ export function DraftVideoPlayer({
   loadComments,
   addComment,
   canComment = false,
+  brand = false,
+  unitStatus,
+  inspectorTopNode,
+  mediaFooterNode,
   onCommentsChange,
 }: {
   name: string;
@@ -96,6 +100,10 @@ export function DraftVideoPlayer({
   loadComments?: (signal: AbortSignal) => Promise<SubmissionComment[]>;
   addComment?: (body: { timestampSeconds: number; content: string }, key: string) => Promise<SubmissionComment>;
   canComment?: boolean;
+  brand?: boolean;
+  unitStatus?: Deliverable['status'];
+  inspectorTopNode?: ReactNode;
+  mediaFooterNode?: ReactNode;
   onCommentsChange?: (comments: SubmissionComment[]) => void;
 }) {
   const [playback, setPlayback] = useState<VideoPlayback>();
@@ -302,6 +310,7 @@ export function DraftVideoPlayer({
     ? comments
     : comments.filter(item => item.actorRole === roleFilter);
   const showFeedbackRail = comments.length > 0 || (canComment && !!addComment);
+  const hasInspector = Boolean(inspectorTopNode) || showFeedbackRail;
 
   return <div
     className="execution-draft-video ux-video-studio-wrap"
@@ -316,39 +325,40 @@ export function DraftVideoPlayer({
     }}
   >
     {error && <Alert type="error" showIcon title={error} />}
-    <div className={'ux-video-studio' + (showFeedbackRail ? ' has-feedback-rail' : '')}>
+    <div className={'ux-video-studio' + (hasInspector ? ' has-inspector-col' : '')}>
       {/* Left Column: Cinema Theater Stage */}
-      <div className="ux-cinema-shell">
-        <div className="ux-cinema-topbar">
-          <span className="ux-cinema-file" title={name}>
-            <Film size={14} aria-hidden="true" />
-            <span className="ux-cinema-file-name">{name}</span>
-          </span>
-          <span className="ux-cinema-badge">
-            MP4{size != null ? ` · ${formatSize(size)}` : ''}
-          </span>
-        </div>
-
-        {(!playback || error) ? (
-          <div className="ux-cinema-launchpad">
-            <button
-              type="button"
-              className="ux-launchpad-play-btn"
-              disabled={busy}
-              onClick={() => void open(undefined, true)}
-            >
-              <Play size={16} fill="currentColor" aria-hidden="true" />
-              <span>{busy ? 'Đang mở trình phát…' : error ? 'Thử mở lại video' : 'Xem video bản nháp'}</span>
-            </button>
-            <p className="ux-launchpad-hint">
-              {comments.length > 0
-                ? `Có ${comments.length} mốc góp ý đã gắn — bấm vào mốc giờ bất kỳ để mở và nhảy đúng cảnh.`
-                : canComment
-                  ? 'Mở trình phát để duyệt nội dung và gắn góp ý chính xác tới từng giây.'
-                  : 'Mở trình phát để xem bản nháp MP4 trực tiếp trên trình duyệt.'}
-            </p>
+      <div className="ux-video-media-col">
+        <div className="ux-cinema-shell">
+          <div className="ux-cinema-topbar">
+            <span className="ux-cinema-file" title={name}>
+              <Film size={14} aria-hidden="true" />
+              <span className="ux-cinema-file-name">{name}</span>
+            </span>
+            <span className="ux-cinema-badge">
+              MP4{size != null ? ` · ${formatSize(size)}` : ''}
+            </span>
           </div>
-        ) : (
+
+          {(!playback || error) ? (
+            <div className="ux-cinema-launchpad">
+              <button
+                type="button"
+                className="ux-launchpad-play-btn"
+                disabled={busy}
+                onClick={() => void open(undefined, true)}
+              >
+                <Play size={16} fill="currentColor" aria-hidden="true" />
+                <span>{busy ? 'Đang mở trình phát…' : error ? 'Thử mở lại video' : 'Xem video bản nháp'}</span>
+              </button>
+              <p className="ux-launchpad-hint">
+                {comments.length > 0
+                  ? `Đã có ${comments.length} mốc góp ý trên bản nháp — bấm để phát và đối chiếu từng cảnh.`
+                  : brand
+                    ? 'Phát video để kiểm tra nội dung và gắn mốc góp ý theo từng giây.'
+                    : 'Xem lại video bản nháp đã nộp trực tiếp trên trình duyệt.'}
+              </p>
+            </div>
+          ) : (
           <>
             <div className="ux-cinema-viewport">
               <video
@@ -521,7 +531,7 @@ export function DraftVideoPlayer({
                     onClick={pinAtCurrentTime}
                   >
                     <MessageSquarePlus size={14} aria-hidden="true" />
-                    <span>Gắn góp ý tại giây hiện tại ({formatVideoTimestamp(currentSeconds)})</span>
+                    <span>Gắn mốc ({formatVideoTimestamp(currentSeconds)})</span>
                     <span className="ux-kbd" aria-hidden="true">M</span>
                   </button>
                 )}
@@ -529,41 +539,53 @@ export function DraftVideoPlayer({
             </div>
           </>
         )}
+        </div>
+        {mediaFooterNode}
       </div>
 
-      {/* Right Column: Timestamp Feedback Stream */}
-      {showFeedbackRail && (
-        <aside className="ux-feedback-rail" aria-label="Góp ý theo mốc thời gian">
-          <div className="ux-feedback-rail-head">
-            <span className="ux-feedback-rail-title">
-              <span>Góp ý theo mốc giờ</span>
-              <span className="collab-tab-count">{comments.length}</span>
-            </span>
-            {hasMixedRoles ? (
-              <div className="ux-role-filter-pills" role="tablist" aria-label="Lọc người góp ý">
-                {([
-                  ['ALL', 'Tất cả'],
-                  ['BRAND', 'Brand'],
-                  ['CREATOR', 'Nhà sáng tạo'],
-                ] as const).map(([val, text]) => (
-                  <button
-                    key={val}
-                    type="button"
-                    role="tab"
-                    aria-selected={roleFilter === val}
-                    className={'ux-role-filter-btn' + (roleFilter === val ? ' active' : '')}
-                    onClick={() => setRoleFilter(val)}
-                  >
-                    {text}
-                  </button>
-                ))}
+      {/* Right Column: Unified Review Inspector (Decision + Criteria + Timestamp Feedback) */}
+      {hasInspector && (
+        <div className="ux-video-inspector-col">
+          {inspectorTopNode}
+          {showFeedbackRail && (
+            <aside className="ux-feedback-rail" aria-label="Góp ý theo mốc thời gian">
+              <div className="ux-feedback-rail-head">
+                <span className="ux-feedback-rail-title">
+                  <span>Góp ý theo mốc giờ</span>
+                  <span className="collab-tab-count">{comments.length}</span>
+                </span>
+                <div className="ux-feedback-rail-actions">
+                  {hasMixedRoles && (
+                    <div className="ux-role-filter-pills" role="tablist" aria-label="Lọc người góp ý">
+                      {([
+                        ['ALL', 'Tất cả'],
+                        ['BRAND', 'Brand'],
+                        ['CREATOR', 'Nhà sáng tạo'],
+                      ] as const).map(([val, text]) => (
+                        <button
+                          key={val}
+                          type="button"
+                          role="tab"
+                          aria-selected={roleFilter === val}
+                          className={'ux-role-filter-btn' + (roleFilter === val ? ' active' : '')}
+                          onClick={() => setRoleFilter(val)}
+                        >
+                          {text}
+                        </button>
+                      ))}
+                    </div>
+                  )}
+                  {canComment && addComment && !composing && (
+                    <button
+                      type="button"
+                      className="ux-feedback-add-btn"
+                      onClick={pinAtCurrentTime}
+                    >
+                      + Gắn góp ý
+                    </button>
+                  )}
+                </div>
               </div>
-            ) : canComment && addComment && !composing && !playback ? (
-              <Button size="small" type="link" onClick={pinAtCurrentTime}>
-                + Gắn góp ý
-              </Button>
-            ) : null}
-          </div>
 
           {composing && canComment && addComment && (
             <div className="video-feedback-composer">
@@ -692,14 +714,20 @@ export function DraftVideoPlayer({
                 );
               })}
             </ul>
-          ) : (
+          ) : !composing ? (
             <p className="video-feedback-empty">
-              {playback
-                ? <>Chưa có góp ý theo giây. Dừng tại cảnh cần sửa và bấm <strong>Gắn góp ý tại giây hiện tại</strong> (hoặc phím <strong>M</strong>) để đánh dấu cho nhà sáng tạo.</>
-                : <>Bấm <strong>Xem video bản nháp</strong> ở khung bên trái để kiểm tra từng cảnh và gắn mốc góp ý theo giây.</>}
+              {brand
+                ? playback
+                  ? <>Dừng tại cảnh cần lưu ý và bấm <strong>Gắn mốc</strong> (hoặc phím <strong>M</strong>) để đánh dấu giây cần chỉnh sửa.</>
+                  : <>Phát video hoặc bấm <strong>+ Gắn góp ý</strong> để đánh dấu chính xác cảnh cần Nhà sáng tạo chỉnh sửa.</>
+                : unitStatus === 'SUBMITTED'
+                  ? 'Chưa có góp ý nào từ Thương hiệu. Các mốc cần chỉnh sửa (nếu có) sẽ hiển thị tại đây theo từng giây.'
+                  : 'Chưa có ghi chú theo mốc giờ trên phiên bản bản nháp này.'}
             </p>
+          ) : null}
+            </aside>
           )}
-        </aside>
+        </div>
       )}
     </div>
   </div>;

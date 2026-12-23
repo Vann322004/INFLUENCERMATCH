@@ -225,10 +225,10 @@
   align-items: stretch;
 }
 
-/* ── 4. Bottom 3-Column Bento Row (Platform Chart / Featured Creators / AI Entry) ── */
+/* ── 4. Bottom 2-Column Bento Row (Platform Chart / Featured Creators) ── */
 .im-cc-bot-grid-3 {
   display: grid;
-  grid-template-columns: minmax(0, 1.15fr) minmax(0, 1.2fr) minmax(0, 0.85fr);
+  grid-template-columns: minmax(0, 1.65fr) minmax(0, 1fr);
   gap: 14px;
   align-items: stretch;
 }
@@ -356,10 +356,10 @@
 
 .im-cc-camp-row {
   display: grid;
-  grid-template-columns: 42px minmax(0, 1.3fr) auto 112px 124px 14px;
+  grid-template-columns: 44px minmax(0, 1fr) auto 14px;
   align-items: center;
-  gap: 12px;
-  padding: 10px 14px;
+  gap: 8px 12px;
+  padding: 12px 14px;
   border: 0;
   border-bottom: 1px solid var(--im-border);
   background: var(--im-surface);
@@ -368,6 +368,39 @@
   width: 100%;
   cursor: pointer;
   transition: background-color var(--im-motion-fast) var(--im-motion-ease);
+}
+
+.im-cc-camp-row > .im-cc-camp-thumb {
+  grid-column: 1;
+  grid-row: 1 / 3;
+}
+
+.im-cc-camp-row > div:first-of-type {
+  grid-column: 2;
+  grid-row: 1;
+}
+
+.im-cc-camp-row > .im-cc-status-pill {
+  grid-column: 3;
+  grid-row: 1;
+  justify-self: end;
+}
+
+.im-cc-camp-row > .im-cc-camp-date {
+  grid-column: 2;
+  grid-row: 2;
+}
+
+.im-cc-camp-row > .im-cc-camp-progress-col {
+  grid-column: 3;
+  grid-row: 2;
+  width: 132px;
+  justify-self: end;
+}
+
+.im-cc-camp-row > .im-cc-camp-chevron {
+  grid-column: 4;
+  grid-row: 1 / 3;
 }
 
 .im-cc-camp-row:last-child {
@@ -421,9 +454,9 @@
   align-items: center;
   justify-content: center;
   gap: 5px;
-  width: 100%;
-  min-width: 106px;
-  padding: 4px 10px;
+  width: max-content;
+  min-width: 120px;
+  padding: 4px 12px;
   border-radius: var(--im-radius-pill);
   font-size: 11.5px;
   font-weight: 600;
@@ -716,7 +749,7 @@
   display: inline-flex;
   align-items: center;
   gap: 6px;
-  padding: 4px 10px;
+  padding: 4px 12px;
   border-radius: var(--im-radius-pill);
   background: var(--im-accent-soft);
   border: 1px solid var(--im-accent-soft-border);
@@ -765,8 +798,8 @@
 /* ── Responsive Breakpoints (Container + Viewport) ── */
 @container brand (max-width: 1020px) {
   .im-cc-camp-row {
-    grid-template-columns: 38px minmax(0, 1.2fr) auto 106px 116px 14px;
-    gap: 8px;
+    grid-template-columns: 40px minmax(0, 1fr) auto 14px;
+    gap: 6px 10px;
     padding: 10px 12px;
   }
 }
@@ -785,12 +818,23 @@
     grid-template-columns: minmax(0, 1fr);
   }
   .im-cc-camp-row {
-    grid-template-columns: 40px minmax(0, 1fr) auto;
-    gap: 8px 10px;
+    grid-template-columns: 40px minmax(0, 1fr);
+    gap: 6px 10px;
   }
-  .im-cc-camp-date,
-  .im-cc-camp-progress-col {
+  .im-cc-camp-row > .im-cc-camp-thumb {
+    grid-row: 1;
+  }
+  .im-cc-camp-row > div:first-of-type,
+  .im-cc-camp-row > .im-cc-camp-date,
+  .im-cc-camp-row > .im-cc-status-pill,
+  .im-cc-camp-row > .im-cc-camp-progress-col {
     grid-column: 2 / -1;
+    grid-row: auto;
+    justify-self: start;
+  }
+  .im-cc-camp-row > .im-cc-camp-progress-col {
+    width: 100%;
+    max-width: 200px;
   }
   .im-cc-camp-chevron {
     display: none;

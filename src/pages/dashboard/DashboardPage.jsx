@@ -2,20 +2,22 @@ import React, { useState, useEffect, useCallback, useMemo, useRef } from 'react'
 import { Alert, Button, Skeleton, Tooltip } from 'antd';
 import {
   ArrowRight,
+  Award,
   BarChart2,
-  Bookmark,
   Calendar,
   CheckCircle2,
+  ClipboardCheck,
   Clock,
+  Compass,
   FileEdit,
   FileSignature,
   Info,
+  ListTodo,
+  Megaphone,
   Plus,
-  Rocket,
   Search,
-  Sparkles,
-  Star,
-  Target,
+  UserCheck,
+  Users,
 } from 'lucide-react';
 import { motion, MotionConfig } from 'motion/react';
 import { useNavigate } from 'react-router-dom';
@@ -34,7 +36,6 @@ import {
 import { authService } from '../../services/api/authService';
 import { campaignService } from '../../services/api/campaignService';
 import { creatorService } from '../../services/api/creatorService';
-import { shortlistService } from '../../services/api/shortlistService';
 import { dealService } from '../../services/api/dealService';
 import { peekBrandCache, runBrandCached } from '../../services/brandCache';
 import { brandRequestCache } from '../../services/requestCache';
@@ -58,7 +59,9 @@ const fmtNum = (n) => {
 
 function formatRelativeTime(dateStr, isEn) {
   if (!dateStr) return isEn ? 'Recently' : 'Gần đây';
-  const diff = Date.now() - new Date(dateStr).getTime();
+  const raw = String(dateStr).trim();
+  const normalized = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(\.\d+)?$/.test(raw) ? `${raw}Z` : raw;
+  const diff = Date.now() - new Date(normalized).getTime();
   if (Number.isNaN(diff) || diff < 0) return isEn ? 'Recently' : 'Gần đây';
   const mins = Math.floor(diff / 60000);
   if (mins < 1) return isEn ? 'Just now' : 'Vừa xong';
@@ -136,10 +139,6 @@ export default function DashboardPage() {
   const [campaignsLoading, setCampaignsLoading] = useState(() => !initialCache);
   const [campaignsError, setCampaignsError] = useState(false);
 
-  const [shortlistItems, setShortlistItems] = useState(() => initialCache?.shortlistItems ?? []);
-  const [shortlistLoading, setShortlistLoading] = useState(() => !initialCache);
-  const [shortlistError, setShortlistError] = useState(false);
-
   const [waitingContractDeals, setWaitingContractDeals] = useState(() => initialCache?.waitingContractDeals ?? []);
   const [dealsError, setDealsError] = useState(false);
 
@@ -175,7 +174,6 @@ export default function DashboardPage() {
       brandRequestCache.invalidateTags([
         'brand-dashboard',
         'brand-campaigns',
-        'brand-shortlist',
         'brand-deals',
         'brand-creators',
       ]);
@@ -186,17 +184,14 @@ export default function DashboardPage() {
     const gen = ++loadGenRef.current;
     if (!background) {
       setCampaignsLoading(true);
-      setShortlistLoading(true);
       setCreatorsLoading(true);
     }
     setCampaignsError(false);
-    setShortlistError(false);
     setDealsError(false);
     setCreatorsError(false);
 
     let nextProfile = authService.getCurrentUser();
     let nextCampaigns = [];
-    let nextShortlist = [];
     let nextDeals = [];
     let nextCreators = [];
     let hasCriticalError = false;
@@ -237,10 +232,8 @@ export default function DashboardPage() {
       hasCriticalError = true;
       if (!signal?.aborted && gen === loadGenRef.current) {
         setCampaignsError(true);
-        setShortlistError(true);
         setDealsError(true);
         setCampaignsLoading(false);
-        setShortlistLoading(false);
       }
       await creatorsPromise;
       return;
@@ -253,10 +246,7 @@ export default function DashboardPage() {
     const campaignIds = nonArchived.map((c) => c.id).filter(Boolean);
     if (campaignIds.length === 0) {
       if (!signal?.aborted && gen === loadGenRef.current) {
-        nextShortlist = [];
         nextDeals = [];
-        setShortlistItems([]);
-        setShortlistLoading(false);
         setWaitingContractDeals([]);
       }
       await Promise.all([creatorsPromise, mePromise]);
@@ -264,7 +254,6 @@ export default function DashboardPage() {
         const snap = {
           userProfile: nextProfile,
           campaigns: nextCampaigns,
-          shortlistItems: nextShortlist,
           waitingContractDeals: nextDeals,
           creators: nextCreators,
         };
@@ -277,50 +266,6 @@ export default function DashboardPage() {
       }
       return;
     }
-
-    const shortlistTask = (async () => {
-      try {
-        const settled = await runBatched(
-          campaignIds,
-          12,
-          async (cid) => {
-            const items = await shortlistService.all(cid);
-            const camp = nonArchived.find((c) => c.id === cid);
-            return items
-              .filter((item) => item.status !== 'REMOVED')
-              .map((item) => ({ ...item, campaignName: camp?.name || '' }));
-          },
-          signal
-        );
-        if (signal?.aborted || gen !== loadGenRef.current) return;
-        const anyFailed = settled.some((r) => r.status === 'rejected');
-        if (anyFailed && settled.every((r) => r.status === 'rejected')) {
-          hasCriticalError = true;
-          setShortlistError(true);
-          return;
-        }
-        const uniqueMap = new Map();
-        settled.forEach((r) => {
-          if (r.status === 'fulfilled') {
-            r.value.forEach((item) => {
-              const key = item.creatorId || item.id;
-              if (key && !uniqueMap.has(key)) uniqueMap.set(key, item);
-            });
-          }
-        });
-        nextShortlist = Array.from(uniqueMap.values());
-        setShortlistItems(nextShortlist);
-        if (anyFailed) {
-          hasCriticalError = true;
-          setShortlistError(true);
-        }
-      } catch {
-        hasCriticalError = true;
-        if (!signal?.aborted && gen === loadGenRef.current) setShortlistError(true);
-      } finally {
-        if (!signal?.aborted && gen === loadGenRef.current) setShortlistLoading(false);
-      }
-    })();
 
     const activeIds = nonArchived
       .filter((c) => c.status === 'ACTIVE' || c.status === 'RUNNING')
@@ -356,12 +301,11 @@ export default function DashboardPage() {
         })()
       : Promise.resolve();
 
-    await Promise.all([creatorsPromise, shortlistTask, dealsTask, mePromise]);
+    await Promise.all([creatorsPromise, dealsTask, mePromise]);
     if (!signal?.aborted && gen === loadGenRef.current && !hasCriticalError) {
       const snap = {
         userProfile: nextProfile,
         campaigns: nextCampaigns,
-        shortlistItems: nextShortlist,
         waitingContractDeals: nextDeals,
         creators: nextCreators,
       };
@@ -412,18 +356,20 @@ export default function DashboardPage() {
     return [...campaigns].sort((a, b) => {
       const createdDiff = parseMs(b?.createdAt) - parseMs(a?.createdAt);
       if (createdDiff !== 0) return createdDiff;
-      const startDiff = parseMs(b?.startDate) - parseMs(a?.startDate);
-      if (startDiff !== 0) return startDiff;
-      return parseMs(b?.updatedAt) - parseMs(a?.updatedAt);
+      const updatedDiff = parseMs(b?.updatedAt) - parseMs(a?.updatedAt);
+      if (updatedDiff !== 0) return updatedDiff;
+      return parseMs(b?.startDate) - parseMs(a?.startDate);
     });
   }, [campaigns]);
 
   const mappedCampaigns = useMemo(() => {
     const now = Date.now();
     const list = sortedCampaigns.map((c, idx) => {
-      const isRunning = c.status === 'ACTIVE' || c.status === 'RUNNING';
-      const isCompleted = c.status === 'COMPLETED';
-      const isDraft = c.status === 'DRAFT';
+      const statusUpper = String(c.status || '').toUpperCase();
+      const isRunning = ['ACTIVE', 'RUNNING', 'IN_PROGRESS', 'OPEN'].includes(statusUpper);
+      const isCompleted = statusUpper === 'COMPLETED' || statusUpper === 'CLOSED';
+      const isDraft = statusUpper === 'DRAFT';
+      const isReady = statusUpper === 'READY_FOR_DISCOVERY';
       const status = isRunning ? 'running' : isCompleted ? 'completed' : isDraft ? 'draft' : 'pending';
       const statusText = isRunning
         ? t('brand:dashboard.campaigns.statusRunning')
@@ -431,25 +377,32 @@ export default function DashboardPage() {
           ? t('brand:dashboard.campaigns.statusCompleted')
           : isDraft
             ? t('brand:dashboard.campaigns.statusDraft')
-            : t('brand:dashboard.campaigns.statusPending');
+            : isReady
+              ? t('brand:campaignsPage.statusReady')
+              : t('brand:dashboard.campaigns.statusPending');
 
-      let progress = 0;
-      let progressLabel = t('brand:dashboard.campaigns.progressPending');
+      let progress = 20;
+      let progressLabel = t('brand:dashboard.campaigns.progressTime');
       if (isCompleted) {
         progress = 100;
         progressLabel = t('brand:dashboard.campaigns.progressCompleted');
-      } else if (c.startDate && c.endDate) {
+      } else if (isDraft) {
+        progress = 0;
+        progressLabel = t('brand:dashboard.campaigns.progressPending');
+      } else if (isReady) {
+        progress = 30;
+      } else if (isRunning && c.startDate && c.endDate) {
         const start = new Date(c.startDate).getTime();
         const end = new Date(c.endDate).getTime();
         if (end > start) {
-          if (now >= end) progress = 100;
-          else if (now <= start) progress = 0;
-          else progress = Math.min(99, Math.max(5, Math.round(((now - start) / (end - start)) * 100)));
+          if (now >= end) progress = 95;
+          else if (now > start) progress = Math.min(95, Math.max(50, Math.round(50 + ((now - start) / (end - start)) * 45)));
+          else progress = 50;
+        } else {
+          progress = 50;
         }
-        progressLabel = t('brand:dashboard.campaigns.progressTime');
       } else if (isRunning) {
-        progress = null;
-        progressLabel = t('brand:dashboard.campaigns.statusRunning');
+        progress = 50;
       }
 
       return {
@@ -482,7 +435,7 @@ export default function DashboardPage() {
     if (userProfile?.onboardingStatus === 'PENDING') {
       items.push({
         id: 'act-onboarding',
-        icon: <Star size={16} />,
+        icon: <UserCheck size={16} />,
         title: t('brand:dashboard.actions.onboardingTitle'),
         desc: t('brand:dashboard.actions.onboardingDesc'),
         count: 1,
@@ -518,11 +471,11 @@ export default function DashboardPage() {
 
     if (latestCampaign && latestCampaign.status !== 'COMPLETED') {
       const statusUpper = String(latestCampaign.status || '').toUpperCase();
-      const isRunning = ['ACTIVE', 'RUNNING', 'IN_PROGRESS', 'OPEN'].includes(statusUpper);
+      const isRunning = ['ACTIVE', 'RUNNING', 'IN_PROGRESS', 'OPEN', 'READY_FOR_DISCOVERY'].includes(statusUpper);
       if (isRunning) {
         items.push({
           id: 'act-latest-ai',
-          icon: <Sparkles size={16} />,
+          icon: <Compass size={16} />,
           title: t('brand:dashboard.actions.aiTitle', { campaign: latestCampaign.name || '' }),
           desc: t('brand:dashboard.actions.aiDesc'),
           count: 1,
@@ -532,7 +485,7 @@ export default function DashboardPage() {
         const isDraft = statusUpper === 'DRAFT';
         items.push({
           id: 'act-latest-pending',
-          icon: isDraft ? <FileEdit size={16} /> : <Rocket size={16} />,
+          icon: isDraft ? <FileEdit size={16} /> : <Megaphone size={16} />,
           title: t('brand:dashboard.actions.pendingTitle', { campaign: latestCampaign.name || '' }),
           desc: t('brand:dashboard.actions.pendingDesc'),
           count: 1,
@@ -541,7 +494,7 @@ export default function DashboardPage() {
         if (latestRunning) {
           items.push({
             id: 'act-running-ai',
-            icon: <Sparkles size={16} />,
+            icon: <Compass size={16} />,
             title: t('brand:dashboard.actions.aiTitle', { campaign: latestRunning.name || '' }),
             desc: t('brand:dashboard.actions.aiDesc'),
             count: sortedCampaigns.filter((c) => c.status === 'ACTIVE' || c.status === 'RUNNING').length,
@@ -555,33 +508,39 @@ export default function DashboardPage() {
 
   const recentActivities = useMemo(() => {
     const acts = [];
-    const sortedShortlist = [...shortlistItems].sort((a, b) => {
-      const ta = a?.addedAt ? new Date(a.addedAt).getTime() : 0;
-      const tb = b?.addedAt ? new Date(b.addedAt).getTime() : 0;
-      return tb - ta;
-    });
-    sortedShortlist.slice(0, 4).forEach((item, idx) => {
+    waitingContractDeals.slice(0, 3).forEach((deal, idx) => {
+      const campName =
+        deal.campaignName ||
+        sortedCampaigns.find((c) => c.id === deal.campaignId)?.name ||
+        '';
+      const tsRaw = deal.updatedAt || deal.createdAt;
       acts.push({
-        id: `sl_${item.id || item.creatorId || idx}`,
-        title: t('brand:dashboard.actions.activitySaved', { name: item.creatorName || (isEn ? 'Creator' : 'Nhà sáng tạo') }),
-        time: formatRelativeTime(item.addedAt, isEn),
-        ts: item.addedAt ? new Date(item.addedAt).getTime() : 0,
+        id: `dl_${deal.id || idx}`,
+        title: isEn
+          ? `Contract awaiting signature${campName ? `: "${campName}"` : ''}`
+          : `Hợp đồng chờ ký${campName ? `: "${campName}"` : ''}`,
+        time: formatRelativeTime(tsRaw, isEn),
+        ts: tsRaw ? new Date(tsRaw).getTime() : 0,
       });
     });
-    sortedCampaigns.slice(0, 4).forEach((camp, idx) => {
+    sortedCampaigns.slice(0, 8).forEach((camp, idx) => {
       const isRunning = camp.status === 'ACTIVE' || camp.status === 'RUNNING';
+      const isCompleted = camp.status === 'COMPLETED';
+      const tsRaw = camp.updatedAt || camp.createdAt;
       acts.push({
         id: `cp_${camp.id || idx}`,
-        title: isRunning
-          ? t('brand:dashboard.actions.activityCampaignRunning', { name: camp.name })
-          : t('brand:dashboard.actions.activityCampaignCreated', { name: camp.name }),
-        time: formatRelativeTime(camp.createdAt, isEn),
-        ts: camp.createdAt ? new Date(camp.createdAt).getTime() : 0,
+        title: isCompleted
+          ? (isEn ? `Completed campaign "${camp.name}"` : `Đã hoàn thành chiến dịch "${camp.name}"`)
+          : isRunning
+            ? t('brand:dashboard.actions.activityCampaignRunning', { name: camp.name })
+            : t('brand:dashboard.actions.activityCampaignCreated', { name: camp.name }),
+        time: formatRelativeTime(tsRaw, isEn),
+        ts: tsRaw ? new Date(tsRaw).getTime() : 0,
       });
     });
     acts.sort((a, b) => b.ts - a.ts);
     return acts;
-  }, [shortlistItems, sortedCampaigns, isEn, t]);
+  }, [waitingContractDeals, sortedCampaigns, isEn, t]);
 
   const platformAnalytics = useMemo(() => {
     const counts = { TIKTOK: 0, INSTAGRAM: 0, FACEBOOK: 0 };
@@ -607,17 +566,46 @@ export default function DashboardPage() {
 
   const featuredCreators = useMemo(() => {
     if (!creators.length) return [];
-    const sorted = [...creators].sort((a, b) => {
-      const fDiff = (b.followers || 0) - (a.followers || 0);
-      if (fDiff !== 0) return fDiff;
-      return (b.engagementRate || 0) - (a.engagementRate || 0);
+    const getErPct = (cr) => {
+      const raw = Number(cr.engagementRate || 0);
+      return raw > 0 && raw < 1 ? raw * 100 : raw;
+    };
+    const getCrawledTs = (cr) => {
+      const raw = cr.collectedAt || cr.observedAt || cr.authorizedAt || '';
+      const ts = raw ? Date.parse(raw) : NaN;
+      return Number.isFinite(ts) ? ts : 0;
+    };
+    const isPlatformBrandAccount = (cr) => {
+      const name = String(cr.displayName || '').trim().toLowerCase();
+      const handle = String(cr.userName || '').trim().toLowerCase();
+      return /^(tiktok|youtube|instagram|facebook)$/.test(name) || /^(tiktok|youtube|instagram|facebook)$/.test(handle);
+    };
+
+    const qualityPool = creators.filter(
+      (cr) => !isPlatformBrandAccount(cr) && (cr.followers || 0) >= 1000 && getErPct(cr) > 0,
+    );
+    const basePool = qualityPool.length >= 3 ? qualityPool : creators.filter((cr) => !isPlatformBrandAccount(cr));
+    const pool = basePool.length > 0 ? basePool : creators;
+
+    const recentPool = [...pool]
+      .sort((a, b) => getCrawledTs(b) - getCrawledTs(a))
+      .slice(0, 20);
+
+    const sorted = recentPool.sort((a, b) => {
+      const erDiff = getErPct(b) - getErPct(a);
+      if (Math.abs(erDiff) > 0.05) return erDiff;
+      const tsDiff = getCrawledTs(b) - getCrawledTs(a);
+      if (tsDiff !== 0) return tsDiff;
+      return (b.followers || 0) - (a.followers || 0);
     });
+
     return sorted.slice(0, 3).map((cr, idx) => {
-      const er = cr.engagementRate
-        ? `ER ${(cr.engagementRate * (cr.engagementRate < 1 ? 100 : 1)).toFixed(1)}%`
+      const erPct = getErPct(cr);
+      const er = erPct > 0
+        ? `ER ${erPct.toFixed(1)}%`
         : t('brand:dashboard.creators.erUnknown');
       return {
-        id: cr.id || cr.creatorId || `cr-${idx}`,
+        id: cr.creatorId || cr.id || `cr-${idx}`,
         rank: idx + 1,
         name: cr.displayName || cr.userName || (isEn ? `Creator #${idx + 1}` : `Nhà sáng tạo #${idx + 1}`),
         category: cr.niche || cr.category || cr.platform || '',
@@ -626,20 +614,24 @@ export default function DashboardPage() {
         avatar: cr.avatarUrl || '',
       };
     });
-  }, [creators, t]);
+  }, [creators, isEn, t]);
 
   const kpiCards = [
     {
-      id: 'shortlist',
-      title: t('brand:dashboard.kpi.shortlistTitle'),
-      value: shortlistError ? '—' : String(shortlistItems.length),
-      sub: shortlistError
-        ? t('brand:dashboard.errors.shortlistFailed')
-        : shortlistItems.length > 0
-          ? t('brand:dashboard.kpi.shortlistSub', { count: shortlistItems.length })
-          : t('brand:dashboard.kpi.shortlistEmpty'),
-      loading: shortlistLoading,
-      icon: <Bookmark size={20} />,
+      id: 'completed',
+      title: isEn ? 'Completed campaigns' : 'Chiến dịch hoàn thành',
+      value: campaignsError ? '—' : String(campaignCounts.completed),
+      sub: campaignsError
+        ? t('brand:dashboard.errors.campaignsFailed')
+        : campaignCounts.completed > 0
+          ? isEn
+            ? 'Accepted with tracked performance'
+            : 'Đã nghiệm thu & lưu hiệu suất'
+          : isEn
+            ? 'No completed campaigns yet'
+            : 'Chưa có chiến dịch hoàn thành',
+      loading: campaignsLoading,
+      icon: <ClipboardCheck size={20} />,
     },
     {
       id: 'campaigns',
@@ -651,7 +643,7 @@ export default function DashboardPage() {
           ? t('brand:dashboard.kpi.campaignsSub', { total: campaigns.length })
           : t('brand:dashboard.kpi.campaignsEmpty'),
       loading: campaignsLoading,
-      icon: <Rocket size={20} />,
+      icon: <Megaphone size={20} />,
     },
     {
       id: 'target',
@@ -664,7 +656,7 @@ export default function DashboardPage() {
           ? t('brand:dashboard.kpi.targetSub')
           : t('brand:dashboard.kpi.targetEmpty'),
       loading: campaignsLoading,
-      icon: <Target size={20} />,
+      icon: <Users size={20} />,
     },
   ];
 
@@ -742,7 +734,7 @@ export default function DashboardPage() {
           <div className="im-cc-panel">
             <div className="im-cc-panel-head">
               <div className="im-cc-panel-title-wrap">
-                <span className="im-cc-panel-icon" aria-hidden="true"><Rocket size={15} /></span>
+                <span className="im-cc-panel-icon" aria-hidden="true"><Megaphone size={15} /></span>
                 <h2 className="im-cc-panel-title">{t('brand:dashboard.campaigns.title')}</h2>
               </div>
               <button type="button" className="im-cc-link-btn" onClick={() => navigate('/campaigns')}>
@@ -831,7 +823,7 @@ export default function DashboardPage() {
               </div>
             ) : (
               <div className="im-cc-empty">
-                <Rocket size={24} />
+                <Megaphone size={24} />
                 <span>
                   {campaigns.length === 0
                     ? t('brand:dashboard.campaigns.emptyAll')
@@ -850,7 +842,7 @@ export default function DashboardPage() {
           <div className="im-cc-panel">
             <div className="im-cc-panel-head">
               <div className="im-cc-panel-title-wrap">
-                <span className="im-cc-panel-icon" aria-hidden="true"><CheckCircle2 size={15} /></span>
+                <span className="im-cc-panel-icon" aria-hidden="true"><ListTodo size={15} /></span>
                 <h2 className="im-cc-panel-title">{t('brand:dashboard.actions.title')}</h2>
               </div>
               {requiredActions.length > 0 && (
@@ -902,7 +894,7 @@ export default function DashboardPage() {
               </div>
 
               {recentActivities.length > 0 ? (
-                recentActivities.slice(0, requiredActions.length <= 1 ? 4 : 3).map((act) => (
+                recentActivities.slice(0, requiredActions.length <= 1 ? 6 : 5).map((act) => (
                   <div key={act.id} className="im-cc-activity-row">
                     <span className="im-cc-activity-title">
                       <span className="im-cc-activity-dot" aria-hidden="true" />
@@ -1030,7 +1022,7 @@ export default function DashboardPage() {
           <div className="im-cc-panel">
             <div className="im-cc-panel-head">
               <div className="im-cc-panel-title-wrap">
-                <span className="im-cc-panel-icon" aria-hidden="true"><Star size={15} /></span>
+                <span className="im-cc-panel-icon" aria-hidden="true"><Award size={15} /></span>
                 <h2 className="im-cc-panel-title">{t('brand:dashboard.creators.title')}</h2>
                 <Tooltip title={t('brand:dashboard.creators.sortNote')}>
                   <Info size={13} style={{ color: 'var(--im-text-muted)', cursor: 'help', flexShrink: 0 }} />
@@ -1091,31 +1083,6 @@ export default function DashboardPage() {
             ) : (
               <div className="im-cc-empty">{t('brand:dashboard.creators.empty')}</div>
             )}
-          </div>
-
-          {/* Card 3: Contextual AI Matching Entry Card */}
-          <div className="im-cc-ai-panel">
-            <div className="im-cc-ai-top">
-              <div className="im-cc-ai-badge">
-                <Sparkles size={13} aria-hidden="true" />
-                <span>AI Matching</span>
-              </div>
-              <h2>{t('brand:dashboard.creators.aiBannerTitle')}</h2>
-              <p>{t('brand:dashboard.creators.aiBannerDesc')}</p>
-            </div>
-            <button
-              type="button"
-              className="im-cc-btn-primary im-cc-ai-cta-btn"
-              onClick={() => {
-                const targetCamp =
-                  activeCampaigns[0] ||
-                  sortedCampaigns.find((c) => c.status !== 'COMPLETED');
-                navigate(targetCamp ? `/campaigns/${targetCamp.id}` : '/creators');
-              }}
-            >
-              <span>{t('brand:dashboard.creators.aiBannerCta')}</span>
-              <ArrowRight size={15} />
-            </button>
           </div>
         </section>
       </div>

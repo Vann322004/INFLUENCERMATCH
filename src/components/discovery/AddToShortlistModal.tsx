@@ -173,7 +173,7 @@ export default function AddToShortlistModal({
             ].map(option => <Radio key={option.value} value={option.value} className="shortlist-priority-option"><strong>{option.title}</strong><span>{option.description}</span></Radio>)}
           </Radio.Group>
         </Form.Item>
-        <Form.Item name="note" label="Ghi chú nội bộ (tùy chọn)">
+        <Form.Item name="note" label="Ghi chú nội bộ (tùy chọn)" style={{ marginBottom: 28 }}>
           <TextArea rows={2} placeholder="Ví dụ: Nội dung phù hợp, ưu tiên liên hệ trong tuần này…" maxLength={250} showCount />
         </Form.Item>
         <div className="shortlist-modal-actions">

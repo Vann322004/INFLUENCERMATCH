@@ -196,7 +196,7 @@ export interface HistoryAgreement {
 export interface HistoryCollaborationDetail {
   collaboration: HistoryCollaborationItem;
   agreedProposal: HistoryAgreement;
-  execution: Pick<ExecutionSnapshot, 'deliverables' | 'outcomeRevisions' | 'acceptances' | 'review'>;
+  execution: import('./collaboration.types').KpiProgressData & Pick<ExecutionSnapshot, 'deliverables' | 'outcomeRevisions' | 'acceptances' | 'review'>;
   legacyOutcome: {
     provenance: string;
     storedValues: Partial<Record<MetricName, number | null>> & {

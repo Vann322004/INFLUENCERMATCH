@@ -1,6 +1,7 @@
 import React, { useState } from 'react';
 import { Button, Checkbox, Input, Popover, Tooltip } from 'antd';
 import { ArrowRightOutlined, PlusOutlined, SearchOutlined, UnorderedListOutlined } from '@ant-design/icons';
+import { useTranslation } from 'react-i18next';
 import type { Creator, BrandCampaignItem } from './types';
 
 interface DiscoveryResultsToolbarProps {
@@ -32,6 +33,8 @@ export const DiscoveryResultsToolbar: React.FC<DiscoveryResultsToolbarProps> = (
   onRequestCollection,
   onQuickSelect,
 }) => {
+  const { i18n } = useTranslation();
+  const isEn = i18n.language?.toLowerCase().startsWith('en');
   const [quickOpen, setQuickOpen] = useState(false);
   const [quickQuery, setQuickQuery] = useState('');
   const busy = loading || isMatching;
@@ -52,7 +55,7 @@ export const DiscoveryResultsToolbar: React.FC<DiscoveryResultsToolbarProps> = (
         allowClear
         size="small"
         prefix={<SearchOutlined />}
-        placeholder="Tìm nhanh trong tất cả trang..."
+        placeholder={isEn ? 'Quick search across all pages...' : 'Tìm nhanh trong tất cả trang...'}
         value={quickQuery}
         onChange={event => setQuickQuery(event.target.value)}
       />
@@ -67,20 +70,20 @@ export const DiscoveryResultsToolbar: React.FC<DiscoveryResultsToolbarProps> = (
           >
             <span style={{ fontWeight: 600 }}>{creator.name}</span>{' '}
             <small style={{ color: '#64748B' }}>
-              {creator.saved ? '· Đã lưu' : creator.isSimilarFallback ? '· Mở rộng' : `@${creator.username}`}
+              {creator.saved ? (isEn ? '· Saved' : '· Đã lưu') : creator.isSimilarFallback ? (isEn ? '· Extended' : '· Mở rộng') : `@${creator.username}`}
             </small>
           </Checkbox>
         ))}
         {!quickList.length && (
-          <span style={{ color: '#64748B', fontSize: 12 }}>Không tìm thấy kênh phù hợp.</span>
+          <span style={{ color: '#64748B', fontSize: 12 }}>{isEn ? 'No matching channels found.' : 'Không tìm thấy kênh phù hợp.'}</span>
         )}
       </div>
       <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', borderTop: '1px solid #F1F5F9', paddingTop: 8 }}>
         <Button type="link" size="small" style={{ paddingInline: 0 }} disabled={!selectedCreatorIds.size}
           onClick={() => onQuickSelect([...selectedCreatorIds], false)}>
-          Bỏ chọn hết
+          {isEn ? 'Clear all' : 'Bỏ chọn hết'}
         </Button>
-        <Button type="primary" size="small" onClick={() => setQuickOpen(false)}>Xong</Button>
+        <Button type="primary" size="small" onClick={() => setQuickOpen(false)}>{isEn ? 'Done' : 'Xong'}</Button>
       </div>
     </div>
   );
@@ -90,17 +93,15 @@ export const DiscoveryResultsToolbar: React.FC<DiscoveryResultsToolbarProps> = (
       <div className="cdiscovery-results-left">
         <span className="cdiscovery-results-heading">
           {loading || isMatching
-            ? 'Đang tải danh sách Nhà sáng tạo...'
-            : matchedCampaign
-            ? `Kết quả khám phá · ${filteredCount.toLocaleString('vi-VN')} hồ sơ`
-            : `Nhà sáng tạo · ${filteredCount.toLocaleString('vi-VN')} hồ sơ`}
+            ? (isEn ? 'Loading...' : 'Đang tải...')
+            : (isEn ? `${filteredCount.toLocaleString('en-US')} profiles` : `${filteredCount.toLocaleString('vi-VN')} hồ sơ`)}
         </span>
         {!busy && selectable.length > 0 && (
           <Tooltip
             title={
               isPaginatedScope
-                ? 'Chỉ chọn các kênh chưa lưu trên trang hiện tại'
-                : 'Chọn tất cả các kênh chưa lưu trong danh sách hiện tại'
+                ? (isEn ? 'Select unsaved channels on the current page only' : 'Chỉ chọn các kênh chưa lưu trên trang hiện tại')
+                : (isEn ? 'Select all unsaved channels in the current list' : 'Chọn tất cả các kênh chưa lưu trong danh sách hiện tại')
             }
           >
             <Checkbox
@@ -108,17 +109,19 @@ export const DiscoveryResultsToolbar: React.FC<DiscoveryResultsToolbarProps> = (
               indeterminate={someSelected}
               onChange={event => onQuickSelect(selectable.map(creator => creator.id), event.target.checked)}
             >
-              {isPaginatedScope ? `Chọn trang này (${selectable.length})` : `Chọn tất cả (${selectable.length})`}
+              {isPaginatedScope
+                ? (isEn ? `Select page (${selectable.length})` : `Chọn trang này (${selectable.length})`)
+                : (isEn ? `Select all (${selectable.length})` : `Chọn tất cả (${selectable.length})`)}
             </Checkbox>
           </Tooltip>
         )}
-        {!busy && availableCreators.length > 0 && (
+        {!busy && !isPaginatedScope && availableCreators.length > 0 && (
           <Popover
             content={quickPickContent}
             title={
               isPaginatedScope
-                ? `Chọn nhanh trên trang hiện tại (${availableCreators.length} kênh)`
-                : `Chọn nhanh trên cả ${availableCreators.length} kênh`
+                ? (isEn ? `Quick select on current page (${availableCreators.length})` : `Chọn nhanh trên trang hiện tại (${availableCreators.length} kênh)`)
+                : (isEn ? `Quick select across ${availableCreators.length} channels` : `Chọn nhanh trên cả ${availableCreators.length} kênh`)
             }
             trigger="click"
             open={quickOpen}
@@ -127,39 +130,29 @@ export const DiscoveryResultsToolbar: React.FC<DiscoveryResultsToolbarProps> = (
             autoAdjustOverflow={false}
           >
             <Button size="small" type="text" icon={<UnorderedListOutlined />} style={{ color: '#6D28D9', fontWeight: 600 }}>
-              Chọn qua các trang
+              {isEn ? 'Multi-page select' : 'Chọn nhiều trang'}
             </Button>
           </Popover>
-        )}
-        {selectedCreatorIds.size > 0 && (
-          <span className="cdiscovery-selected-badge">Đã chọn {selectedCreatorIds.size} kênh</span>
         )}
       </div>
 
       <div className="cdiscovery-results-right">
         {matchedCampaign && onRequestCollection && (
-          <Button icon={<PlusOutlined />} disabled={busy} onClick={onRequestCollection}>
-            Thêm nhà sáng tạo ngoài hệ thống
-          </Button>
-        )}
-        {selectedCreatorIds.size > 0 && (
-          <Button
-            type="primary"
-            disabled={busy}
-            onClick={onBulkAddToShortlist}
-            className="cdiscovery-btn-bulk-shortlist"
-          >
-            + Lưu {selectedCreatorIds.size} kênh vào danh sách
+          <Button size="small" icon={<PlusOutlined />} disabled={busy} onClick={onRequestCollection}>
+            {isEn ? 'Add Creator' : 'Thêm Creator'}
           </Button>
         )}
         {onViewShortlist && (
           <Button
+            size="small"
             disabled={!matchedCampaign}
             icon={<ArrowRightOutlined />}
             iconPlacement="end"
             onClick={onViewShortlist}
           >
-            {matchedCampaign ? `Danh sách chọn lọc (${savedCount})` : 'Danh sách chọn lọc'}
+            {matchedCampaign
+              ? (isEn ? `Shortlist (${savedCount})` : `Danh sách chọn lọc (${savedCount})`)
+              : (isEn ? 'Shortlist' : 'Danh sách chọn lọc')}
           </Button>
         )}
       </div>

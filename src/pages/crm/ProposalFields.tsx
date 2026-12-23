@@ -1,16 +1,14 @@
-import { wf, workflowLocale } from '../../i18n/workflow.ts';
+import { types, label } from './kpis';
+import { DeleteOutlined } from '@ant-design/icons';
+import { wf } from '../../i18n/workflow.ts';
 import { useTranslation } from 'react-i18next';
 import { Button, Form, Input, InputNumber, Select } from 'antd';
 import type { FormInstance } from 'antd';
-import { DeleteOutlined, PlusOutlined } from '@ant-design/icons';
 import dayjs from 'dayjs';
 import { FormDateTimePicker } from '../../components/common/FormDatePickers';
 import type { Deal } from '../../services/api/dealService';
 import type { ProposalForm } from './proposalForm';
-const numberFormat = {
-  formatter: (value?: number | string) => value == null ? '' : String(value).replace(/\B(?=(\d{3})+(?!\d))/g, workflowLocale() === 'en-US' ? ',' : '.'),
-  parser: (value?: string) => (value ?? '').replace(/[.,]/g, ''),
-};
+import ProposalNumberInput from './ProposalNumberInput';
 
 export default function ProposalFields({ form, deal, initialValues, mutable, busy, onDirty, onFinish, feeWarning }: {
   form: FormInstance<ProposalForm>;
@@ -23,7 +21,9 @@ export default function ProposalFields({ form, deal, initialValues, mutable, bus
   compose?: boolean;
   feeWarning?: string;
 }) {
-  useTranslation('outreach');
+  const { i18n } = useTranslation('outreach');
+  const en = i18n.language.startsWith('en');
+  const metrics = Form.useWatch('kpis', form) ?? initialValues.kpis ?? [];
   const current = deal.lastSentProposal ?? deal.proposal;
   const previous = deal.previousSentProposal;
   const mark = (changed: boolean) => current && previous && changed ? 'proposal-changed' : undefined;
@@ -32,29 +32,30 @@ export default function ProposalFields({ form, deal, initialValues, mutable, bus
   return (<Form scrollToFirstError={{ block: 'center', focus: true }} form={form} layout="vertical" initialValues={initialValues} disabled={!mutable || busy} onValuesChange={onDirty} onFinish={onFinish}>
       <div className="contact-step-block">
         <div className="contact-step-head"><h4>{wf('feeKPICommitment')}</h4></div>
-        <div className="contact-form-grid-3">
-          <Form.Item className={mark(current?.fee !== previous?.fee)} name="fee" validateStatus={feeWarning ? "error" : undefined} help={feeWarning ? <span role="alert">{feeWarning}</span> : undefined} label={wf('totalFeeVND')} rules={[{ required: true, message: wf('pleaseEnterTheTotalFee') }, { type: 'number', min: 1, message: wf('feeInvalid') }]}><InputNumber<number | string> max={Number.MAX_SAFE_INTEGER} precision={0} controls={false} suffix="₫" style={{ width: '100%' }} {...numberFormat} /></Form.Item>
-          <Form.Item className={mark(current?.kpiType !== previous?.kpiType)} name="kpiType" label={wf('kpiCommitment')}>
-            <Select allowClear placeholder={wf('noKPICommitment')} onChange={value => { if (!value) form.setFieldValue('kpiTarget', null); }} options={[
-              { value: 'VIEWS', label: wf('views') },
-              { value: 'CLICKS', label: wf('clicks') },
-              { value: 'LIKES', label: wf('likes') },
-              { value: 'COMMENTS', label: wf('comments') },
-              { value: 'SHARES', label: wf('shares') },
-            ]} />
-          </Form.Item>
-          <Form.Item className={mark(current?.kpiTarget !== previous?.kpiTarget)} name="kpiTarget" label={wf('kpiTarget')} dependencies={['kpiType']} rules={[({ getFieldValue }) => ({
-            validator(_, value) {
-              const type = getFieldValue('kpiType');
-              if (!type && value == null) return Promise.resolve();
-              if (type && Number.isSafeInteger(value) && value > 0) return Promise.resolve();
-              return Promise.reject(new Error(wf('selectAKPIAndEnterAPositive')));
-            },
-          })]}>
-            <InputNumber<number | string> {...numberFormat} min={1} max={Number.MAX_SAFE_INTEGER} precision={0} controls={false} style={{ width: '100%' }} />
-          </Form.Item>
+        <div>
+          <div><Form.Item className={mark(current?.fee !== previous?.fee)} name="fee" validateStatus={feeWarning ? "error" : undefined} help={feeWarning ? <span role="alert">{feeWarning}</span> : undefined} label={wf('totalFeeVND')} rules={[{ required: true, message: wf('pleaseEnterTheTotalFee') }, { type: 'number', min: 1, message: wf('feeInvalid') }]}><ProposalNumberInput suffix="₫" /></Form.Item>
+          </div>
+          <Form.List name="kpis">{(fields,{add,remove}) => <>
+            <div className="contact-step-head">
+              <strong>{wf('kpiCommitment')} ({fields.length}/5)</strong>
+              {mutable && <Button disabled={busy || fields.length >= 5} onClick={() => add({type:types.find(t => !metrics.some(k => k?.type === t)),target:null})}>
+                {en ? '+ Add KPI' : '+ Thêm KPI'}
+              </Button>}
+            </div>
+            {!fields.length && <small>{wf('noKPICommitment')}</small>}
+            {fields.map(({key,name}) => <div key={key} style={{display:'grid',gridTemplateColumns:'minmax(0,1fr) minmax(0,1fr) auto',gap:8,alignItems:'end'}}>
+              <Form.Item style={{minWidth:0}} name={[name,'type']} label={en ? 'KPI type' : 'Loại KPI'} rules={[{required:true}]}>
+                <Select options={types.map(type => ({value:type,label:label(type),disabled:metrics.some((k,i) => i !== name && k?.type === type)}))} />
+              </Form.Item>
+              <Form.Item style={{minWidth:0}} name={[name,'target']} label={wf('kpiTarget')} rules={[{required:true,type:'integer',min:1,message:wf('selectAKPIAndEnterAPositive')}]}>
+                <ProposalNumberInput onKeyDown={event => { if (['.',',','-'].includes(event.key)) event.preventDefault(); }}
+                  onPaste={event => { if (!/^(?:[0-9]+|[0-9]{1,3}(?:[.,][0-9]{3})+)$/.test(event.clipboardData.getData('text').trim())) event.preventDefault(); }} />
+              </Form.Item>
+              {mutable && <Form.Item><Button danger type="text" aria-label={(en ? 'Remove KPI ' : 'Xóa KPI ') + (name+1)} icon={<DeleteOutlined />} onClick={() => remove(name)} /></Form.Item>}
+            </div>)}
+          </>}</Form.List>
         </div>
-        <p className="contact-kpi-hint">{wf('kpisBecomeBindingOnConfirmationLeaveBlank')}</p>
+        <p className="contact-kpi-hint">{en ? 'Targets apply to the combined results of all deliverables.' : 'KPI được tính trên tổng các ấn phẩm bàn giao.'}</p>
       </div>
 
       <div className="contact-step-block">

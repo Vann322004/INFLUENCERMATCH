@@ -1,3 +1,5 @@
+export class CacheInvalidatedError extends Error {}
+
 export interface CacheHit<T> { value: T }
 
 interface Entry {
@@ -32,7 +34,7 @@ export function createRequestCache(now: () => number = Date.now) {
     const entry: Entry = { tags, hasValue: false, expiresAt: 0 };
     entries.set(key, entry);
     entry.pending = Promise.resolve().then(load).then(value => {
-      if (entries.get(key) !== entry) throw new Error('Dữ liệu đã thay đổi. Vui lòng thử lại.');
+      if (entries.get(key) !== entry) throw new CacheInvalidatedError('Dữ liệu đã thay đổi. Vui lòng thử lại.');
       entry.value = copy(value);
       entry.hasValue = true;
       entry.expiresAt = now() + ttl;
