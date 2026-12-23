@@ -227,13 +227,13 @@ try {
     const requests=[];
     const deal={id,campaignId,status:'CONTACTED',revision:1,proposal:null,acceptedRevision:null,collaborationId:null,
       availableDeliveryMethods:['PORTAL_ONLY'],channels:[{creatorId:id,platform:'TIKTOK',username:'qa_match'}]};
-    const counter={revision:4,fee:1500000,terms:'QA terms',currency:'VND',kind:'COUNTEROFFER',
+    const counter={displayVersion:2,revision:4,fee:1500000,terms:'QA terms',currency:'VND',kind:'COUNTEROFFER',
       kpiType:'VIEWS',kpiTarget:10000,deliverables:[{creatorId:'y',contentType:'Review',quantity:1,
         dueAt:'2030-12-25T10:00:00Z',acceptanceChecklist:['Review'],maxRevisionRounds:1}]};
     const second={...deal,id:'cccccccc-cccc-4ccc-8ccc-cccccccccccc',
       channels:[{creatorId:'y',platform:'TIKTOK',username:'second_creator'}],status:'NEGOTIATING',
       revision:4,proposal:counter,lastSentProposal:counter,previousSentProposal:{...counter,
-        kind:'OFFER',revision:3,fee:1000000,kpiTarget:8000},econtractAvailable:true,econtractInvitation:true};
+        kind:'OFFER',displayVersion:1,revision:2,fee:1000000,kpiTarget:8000},econtractAvailable:true,econtractInvitation:true};
     const third={...second,id:'dddddddd-dddd-4ddd-8ddd-dddddddddddd',
       channels:[{creatorId:'z',platform:'TIKTOK',username:'third_creator'}]};
     await page.route('**/avatar-test.svg',route=>route.fulfill({contentType:'image/svg+xml',body:'<svg xmlns="http://www.w3.org/2000/svg" width="32" height="32"><circle cx="16" cy="16" r="16"/></svg>'}));
@@ -242,6 +242,7 @@ try {
       const req=route.request(),path=new URL(req.url()).pathname;
       let data=path.includes(second.id)?second:deal;
       if(path.endsWith('/accept-counteroffer')) {
+        if(req.postDataJSON().expectedRevision!==4) throw Error('Incorrect technical revision');
         if(control==='reject-confirmation'){
           control='';
           return route.fulfill({status:409,json:{code:'DEAL_REVISION_CONFLICT',message:'Deal revision changed'}});
@@ -306,6 +307,7 @@ try {
     if(process.env.CONFIRM_ONLY){
       await invitations.filter({hasText:'second_creator'}).locator('.contact-invitation-buttons button').first().click();
       await page.getByText(/\+25%/).first().waitFor();
+      await page.getByText(/Bản 1 → Bản 2|Version 1 → Version 2/i).first().waitFor();
       const accept=page.getByRole('button',{name:/Chấp nhận đề xuất|Accept Proposal/i});
       control='reject-confirmation';
       await accept.click();
@@ -338,7 +340,8 @@ try {
     if(process.env.RATE_ONLY){
       const row=page.locator('.contact-deal-list > *').filter({hasText:'second_creator'});
       await row.locator('.contact-invitation-buttons button').first().click();
-      await page.locator('.rc-analysis').getByText(/50%/).waitFor();
+      await page.getByText(/\+50%/).first().waitFor();
+      assert.equal(await page.locator('.rc-analysis').count(),0);
       await page.getByRole('button',{name:locale==='en-US'? /edit proposal/i : /Chỉnh sửa đề xuất/i}).click();
       const fee=page.locator('#fee');
       await fee.fill('15000000');

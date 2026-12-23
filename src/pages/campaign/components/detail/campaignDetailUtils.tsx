@@ -16,8 +16,37 @@ export const translateObjective = (obj?: string, isEn = false): string => {
   return obj;
 };
 
+const NICHE_CODE_VI: Record<string, string> = {
+  FOOD: 'Ẩm thực', BEAUTY: 'Làm đẹp', SKINCARE: 'Chăm sóc da', MAKEUP: 'Trang điểm',
+  HAIRCARE: 'Chăm sóc tóc', HAIR_CARE: 'Chăm sóc tóc', FRAGRANCE: 'Nước hoa',
+  NAIL_ART: 'Chăm sóc móng', COSMETIC_TATTOO: 'Phun xăm thẩm mỹ', LIP_SWATCH: 'Son môi',
+  COSMETICS_REVIEW: 'Review mỹ phẩm', FASHION: 'Thời trang', LIFESTYLE: 'Phong cách sống',
+  TECH: 'Công nghệ', TECHNOLOGY: 'Công nghệ', GAMING: 'Gaming', TRAVEL: 'Du lịch',
+  FITNESS: 'Thể thao & Fitness', HEALTH: 'Sức khỏe', AUTOMOTIVE: 'Ô tô & Xe máy',
+  MOM_BABY: 'Mẹ & Bé', MOTHER_BABY: 'Mẹ & Bé', PERSONAL_CARE: 'Chăm sóc cá nhân',
+  FOOD_BEVERAGE: 'Ẩm thực & Đồ uống', SPORTS: 'Thể thao', HOME: 'Gia dụng',
+  EDUCATION: 'Giáo dục', FINANCE: 'Tài chính', ENTERTAINMENT: 'Giải trí', PETS: 'Thú cưng',
+  UNKNOWN: 'Chưa phân loại', GENERAL: 'Tổng hợp',
+};
+
+const NICHE_CODE_EN: Record<string, string> = {
+  FOOD: 'Food & Beverage', BEAUTY: 'Beauty', SKINCARE: 'Skincare', MAKEUP: 'Makeup',
+  HAIRCARE: 'Haircare', HAIR_CARE: 'Haircare', FRAGRANCE: 'Fragrance',
+  NAIL_ART: 'Nail Art', COSMETIC_TATTOO: 'Cosmetic Tattoo', LIP_SWATCH: 'Lip Swatch',
+  COSMETICS_REVIEW: 'Cosmetics Review', FASHION: 'Fashion', LIFESTYLE: 'Lifestyle',
+  TECH: 'Technology', TECHNOLOGY: 'Technology', GAMING: 'Gaming', TRAVEL: 'Travel',
+  FITNESS: 'Sports & Fitness', HEALTH: 'Health & Wellness', AUTOMOTIVE: 'Automotive',
+  MOM_BABY: 'Mom & Baby', MOTHER_BABY: 'Mom & Baby', PERSONAL_CARE: 'Personal Care',
+  FOOD_BEVERAGE: 'Food & Beverage', SPORTS: 'Sports', HOME: 'Home & Living',
+  EDUCATION: 'Education', FINANCE: 'Finance', ENTERTAINMENT: 'Entertainment', PETS: 'Pets',
+  UNKNOWN: 'Unclassified', GENERAL: 'General',
+};
+
 export const translateNiche = (niche?: string, isEn = false): string => {
   if (!niche) return '';
+  const code = niche.trim().toUpperCase().replace(/[\s-]+/g, '_');
+  const exact = isEn ? NICHE_CODE_EN[code] : NICHE_CODE_VI[code];
+  if (exact) return exact;
   const lower = niche.toLowerCase();
   if (lower.includes('beauty') || lower.includes('mỹ phẩm') || lower.includes('làm đẹp')) return isEn ? 'Beauty' : 'Làm đẹp';
   if (lower.includes('skin') || lower.includes('chăm sóc da')) return isEn ? 'Skincare' : 'Chăm sóc da';
@@ -27,7 +56,10 @@ export const translateNiche = (niche?: string, isEn = false): string => {
   if (lower.includes('tech') || lower.includes('công nghệ')) return isEn ? 'Technology' : 'Công nghệ';
   if (lower.includes('travel') || lower.includes('du lịch')) return isEn ? 'Travel' : 'Du lịch';
   if (lower.includes('fitness') || lower.includes('thể thao')) return isEn ? 'Sports & Fitness' : 'Thể thao & Fitness';
-  if (lower.includes('family') || lower.includes('mẹ bé')) return isEn ? 'Mom & Baby' : 'Mẹ & Bé';
+  if (lower.includes('family') || lower.includes('mẹ bé') || lower.includes('mẹ & bé') || lower.includes('mother')) return isEn ? 'Mom & Baby' : 'Mẹ & Bé';
+  if (lower.includes('home') || lower.includes('gia dụng') || lower.includes('nhà cửa')) return isEn ? 'Home & Living' : 'Gia dụng';
+  if (lower.includes('entertain') || lower.includes('giải trí')) return isEn ? 'Entertainment' : 'Giải trí';
+  if (lower.trim() === 'unknown') return isEn ? 'Unclassified' : 'Chưa phân loại';
   return niche;
 };
 

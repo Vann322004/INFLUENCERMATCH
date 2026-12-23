@@ -89,7 +89,7 @@ export default function CollectionJobsPage() {
           items={[
             {
               key: 'hunter',
-              label: <span style={{ fontWeight: 700, fontSize: 14 }}>{en ? 'Discover by niche' : 'Tìm theo lĩnh vực'}</span>,
+              label: <span style={{ fontWeight: 700, fontSize: 14 }}>{en ? 'Collect by niche' : 'Thu thập theo lĩnh vực'}</span>,
               children: (
                 <div style={{ padding: '24px 24px 32px' }}>
                   <AutoHunterTab mode="category" />

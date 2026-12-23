@@ -76,8 +76,11 @@ export default function CreateEditPlanForm({ open, onClose, plan, onSave, saving
         <div className="plan-form-price-grid">
           <Form.Item name="price" label="Giá gói (VNĐ)" extra="Nhập 0 nếu là gói miễn phí." rules={[{ required: true, message: 'Nhập giá gói.' }, { type: 'integer', min: 0, max: 9999999999, message: 'Nhập số nguyên từ 0 đến 9.999.999.999.' }]}>
             <InputNumber<number> controls={false} min={0} max={9999999999} precision={0} inputMode="numeric" placeholder="Ví dụ: 1.500.000"
-              formatter={(value, info) => info.userTyping ? info.input : value == null ? '' : Number(value).toLocaleString('vi-VN')}
-              parser={value => value?.replace(/[.\s,₫]/g, '') as unknown as number} />
+              formatter={(value) => value == null || String(value) === '' ? '' : String(value).replace(/\B(?=(\d{3})+(?!\d))/g, '.')}
+              parser={(value) => {
+                const digits = (value ?? '').replace(/[^\d]/g, '');
+                return (digits ? Number(digits) : '') as unknown as number;
+              }} />
           </Form.Item>
           <Form.Item name="durationDays" label="Thời hạn (ngày)" rules={[{ required: true, message: 'Nhập thời hạn.' }, { type: 'integer', min: 1, max: 3650, message: 'Nhập từ 1 đến 3650 ngày.' }]}>
             <InputNumber controls={false} min={1} max={3650} precision={0} inputMode="numeric" placeholder="Ví dụ: 30" />

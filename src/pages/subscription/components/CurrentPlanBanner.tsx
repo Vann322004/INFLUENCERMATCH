@@ -51,8 +51,10 @@ export default function CurrentPlanBanner({ subInfo, loading, onGoToPlans, onGoT
                 : (en ? 'Choose a plan to start using InfluencerMatch.' : 'Chọn gói dịch vụ phù hợp để bắt đầu sử dụng các tính năng của InfluencerMatch.')}
             </p>
             <div className="sub-plan-actions">
-              <Button type="primary" onClick={onGoToPlans}>
-                {subInfo.isActive ? (en ? 'Upgrade plan' : 'Nâng cấp gói') : (en ? 'View plans' : 'Xem các gói dịch vụ')}
+              <Button type="primary" onClick={subInfo.currentPlanName.toUpperCase().includes('ENTERPRISE') ? onGoToQuota : onGoToPlans}>
+                {subInfo.currentPlanName.toUpperCase().includes('ENTERPRISE')
+                  ? (en ? 'Buy extra usage' : 'Mua thêm hạn mức')
+                  : subInfo.isActive ? (en ? 'Upgrade plan' : 'Nâng cấp gói') : (en ? 'View plans' : 'Xem các gói dịch vụ')}
               </Button>
               <Button type="text" onClick={onGoToQuota}>{en ? 'View usage' : 'Xem hạn mức'} <span aria-hidden="true">→</span></Button>
             </div>

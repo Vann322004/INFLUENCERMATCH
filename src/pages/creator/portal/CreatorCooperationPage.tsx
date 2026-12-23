@@ -255,7 +255,7 @@ function CreatorOffers() {
               <div className="cp-spotlight-head">
                 <span className="cp-spotlight-badge">{wf('newInvitationAwaitingResponse')}</span>
                 <span className="cp-spotlight-meta">
-                  {spotlightDeal.brandName ?? wf('brand')} {wf('versionLabel738')} {spotlightDeal.proposal?.revision ?? spotlightDeal.revision}
+                  {spotlightDeal.brandName ?? wf('brand')} {spotlightDeal.proposal && <>{wf('versionLabel738')} {spotlightDeal.proposal.displayVersion ?? spotlightDeal.proposal.revision}</>}
                 </span>
                 <span className="cp-spotlight-due">
                   {wf('due')} {formatShortDate(earliest(spotlightDeal))}
@@ -360,7 +360,7 @@ function CreatorOffers() {
               return <BookingRow key={deal.id}
                 identity={<BookingIdentity title={deal.campaignName || deal.channels.map(c => '@' + c.username).join(', ')}
                   brand={brandLabel} image={deal.campaignImageUrl} platform={deal.channels[0]?.platform}
-                  meta={' ' + wf('versionLabel738') + ' ' + (deal.proposal?.revision ?? deal.revision)} />}
+                  meta={deal.proposal ? ' ' + wf('versionLabel738') + ' ' + (deal.proposal.displayVersion ?? deal.proposal.revision) : ''} />}
                 second={<BookingStatus tone={tone}>{waiting ? wf('bkWatch')
                   : !closed && acceptedThisRevision && !isConfirmed ? wf('acceptedLabel494') : statusText}</BookingStatus>}
                 third={<div className="bk-due"><span>{formatShortDate(earliest(deal))}</span>
@@ -598,7 +598,7 @@ function CreatorResponse({ deal, onSaved, onResolved, onEditing, stale }: { stal
         {deal.brandName ?? wf('brand')}{deal.campaignName ? ' · ' + deal.campaignName : ''}
       </strong>
       <div style={{ display: 'flex', alignItems: 'center', gap: 6, flexWrap: 'wrap' }}>
-        <Tag color="purple" style={{ margin: 0, fontWeight: 600 }}>{wf('proposalVersion')} {deal.proposal.revision}</Tag>
+        <Tag color="purple" style={{ margin: 0, fontWeight: 600 }}>{wf('proposalVersion')} {deal.proposal.displayVersion ?? deal.proposal.revision}</Tag>
         {counter && <Tag color="purple">{wf('editing')}</Tag>}
         {deal.invitationExpirationReason && <Tag>{wf('expired')}</Tag>}
         {deal.proposalDraft && <Tag>{wf('updatingProposal')}</Tag>}
@@ -630,7 +630,7 @@ function CreatorResponse({ deal, onSaved, onResolved, onEditing, stale }: { stal
       <Button type="primary" loading={busy} disabled={stale || !changes.changed || !changes.valid} onClick={() => form.submit()}>{wf('sendRevisedProposalLabel363')}</Button>
     </> : <>
       <Button disabled={busy} onClick={() => Modal.confirm({ title: wf('declineInvitation'), okText: wf('decline'), cancelText: wf('later'), onOk: () => perform('decline') })}>{wf('decline')}</Button><Button disabled={busy} onClick={() => setCounter(true)}>{wf('editProposal')}</Button>
-      {(deal.econtractInvitation || handSignedFlow === false) && !deal.handSignatureRequired && <Button type="primary" disabled={busy} onClick={() => Modal.confirm({ title: wf('acceptProposalVersion') + deal.proposal!.revision + '?', content: deal.econtractInvitation ? wf('acceptTheDisplayedFeeTasksDeadlinesAnd') : wf('acceptTheDisplayedFeeTasksDeadlinesAndLabel809'), okText: wf('acceptProposalLabel583'), cancelText: wf('review'), onOk: () => perform('accept') })}>{wf('acceptProposalLabel583')}</Button>}
+      {(deal.econtractInvitation || handSignedFlow === false) && !deal.handSignatureRequired && <Button type="primary" disabled={busy} onClick={() => Modal.confirm({ title: wf('acceptProposalVersion') + (deal.proposal!.displayVersion ?? deal.proposal!.revision) + '?', content: deal.econtractInvitation ? wf('acceptTheDisplayedFeeTasksDeadlinesAnd') : wf('acceptTheDisplayedFeeTasksDeadlinesAndLabel809'), okText: wf('acceptProposalLabel583'), cancelText: wf('review'), onOk: () => perform('accept') })}>{wf('acceptProposalLabel583')}</Button>}
     </>}</div>}
   </div>;
 }

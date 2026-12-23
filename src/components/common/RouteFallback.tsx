@@ -37,23 +37,23 @@ export class RouteErrorBoundary extends React.Component<
     return { hasError: true };
   }
 
-  componentDidCatch(error: Error) {
-    const msg = String(error?.message || error || '');
-    const isChunkError =
-      msg.includes('Failed to fetch dynamically imported module') ||
-      msg.includes('Importing a module script failed') ||
-      msg.includes('ChunkLoadError') ||
-      msg.includes('MIME type');
-    if (!isChunkError) return;
+  componentDidCatch(error: Error, info: React.ErrorInfo) {
+    console.error('Route rendering failed', error, info.componentStack);
+
+    // A tab left open across deployments can reference a chunk that no longer exists.
+    // Reload once to fetch the current HTML and its matching asset names.
+    const isMissingChunk = /Failed to fetch dynamically imported module|Importing a module script failed|Loading chunk [\w-]+ failed|ChunkLoadError|MIME type/i.test(
+      String(error?.message || error || ''),
+    );
+    if (!isMissingChunk) return;
     try {
       const key = 'im_chunk_reload_at';
-      const last = Number(sessionStorage.getItem(key) || '0');
-      if (Date.now() - last > 15_000) {
-        sessionStorage.setItem(key, String(Date.now()));
-        window.location.reload();
-      }
-    } catch {
+      const lastAttempt = Number(sessionStorage.getItem(key) || '0');
+      if (Date.now() - lastAttempt < 60 * 1000) return;
+      sessionStorage.setItem(key, String(Date.now()));
       window.location.reload();
+    } catch {
+      // Storage may be disabled; leave the retry button available.
     }
   }
 

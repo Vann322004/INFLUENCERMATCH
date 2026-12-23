@@ -14,6 +14,7 @@ import { getErrorMessage, getAccessToken, getStoredUser } from '../../services/a
 import CurrentPlanBanner, { SubInfoData } from './components/CurrentPlanBanner';
 import PlansTab from './components/PlansTab';
 import QuotaTab from './components/QuotaTab';
+import TopupOffers from './components/TopupOffers';
 import HistoryTab from './components/HistoryTab';
 import SubscriptionPlanModal from './components/SubscriptionPlanModal';
 import InvoiceModal from './components/InvoiceModal';
@@ -403,7 +404,11 @@ export default function SubscriptionPage() {
       .then(async payment => {
         if (controller.signal.aborted) return;
         if (payment.status === 'PAID') {
-          message.success({ content: en ? 'Payment confirmed by the server.' : 'Máy chủ đã xác nhận thanh toán thành công.', key: 'payment_status_toast' });
+          if (payment.failureReason === 'TOPUP_NOT_APPLIED_REFUND_REQUIRED') {
+            message.error({ content: en ? 'Payment was received after the plan expired. Quota was not added; please contact support for a refund.' : 'Thanh toán đến sau khi gói hết hạn. Lượt chưa được cộng; vui lòng liên hệ hỗ trợ để hoàn tiền.', key: 'payment_status_toast', duration: 12 });
+          } else {
+            message.success({ content: en ? 'Payment confirmed by the server.' : 'Máy chủ đã xác nhận thanh toán thành công.', key: 'payment_status_toast' });
+          }
           subscriptionService.clearBrandSubsCache();
           await loadSubscriptionData(true);
           if (controller.signal.aborted) return;
@@ -561,12 +566,12 @@ export default function SubscriptionPage() {
                 </span>
               ),
               children: (
-                <QuotaTab
+                <><QuotaTab
                   quotas={quotas}
                   subInfo={subInfo}
                   loading={loadingSubInfo}
                   onGoToPlans={() => setActiveTab('plans')}
-                />
+                /><TopupOffers active={isPaidSubscriber && subInfo.daysRemaining > 1} renewalDate={subInfo.renewalDate} /></>
               ),
             },
             {
