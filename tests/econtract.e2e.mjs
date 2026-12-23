@@ -26,8 +26,14 @@ const server = await createServer({
             import '/src/styles/tokens.css';
             import i18n from '/src/i18n/index.ts'; window.testLanguage = lang => i18n.changeLanguage(lang);
             import EContractPanel from '/src/pages/collaboration/EContractPanel.tsx';
-            createRoot(document.getElementById('root')).render(React.createElement(EContractPanel, {
-              id: 'test-collaboration', brand: location.search.includes('brand'), onClose: () => {},
+            import SigningReturn from '/src/pages/collaboration/SigningReturn.tsx';
+            import { MemoryRouter, Routes, Route } from 'react-router-dom';
+            const h = React.createElement;
+            if (location.search.includes('callback')) {
+              createRoot(document.getElementById('root')).render(h(MemoryRouter,{initialEntries:['/return/draft-2']},
+                h(Routes,null,h(Route,{path:'/return/:attempt',element:h(SigningReturn)}))));
+            } else createRoot(document.getElementById('root')).render(React.createElement(EContractPanel, {
+              id: '00000000-0000-4000-8000-000000000001', brand: location.search.includes('brand'), onClose: () => {},
               onProfile: () => {}, onDelivery: () => { document.body.dataset.delivery = 'opened'; },
             }));
           </script>`));
@@ -50,7 +56,7 @@ try {
   let draftCount = 0;
   let finalPdfLoads = 0;
   let failNextPdf = false;
-  await page.route('**/api/v1/**', async route => {
+  await page.context().route('**/api/v1/**', async route => {
     const relative = new URL(route.request().url()).pathname.split('/econtract')[1];
     if (relative.endsWith('/file') || relative === '/document') {
       if (failNextPdf) {
@@ -112,7 +118,9 @@ try {
   ]);
   await signingPage.waitForURL('https://econtract.online/sign/test');
   state = { ...state, brandSigned: true, released: true };
-  await signingPage.close();
+  const closed = signingPage.waitForEvent('close');
+  await signingPage.goto(url + '?callback&status=signed');
+  await closed;
   await page.getByText('Nhãn hàng đã ký · Chờ nhà sáng tạo ký', { exact: true }).waitFor();
   await pdf.waitFor();
   const delivery = page.getByRole('button', { name: /Quản lý bàn giao|Bắt đầu bàn giao/ });
@@ -134,6 +142,9 @@ try {
   ]);
   await creatorSigning.waitForURL('https://econtract.online/sign/test');
   state = { ...state, creatorSigned: true };
+  await creatorSigning.addInitScript(() => { window.close = () => {}; });
+  await creatorSigning.goto(url + '?callback&status=signed');
+  await creatorSigning.getByText(/Bạn có thể đóng tab này/).waitFor();
   await creatorSigning.close();
   await page.getByText('Đang cập nhật bản đã ký', { exact: true }).waitFor();
   assert.equal(await delivery.isDisabled(), true);

@@ -347,7 +347,8 @@ try {
     await page.goto('http://127.0.0.1:'+server.httpServer.address().port+'/crm?campaignId='+campaignId);
     const steps=page.locator('.contact-pipe-step');
     if(process.env.PICK_ONLY){
-      await steps.first().click();
+      await steps.first().waitFor();
+      assert.match(await steps.first().getAttribute('class'), /is-active/);
       const cards=page.locator('.crm-picker article');
       const create=page.locator('.contact-bottom-buttons .ant-btn-primary');
       await cards.nth(9).waitFor();

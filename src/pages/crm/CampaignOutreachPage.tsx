@@ -115,7 +115,7 @@ function OutreachWorkspace({ campaignId, initialIds, assessment, campaignSelecto
   const [quick, setQuick] = useState(false);
   const [search, setSearch] = useState('');
   const [group, setGroup] = useState('all');
-  const [workspaceTab, setWorkspaceTab] = useState(initialIds.length ? 'channels' : 'invitations');
+  const [workspaceTab, setWorkspaceTab] = useState('channels');
   const lock = useRef(false);
   const proposalClose = useProposalClose();
   const live = useRef(true);

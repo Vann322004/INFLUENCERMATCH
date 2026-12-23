@@ -61,8 +61,8 @@ export default function EContractPanel({ id, inspectOnly, brand, readOnly, onClo
   useEffect(() => {
     let active = true;
     let pending = false;
-    const refresh = async () => {
-      if (pending || lock.current || document.hidden) return;
+    const refresh = async (force: boolean | Event = false) => {
+      if (pending || lock.current || (document.hidden && force !== true)) return;
       pending = true;
       const previous = stateRef.current;
       const sync = !inspectOnly && ['PREPARING','SIGNING','SUBMITTING'].includes(previous?.state ?? '');
@@ -76,17 +76,25 @@ export default function EContractPanel({ id, inspectOnly, brand, readOnly, onClo
         if (active) setSyncError(getErrorMessage(cause, wf('cannotLoadContractStatusRetry')));
       } finally { pending = false; }
     };
+    const channel = typeof BroadcastChannel === 'function' ? new BroadcastChannel('contract-return') : null;
+    if (channel) channel.onmessage = event => {
+      if (event.data?.attempt === stateRef.current?.attemptId && event.data?.id === id) {
+        setDeferred(undefined);
+        void refresh(true);
+      }
+    };
     void refresh();
     const timer = window.setInterval(refresh, 5000);
     document.addEventListener('visibilitychange', refresh);
     window.addEventListener('focus', refresh);
     return () => {
       active = false;
+      channel?.close();
       window.clearInterval(timer);
       document.removeEventListener('visibilitychange', refresh);
       window.removeEventListener('focus', refresh);
     };
-  }, [root, retry, inspectOnly]);
+  }, [id, root, retry, inspectOnly]);
 
   const canUpdate = !!state && brand && state.editable && state.prepareReady && !readOnly;
   const prepare = () => run(async () => {
@@ -180,6 +188,9 @@ export default function EContractPanel({ id, inspectOnly, brand, readOnly, onClo
         const url = new URL(data.data.url);
         if (url.origin !== 'https://econtract.online' || !url.pathname.startsWith('/sign/'))
           throw new Error(wf('invalidSigningLinkReopenContract'));
+        try {
+          tab.sessionStorage.setItem('signing-return', JSON.stringify({id, attempt, brand}));
+        } catch { /* The original tab still refreshes on focus. */ }
         tab.location.replace(url.href);
       } catch (cause) { tab.close(); throw cause; }
     }, wf('cannotOpenSigningPageCheckContractStatus'));
