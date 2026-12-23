@@ -1,4 +1,4 @@
-import { targets } from '../../crm/kpis';
+import { label as kpiLabel, targets } from '../../crm/kpis';
 import { CreatorMatch } from './CreatorMatch';
 import { useCopilotContext } from '../../../features/copilot';
 import { wf, workflowLocale, workflowMoney } from '../../../i18n/workflow.ts';
@@ -436,6 +436,8 @@ function CreatorResponse({ deal, onSaved, onResolved, onEditing, stale }: { stal
   useTranslation('outreach');
   const { message } = App.useApp();
   const [form] = Form.useForm<ProposalForm>();
+  const [acceptRevision, setAcceptRevision] = useState<number>();
+  const en = workflowLocale().startsWith('en');
   const [counter, setCounterState] = useState(false);
   const setCounter = (active: boolean) => { setCounterState(active); onEditing(active); };
   const values = Form.useWatch([], form) as ProposalForm | undefined;
@@ -581,7 +583,31 @@ function CreatorResponse({ deal, onSaved, onResolved, onEditing, stale }: { stal
       </div>
     );
   }
+  const proposal = deal.proposal;
   return <div className="contact-proposal">
+    <Modal centered width={490} open={acceptRevision === proposal.revision && !!mutable && !accepted && !counter}
+      title={<span><CheckCircleOutlined style={{color:'#10b981',marginRight:10}} />{wf('acceptProposalVersion')}{proposal.displayVersion ?? proposal.revision}?</span>}
+      okText={wf('acceptProposalLabel583')} cancelText={wf('review')}
+      okButtonProps={{disabled:stale || busy,style:{background:'#6d28d9',color:'white'}}}
+      onCancel={() => setAcceptRevision(undefined)}
+      onOk={() => {setAcceptRevision(undefined); void perform('accept');}}>
+      <div style={{padding:16,background:'rgba(124,58,237,.07)',borderRadius:14,marginBlock:18,overflowWrap:'anywhere'}}>
+        <strong>{deal.brandName ?? wf('brand')}</strong>
+        <div style={{opacity:.8}}>{deal.campaignName}</div>
+        <div style={{fontSize:24,fontWeight:700,marginBlock:8,fontVariantNumeric:'tabular-nums'}}>{workflowMoney(proposal.fee)}</div>
+        {proposal.deliverables.map((unit,index) => <div key={index} style={{display:'flex',justifyContent:'space-between',gap:8,flexWrap:'wrap',paddingBlock:4}}>
+          <b>{unit.quantity} × {unit.contentType}</b>
+          <span>{new Date(unit.dueAt).toLocaleString(workflowLocale(),{dateStyle:'short',timeStyle:'short',timeZone:'Asia/Ho_Chi_Minh'})}</span>
+        </div>)}
+        <div style={{display:'flex',flexWrap:'wrap',gap:6,borderTop:'1px solid rgba(124,58,237,.16)',paddingTop:12,marginTop:10}}>
+          {targets(proposal).map(k => <Tag color="purple" key={k.type} style={{padding:'3px 8px',borderRadius:8,margin:0}}>
+            {kpiLabel(k.type)} · <b>{k.target.toLocaleString(workflowLocale())}</b>
+          </Tag>)}
+          {!targets(proposal).length && (en ? 'No KPI commitment' : 'Không cam kết KPI')}
+        </div>
+      </div>
+      <p>{deal.econtractInvitation ? wf('acceptTheDisplayedFeeTasksDeadlinesAnd') : wf('acceptTheDisplayedFeeTasksDeadlinesAndLabel809')}</p>
+    </Modal>
     {!deal.proposalDraft && !deal.invitationExpirationReason && !deal.econtractInvitation && !deal.collaborationId && !counter && deal.proposal.kind === 'OFFER' && <HandSignedContract deal={deal} brand={false} disabled={!mutable || busy}
       onPresence={setHandSignedFlow} onRefresh={onSaved} onConfirmed={() => { message.success(wf('collaborationConfirmedLabel800')); onResolved(); }} />}
     <div style={{
@@ -631,7 +657,7 @@ function CreatorResponse({ deal, onSaved, onResolved, onEditing, stale }: { stal
       <Button type="primary" loading={busy} disabled={stale || !changes.changed || !changes.valid} onClick={() => form.submit()}>{wf('sendRevisedProposalLabel363')}</Button>
     </> : <>
       <Button disabled={busy} onClick={() => Modal.confirm({ title: wf('declineInvitation'), okText: wf('decline'), cancelText: wf('later'), onOk: () => perform('decline') })}>{wf('decline')}</Button><Button disabled={busy} onClick={() => setCounter(true)}>{wf('editProposal')}</Button>
-      {(deal.econtractInvitation || handSignedFlow === false) && !deal.handSignatureRequired && <Button type="primary" disabled={busy} onClick={() => Modal.confirm({ title: wf('acceptProposalVersion') + (deal.proposal!.displayVersion ?? deal.proposal!.revision) + '?', content: deal.econtractInvitation ? wf('acceptTheDisplayedFeeTasksDeadlinesAnd') : wf('acceptTheDisplayedFeeTasksDeadlinesAndLabel809'), okText: wf('acceptProposalLabel583'), cancelText: wf('review'), onOk: () => perform('accept') })}>{wf('acceptProposalLabel583')}</Button>}
+      {(deal.econtractInvitation || handSignedFlow === false) && !deal.handSignatureRequired && <Button type="primary" disabled={busy} onClick={() => setAcceptRevision(deal.proposal!.revision)}>{wf('acceptProposalLabel583')}</Button>}
     </>}</div>}
   </div>;
 }

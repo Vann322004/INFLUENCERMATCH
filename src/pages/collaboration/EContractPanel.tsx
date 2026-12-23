@@ -35,6 +35,7 @@ export default function EContractPanel({ id, inspectOnly, brand, readOnly, onClo
   const [retry, setRetry] = useState(0);
   const lock = useRef(false);
   const lastDraftRequest = useRef('');
+  const signingTab = useRef<{ tab: Window; attempt: string; until: number } | null>(null);
   const stateRef = useRef<Status | undefined>(undefined);
   const change = useRef(onChange);
   useEffect(() => { change.current = onChange; }, [onChange]);
@@ -42,6 +43,15 @@ export default function EContractPanel({ id, inspectOnly, brand, readOnly, onClo
   function apply(next: Status) {
     const old = stateRef.current;
     if (old && (next.attemptId !== old.attemptId || ['DECLINED','VOIDED','FAILED'].includes(next.state))) setNotice(undefined);
+    const opened = signingTab.current;
+    if (opened && (opened.tab.closed || opened.attempt !== next.attemptId ||
+        ['DECLINED','VOIDED','FAILED'].includes(next.state) || Date.now() > opened.until)) {
+      signingTab.current = null;
+    } else if (opened && next.otpStatus && (brand ? next.brandSigned : next.creatorSigned)) {
+      signingTab.current = null;
+      setDeferred(undefined);
+      // SigningReturn closes its own tab after backend verification.
+    }
     stateRef.current = next;
     setState(next);
     if (old && (old.released !== next.released || old.finalReady !== next.finalReady || next.state === 'DECLINED' && old.state !== next.state))
@@ -61,18 +71,29 @@ export default function EContractPanel({ id, inspectOnly, brand, readOnly, onClo
   useEffect(() => {
     let active = true;
     let pending = false;
+    let failures = 0;
+    let resumeAt = 0;
     const refresh = async (force: boolean | Event = false) => {
-      if (pending || lock.current || (document.hidden && force !== true)) return;
+      const opened = signingTab.current;
+      const waitingForSignature = opened && !opened.tab.closed && Date.now() < opened.until;
+      if (pending || lock.current || (document.hidden && force !== true && !waitingForSignature)) return;
+      if (force !== true && Date.now() < resumeAt) return;
       pending = true;
       const previous = stateRef.current;
       const sync = !inspectOnly && ['PREPARING','SIGNING','SUBMITTING'].includes(previous?.state ?? '');
       try {
         const response = sync ? await apiClient.post(root + '/refresh') : await apiClient.get(root);
         if (active && !lock.current && previous === stateRef.current && response.data.data) {
+          failures = 0;
+          resumeAt = 0;
           apply(response.data.data);
           setSyncError('');
         }
       } catch (cause) {
+        if (cause instanceof AxiosError && cause.response?.status === 503) {
+          failures++;
+          resumeAt = failures >= 3 ? Infinity : Date.now() + failures * 15000;
+        }
         if (active) setSyncError(getErrorMessage(cause, wf('cannotLoadContractStatusRetry')));
       } finally { pending = false; }
     };
@@ -192,6 +213,7 @@ export default function EContractPanel({ id, inspectOnly, brand, readOnly, onClo
           tab.sessionStorage.setItem('signing-return', JSON.stringify({id, attempt, brand}));
         } catch { /* The original tab still refreshes on focus. */ }
         tab.location.replace(url.href);
+        if (attempt) signingTab.current = {tab, attempt, until: Date.now() + 10 * 60_000};
       } catch (cause) { tab.close(); throw cause; }
     }, wf('cannotOpenSigningPageCheckContractStatus'));
   }
@@ -272,6 +294,9 @@ export default function EContractPanel({ id, inspectOnly, brand, readOnly, onClo
         </Fragment>
       ))}
     </div>}
+    {canSign && state?.otpRequired && <Alert type="info" showIcon title={en
+      ? 'After signing, return here to enter the email code if the signing tab stays open.'
+      : 'Sau khi ký thành công, nếu tab ký vẫn mở, hãy quay lại đây để nhập OTP gửi qua email.'} />}
     {(error || syncError) && <Alert showIcon type="error" title={error || syncError}
       action={<Button size="small" onClick={retryPreview}>{wf('retry')}</Button>} />}
     {state?.state === 'FAILED' && !error && <Alert type="error" title={wf('unableToCreateEContract')}
@@ -289,10 +314,6 @@ export default function EContractPanel({ id, inspectOnly, brand, readOnly, onClo
       && <p>{wf('brandHasNotSentAContract')}</p>}
     {!state && !error && !syncError && <Spin />}
     {pending && !error && !syncError && <div role="status"><Spin size="small" /> {wf('updatingContract')}</div>}
-    {signing && state.otpRequired && (state.brandSigned && !brandDone || state.creatorSigned && !creatorDone) &&
-      <Alert type="warning" showIcon title={!brandDone
-        ? en ? 'Waiting for brand OTP verification' : 'Chờ Thương hiệu xác thực OTP'
-        : en ? 'Waiting for creator OTP verification' : 'Chờ Nhà sáng tạo xác thực OTP'} />}
     {brandWaiting && !notice && !state.creatorSigned && !finalizing && <Alert showIcon type="success" title={wf('brandSignedAwaitingCreator')}
       description={wf('previewShowsTheSubmittedPDFTheFully')} />}
     {finalizing && <Alert type="info" title={wf('updatingSignedCopy')} />}

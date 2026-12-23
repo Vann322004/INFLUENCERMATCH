@@ -260,6 +260,13 @@ try {
         return route.fulfill({json:{success:true,data}});
       });
       await page.goto('http://127.0.0.1:'+server.httpServer.address().port+'/crm/creator-kpi');
+      await page.getByRole('button',{name:/Đồng ý đề xuất|Accept proposal/i}).first().click();
+      const confirmOffer = page.locator('.ant-modal').filter({hasText:'Multi KPI'}).last();
+      await confirmOffer.waitFor();
+      assert.match(await confirmOffer.innerText(), /10[.,]000/);
+      assert.match(await confirmOffer.innerText(), /800/);
+      assert.ok(await confirmOffer.evaluate(el=>el.scrollWidth<=el.clientWidth));
+      await confirmOffer.locator('.ant-modal-close').click();
       await page.getByRole('button',{name:/Chỉnh sửa đề xuất|Edit proposal/i}).first().click();
       const add=page.getByRole('button',{name:/Thêm KPI|Add KPI/i});
       for(let i=0;i<3;i++) {
@@ -349,6 +356,12 @@ try {
     if(process.env.PICK_ONLY){
       await steps.first().waitFor();
       assert.match(await steps.first().getAttribute('class'), /is-active/);
+      const presets = await page.evaluate(async () => {
+        const { invitationTemplates, invitationTemplateValues } = await import('/src/pages/crm/proposalForm.ts');
+        return Object.keys(invitationTemplates).map(key =>
+          invitationTemplateValues(key,[{creatorId:'sample'}]).kpis.map(k=>k.type));
+      });
+      assert.deepEqual(presets,[['VIEWS','LIKES','COMMENTS'],['VIEWS','LIKES','SHARES'],['VIEWS','LIKES','CLICKS']]);
       const cards=page.locator('.crm-picker article');
       const create=page.locator('.contact-bottom-buttons .ant-btn-primary');
       await cards.nth(9).waitFor();
