@@ -152,6 +152,8 @@ export default function DataQualityPage() {
   const [selected, setSelected] = useState<QualityItem | null>(null);
   const [decision, setDecision] = useState<'approve' | 'reject'>('approve');
   const [saving, setSaving] = useState(false);
+  const [bulkCrawling, setBulkCrawling] = useState(false);
+  const [selectedStagingIds, setSelectedStagingIds] = useState<string[]>([]);
   const [niches, setNiches] = useState<string[]>([]);
   const [nichesError, setNichesError] = useState('');
   const [nichesLoading, setNichesLoading] = useState(false);
@@ -360,6 +362,64 @@ export default function DataQualityPage() {
     }
   };
 
+  const stagingCandidates = useMemo(
+    () => filteredItems.filter((item) => item.staging && item.userName),
+    [filteredItems]
+  );
+
+  const selectedStagingTargets = useMemo(
+    () => stagingCandidates.filter((item) => selectedStagingIds.includes(item.metricId)),
+    [stagingCandidates, selectedStagingIds]
+  );
+
+  const handleQuickSelectStaging = (count: number) => {
+    setSelectedStagingIds(stagingCandidates.slice(0, count).map((item) => item.metricId));
+  };
+
+  const handleBulkSupplementCrawl = async () => {
+    if (bulkCrawling || savingRef.current || !selectedStagingTargets.length) return;
+    setBulkCrawling(true);
+    const queuedIds = new Set<string>();
+    let failedCount = 0;
+    try {
+      for (let i = 0; i < selectedStagingTargets.length; i += 3) {
+        const chunk = selectedStagingTargets.slice(i, i + 3);
+        const settled = await Promise.allSettled(
+          chunk.map(async (target) => {
+            const result = await crawlerService.enqueueCandidate(
+              target.platform.toUpperCase() as CrawlPlatform,
+              target.userName,
+              true
+            );
+            if (result?.status !== 'success' || !result?.task_id) {
+              throw new Error('Không xếp được vào hàng chờ');
+            }
+            return target.metricId;
+          })
+        );
+        for (const outcome of settled) {
+          if (outcome.status === 'fulfilled') queuedIds.add(outcome.value);
+          else failedCount += 1;
+        }
+      }
+      if (queuedIds.size > 0) {
+        setItems((current) => current.filter((item) => !queuedIds.has(item.metricId)));
+        setSelectedStagingIds((current) => current.filter((id) => !queuedIds.has(id)));
+        if (selected && queuedIds.has(selected.metricId)) setSelected(null);
+        setDecisionRefreshKey((current) => current + 1);
+        message.success(
+          failedCount > 0
+            ? `Đã xếp ${queuedIds.size}/${selectedStagingTargets.length} hồ sơ vào hàng chờ thu thập bổ sung (${failedCount} lỗi).`
+            : `Đã xếp ${queuedIds.size} hồ sơ vào hàng chờ thu thập bổ sung.`
+        );
+      } else {
+        message.error('Không xếp được hồ sơ nào vào hàng chờ thu thập bổ sung. Vui lòng thử lại.');
+      }
+    } finally {
+      setBulkCrawling(false);
+    }
+  };
+
   const columns: TableColumnsType<QualityItem> = [
     {
       title: 'Nhà sáng tạo',
@@ -496,17 +556,48 @@ export default function DataQualityPage() {
                         </div>
                       </div>
 
-                      <div style={{ margin: '0 0 16px' }}>
+                      <div style={{ margin: '0 0 16px', display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: 12 }}>
                         <Segmented
                           aria-label="Nhóm hồ sơ cần xử lý"
                           value={workFilter}
-                          onChange={(value) => { setWorkFilter(value as typeof workFilter); setPage(1); }}
+                          onChange={(value) => {
+                            const next = value as typeof workFilter;
+                            setWorkFilter(next);
+                            setPage(1);
+                            if (next !== 'data') setSelectedStagingIds([]);
+                          }}
                           options={[
                             { value: 'all', label: `Tất cả (${searchMatchedItems.length})` },
                             { value: 'review', label: `Cần kiểm định (${searchMatchedItems.length - searchMatchedItems.filter(item => item.staging).length})` },
                             { value: 'data', label: `Thiếu dữ liệu (${searchMatchedItems.filter(item => item.staging).length})` },
                           ]}
                         />
+                        {workFilter === 'data' && stagingCandidates.length > 0 && (
+                          <Space wrap size={8}>
+                            <Button
+                              disabled={bulkCrawling || saving || loading}
+                              onClick={() => handleQuickSelectStaging(10)}
+                            >
+                              {`Chọn nhanh ${Math.min(10, stagingCandidates.length)}`}
+                            </Button>
+                            {selectedStagingTargets.length > 0 && (
+                              <Button
+                                disabled={bulkCrawling || saving}
+                                onClick={() => setSelectedStagingIds([])}
+                              >
+                                Bỏ chọn
+                              </Button>
+                            )}
+                            <Button
+                              type="primary"
+                              loading={bulkCrawling}
+                              disabled={!selectedStagingTargets.length || saving || loading}
+                              onClick={() => void handleBulkSupplementCrawl()}
+                            >
+                              {`Thu thập bổ sung (${selectedStagingTargets.length})`}
+                            </Button>
+                          </Space>
+                        )}
                       </div>
 
                       <div className="quality-filter-box">
@@ -568,6 +659,13 @@ export default function DataQualityPage() {
                             dataSource={visibleItems}
                             pagination={false}
                             size="middle"
+                            rowSelection={workFilter === 'data' ? {
+                              selectedRowKeys: selectedStagingIds,
+                              onChange: (keys) => setSelectedStagingIds(keys.map(String)),
+                              getCheckboxProps: (record) => ({
+                                disabled: bulkCrawling || !record.staging || !record.userName,
+                              }),
+                            } : undefined}
                             rowClassName={(record) =>
                               selected?.metricId === record.metricId ? 'quality-row is-selected-row' : 'quality-row'
                             }
