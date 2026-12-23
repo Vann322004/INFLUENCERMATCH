@@ -49,9 +49,11 @@ export class RouteErrorBoundary extends React.Component<
     try {
       const key = 'im_chunk_reload_at';
       const lastAttempt = Number(sessionStorage.getItem(key) || '0');
-      if (Date.now() - lastAttempt < 60 * 1000) return;
+      if (Date.now() - lastAttempt < 15_000) return;
       sessionStorage.setItem(key, String(Date.now()));
-      window.location.reload();
+      fetch(window.location.href, { cache: 'reload' })
+        .catch(() => undefined)
+        .finally(() => window.location.reload());
     } catch {
       // Storage may be disabled; leave the retry button available.
     }

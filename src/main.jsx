@@ -5,15 +5,20 @@ import './styles/tokens.css'
 import App from './App.tsx'
 
 window.addEventListener('vite:preloadError', () => {
+  const forceReload = () => {
+    fetch(window.location.href, { cache: 'reload' })
+      .catch(() => undefined)
+      .finally(() => window.location.reload());
+  };
   try {
     const key = 'im_chunk_reload_at';
     const last = Number(sessionStorage.getItem(key) || '0');
     if (Date.now() - last > 15_000) {
       sessionStorage.setItem(key, String(Date.now()));
-      window.location.reload();
+      forceReload();
     }
   } catch {
-    window.location.reload();
+    forceReload();
   }
 });
 
