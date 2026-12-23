@@ -25,7 +25,7 @@ import { useCollaborationPermissions } from './useCollaborationPermissions';
 import { channelLabel, formatDate, formatMoney, formatNumber } from './ExecutionForms';
 import { OperationsTable } from './OperationsTables';
 import { rememberCampaign } from '../../services/campaignContext';
-import { buildCampaignSelectOptions, filterCampaignOption } from '../../utils/campaignSelect';
+import CampaignSelect from '../../components/common/CampaignSelect';
 import { useRegisterCopilotContext } from '../../features/copilot';
 import './CollaborationPage.css';
 
@@ -649,13 +649,18 @@ function BrandCollaborations({ campaigns }: { campaigns: CampaignResponse[] }) {
             <Input allowClear prefix={<SearchOutlined />} className="collab-list-search"
               aria-label={wf('searchCampaignsAndCreators')} placeholder={wf('searchCampaignsAndCreatorsLabel1072')} value={query}
               onChange={event => updateParams({ q: event.target.value, page: undefined })} />
-            <Select allowClear showSearch optionFilterProp="label" filterOption={filterCampaignOption} value={campaignId} placeholder={wf('allCampaigns')}
-              aria-label={wf('filterCampaign')} className="collab-campaign-filter"
-              options={buildCampaignSelectOptions(campaigns)}
+            <CampaignSelect
+              allowClear
+              value={campaignId}
+              placeholder={wf('allCampaigns')}
+              aria-label={wf('filterCampaign')}
+              className="collab-campaign-filter"
+              campaigns={campaigns}
               onChange={value => {
                 if (value) rememberCampaign(value);
                 updateParams({ campaign: value, page: undefined });
-              }} />
+              }}
+            />
             <Select aria-label={wf('sortCollaborations')} value={sort} options={[...sortOptions]} className="collab-sort-filter"
               onChange={value => updateParams({ campaignSort: value === 'priority' ? undefined : value, page: undefined })} />
           </div>

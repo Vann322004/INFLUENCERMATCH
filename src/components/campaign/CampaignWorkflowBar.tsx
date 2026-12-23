@@ -1,6 +1,8 @@
 import React, { useState } from 'react';
-import { Select, Button, Badge, Tooltip } from 'antd';
+import { Button, Badge, Tooltip } from 'antd';
 import { useNavigate } from 'react-router-dom';
+import CampaignSelect from '../common/CampaignSelect';
+import type { CampaignOptionSource } from '../../utils/campaignSelect';
 import {
   CheckOutlined,
   RightOutlined,
@@ -22,7 +24,7 @@ export interface CampaignWorkflowBarProps {
   campaignId?: string;
   campaignName?: string;
   shortlistCount?: number;
-  availableCampaigns?: { id: string; name: string }[];
+  availableCampaigns?: CampaignOptionSource[];
   onSelectCampaign?: (campaignId: string) => void;
 }
 
@@ -173,8 +175,16 @@ export default function CampaignWorkflowBar({
       {/* 1. Chiến dịch đang chọn */}
       <div style={{ display: 'flex', alignItems: 'center', gap: 6, flexShrink: 0 }}>
         {availableCampaigns.length > 0 && availableCampaigns.some((c) => c.id === activeId) ? (
-          <Select
+          <CampaignSelect
+            variantStyle="dock"
+            size="small"
             value={activeId}
+            placement="topLeft"
+            style={{ width: 184 }}
+            campaigns={availableCampaigns.map(c => ({
+              ...c,
+              name: isUuid(c.name) ? 'Chiến dịch' : c.name,
+            }))}
             onChange={(val) => {
               sessionStorage.setItem('current_campaign_id', val);
               localStorage.setItem('last_active_campaign_id', val);
@@ -190,18 +200,6 @@ export default function CampaignWorkflowBar({
                 }
               }
             }}
-            popupMatchSelectWidth={false}
-            bordered={false}
-            size="small"
-            style={{ width: 155 }}
-            options={availableCampaigns.map((c) => ({
-              value: c.id,
-              label: (
-                <span style={{ fontWeight: 700, color: '#0F172A', fontSize: 12.5 }}>
-                  🎯 {isUuid(c.name) ? 'Chiến dịch' : c.name}
-                </span>
-              ),
-            }))}
           />
         ) : (
           <span

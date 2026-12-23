@@ -73,7 +73,7 @@ export default function CampaignManagementPage() {
     setCampaign(null);
     const currentCampId = id || campaignIdParam || activeCampaignId() || undefined;
 
-    void campaignService.getCampaigns(0, 50).then(allCamps => {
+    void campaignService.getAllCampaigns().then(allCamps => {
       if (isMounted) setAvailableCampaigns(allCamps);
     }).catch(err => {
       console.error('Failed to load available campaigns:', err);

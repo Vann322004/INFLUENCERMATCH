@@ -1,5 +1,6 @@
 import ShortlistCreatorCard from './components/ShortlistCreatorCard';
 import CampaignImage from '../../components/common/CampaignImage';
+import CampaignSelect from '../../components/common/CampaignSelect';
 import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react';
 import { Alert, Button, Checkbox, ConfigProvider, Empty, Form, Input, Modal, Pagination, Select, Skeleton, message } from 'antd';
 import viVN from 'antd/locale/vi_VN';
@@ -244,8 +245,25 @@ export default function CreatorShortlistPage() {
         ) : campaigns.data?.length === 0 ? (
           <Empty description={isEn ? 'No campaigns yet' : 'Chưa có chiến dịch'} />
         ) : !campaign ? (
-          <section className="sl-panel"><Empty description={campaignId ? (isEn ? 'Campaign not found or you do not have access.' : 'Không tìm thấy chiến dịch hiện tại hoặc bạn không có quyền truy cập.') : (isEn ? 'Select a campaign before viewing its shortlist.' : 'Chọn chiến dịch trước khi xem danh sách đã lưu.')} />
-            <Button onClick={() => navigate('/campaigns')}>{isEn ? 'Back to campaigns' : 'Về danh sách chiến dịch'}</Button>
+          <section className="sl-panel" style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 14, padding: '28px 20px' }}>
+            <Empty description={campaignId ? (isEn ? 'Campaign not found or you do not have access.' : 'Không tìm thấy chiến dịch hiện tại hoặc bạn không có quyền truy cập.') : (isEn ? 'Select a campaign before viewing its shortlist.' : 'Chọn chiến dịch trước khi xem danh sách đã lưu.')} />
+            <div style={{ display: 'flex', alignItems: 'center', gap: 10, flexWrap: 'wrap', justifyContent: 'center' }}>
+              {(campaigns.data?.length ?? 0) > 0 && (
+                <CampaignSelect
+                  placeholder={isEn ? 'Select campaign...' : 'Chọn chiến dịch...'}
+                  style={{ width: 280 }}
+                  campaigns={campaigns.data ?? []}
+                  onChange={nextId => {
+                    rememberCampaign(nextId);
+                    navigate(location.pathname, {
+                      replace: true,
+                      state: { ...location.state, shortlistContext: { sessionId, campaignId: nextId } },
+                    });
+                  }}
+                />
+              )}
+              <Button onClick={() => navigate('/campaigns')}>{isEn ? 'Back to campaigns' : 'Về danh sách chiến dịch'}</Button>
+            </div>
           </section>
         ) : (
           <>
@@ -257,7 +275,25 @@ export default function CreatorShortlistPage() {
                   <h2>{campaign.name}</h2>
                 </div>
               </div>
-              <Button icon={<ArrowLeftOutlined />} onClick={backToDiscovery}>{isEn ? 'Add from Discovery' : 'Thêm từ Khám phá'}</Button>
+              <div style={{ display: 'flex', alignItems: 'center', gap: 10, flexWrap: 'wrap' }}>
+                {(campaigns.data?.length ?? 0) > 1 && (
+                  <CampaignSelect
+                    aria-label={isEn ? 'Switch campaign' : 'Đổi chiến dịch'}
+                    value={campaign.id}
+                    style={{ width: 256 }}
+                    campaigns={campaigns.data ?? []}
+                    onChange={nextId => {
+                      if (!nextId || nextId === campaign.id) return;
+                      rememberCampaign(nextId);
+                      navigate(location.pathname, {
+                        replace: true,
+                        state: { ...location.state, shortlistContext: { sessionId, campaignId: nextId } },
+                      });
+                    }}
+                  />
+                )}
+                <Button icon={<ArrowLeftOutlined />} onClick={backToDiscovery}>{isEn ? 'Add from Discovery' : 'Thêm từ Khám phá'}</Button>
+              </div>
             </section>
             {(() => {
               const activeRecords = (evaluation.data?.records ?? list.data?.items ?? []).filter(r => r.status !== 'REMOVED');

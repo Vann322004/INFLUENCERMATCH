@@ -30,7 +30,7 @@ import {
   GoalAwareKpiStrip,
 } from './PerformanceIntelligencePanels';
 import { WinningInsightCard } from './WinningInsightCard';
-import { buildCampaignSelectOptions, filterCampaignOption } from '../../utils/campaignSelect';
+import CampaignSelect from '../../components/common/CampaignSelect';
 import { useRegisterCopilotContext } from '../../features/copilot';
 import './PerformancePage.css';
 
@@ -299,18 +299,17 @@ function CampaignReport({
       </div>
 
       <div className="perf-hero-filters">
-        <Select
-          showSearch
+        <CampaignSelect
           allowClear
-          optionFilterProp="label"
-          filterOption={filterCampaignOption}
           placeholder="Chọn chiến dịch"
           value={campaignId}
           className="perf-hero-filter-campaign"
-          options={buildCampaignSelectOptions(campaigns, {
+          campaigns={campaigns}
+          extraFirstOption={{
             label: `Toàn bộ chiến dịch (${campaigns.length})`,
             value: ALL_CAMPAIGNS_KEY,
-          })}
+            isAggregate: true,
+          }}
           onChange={value => onSelectCampaign(value)}
         />
       </div>

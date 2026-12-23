@@ -1,6 +1,11 @@
 export interface CampaignOptionSource {
   id: string;
   name: string;
+  imageUrl?: string | null;
+  status?: string | null;
+  platforms?: readonly string[] | null;
+  channels?: readonly string[] | null;
+  productService?: string | null;
   createdAt?: string | null;
   updatedAt?: string | null;
   startDate?: string | null;
@@ -9,6 +14,11 @@ export interface CampaignOptionSource {
 export interface CampaignSelectOption {
   value: string;
   label: string;
+  imageUrl?: string | null;
+  status?: string | null;
+  platforms?: string[];
+  productService?: string | null;
+  isAggregate?: boolean;
 }
 
 function normalizeVietnamese(text: string): string {
@@ -42,19 +52,39 @@ export function buildCampaignSelectOptions(
   campaigns: readonly CampaignOptionSource[],
   extraFirst?: CampaignSelectOption,
 ): CampaignSelectOption[] {
-  const sorted = sortCampaignsNewestFirst(campaigns).map(item => ({
-    value: item.id,
-    label: item.name,
-  }));
-  return extraFirst ? [extraFirst, ...sorted] : sorted;
+  const sorted = sortCampaignsNewestFirst(campaigns).map((item): CampaignSelectOption => {
+    const rawPlatforms = item.platforms ?? item.channels ?? [];
+    const platforms = rawPlatforms
+      .filter((p): p is string => typeof p === 'string' && p.trim().length > 0)
+      .map(p => p.toUpperCase());
+    return {
+      value: item.id,
+      label: item.name,
+      imageUrl: item.imageUrl ?? null,
+      status: item.status ?? null,
+      platforms,
+      productService: item.productService ?? null,
+      isAggregate: false,
+    };
+  });
+  if (!extraFirst) return sorted;
+  return [
+    {
+      ...extraFirst,
+      isAggregate: extraFirst.isAggregate ?? true,
+    },
+    ...sorted,
+  ];
 }
 
 export function filterCampaignOption(
   input: string,
-  option?: { label?: unknown },
+  option?: { label?: unknown; productService?: unknown },
 ): boolean {
   const keyword = normalizeVietnamese(input);
   if (!keyword) return true;
   const label = typeof option?.label === 'string' ? option.label : String(option?.label ?? '');
-  return normalizeVietnamese(label).includes(keyword);
+  if (normalizeVietnamese(label).includes(keyword)) return true;
+  const product = typeof option?.productService === 'string' ? option.productService : '';
+  return Boolean(product && normalizeVietnamese(product).includes(keyword));
 }

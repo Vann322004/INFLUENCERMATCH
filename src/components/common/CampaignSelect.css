@@ -1,0 +1,379 @@
+/* ==========================================================================
+   Unified Campaign Selector (Trigger + Thumbnail + Floating Popup)
+   Built for Ant Design v6 CSS variable architecture
+   ========================================================================== */
+
+.im-campaign-select.ant-select {
+  --ant-select-height: 40px;
+  --ant-select-border-radius: 11px;
+  --ant-select-border-color: #CBD5E1;
+  --ant-select-background-color: #FFFFFF;
+  --ant-select-padding-horizontal: 10px;
+  --ant-select-font-size: 13.5px;
+  --ant-select-color: #0F172A;
+  min-height: 40px;
+  align-items: center !important;
+  border-radius: 11px !important;
+  border-color: #CBD5E1 !important;
+  background: #FFFFFF !important;
+  padding-inline: 8px 11px !important;
+  padding-block: 4px !important;
+  box-shadow:
+    0 1px 2px rgba(15, 23, 42, 0.04),
+    0 2px 6px rgba(15, 23, 42, 0.02);
+  transition:
+    border-color 0.18s cubic-bezier(0.22, 1, 0.36, 1),
+    box-shadow 0.18s cubic-bezier(0.22, 1, 0.36, 1),
+    background-color 0.18s ease !important;
+}
+
+.im-campaign-select.ant-select:not(.ant-select-disabled):hover {
+  --ant-select-border-color: #A78BFA;
+  border-color: #A78BFA !important;
+  background: #FFFFFF !important;
+  box-shadow:
+    0 2px 5px rgba(15, 23, 42, 0.05),
+    0 4px 12px rgba(109, 40, 217, 0.08);
+}
+
+.im-campaign-select.ant-select.ant-select-focused:not(.ant-select-disabled),
+.im-campaign-select.ant-select.ant-select-open:not(.ant-select-disabled),
+.im-campaign-select.ant-select:focus-visible {
+  --ant-select-border-color: #7C3AED;
+  outline: none !important;
+  border-color: #7C3AED !important;
+  background: #FFFFFF !important;
+  box-shadow: 0 0 0 3px rgba(124, 58, 237, 0.14) !important;
+}
+
+/* Compact borderless variant for floating bottom workflow dock */
+.im-campaign-select--dock.ant-select {
+  --ant-select-height: 30px;
+  min-height: 30px;
+  border-radius: 999px !important;
+  border-color: transparent !important;
+  background: #F8FAFC !important;
+  padding-inline: 5px 9px !important;
+  padding-block: 2px !important;
+  box-shadow: none !important;
+}
+
+.im-campaign-select--dock.ant-select:not(.ant-select-disabled):hover,
+.im-campaign-select--dock.ant-select.ant-select-open:not(.ant-select-disabled) {
+  background: #F3E8FF !important;
+  border-color: #DDD6FE !important;
+  box-shadow: none !important;
+}
+
+.im-campaign-select .ant-select-content {
+  align-items: center;
+  min-width: 0;
+}
+
+.im-campaign-select .ant-select-content-value {
+  display: flex;
+  align-items: center;
+  min-width: 0;
+  width: 100%;
+  line-height: 1.42;
+}
+
+.im-campaign-select .ant-select-placeholder {
+  font-size: 13.5px;
+  font-weight: 500;
+  color: #64748B;
+  line-height: 1.42;
+  padding-inline-start: 4px;
+}
+
+.im-campaign-select .ant-select-suffix {
+  color: #64748B;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  margin-inline-start: 6px;
+}
+
+.im-camp-select-chevron {
+  transition: transform 0.2s cubic-bezier(0.22, 1, 0.36, 1), color 0.18s ease;
+}
+
+.im-campaign-select:hover .im-camp-select-chevron {
+  color: #6D28D9;
+}
+
+.im-campaign-select.ant-select-open .im-camp-select-chevron {
+  transform: rotate(180deg);
+  color: #6D28D9;
+}
+
+/* Trigger Selected Content */
+.im-camp-trigger-item {
+  display: inline-flex;
+  align-items: center;
+  gap: 9px;
+  min-width: 0;
+  max-width: 100%;
+}
+
+.im-campaign-select--dock .im-camp-trigger-item {
+  gap: 6px;
+}
+
+.im-camp-trigger-label {
+  font-family: 'Be Vietnam Pro', 'Inter', -apple-system, BlinkMacSystemFont, sans-serif;
+  font-size: 13.5px;
+  font-weight: 600;
+  letter-spacing: -0.01em;
+  color: #0F172A;
+  line-height: 1.45;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  min-width: 0;
+}
+
+.im-campaign-select--dock .im-camp-trigger-label {
+  font-size: 12.5px;
+  font-weight: 700;
+}
+
+/* Campaign Thumbnail / Monogram Avatar */
+.im-camp-thumb {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+  overflow: hidden;
+  box-sizing: border-box;
+  border: 1px solid rgba(15, 23, 42, 0.1);
+  font-family: 'Be Vietnam Pro', 'Inter', sans-serif;
+  font-weight: 700;
+  user-select: none;
+}
+
+.im-camp-thumb--xs {
+  width: 21px;
+  height: 21px;
+  border-radius: 6px;
+  font-size: 11px;
+}
+
+.im-camp-thumb--sm {
+  width: 26px;
+  height: 26px;
+  border-radius: 7px;
+  font-size: 12px;
+}
+
+.im-camp-thumb--md {
+  width: 38px;
+  height: 38px;
+  border-radius: 9px;
+  font-size: 14px;
+}
+
+.im-camp-thumb.has-photo {
+  background: #F8FAFC;
+  border-color: rgba(15, 23, 42, 0.09);
+  box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.25);
+}
+
+.im-camp-thumb.has-photo img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  display: block;
+}
+
+.im-camp-thumb.is-aggregate {
+  background: linear-gradient(145deg, #F5F3FF 0%, #EDE9FE 100%);
+  border-color: #DDD6FE;
+  color: #6D28D9;
+}
+
+/* ==========================================================================
+   Floating Dropdown Popup Card & Rich Option Rows
+   ========================================================================== */
+.im-campaign-select-popup.ant-select-dropdown {
+  min-width: 340px !important;
+  max-width: min(460px, calc(100vw - 24px)) !important;
+  padding: 6px !important;
+  border-radius: 14px !important;
+  background: #FFFFFF !important;
+  border: 1px solid #E2E8F0 !important;
+  box-shadow:
+    0 16px 36px -6px rgba(15, 23, 42, 0.14),
+    0 4px 12px -2px rgba(15, 23, 42, 0.06) !important;
+}
+
+.im-campaign-select-popup .rc-virtual-list-holder {
+  padding: 2px;
+}
+
+.im-campaign-select-popup .ant-select-item-option {
+  padding: 7px 9px !important;
+  border-radius: 10px !important;
+  margin-bottom: 2px;
+  border: 1px solid transparent;
+  transition:
+    background-color 0.14s ease,
+    border-color 0.14s ease !important;
+}
+
+.im-campaign-select-popup .ant-select-item-option:last-child {
+  margin-bottom: 0;
+}
+
+.im-campaign-select-popup .ant-select-item-option-active:not(.ant-select-item-option-disabled) {
+  background-color: #F8FAFC !important;
+}
+
+.im-campaign-select-popup .ant-select-item-option-selected:not(.ant-select-item-option-disabled) {
+  background-color: #F5F3FF !important;
+  border-color: #DDD6FE;
+}
+
+.im-campaign-select-popup .ant-select-item-option-state {
+  display: none !important;
+}
+
+.im-camp-option-row {
+  display: flex;
+  align-items: center;
+  gap: 11px;
+  min-width: 0;
+  width: 100%;
+}
+
+.im-camp-option-body {
+  flex: 1 1 auto;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.im-camp-option-title {
+  font-family: 'Be Vietnam Pro', 'Inter', -apple-system, BlinkMacSystemFont, sans-serif;
+  font-size: 13.5px;
+  font-weight: 600;
+  color: #0F172A;
+  line-height: 1.4;
+  letter-spacing: -0.01em;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.ant-select-item-option-selected .im-camp-option-title {
+  color: #5B21B6;
+  font-weight: 700;
+}
+
+.im-camp-option-meta {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+  font-size: 11.5px;
+  line-height: 1.35;
+  color: #64748B;
+}
+
+.im-camp-status-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 4.5px;
+  font-weight: 600;
+  white-space: nowrap;
+  flex-shrink: 0;
+}
+
+.im-camp-status-dot {
+  width: 6px;
+  height: 6px;
+  border-radius: 999px;
+  flex-shrink: 0;
+}
+
+.im-camp-status-pill.is-emerald {
+  color: #047857;
+}
+.im-camp-status-pill.is-emerald .im-camp-status-dot {
+  background: #10B981;
+}
+
+.im-camp-status-pill.is-violet {
+  color: #6D28D9;
+}
+.im-camp-status-pill.is-violet .im-camp-status-dot {
+  background: #8B5CF6;
+}
+
+.im-camp-status-pill.is-amber {
+  color: #B45309;
+}
+.im-camp-status-pill.is-amber .im-camp-status-dot {
+  background: #F59E0B;
+}
+
+.im-camp-status-pill.is-slate {
+  color: #475569;
+}
+.im-camp-status-pill.is-slate .im-camp-status-dot {
+  background: #94A3B8;
+}
+
+.im-camp-meta-sep {
+  color: #CBD5E1;
+  flex-shrink: 0;
+}
+
+.im-camp-option-sub {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  min-width: 0;
+}
+
+.im-camp-option-check {
+  width: 24px;
+  height: 24px;
+  border-radius: 999px;
+  background: #EDE9FE;
+  color: #6D28D9;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+}
+
+/* Dark theme adaptation */
+:root[data-theme='dark'] .im-campaign-select.ant-select {
+  --ant-select-border-color: #3B2F54;
+  --ant-select-background-color: #1D152C;
+  --ant-select-color: #F3F0F8;
+  border-color: #3B2F54 !important;
+  background: #1D152C !important;
+}
+
+:root[data-theme='dark'] .im-camp-trigger-label,
+:root[data-theme='dark'] .im-camp-option-title {
+  color: #F3F0F8;
+}
+
+:root[data-theme='dark'] .im-campaign-select-popup.ant-select-dropdown {
+  background: #1D152C !important;
+  border-color: #3B2F54 !important;
+}
+
+:root[data-theme='dark'] .im-campaign-select-popup .ant-select-item-option-active:not(.ant-select-item-option-disabled) {
+  background-color: #261C3B !important;
+}
+
+:root[data-theme='dark'] .im-campaign-select-popup .ant-select-item-option-selected:not(.ant-select-item-option-disabled) {
+  background-color: #2E214A !important;
+  border-color: #5B21B6;
+}
+

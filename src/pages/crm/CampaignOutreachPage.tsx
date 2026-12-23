@@ -28,7 +28,8 @@ import CreatorAvatar from '../creator/components/discovery/CreatorAvatar';
 import ShortlistQuickPicker from '../../components/campaign/ShortlistQuickPicker';
 import EContractPanel from '../collaboration/EContractPanel';
 import DealProposalDrawer from './DealProposalDrawer';
-import { buildCampaignSelectOptions, filterCampaignOption } from '../../utils/campaignSelect';
+import CampaignSelect from '../../components/common/CampaignSelect';
+import { buildCampaignSelectOptions } from '../../utils/campaignSelect';
 import InvitationListItem from './InvitationListItem';
 import { outreachExclusionMessage } from './cooperationDisplay';
 import './CampaignOutreachPage.css';
@@ -65,7 +66,7 @@ export default function CampaignOutreachPage() {
     const params = new URLSearchParams(location.search); params.delete('campaignId');
     navigate({ pathname: location.pathname, search: params.toString() }, { replace: true, state: { ...location.state, campaignId: legacyId } });
   }, [legacyId, location.pathname, location.search, location.state, navigate]);
-  const selector = (current?: { id: string; name: string }) => {
+  const selector = (current?: { id: string; name: string; imageUrl?: string | null; status?: string | null; platforms?: readonly string[] | null }) => {
     const baseList = campaigns.data ?? [];
     const mergedList = current && !baseList.some(item => item.id === current.id)
       ? [current, ...baseList]
@@ -74,11 +75,8 @@ export default function CampaignOutreachPage() {
     return (
       <div className="contact-campaign-selector">
         <label htmlFor="outreach-campaign">{wf('campaign')}</label>
-        <Select
+        <CampaignSelect
           id="outreach-campaign"
-          showSearch
-          optionFilterProp="label"
-          filterOption={filterCampaignOption}
           placeholder={wf('selectACampaignWithAIResults')}
           loading={campaigns.status === 'loading'}
           value={options.some(item => item.value === campaignId) ? campaignId : undefined}
@@ -96,7 +94,7 @@ export default function CampaignOutreachPage() {
     assessment={context?.assessment} />;
 }
 
-function OutreachWorkspace({ campaignId, initialIds, assessment, campaignSelector }: { campaignId: string; initialIds: string[]; assessment?: ContactAssessment; campaignSelector: (current?: { id: string; name: string }) => import('react').ReactNode }) {
+function OutreachWorkspace({ campaignId, initialIds, assessment, campaignSelector }: { campaignId: string; initialIds: string[]; assessment?: ContactAssessment; campaignSelector: (current?: { id: string; name: string; imageUrl?: string | null; status?: string | null; platforms?: readonly string[] | null }) => import('react').ReactNode }) {
   useTranslation('outreach');
   const navigate = useNavigate();
   const { message, modal } = App.useApp();

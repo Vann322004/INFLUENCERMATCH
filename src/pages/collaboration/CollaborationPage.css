@@ -375,9 +375,15 @@
 }
 
 .collab-workspace-card .collab-campaign-filter {
-  width: 145px;
-  flex: 0 1 145px;
-  min-width: 115px;
+  width: 230px;
+  flex: 0 1 230px;
+  min-width: 185px;
+}
+
+.collab-workspace-card .collab-list-search,
+.collab-workspace-card .collab-sort-filter.ant-select {
+  min-height: 40px;
+  border-radius: 11px;
 }
 
 .collab-workspace-card .collab-sort-filter {

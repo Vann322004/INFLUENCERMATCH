@@ -46,6 +46,10 @@ export interface BrandCampaignItem {
   category?: string;
   channels?: string[];
   status?: string;
+  productService?: string | null;
+  createdAt?: string | null;
+  updatedAt?: string | null;
+  startDate?: string | null;
   requirements?: string;
   totalBudgetVnd?: number;
   followerMin?: number;

@@ -3,6 +3,7 @@ import BudgetOptimizerPanel from './BudgetOptimizerPanel';
 import RecommendationCompareModal from './RecommendationCompareModal';
 import RecommendationVisualHub from './RecommendationVisualHub';
 import CampaignImage from '../common/CampaignImage';
+import CampaignSelect from '../common/CampaignSelect';
 import { recommendationHelp } from './recommendationHelp';
 import { getErrorMessage } from '../../services/apiClient';
 import { useCallback, useEffect, useRef, useState, useSyncExternalStore } from 'react';
@@ -391,6 +392,8 @@ export default function AiRecommendationTab({
   autoRunToken = null,
   autoRunSkipConfirm = false,
   onAutoRunConsumed,
+  availableCampaigns = [],
+  onSelectCampaign,
   onAddedToShortlist,
   onCampaignUpdated,
 }: {
@@ -741,7 +744,19 @@ export default function AiRecommendationTab({
   const displayedMode = metadata?.rankingMode ?? (viewedRun ? null : resultMode);
   const displayedOrder = displayedMode && Object.prototype.hasOwnProperty.call(displayModes, displayedMode) ? displayModes[displayedMode as DisplayMode] : null;
   if (!campaign) return <div className="workflow-page recommendation-page"><header className="rec-page-heading"><h1>{isEn ? 'AI Recommendations' : 'Gợi ý nhà sáng tạo'}</h1></header>
-    <div className="rec-empty-results"><Empty image={Empty.PRESENTED_IMAGE_SIMPLE} description={isEn ? 'Select a campaign to view recommendations' : 'Chọn chiến dịch để xem gợi ý'} /><Button onClick={() => navigate('/campaigns')}>{isEn ? 'Back to campaigns' : 'Về danh sách chiến dịch'}</Button></div>
+    <div className="rec-empty-results"><Empty image={Empty.PRESENTED_IMAGE_SIMPLE} description={isEn ? 'Select a campaign to view recommendations' : 'Chọn chiến dịch để xem gợi ý'} />
+      <div style={{ display: 'flex', alignItems: 'center', gap: 10, flexWrap: 'wrap', justifyContent: 'center' }}>
+        {availableCampaigns.length > 0 && onSelectCampaign && (
+          <CampaignSelect
+            placeholder={isEn ? 'Select campaign...' : 'Chọn chiến dịch...'}
+            style={{ width: 280 }}
+            campaigns={availableCampaigns}
+            onChange={onSelectCampaign}
+          />
+        )}
+        <Button onClick={() => navigate('/campaigns')}>{isEn ? 'Back to campaigns' : 'Về danh sách chiến dịch'}</Button>
+      </div>
+    </div>
   </div>;
   const updateSelection = (creatorIds: string[]) => {
     setSelectedCreatorIds(creatorIds);
@@ -1694,7 +1709,19 @@ export default function AiRecommendationTab({
                 <h2>{campaign.name}</h2>
               </div>
             </div>
-            <Button disabled={running} onClick={openShortlist}>{isEn ? 'Shortlist' : 'Danh sách đã chọn'}</Button>
+            <div style={{ display: 'flex', alignItems: 'center', gap: 10, flexWrap: 'wrap' }}>
+              {availableCampaigns.length > 1 && onSelectCampaign && (
+                <CampaignSelect
+                  aria-label={isEn ? 'Switch campaign' : 'Đổi chiến dịch'}
+                  disabled={running}
+                  value={campaign.id}
+                  style={{ width: 256 }}
+                  campaigns={availableCampaigns.some(c => c.id === campaign.id) ? availableCampaigns : [campaign, ...availableCampaigns]}
+                  onChange={nextId => { if (nextId && nextId !== campaign.id) onSelectCampaign(nextId); }}
+                />
+              )}
+              <Button disabled={running} onClick={openShortlist}>{isEn ? 'Shortlist' : 'Danh sách đã chọn'}</Button>
+            </div>
           </div>
           <div className="rec-hero-unified-bar">
             <div className="rec-run-toolbar">

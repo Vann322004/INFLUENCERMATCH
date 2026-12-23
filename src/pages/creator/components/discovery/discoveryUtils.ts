@@ -606,6 +606,11 @@ export const mapApiCampaignToItem = (c: CampaignResponse | any): BrandCampaignIt
   return {
     id: c.id,
     imageUrl: c.imageUrl,
+    status: c.status,
+    productService: c.productService ?? null,
+    createdAt: c.createdAt ?? null,
+    updatedAt: c.updatedAt ?? null,
+    startDate: c.startDate ?? null,
     channels: Array.isArray(c.platforms) ? c.platforms.map((platform: string) => platform.toLowerCase()) : [],
     targetCreatorCount: Number(c.targetCreatorCount || c.creatorQuantity) || 1,
     name: c.name,

@@ -1,14 +1,15 @@
 import { rememberCampaign } from '../../services/campaignContext';
 import './AddToShortlistModal.css';
 import React, { useState, useEffect, useSyncExternalStore } from 'react';
-import { Modal, Form, Select, Input, Button, message, Alert, Avatar, Radio } from 'antd';
+import { Modal, Form, Input, Button, message, Alert, Avatar, Radio } from 'antd';
 import { RocketOutlined } from '@ant-design/icons';
 import { useNavigate } from 'react-router-dom';
 import { shortlistService } from '../../services/api/shortlistService';
 import { creatorService } from '../../services/api/creatorService';
 import type { ShortlistPriority } from '../../types/api/creator.types';
 import { getAuthSessionId, getStoredUser, subscribeAuthSession } from '../../services/authSession';
-import { buildCampaignSelectOptions, filterCampaignOption } from '../../utils/campaignSelect';
+import CampaignSelect from '../common/CampaignSelect';
+import { buildCampaignSelectOptions, type CampaignSelectOption } from '../../utils/campaignSelect';
 
 const scope = () => JSON.stringify([getAuthSessionId(), getStoredUser()]);
 
@@ -42,7 +43,7 @@ export default function AddToShortlistModal({
   const session = useSyncExternalStore(subscribeAuthSession, scope);
   const [form] = Form.useForm();
   const [loadingCampaigns, setLoadingCampaigns] = useState(false);
-  const [campaignOptions, setCampaignOptions] = useState<{ value: string; label: string }[]>([]);
+  const [campaignOptions, setCampaignOptions] = useState<CampaignSelectOption[]>([]);
   const [submitting, setSubmitting] = useState(false);
   const [campaignError, setCampaignError] = useState<string | null>(null);
   const [retry, setRetry] = useState(0);
@@ -162,7 +163,7 @@ export default function AddToShortlistModal({
         <div className="shortlist-modal-actions"><Button onClick={onClose}>Đóng</Button><Button type="primary" icon={<RocketOutlined />} onClick={() => { onClose(); navigate('/campaigns/create'); }}>Tạo chiến dịch</Button></div>
       </> : <Form form={form} layout="vertical" initialValues={{ priority: 'HIGH' }} disabled={submitting}>
         <Form.Item name="campaignId" label="Chiến dịch" rules={[{ required: true, message: 'Vui lòng chọn chiến dịch' }]}>
-          <Select showSearch optionFilterProp="label" filterOption={filterCampaignOption} loading={loadingCampaigns} placeholder="Chọn chiến dịch" options={campaignOptions} />
+          <CampaignSelect loading={loadingCampaigns} placeholder="Chọn chiến dịch" options={campaignOptions} style={{ width: '100%' }} />
         </Form.Item>
         <Form.Item label="Mức độ ưu tiên">
           <Radio.Group className="shortlist-priority" value={priorityVal} onChange={event => { setPriorityVal(event.target.value); form.setFieldsValue({ priority: event.target.value }); }}>

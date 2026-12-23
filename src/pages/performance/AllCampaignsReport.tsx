@@ -43,7 +43,7 @@ import {
 } from '../history/historyView';
 import { RetryAlert } from '../collaboration/CollaborationExecutionPanel';
 import { useRealtimePageSync } from '../../hooks/useRealtimePageSync';
-import { buildCampaignSelectOptions, filterCampaignOption } from '../../utils/campaignSelect';
+import CampaignSelect from '../../components/common/CampaignSelect';
 
 const PLATFORM_LABELS: Record<string, string> = {
   TIKTOK: 'TikTok',
@@ -758,16 +758,15 @@ export default function AllCampaignsReport({
         </div>
 
         <div className="perf-hero-filters">
-          <Select
-            showSearch
-            optionFilterProp="label"
-            filterOption={filterCampaignOption}
+          <CampaignSelect
             value="all"
             className="perf-hero-filter-campaign"
-            options={buildCampaignSelectOptions(campaigns, {
+            campaigns={campaigns}
+            extraFirstOption={{
               label: `Toàn bộ chiến dịch (${campaigns.length})`,
               value: 'all',
-            })}
+              isAggregate: true,
+            }}
             onChange={value => { if (value && value !== 'all') onSelectCampaign(value); }}
           />
           <Select

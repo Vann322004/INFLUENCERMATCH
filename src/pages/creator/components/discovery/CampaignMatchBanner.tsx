@@ -1,9 +1,9 @@
 import React from 'react';
 import { useTranslation } from 'react-i18next';
-import { Select, Tag } from 'antd';
+import { Tag } from 'antd';
 import { CompassOutlined } from '@ant-design/icons';
-import { DOWNWARD_SELECT_PLACEMENTS } from '../../../../utils/selectPlacements';
 import CampaignImage from '../../../../components/common/CampaignImage';
+import CampaignSelect from '../../../../components/common/CampaignSelect';
 import type { BrandCampaignItem } from './types';
 
 const platformLabels: Record<string, string> = {
@@ -72,13 +72,11 @@ export const CampaignMatchBanner: React.FC<CampaignMatchBannerProps> = ({
         {campaignsList.length > 1 && (
           <div className="cdiscovery-campaign-switcher">
             <span>{isEn ? 'Switch campaign' : 'Đổi chiến dịch'}</span>
-            <Select
+            <CampaignSelect
               value={selectedCampaignId || undefined}
               onChange={onSelectCampaign}
-              placement="bottomLeft"
-              builtinPlacements={DOWNWARD_SELECT_PLACEMENTS}
-              style={{ width: 230 }}
-              options={campaignsList.map((c) => ({ value: c.id, label: c.name }))}
+              style={{ width: 256 }}
+              campaigns={campaignsList}
             />
           </div>
         )}
@@ -112,14 +110,12 @@ export const CampaignMatchBanner: React.FC<CampaignMatchBannerProps> = ({
       {campaignsList.length > 0 && (
         <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
           <span style={{ fontSize: 12.5, color: '#64748B', fontWeight: 500 }}>{isEn ? 'Target campaign:' : 'Chiến dịch mục tiêu:'}</span>
-          <Select
+          <CampaignSelect
             placeholder={isEn ? 'Select campaign...' : 'Chọn chiến dịch...'}
-            placement="bottomLeft"
-            builtinPlacements={DOWNWARD_SELECT_PLACEMENTS}
-            style={{ width: 230 }}
+            style={{ width: 260 }}
             value={selectedCampaignId || undefined}
             onChange={onSelectCampaign}
-            options={campaignsList.map((c) => ({ value: c.id, label: c.name }))}
+            campaigns={campaignsList}
           />
         </div>
       )}
