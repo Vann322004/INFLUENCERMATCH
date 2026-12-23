@@ -460,7 +460,13 @@ export default function ShortlistComparison({ data }: { data: Comparison }) {
                         <YAxis type="number" dataKey="y" name={isEn ? 'Followers' : 'Người theo dõi'} tick={{ fill: '#64748B', fontSize: 10 }} tickFormatter={value => formatInt(value, isEn)} />
                         <ChartTooltip
                           cursor={{ strokeDasharray: '3 3' }}
-                          formatter={(value, name) => [name === 'x' ? `${value}%` : formatInt(Number(value), isEn), name === 'x' ? (isEn ? 'Engagement' : 'Tương tác') : (isEn ? 'Followers' : 'Người theo dõi')]}
+                          formatter={(value, name, item) => {
+                            const isEr = item?.dataKey === 'x' || name === 'Tương tác' || name === 'Engagement';
+                            return [
+                              isEr ? `${value}%` : formatInt(Number(value), isEn),
+                              isEr ? (isEn ? 'Engagement rate' : 'Tỷ lệ tương tác') : (isEn ? 'Followers' : 'Người theo dõi'),
+                            ];
+                          }}
                           wrapperStyle={{ zIndex: 30, pointerEvents: 'none' }}
                           contentStyle={{
                             padding: '6px 9px',

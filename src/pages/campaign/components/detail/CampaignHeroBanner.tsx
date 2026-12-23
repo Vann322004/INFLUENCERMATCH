@@ -238,7 +238,7 @@ export const CampaignHeroBanner: React.FC<CampaignHeroBannerProps> = ({
                 }}
               >
                 <SearchOutlined />
-                <span>{isEn ? 'Discover Creators' : 'Khám phá KOC'}</span>
+                <span>{isEn ? 'Discover' : 'Khám phá'}</span>
               </button>
 
               <div className="cdetail-hero-secondary-group">

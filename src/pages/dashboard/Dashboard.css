@@ -225,10 +225,10 @@
   align-items: stretch;
 }
 
-/* ── 4. Bottom 3-Column Bento Row (Platform Chart / Featured Creators / AI Entry) ── */
+/* ── 4. Bottom 2-Column Bento Row (Platform Chart / Featured Creators) ── */
 .im-cc-bot-grid-3 {
   display: grid;
-  grid-template-columns: minmax(0, 1.15fr) minmax(0, 1.2fr) minmax(0, 0.85fr);
+  grid-template-columns: minmax(0, 1.65fr) minmax(0, 1fr);
   gap: 14px;
   align-items: stretch;
 }

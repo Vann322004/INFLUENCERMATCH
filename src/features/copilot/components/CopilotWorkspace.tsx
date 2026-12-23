@@ -604,7 +604,7 @@ function CopilotDrawer() {
   const host = useCopilotContext();
   const screens = Grid.useBreakpoint();
   const [expanded, setExpanded] = useState(false);
-  const [launcherHidden, setLauncherHidden] = useState(false);
+  const [launcherHidden, setLauncherHidden] = useState(true);
 
   const route = location.pathname + location.search;
   const matchingRegistrations = host?.registrations.filter(r => r.route === route) ?? [];
@@ -655,9 +655,9 @@ function CopilotDrawer() {
       type="button"
       className="im-copilot-reopen-tab"
       style={{ display: host.open ? 'none' : undefined }}
-      onClick={() => setLauncherHidden(false)}
-      title={en ? 'Show Match Assistant' : 'Hiện Trợ lý Match'}
-      aria-label={en ? 'Show Match Assistant' : 'Hiện Trợ lý Match'}
+      onClick={event => host.launch(event.currentTarget)}
+      title={en ? 'Open Match Assistant' : 'Mở Trợ lý Match'}
+      aria-label={en ? 'Open Match Assistant' : 'Mở Trợ lý Match'}
     >
       <CommentOutlined />
     </button>

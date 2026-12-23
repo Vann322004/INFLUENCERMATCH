@@ -1,6 +1,6 @@
 import ShortlistCreatorCard from './components/ShortlistCreatorCard';
 import CampaignImage from '../../components/common/CampaignImage';
-import { useCallback, useEffect, useRef, useState, useSyncExternalStore } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react';
 import { Alert, Button, Checkbox, ConfigProvider, Empty, Form, Input, Modal, Pagination, Select, Skeleton, message } from 'antd';
 import viVN from 'antd/locale/vi_VN';
 import enUS from 'antd/locale/en_US';
@@ -39,6 +39,12 @@ const getStatuses = (isEn: boolean): Record<ShortlistStatus, string> => isEn
   ? { SAVED: 'Saved', READY_TO_CONTACT: 'Ready to invite', CONTACTED: 'Invited', REMOVED: 'Removed' }
   : { SAVED: 'Mới lưu', READY_TO_CONTACT: 'Chờ gửi lời mời', CONTACTED: 'Đã gửi lời mời', REMOVED: 'Đã bỏ khỏi danh sách' };
 
+const SHORTLIST_PAGE_CACHE_TTL_MS = 5 * 60 * 1000;
+type ShortlistCampaignsData = Awaited<ReturnType<typeof shortlistService.campaigns>>;
+type ShortlistListData = Awaited<ReturnType<typeof shortlistService.list>>;
+const shortlistCampaignsCache = new Map<string, { value: ShortlistCampaignsData; ts: number }>();
+const shortlistListCache = new Map<string, { value: ShortlistListData; ts: number }>();
+
 export default function CreatorShortlistPage() {
   const { i18n } = useTranslation();
   const isEn = i18n.language?.toLowerCase().startsWith('en') ?? false;
@@ -48,7 +54,23 @@ export default function CreatorShortlistPage() {
   const session = useSyncExternalStore(subscribeAuthSession, authScope);
   const sessionId = getAuthSessionId();
   const canManage = !!getStoredUser()?.permissions?.includes('MANAGE_OWN_SHORTLIST');
-  const campaignQuery = useCallback(() => shortlistService.campaigns(), [session]);
+  const campaignQuery = useMemo(() => {
+    const key = session;
+    const fn = async () => {
+      const res = await shortlistService.campaigns();
+      shortlistCampaignsCache.set(key, { value: res, ts: Date.now() });
+      return res;
+    };
+    return Object.assign(fn, {
+      peek: () => {
+        const hit = shortlistCampaignsCache.get(key);
+        return hit && Date.now() - hit.ts < SHORTLIST_PAGE_CACHE_TTL_MS ? { value: hit.value } : undefined;
+      },
+      invalidate: () => {
+        shortlistCampaignsCache.delete(key);
+      },
+    });
+  }, [session]);
   const campaigns = useAsyncResource(campaignQuery, canManage);
   const searchParams = new URLSearchParams(location.search);
   const routeContext = location.state?.shortlistContext?.sessionId === sessionId ? location.state.shortlistContext : null;
@@ -70,7 +92,23 @@ export default function CreatorShortlistPage() {
   const [searchTerm, setSearchTerm] = useState('');
   const [platformFilter, setPlatformFilter] = useState<string>('ALL');
   const [sortBy, setSortBy] = useState<'recent' | 'priority' | 'er' | 'fee_asc' | 'followers'>('recent');
-  const query = useCallback(() => shortlistService.list(campaignId, params), [campaignId, params, session]);
+  const query = useMemo(() => {
+    const key = `${session}:${campaignId}:${JSON.stringify(params)}`;
+    const fn = async () => {
+      const res = await shortlistService.list(campaignId, params);
+      shortlistListCache.set(key, { value: res, ts: Date.now() });
+      return res;
+    };
+    return Object.assign(fn, {
+      peek: () => {
+        const hit = shortlistListCache.get(key);
+        return hit && Date.now() - hit.ts < SHORTLIST_PAGE_CACHE_TTL_MS ? { value: hit.value } : undefined;
+      },
+      invalidate: () => {
+        shortlistListCache.delete(key);
+      },
+    });
+  }, [campaignId, params, session]);
   const list = useAsyncResource(query, canManage && !!campaignId);
   const [selection, setSelection] = useState<{ context: string; items: ShortlistRecord[] }>({ context: '', items: [] });
   const selected = selection.context === context ? selection.items : [];
