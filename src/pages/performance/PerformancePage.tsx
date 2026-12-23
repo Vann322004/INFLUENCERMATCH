@@ -1,3 +1,4 @@
+import KpiProgress from '../collaboration/KpiProgress';
 import { Alert, Button, Card, Empty, Select, Space, Spin, Table, Tag, Typography } from 'antd';
 import { useCallback, useEffect, useState } from 'react';
 import { Copy } from 'lucide-react';
@@ -55,6 +56,7 @@ function CollaborationResults({ id }: { id: string }) {
 
   return <Space orientation="vertical" style={{ width: '100%' }}>
     <FeesOverview snapshot={snapshot} latest={latest} />
+    <KpiProgress data={snapshot} />
     {snapshot.status === 'IN_PROGRESS' && !latest && <Typography.Text type="secondary">
       Chờ Creator ghi nhận bài đăng và kết quả cho ấn phẩm đã duyệt.
     </Typography.Text>}

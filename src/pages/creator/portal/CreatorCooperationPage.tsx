@@ -1,3 +1,4 @@
+import { targets } from '../../crm/kpis';
 import { CreatorMatch } from './CreatorMatch';
 import { useCopilotContext } from '../../../features/copilot';
 import { wf, workflowLocale, workflowMoney } from '../../../i18n/workflow.ts';
@@ -620,7 +621,7 @@ function CreatorResponse({ deal, onSaved, onResolved, onEditing, stale }: { stal
       return prev ? <ProposalComparison current={deal.proposal!} previous={prev} /> : null;
     })()}
     {error && <div ref={errorRef}><Alert type="error" showIcon title={error} action={<Button onClick={onSaved}>{wf('reload')}</Button>} /></div>}
-      <ProposalFields form={form} deal={deal} initialValues={{ fee: deal.proposal.fee, terms: deal.proposal.terms, kpiType: deal.proposal.kpiType ?? undefined, kpiTarget: deal.proposal.kpiTarget ?? null, units: deal.proposal.deliverables.map(unit => ({ ...unit, dueAt: localDate(unit.dueAt), checklist: unit.acceptanceChecklist.join('\n') })) }} mutable={counter && !!mutable && !accepted} busy={busy} onDirty={() => { }} onFinish={values => void perform('counteroffers', values)} />
+      <ProposalFields form={form} deal={deal} initialValues={{ fee: deal.proposal.fee, terms: deal.proposal.terms, kpis: targets(deal.proposal), units: deal.proposal.deliverables.map(unit => ({ ...unit, dueAt: localDate(unit.dueAt), checklist: unit.acceptanceChecklist.join('\n') })) }} mutable={counter && !!mutable && !accepted} busy={busy} onDirty={() => { }} onFinish={values => void perform('counteroffers', values)} />
     <ContractPolicyNotice />
     {history.data && <ProposalHistory history={history.data} />}
     {mutable && !accepted && <div className="contact-proposal-footer">{counter ? <>

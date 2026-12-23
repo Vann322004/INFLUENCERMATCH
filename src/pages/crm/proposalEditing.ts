@@ -1,3 +1,4 @@
+import { targets } from './kpis';
 import { wf } from '../../i18n/workflow.ts';
 import { createContext, useContext, useEffect, useRef } from 'react';
 import { App } from 'antd';
@@ -32,8 +33,7 @@ export function useUnsavedProposal(dirty: boolean) {
 export function proposalEditState(deal: Deal, values: ProposalForm | undefined, original = deal.proposal) {
   if (!values || !original) return { changed: false, valid: false };
   const prior = {
-    fee: original.fee, terms: original.terms, kpiType: original.kpiType ?? undefined,
-    kpiTarget: original.kpiTarget ?? null,
+    fee: original.fee, terms: original.terms, kpis: targets(original),
     units: original.deliverables.map(unit => ({
       ...unit, dueAt: localDate(unit.dueAt), checklist: (unit.acceptanceChecklist ?? []).join('\n'),
     })),

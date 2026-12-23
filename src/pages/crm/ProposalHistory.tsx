@@ -1,3 +1,4 @@
+import { targets } from './kpis';
 import { wf, workflowLocale, workflowMoney } from '../../i18n/workflow.ts';
 import { useTranslation } from 'react-i18next';
 import { useEffect, useState } from 'react';
@@ -107,9 +108,7 @@ export default function ProposalHistory({ history }: { history: DealHistory }) {
           {history.proposals.map(proposal => (
             <p key={proposal.revision}>
               {proposal.sentAt === null ? wf('draft') : wf('versionLabel290') + ' ' + (proposal.displayVersion ?? proposal.revision)} · {formatShortTime(proposal.sentAt ?? proposal.createdAt)} · {proposal.kind === 'COUNTEROFFER' ? wf('creatorProposal') : wf('brandProposal')} · {workflowMoney(proposal.fee)}
-              {proposal.kpiType && proposal.kpiTarget != null
-                ? wf('kpi', { v0: kpiLabels[proposal.kpiType] ?? proposal.kpiType, v1: proposal.kpiTarget.toLocaleString(workflowLocale()) })
-                : wf('noKPICommitmentLabel599')}
+              {targets(proposal).map(k => wf('kpi', { v0: kpiLabels[k.type] ?? k.type, v1: k.target.toLocaleString(workflowLocale()) })).join(' · ') || wf('noKPICommitmentLabel599')}
               <br />{proposal.terms}
               {proposal.deliverables.map((item, index) => <span key={index}>
                 <br />{item.quantity} {wf('times')} {item.contentType} · {formatShortTime(item.dueAt)} · {item.maxRevisionRounds} {wf('revisionRoundsLabel601')}

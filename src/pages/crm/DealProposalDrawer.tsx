@@ -1,3 +1,4 @@
+import { targets, label as kpiName } from './kpis';
 import { useDealOwnership } from './useDealOwnership';
 import { wf, workflowLocale, workflowMoney } from '../../i18n/workflow.ts';
 import { useTranslation } from 'react-i18next';
@@ -138,7 +139,7 @@ function ProposalEditor({ campaignId, deal, initialDelivery, history, readOnly, 
     : wf('couldNotLoadDeliveryOptions');
   const initialValues: Partial<ProposalForm> = {
     fee: deal.proposal?.fee, terms: deal.proposal?.terms ?? '',
-    kpiType: deal.proposal?.kpiType ?? undefined, kpiTarget: deal.proposal?.kpiTarget ?? null,
+    kpis: targets(deal.proposal),
     units: deal.proposal?.deliverables.map(unit => ({ ...unit, dueAt: localDate(unit.dueAt), checklist: unit.acceptanceChecklist?.join('\n') ?? '' }))
       ?? deal.channels.map(channel => ({ creatorId: channel.creatorId, contentType: '', quantity: 1, dueAt: '', checklist: '', maxRevisionRounds: 1 })),
   };
@@ -464,8 +465,11 @@ function ProposalEditor({ campaignId, deal, initialDelivery, history, readOnly, 
             <div className="contact-summary-divider" />
             <div className="contact-summary-meta">
               <span>{wf('kpiCommitment')}</span>
-              <strong>{(values ? values.kpiTarget : deal.proposal?.kpiTarget)?.toLocaleString(workflowLocale()) ?? wf('notApplicable')}</strong>
+              <strong>{(values?.kpis ?? targets(deal.proposal)).length || wf('notApplicable')}</strong>
             </div>
+            {(values?.kpis ?? targets(deal.proposal)).map((k,i) => <div key={i} className="contact-summary-meta">
+              <span>{kpiName(k?.type) || 'KPI'}</span><strong>{k?.target?.toLocaleString(workflowLocale()) ?? '—'}</strong>
+            </div>)}
             {(values ? values.units?.[0]?.dueAt : deal.proposal?.deliverables[0]?.dueAt) && (
               <div className="contact-summary-meta">
                 <span>{wf('deliveryDeadline')}</span>

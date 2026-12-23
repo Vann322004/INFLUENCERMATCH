@@ -18,6 +18,7 @@ const server = await createServer({
           import {App,ConfigProvider} from 'antd';
           import {BrowserRouter,useNavigate,useLocation} from 'react-router-dom';
           import {CopilotWorkspace} from '/src/features/copilot';
+          import Offers from '/src/pages/creator/portal/CreatorCooperationPage.tsx';
           import Invite from '/src/pages/crm/CooperationInvitationPage.tsx';
           import Verification from '/src/pages/creator/portal/ChannelVerification.tsx';
           import '/src/pages/creator/portal/CreatorPortalPage.css';
@@ -35,6 +36,7 @@ const server = await createServer({
             if(location.pathname==='/cooperation-invitations')return h(Invite);
             if(location.pathname==='/creator/social-accounts')return h(Verification,{canVerify:true,canViewClaims:false,linked,reloadLinked});
             if(location.pathname==='/creator/bookings')return h('div',{id:'opened'},location.state?.cooperationDealId);
+            if(location.pathname==='/crm/creator-kpi')return h(Offers);
             return React.createElement(Page);
           }
           const h=React.createElement;
@@ -235,14 +237,47 @@ try {
     const deal={id,campaignId,status:'CONTACTED',revision:1,proposal:null,acceptedRevision:null,collaborationId:null,
       availableDeliveryMethods:['PORTAL_ONLY'],channels:[{creatorId:id,platform:'TIKTOK',username:'qa_match'}]};
     const counter={displayVersion:2,revision:4,fee:1500000,terms:'QA terms',currency:'VND',kind:'COUNTEROFFER',
-      kpiType:'VIEWS',kpiTarget:10000,deliverables:[{creatorId:'y',contentType:'Review',quantity:1,
+      kpis:[{type:'VIEWS',target:10000},{type:'LIKES',target:800}],deliverables:[{creatorId:'y',contentType:'Review',quantity:1,
         dueAt:'2030-12-25T10:00:00Z',acceptanceChecklist:['Review'],maxRevisionRounds:1}]};
     const second={...deal,id:'cccccccc-cccc-4ccc-8ccc-cccccccccccc',
       channels:[{creatorId:'y',platform:'TIKTOK',username:'second_creator'}],status:'NEGOTIATING',
       revision:4,proposal:counter,lastSentProposal:counter,previousSentProposal:{...counter,
-        kind:'OFFER',displayVersion:1,revision:2,fee:1000000,kpiTarget:8000},econtractAvailable:true,econtractInvitation:true};
+        kind:'OFFER',displayVersion:1,revision:2,fee:1000000,kpis:[{type:'LIKES',target:1000},{type:'VIEWS',target:8000}]},econtractAvailable:true,econtractInvitation:true};
     const third={...second,id:'dddddddd-dddd-4ddd-8ddd-dddddddddddd',
       channels:[{creatorId:'z',platform:'TIKTOK',username:'third_creator'}]};
+    if (process.env.KPI_ONLY) {
+      const proposal={...counter,kind:'OFFER',deliverables:counter.deliverables.map(unit=>({...unit,creatorId:id}))};
+      const offer={...deal,brandName:'Test',campaignName:'Multi KPI',revision:4,proposal,lastSentProposal:proposal,econtractInvitation:true};
+      await page.addInitScript(id=>{
+        localStorage.setItem('im_language',navigator.language.startsWith('en')?'en':'vi');
+        localStorage.setItem('im_browser_auth_session',JSON.stringify({id:'creator-test',accessToken:'test',user:{
+          id:'qa',role:'CREATOR',status:'ACTIVE',permissions:['RESPOND_OWN_COOPERATION']}}));
+        history.replaceState({usr:{cooperationDealId:id},key:'qa'},'');
+      },id);
+      await page.route('**/api/v1/**',route=>{
+        const path=new URL(route.request().url()).pathname;
+        const data=path.endsWith('/cooperation-deals')?[offer]:path.endsWith('/history')?{events:[],proposals:[proposal]}:offer;
+        return route.fulfill({json:{success:true,data}});
+      });
+      await page.goto('http://127.0.0.1:'+server.httpServer.address().port+'/crm/creator-kpi');
+      await page.getByRole('button',{name:/Chỉnh sửa đề xuất|Edit proposal/i}).first().click();
+      const add=page.getByRole('button',{name:/Thêm KPI|Add KPI/i});
+      for(let i=0;i<3;i++) {
+        await add.click();
+        await page.locator('input[id$="_target"]').last().fill(String(10000+i));
+      }
+      assert.ok(await add.isDisabled());
+      assert.equal(await page.locator('input[id$="_target"]').count(),5);
+      await page.getByRole('button',{name:/Xóa KPI 5|Remove KPI 5/}).click();
+      const sent=page.waitForRequest(r=>r.url().endsWith('/counteroffers'));
+      await page.getByRole('button',{name:/Gửi đề xuất mới|Send revised proposal/i}).click();
+      const body=(await sent).postDataJSON();
+      assert.equal(body.kpis.length,4);
+      assert.equal(new Set(body.kpis.map(k=>k.type)).size,4);
+      console.log('Creator KPI passed',width,locale);
+      await page.close();
+      continue;
+    }
     await page.route('**/avatar-test.svg',route=>route.fulfill({contentType:'image/svg+xml',body:'<svg xmlns="http://www.w3.org/2000/svg" width="32" height="32"><circle cx="16" cy="16" r="16"/></svg>'}));
     const otherCampaign='eeeeeeee-eeee-4eee-8eee-eeeeeeeeeeee';
     await page.route('**/api/v1/**',async route=>{
@@ -354,9 +389,23 @@ try {
     await avatar.waitFor();
     await steps.nth(1).click();
     assert.equal(await invitations.count(),4);
+    if(process.env.BRAND_KPI){
+      await invitations.filter({hasText:'second_creator'}).locator('.contact-invitation-buttons button').first().click();
+      await page.getByRole('button',{name:/Chỉnh sửa đề xuất|Edit Proposal/i}).first().click();
+      const add=page.getByRole('button',{name:/Thêm KPI|Add KPI/i});
+      await add.click();
+      await page.locator('input[id$="_target"]').last().fill('12345');
+      await page.locator('.contact-summary-meta').filter({hasText:/12[.,]345/}).first().waitFor();
+      await page.getByRole('button',{name:/Xóa KPI 3|Remove KPI 3/}).click();
+      assert.equal(await page.locator('input[id$="_target"]').count(),2);
+      console.log('Brand KPI passed',width,locale);
+      await page.close();
+      continue;
+    }
     if(process.env.CONFIRM_ONLY){
       await invitations.filter({hasText:'second_creator'}).locator('.contact-invitation-buttons button').first().click();
       await page.getByText(/\+25%/).first().waitFor();
+      await page.getByText(/[-−]20%/).first().waitFor();
       await page.getByText(/Bản 1 → Bản 2|Version 1 → Version 2/i).first().waitFor();
       const accept=page.getByRole('button',{name:/Chấp nhận đề xuất|Accept Proposal/i});
       control='reject-confirmation';
@@ -411,7 +460,7 @@ try {
     };
     const drawer=page.locator('.im-copilot-drawer:visible');
     await page.locator('.contact-invitation-buttons button').first().waitFor();
-    await page.locator('.im-copilot-launch').click();
+    await page.locator('.im-copilot-launch, .im-copilot-reopen-tab').click();
     await drawer.getByText('QA campaign',{exact:true}).waitFor();
     await sendStarter();
     const details=drawer.locator('.im-crm-details');
@@ -436,7 +485,7 @@ try {
     await page.locator('.contact-invitation-buttons button').first().click();
     const field=page.locator('.contact-compose-body textarea').first();
     await field.fill('QA unsent');
-    const floating=page.locator('.im-copilot-launch');
+    const floating=page.locator('.im-copilot-launch, .im-copilot-reopen-tab');
     assert.equal(await page.locator('.contact-compose-title button').count(),0);
     const input=drawer.locator('.im-copilot-composer-box textarea');
     const focused = async locator => page.waitForFunction(el=>document.activeElement===el,await locator.elementHandle());
@@ -497,7 +546,7 @@ try {
     await drawer.getByRole('button',{name:locale==='en-US'?'Close':'Đóng',exact:true}).click();
     await field.fill('');
     await page.locator('.contact-compose-modal .ant-modal-close').click();
-    await page.locator('.im-copilot-launch').click();
+    await page.locator('.im-copilot-launch, .im-copilot-reopen-tab').click();
     await drawer.getByText('QA campaign',{exact:true}).waitFor();
     await page.waitForTimeout(900);
     assert.equal(await drawer.getByText('CRM QA').count(),0);
@@ -524,7 +573,7 @@ try {
         if(editing) await page.getByRole('button',{name:'Chỉnh sửa đề xuất',exact:true}).click();
         else await page.getByText('Gửi đề xuất hợp tác chính thức',{exact:true}).click();
         await page.getByRole('spinbutton',{name:'Tổng phí (VNĐ)'}).fill('6500000');
-        if(editing) await page.getByRole('spinbutton',{name:'Mục tiêu KPI'}).fill('12345');
+        if(editing) await page.getByRole('spinbutton',{name:'Mục tiêu KPI'}).first().fill('12345');
         await page.getByLabel('Điều khoản hợp tác').fill('QA private edits');
         await page.keyboard.press('Tab');
         const snapshot=await fields();
@@ -555,7 +604,7 @@ try {
       });
       assert.equal(await bar.count(),0);
       assert.equal(await picks.first().isChecked(),false);
-      await page.locator('.im-copilot-launch').click();
+      await page.locator('.im-copilot-launch, .im-copilot-reopen-tab').click();
       await drawer.getByText('Other QA campaign',{exact:true}).waitFor();
       await sendStarter();
       await drawer.getByText('CRM QA',{exact:true}).waitFor();

@@ -17,6 +17,8 @@ const ProposalNumberInput = forwardRef<InputRef, Props>(function ProposalNumberI
     aria-valuenow={value ?? undefined} aria-valuemin={1} aria-valuemax={Number.MAX_SAFE_INTEGER}
     value={format(value)}
     onKeyDown={event => {
+      props.onKeyDown?.(event);
+      if (event.defaultPrevented) return;
       const input = event.currentTarget;
       if (input.disabled || input.readOnly) return;
       if (event.key === 'ArrowUp' || event.key === 'ArrowDown') {

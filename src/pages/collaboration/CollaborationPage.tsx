@@ -1,3 +1,4 @@
+import { targets, label as kpiLabel } from '../crm/kpis';
 import { wf, workflowLocale, workflowMoney } from '../../i18n/workflow.ts';
 import { useTranslation } from 'react-i18next';
 import { BookingActions, BookingIdentity, BookingMetric, BookingRow, BookingStatus, BookingTable } from './BookingUi';
@@ -917,9 +918,7 @@ export function CreatorCollaborations() {
         <div><strong>{selected.campaignName}</strong><div>{selected.brandName}</div></div>
         <div>{selected.channels.map(channelLabel).join(', ')}</div>
         <div>{wf('agreedFeeLabel1102')} {formatMoney(selected.fee, selected.currency)}</div>
-        <div>{wf('committedKPI')} {selected.kpiType && selected.kpiTarget != null
-          ? `${selected.kpiType} ≥ ${formatNumber(selected.kpiTarget)}`
-          : wf('noKPICommitmentKNotApplicable')}</div>
+        <div>{wf('committedKPI')} {targets(selected).map(k => kpiLabel(k.type) + ' ≥ ' + formatNumber(k.target)).join(' · ') || wf('noKPICommitmentKNotApplicable')}</div>
         <p className="collab-agreement-terms">{selected.terms}</p>
         <ul>{selected.deliverables.map((unit, index) => {
           const channel = selected.channels.find(item => item.creatorId === unit.creatorId);

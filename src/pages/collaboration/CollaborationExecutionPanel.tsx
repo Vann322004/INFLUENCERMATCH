@@ -1,3 +1,4 @@
+import KpiProgress from './KpiProgress';
 import EvidenceImages from './EvidenceImages';
 import { Alert, App, Avatar, Button, Card, Checkbox, Collapse, Descriptions, Empty, Form, Input, Modal, Space, Spin, Tag, Typography } from 'antd';
 import { useCallback, useEffect, useRef, useState } from 'react';
@@ -1347,6 +1348,7 @@ export default function CollaborationExecutionPanel({ summary, brand, permission
         </div>
         {summary.campaignName && <p className="collab-detail-subtitle">{summary.campaignName}</p>}
       </header>
+      <KpiProgress data={snapshot} />
       {['LEGACY', 'BRAND_LEGACY_PLAN'].includes(snapshot.executionSource) && <Alert showIcon type="info"
         title="Hợp tác lịch sử" description={snapshot.executionSource === 'BRAND_LEGACY_PLAN'
           ? 'Kế hoạch do Brand ghi lại từ điều khoản cũ.'

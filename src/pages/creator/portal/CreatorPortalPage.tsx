@@ -1,4 +1,4 @@
-import { useCreatorAccountAvatar, uploadCreatorAccountAvatar } from '../../../services/creatorAccountAvatar';
+import { uploadCreatorAccountAvatar } from '../../../services/creatorAccountAvatar';
 import { isAxiosError } from 'axios';
 import { CreatorMatch } from './CreatorMatch';
 import { wf, workflowLocale, workflowMoney } from '../../../i18n/workflow.ts';
@@ -49,7 +49,7 @@ import {
   VideoCameraOutlined,
   FireOutlined,
 } from '@ant-design/icons';
-import { useLocation, useNavigate } from 'react-router-dom';
+import { useLocation, useNavigate, useOutletContext } from 'react-router-dom';
 import {
   Bar,
   BarChart,
@@ -154,7 +154,7 @@ function PortalContent() {
     () => peekCreatorCache<AggregatedReachResponse>('portal-reach')?.value ?? null,
   );
   const user = authService.getCurrentUser();
-  const accountAvatar = useCreatorAccountAvatar(user?.id);
+  const { accountAvatar } = useOutletContext<{ accountAvatar?: string }>();
   const activeCreator = user?.role === 'CREATOR' && user.status === 'ACTIVE';
   const canVerify = activeCreator && (user.permissions?.includes('CLAIM_CREATOR_PROFILE') ?? false);
   const canViewClaims = activeCreator && (user.permissions?.includes('VIEW_OWN_CREATOR_CLAIM') ?? false);

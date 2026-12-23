@@ -1,3 +1,4 @@
+import { targets } from './kpis';
 import { wf, workflowLocale, workflowMoney } from '../../i18n/workflow.ts';
 import { useTranslation } from 'react-i18next';
 import { Tag } from 'antd';
@@ -32,10 +33,11 @@ export default function ProposalComparison({
   useTranslation('outreach');
   if (!previous) return null;
 
-  const { feeDiff, feePct, kpiDiff, kpiPct, feeChanged, kpiChanged, termsChanged, unitDiffs } = compareProposals(current, previous);
+  const { feeDiff, feePct, feeChanged, kpiChanged, termsChanged, unitDiffs } = compareProposals(current, previous);
 
-  const prevKpi = previous.kpiType ? `${kpiLabels[previous.kpiType] ?? previous.kpiType}: ${previous.kpiTarget?.toLocaleString(workflowLocale()) ?? '—'}` : wf('noKPI');
-  const currKpi = current.kpiType ? `${kpiLabels[current.kpiType] ?? current.kpiType}: ${current.kpiTarget?.toLocaleString(workflowLocale()) ?? '—'}` : wf('noKPI');
+  const old = new Map(targets(previous).map(k => [k.type,k.target]));
+  const next = new Map(targets(current).map(k => [k.type,k.target]));
+  const en = workflowLocale().startsWith('en');
 
   const changedUnits = unitDiffs.filter(u => u.kind !== 'UNCHANGED');
   if (!feeChanged && !kpiChanged && !termsChanged && !changedUnits.length) return null;
@@ -73,15 +75,15 @@ export default function ProposalComparison({
         </div>
       )}
 
-      {kpiChanged && (
-        <div style={{ display: 'flex', alignItems: 'center', flexWrap: 'wrap', gap: 8, fontSize: 12.5 }}>
-          <Tag color="blue" style={{ margin: 0 }}>KPI</Tag>
-          <span style={{ color: 'var(--im-text-2)' }}>{prevKpi}</span>
-          <span>→</span>
-          <strong style={{color: 'var(--im-success)'}}>{currKpi}</strong>
-          {kpiDiff != null && kpiDiff !== 0 && delta(kpiDiff, kpiPct)}
-        </div>
-      )}
+      {kpiChanged && [...new Set([...old.keys(), ...next.keys()])].map(type => {
+        const before = old.get(type), after = next.get(type);
+        return <div key={type} style={{ display:'flex', gap:8, flexWrap:'wrap' }}>
+          <Tag color="blue">{kpiLabels[type] ?? type}</Tag>
+          {before?.toLocaleString(workflowLocale()) ?? '—'} → <strong>{after?.toLocaleString(workflowLocale()) ?? '—'}</strong>
+          {before == null ? (en ? 'Added' : 'Thêm mới') : after == null ? (en ? 'Removed' : 'Đã bỏ') :
+            before === after ? (en ? 'Unchanged' : 'Giữ nguyên') : delta(after-before,before > 0 ? (after-before)*100/before : null)}
+        </div>;
+      })}
 
       {changedUnits.map((u, idx) => (
         <div key={idx} style={{ display: 'flex', alignItems: 'center', flexWrap: 'wrap', gap: 8, fontSize: 12.5 }}>
