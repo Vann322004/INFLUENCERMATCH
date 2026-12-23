@@ -10,7 +10,7 @@ const source = readFileSync(new URL('../src/pages/collaboration/videoFeedbackUti
 const context = vm.createContext({});
 vm.runInContext(
   stripTypeScriptTypes(source)
-  + '\nglobalThis.api = { formatVideoTimestamp, sortSubmissionComments, mergeSubmissionComments, formatTimestampFeedbackReason };',
+  + '\nglobalThis.api = { formatVideoTimestamp, sortSubmissionComments, mergeSubmissionComments, formatTimestampFeedbackReason, resolveSubmissionVideos, resolveSubmissionUrls };',
   context,
 );
 const {
@@ -18,6 +18,8 @@ const {
   sortSubmissionComments,
   mergeSubmissionComments,
   formatTimestampFeedbackReason,
+  resolveSubmissionVideos,
+  resolveSubmissionUrls,
 } = context.api;
 
 test('formatVideoTimestamp formats seconds into MM:SS and HH:MM:SS cleanly', () => {
@@ -64,5 +66,39 @@ test('formatTimestampFeedbackReason builds multi-line revision summary with [MM:
   assert.equal(
     formatTimestampFeedbackReason(comments, 'Nhờ bạn chỉnh 2 điểm sau:'),
     'Nhờ bạn chỉnh 2 điểm sau:\n[00:15] Tăng sáng cảnh cận sản phẩm\n[00:42] Bổ sung mã giảm giá trên màn hình',
+  );
+});
+
+test('multi-video helpers resolve ordered videos/urls and format [Video N - MM:SS] feedback lines', () => {
+  const videos = resolveSubmissionVideos({
+    videoFileName: 'hook.mp4',
+    videoSizeBytes: 1200000,
+    videos: [
+      { index: 1, fileName: 'main-review.mp4', sizeBytes: 3400000 },
+      { index: 0, fileName: 'hook.mp4', sizeBytes: 1200000 },
+    ],
+  });
+  assert.deepEqual(JSON.parse(JSON.stringify(videos.map(v => v.fileName))), ['hook.mp4', 'main-review.mp4']);
+
+  const legacySingle = resolveSubmissionVideos({
+    videoFileName: 'single.mp4',
+    videoSizeBytes: 900000,
+  });
+  assert.equal(legacySingle.length, 1);
+  assert.equal(legacySingle[0].fileName, 'single.mp4');
+
+  const urls = resolveSubmissionUrls({
+    url: 'https://drive.google.com/file/d/1',
+    urls: ['https://drive.google.com/file/d/1', 'https://drive.google.com/file/d/2'],
+  });
+  assert.equal(urls.length, 2);
+
+  const multiComments = [
+    { id: 'm2', submissionId: 's1', videoIndex: 1, timestampSeconds: 10, content: 'Chỉnh màu cảnh thử serum', actorRole: 'BRAND', createdAt: '2026-12-04T01:01:00Z' },
+    { id: 'm1', submissionId: 's1', videoIndex: 0, timestampSeconds: 5, content: 'Tăng âm lượng lời chào đầu', actorRole: 'BRAND', createdAt: '2026-12-04T01:00:00Z' },
+  ];
+  assert.equal(
+    formatTimestampFeedbackReason(multiComments, '', 2),
+    '[Video 1 - 00:05] Tăng âm lượng lời chào đầu\n[Video 2 - 00:10] Chỉnh màu cảnh thử serum',
   );
 });

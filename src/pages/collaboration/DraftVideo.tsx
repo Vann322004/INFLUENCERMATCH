@@ -1,11 +1,17 @@
 import { Alert, Button, Input, Progress, Space } from 'antd';
 import {
+  ArrowDown,
+  ArrowUp,
+  Eye,
   Film,
   MessageSquarePlus,
   Pause,
   Play,
+  Plus,
   RotateCcw,
   RotateCw,
+  Trash2,
+  Upload,
 } from 'lucide-react';
 import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react';
 import { getErrorMessage } from '../../services/apiClient';
@@ -13,12 +19,15 @@ import { emitRealtimeSync, useRealtimePageSync } from '../../hooks/useRealtimePa
 import type { Deliverable, SubmissionComment, VideoPlayback } from '../../types/api/collaboration.types';
 import { formatVideoTimestamp, mergeSubmissionComments, sortSubmissionComments } from './videoFeedbackUtils';
 
-const MAX_DRAFT_VIDEO_BYTES = 100_000_000;
+export const MAX_DRAFT_VIDEO_BYTES = 100_000_000;
+export const MAX_DRAFT_VIDEO_FILES = 10;
 const PLAYBACK_RATES = [1, 1.25, 1.5, 0.75] as const;
 
-function formatSize(bytes: number) {
+export function formatVideoSize(bytes: number) {
   return new Intl.NumberFormat('vi-VN', { maximumFractionDigits: 2 }).format(bytes / 1_000_000) + ' MB';
 }
+
+const formatSize = formatVideoSize;
 
 function formatCommentTime(iso: string) {
   const parsed = new Date(iso);
@@ -35,53 +44,299 @@ function isPlaybackFresh(expiresAt: string) {
   return Date.parse(expiresAt) > Date.now();
 }
 
-export function DraftVideoField({ file, disabled, percent, onChange }: {
-  file?: File;
+function fileKey(file: File): string {
+  return `${file.name}::${file.size}::${file.lastModified}`;
+}
+
+export function DraftVideoField({
+  files,
+  disabled,
+  percent,
+  uploadStatusText,
+  onChange,
+}: {
+  files: File[];
   disabled: boolean;
   percent?: number;
-  onChange: (file?: File) => void;
+  uploadStatusText?: string;
+  onChange: (files: File[]) => void;
 }) {
+  const inputRef = useRef<HTMLInputElement>(null);
+  const [previewIdx, setPreviewIdx] = useState(0);
   const [preview, setPreview] = useState<{ forFile: File; url: string }>();
   const [error, setError] = useState('');
+  const [dragging, setDragging] = useState(false);
+
+  const clampedPreviewIdx = files.length === 0 ? 0 : Math.min(previewIdx, files.length - 1);
+  const previewFile = files[clampedPreviewIdx];
+
   useEffect(() => {
-    if (!file) return;
-    const url = URL.createObjectURL(file);
-    setPreview({ forFile: file, url });
+    if (!previewFile) return;
+    const url = URL.createObjectURL(previewFile);
+    setPreview({ forFile: previewFile, url });
     return () => URL.revokeObjectURL(url);
-  }, [file]);
+  }, [previewFile]);
 
-  const activePreview = file && preview?.forFile === file ? preview.url : undefined;
+  const activePreview = previewFile && preview?.forFile === previewFile ? preview.url : undefined;
 
-  return <div className="execution-draft-video">
-    <label htmlFor="collaboration-draft-file"><strong>Video bản nháp</strong></label>
-    <input id="collaboration-draft-file" type="file" accept=".mp4,video/mp4" disabled={disabled}
-      aria-describedby="collaboration-draft-format" onChange={event => {
-        const selected = event.currentTarget.files?.[0];
-        event.currentTarget.value = '';
-        if (!selected) return;
-        const invalid = !selected.name.toLowerCase().endsWith('.mp4') || selected.size === 0
-          ? 'Hãy chọn tệp video MP4.' : selected.size > MAX_DRAFT_VIDEO_BYTES
-            ? 'Video vượt quá 100 MB.' : '';
-        setError(invalid);
-        onChange(invalid ? undefined : selected);
-      }} />
-    <small id="collaboration-draft-format">Tệp MP4 tối đa 100 MB. Khuyến nghị H.264/AAC để phát trên trình duyệt.</small>
-    {error && <Alert type="error" title={error} showIcon />}
-    {file && <Space wrap>
-      <span>{file.name} · {formatSize(file.size)}</span>
-      <Button type="link" disabled={disabled} onClick={() => { onChange(undefined); setError(''); }}>Bỏ video</Button>
-    </Space>}
-    {activePreview && <video key={activePreview} src={activePreview} controls playsInline preload="metadata" aria-label="Xem trước video đã chọn" />}
-    {percent != null && <>
-      <Progress percent={percent} status="active" />
-      <small>{percent === 100 ? 'Đang xác nhận bản nộp…' : 'Đang tải video…'}</small>
-    </>}
-  </div>;
+  function appendFiles(incoming: FileList | File[]) {
+    const list = Array.from(incoming);
+    if (!list.length) return;
+    const existingKeys = new Set(files.map(fileKey));
+    const next = [...files];
+    const issues: string[] = [];
+
+    for (const candidate of list) {
+      if (!candidate.name.toLowerCase().endsWith('.mp4') || candidate.size === 0) {
+        issues.push(`"${candidate.name}" không phải tệp video MP4 hợp lệ.`);
+        continue;
+      }
+      if (candidate.size > MAX_DRAFT_VIDEO_BYTES) {
+        issues.push(`"${candidate.name}" vượt quá giới hạn 100 MB.`);
+        continue;
+      }
+      const key = fileKey(candidate);
+      if (existingKeys.has(key)) {
+        continue;
+      }
+      if (next.length >= MAX_DRAFT_VIDEO_FILES) {
+        issues.push(`Mỗi lần nộp tối đa ${MAX_DRAFT_VIDEO_FILES} video bản nháp.`);
+        break;
+      }
+      existingKeys.add(key);
+      next.push(candidate);
+    }
+
+    setError(issues.join(' '));
+    if (next.length !== files.length) {
+      onChange(next);
+      if (files.length === 0) setPreviewIdx(0);
+    }
+  }
+
+  function removeAt(idx: number) {
+    const next = files.filter((_, i) => i !== idx);
+    onChange(next);
+    if (previewIdx >= next.length) {
+      setPreviewIdx(Math.max(0, next.length - 1));
+    }
+  }
+
+  function moveAt(idx: number, delta: -1 | 1) {
+    const target = idx + delta;
+    if (target < 0 || target >= files.length) return;
+    const next = [...files];
+    const [picked] = next.splice(idx, 1);
+    next.splice(target, 0, picked);
+    onChange(next);
+    if (clampedPreviewIdx === idx) setPreviewIdx(target);
+    else if (clampedPreviewIdx === target) setPreviewIdx(idx);
+  }
+
+  const totalBytes = files.reduce((sum, item) => sum + item.size, 0);
+  const canAddMore = !disabled && files.length < MAX_DRAFT_VIDEO_FILES;
+
+  return (
+    <div className="execution-draft-video">
+      <div className="draft-multi-head">
+        <label htmlFor="collaboration-draft-file">
+          <strong>Video bản nháp</strong>
+          {files.length > 0 && (
+            <span className="draft-multi-count">
+              {files.length}/{MAX_DRAFT_VIDEO_FILES} video · {formatSize(totalBytes)}
+            </span>
+          )}
+        </label>
+        {files.length > 1 && (
+          <button
+            type="button"
+            className="draft-multi-clear-btn"
+            disabled={disabled}
+            onClick={() => {
+              onChange([]);
+              setPreviewIdx(0);
+              setError('');
+            }}
+          >
+            Xóa tất cả
+          </button>
+        )}
+      </div>
+
+      <input
+        ref={inputRef}
+        id="collaboration-draft-file"
+        type="file"
+        accept=".mp4,video/mp4"
+        multiple
+        disabled={!canAddMore}
+        className="draft-multi-hidden-input"
+        aria-describedby="collaboration-draft-format"
+        onChange={event => {
+          if (event.currentTarget.files) {
+            appendFiles(event.currentTarget.files);
+          }
+          event.currentTarget.value = '';
+        }}
+      />
+
+      <div
+        role="button"
+        tabIndex={canAddMore ? 0 : -1}
+        aria-disabled={!canAddMore}
+        className={
+          'draft-multi-dropzone'
+          + (dragging ? ' is-dragging' : '')
+          + (!canAddMore ? ' is-disabled' : '')
+          + (files.length > 0 ? ' is-compact' : '')
+        }
+        onClick={() => { if (canAddMore) inputRef.current?.click(); }}
+        onKeyDown={event => {
+          if (canAddMore && (event.key === 'Enter' || event.key === ' ')) {
+            event.preventDefault();
+            inputRef.current?.click();
+          }
+        }}
+        onDragOver={event => {
+          if (!canAddMore) return;
+          event.preventDefault();
+          setDragging(true);
+        }}
+        onDragLeave={() => setDragging(false)}
+        onDrop={event => {
+          event.preventDefault();
+          setDragging(false);
+          if (!canAddMore) return;
+          if (event.dataTransfer?.files?.length) {
+            appendFiles(event.dataTransfer.files);
+          }
+        }}
+      >
+        <span className="draft-multi-dropzone-icon" aria-hidden="true">
+          {files.length > 0 ? <Plus size={17} /> : <Upload size={18} />}
+        </span>
+        <div className="draft-multi-dropzone-copy">
+          <strong>
+            {files.length === 0
+              ? 'Chọn hoặc kéo thả các video bản nháp (.mp4)'
+              : files.length >= MAX_DRAFT_VIDEO_FILES
+                ? `Đã đạt tối đa ${MAX_DRAFT_VIDEO_FILES} video cho một lần nộp`
+                : 'Thêm video bản nháp khác (.mp4)'}
+          </strong>
+          <small id="collaboration-draft-format">
+            Có thể chọn nhiều tệp MP4 cùng lúc (tối đa {MAX_DRAFT_VIDEO_FILES} video, mỗi tệp ≤ 100 MB, khuyến nghị H.264/AAC).
+          </small>
+        </div>
+      </div>
+
+      {error && <Alert type="warning" title={error} showIcon />}
+
+      {files.length > 0 && (
+        <ul className="draft-multi-list" aria-label="Danh sách video bản nháp đã chọn">
+          {files.map((item, idx) => {
+            const isPreviewing = idx === clampedPreviewIdx;
+            return (
+              <li
+                key={fileKey(item)}
+                className={'draft-multi-item' + (isPreviewing ? ' is-active' : '')}
+              >
+                <button
+                  type="button"
+                  className="draft-multi-item-main"
+                  onClick={() => setPreviewIdx(idx)}
+                  title="Bấm để xem trước video này"
+                >
+                  <span className="draft-multi-order">Video {idx + 1}</span>
+                  <span className="draft-multi-name">{item.name}</span>
+                  <span className="draft-multi-size">{formatSize(item.size)}</span>
+                </button>
+                <div className="draft-multi-item-actions">
+                  <button
+                    type="button"
+                    className={'draft-multi-icon-btn' + (isPreviewing ? ' is-active' : '')}
+                    onClick={() => setPreviewIdx(idx)}
+                    aria-label={`Xem trước ${item.name}`}
+                    title="Xem trước"
+                  >
+                    <Eye size={14} />
+                  </button>
+                  {files.length > 1 && (
+                    <>
+                      <button
+                        type="button"
+                        className="draft-multi-icon-btn"
+                        disabled={disabled || idx === 0}
+                        onClick={() => moveAt(idx, -1)}
+                        aria-label={`Đưa ${item.name} lên trước`}
+                        title="Đưa lên trước"
+                      >
+                        <ArrowUp size={14} />
+                      </button>
+                      <button
+                        type="button"
+                        className="draft-multi-icon-btn"
+                        disabled={disabled || idx === files.length - 1}
+                        onClick={() => moveAt(idx, 1)}
+                        aria-label={`Đưa ${item.name} xuống sau`}
+                        title="Đưa xuống sau"
+                      >
+                        <ArrowDown size={14} />
+                      </button>
+                    </>
+                  )}
+                  <button
+                    type="button"
+                    className="draft-multi-icon-btn is-danger"
+                    disabled={disabled}
+                    onClick={() => removeAt(idx)}
+                    aria-label={`Bỏ video ${item.name}`}
+                    title="Bỏ video này"
+                  >
+                    <Trash2 size={14} />
+                  </button>
+                </div>
+              </li>
+            );
+          })}
+        </ul>
+      )}
+
+      {activePreview && previewFile && (
+        <div className="draft-multi-preview-box">
+          <div className="draft-multi-preview-head">
+            <Film size={13} aria-hidden="true" />
+            <span>Xem trước Video {clampedPreviewIdx + 1}: <strong>{previewFile.name}</strong></span>
+          </div>
+          <video
+            key={activePreview}
+            src={activePreview}
+            controls
+            playsInline
+            preload="metadata"
+            aria-label={`Xem trước ${previewFile.name}`}
+          />
+        </div>
+      )}
+
+      {percent != null && (
+        <div className="draft-multi-progress">
+          <Progress percent={percent} status="active" />
+          <small>
+            {uploadStatusText
+              ?? (percent === 100 ? 'Đang xác nhận bản nộp…' : 'Đang tải video lên hệ thống…')}
+          </small>
+        </div>
+      )}
+    </div>
+  );
 }
 
 export function DraftVideoPlayer({
   name,
   size,
+  videoIndex = 0,
+  videoCount = 1,
+  videoSelectorNode,
   request,
   initialComments,
   loadComments,
@@ -95,10 +350,13 @@ export function DraftVideoPlayer({
 }: {
   name: string;
   size?: number | null;
+  videoIndex?: number;
+  videoCount?: number;
+  videoSelectorNode?: ReactNode;
   request: (signal: AbortSignal) => Promise<VideoPlayback>;
   initialComments?: SubmissionComment[];
   loadComments?: (signal: AbortSignal) => Promise<SubmissionComment[]>;
-  addComment?: (body: { timestampSeconds: number; content: string }, key: string) => Promise<SubmissionComment>;
+  addComment?: (body: { timestampSeconds: number; content: string; videoIndex?: number }, key: string) => Promise<SubmissionComment>;
   canComment?: boolean;
   brand?: boolean;
   unitStatus?: Deliverable['status'];
@@ -128,20 +386,24 @@ export function DraftVideoPlayer({
   const load = useRef<AbortController>(null);
   const resume = useRef<{ time: number | null; play: boolean }>({ time: null, play: false });
   const position = useRef(0);
-  const commentsRef = useRef<SubmissionComment[]>([]);
+  const allCommentsRef = useRef<SubmissionComment[]>([]);
   const onCommentsChangeRef = useRef(onCommentsChange);
   const loadCommentsRef = useRef(loadComments);
   const attemptKey = useRef<{ fingerprint: string; key: string } | null>(null);
 
-  const comments = initialComments?.length
+  const allComments = initialComments?.length
     ? mergeSubmissionComments(sortSubmissionComments(initialComments), localComments)
     : sortSubmissionComments(localComments);
 
+  const comments = videoCount > 1
+    ? allComments.filter(item => (item.videoIndex ?? 0) === videoIndex)
+    : allComments;
+
   useEffect(() => {
-    commentsRef.current = comments;
+    allCommentsRef.current = allComments;
     onCommentsChangeRef.current = onCommentsChange;
     loadCommentsRef.current = loadComments;
-  }, [comments, onCommentsChange, loadComments]);
+  }, [allComments, onCommentsChange, loadComments]);
 
   useEffect(() => () => load.current?.abort(), []);
 
@@ -151,7 +413,7 @@ export function DraftVideoPlayer({
     void fetcher(signal ?? new AbortController().signal)
       .then(loaded => {
         if (signal?.aborted) return;
-        const prev = commentsRef.current;
+        const prev = allCommentsRef.current;
         const merged = mergeSubmissionComments(prev, loaded);
         const unchanged = merged.length === prev.length
           && merged.every((item, idx) => item.id === prev[idx]?.id);
@@ -284,13 +546,16 @@ export function DraftVideoPlayer({
     setSubmitting(true);
     setCommentError('');
     try {
-      const fingerprint = `${pinnedSeconds}:${trimmed}`;
+      const fingerprint = `${videoIndex}:${pinnedSeconds}:${trimmed}`;
       if (attemptKey.current?.fingerprint !== fingerprint) {
         attemptKey.current = { fingerprint, key: crypto.randomUUID() };
       }
-      const created = await addComment({ timestampSeconds: pinnedSeconds, content: trimmed }, attemptKey.current.key);
+      const payload = videoCount > 1 || videoIndex > 0
+        ? { timestampSeconds: pinnedSeconds, content: trimmed, videoIndex }
+        : { timestampSeconds: pinnedSeconds, content: trimmed };
+      const created = await addComment(payload, attemptKey.current.key);
       attemptKey.current = null;
-      const merged = mergeSubmissionComments(commentsRef.current, [created]);
+      const merged = mergeSubmissionComments(allCommentsRef.current, [created]);
       setLocalComments(merged);
       onCommentsChangeRef.current?.(merged);
       emitRealtimeSync();
@@ -325,6 +590,7 @@ export function DraftVideoPlayer({
     }}
   >
     {error && <Alert type="error" showIcon title={error} />}
+    {videoSelectorNode}
     <div className={'ux-video-studio' + (hasInspector ? ' has-inspector-col' : '')}>
       {/* Left Column: Cinema Theater Stage */}
       <div className="ux-video-media-col">
@@ -332,6 +598,7 @@ export function DraftVideoPlayer({
           <div className="ux-cinema-topbar">
             <span className="ux-cinema-file" title={name}>
               <Film size={14} aria-hidden="true" />
+              {videoCount > 1 && <span className="ux-cinema-clip-tag">Video {videoIndex + 1}/{videoCount}</span>}
               <span className="ux-cinema-file-name">{name}</span>
             </span>
             <span className="ux-cinema-badge">
@@ -551,7 +818,7 @@ export function DraftVideoPlayer({
             <aside className="ux-feedback-rail" aria-label="Góp ý theo mốc thời gian">
               <div className="ux-feedback-rail-head">
                 <span className="ux-feedback-rail-title">
-                  <span>Góp ý theo mốc giờ</span>
+                  <span>{videoCount > 1 ? `Góp ý · Video ${videoIndex + 1}` : 'Góp ý theo mốc giờ'}</span>
                   <span className="collab-tab-count">{comments.length}</span>
                 </span>
                 <div className="ux-feedback-rail-actions">

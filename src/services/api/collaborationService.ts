@@ -18,7 +18,11 @@ export interface EvidenceImage {
 type Revision = { expectedRevision: number };
 type SubmissionRevision = Revision & { submissionRevision: number };
 type OutcomeRevision = Revision & { outcomeRevision: number };
-type Submission = Revision & ({ url: string; source: 'CREATOR_PORTAL' } | { uploadId: string });
+type Submission = Revision & (
+  | { url: string; urls?: string[]; source: 'CREATOR_PORTAL' }
+  | { uploadId: string; uploadIds?: string[] }
+  | { uploadIds: string[] }
+);
 export interface VideoUploadGrant extends VideoPlayback {
   uploadId: string;
   headers: Record<string, string>;
@@ -128,15 +132,19 @@ export const collaborationService = {
       `/collaborations/${id}/deliverables/${unit}/submission-uploads`, body, { signal },
     )).data.data;
   },
-  video: (id: string, unit: string, submission: string, signal?: AbortSignal) =>
-    get<VideoPlayback>(`/collaborations/${id}/deliverables/${unit}/submissions/${submission}/video`, undefined, signal),
+  video: (id: string, unit: string, submission: string, signal?: AbortSignal, videoIndex = 0) =>
+    get<VideoPlayback>(
+      `/collaborations/${id}/deliverables/${unit}/submissions/${submission}/video`,
+      videoIndex > 0 ? { videoIndex } : undefined,
+      signal,
+    ),
   submissionComments: (id: string, unit: string, submission: string, signal?: AbortSignal) =>
     get<SubmissionComment[]>(`/collaborations/${id}/deliverables/${unit}/submissions/${submission}/comments`, undefined, signal),
   async addSubmissionComment(
     id: string,
     unit: string,
     submission: string,
-    body: { timestampSeconds: number; content: string },
+    body: { timestampSeconds: number; content: string; videoIndex?: number },
     key: string,
   ) {
     return (await apiClient.post<ApiResponse<SubmissionComment>>(

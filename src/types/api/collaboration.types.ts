@@ -43,14 +43,23 @@ export interface SubmissionComment {
   actorRole: 'BRAND' | 'CREATOR';
   authorName?: string | null;
   createdAt: string;
+  videoIndex?: number;
+}
+
+export interface SubmissionVideoItem {
+  index: number;
+  fileName: string;
+  sizeBytes?: number | null;
 }
 
 export interface DeliverableSubmission {
   id: string;
   revision: number;
   url?: string | null;
+  urls?: string[] | null;
   videoFileName?: string | null;
   videoSizeBytes?: number | null;
+  videos?: SubmissionVideoItem[];
   source: 'CREATOR_PORTAL' | 'BRAND_EXTERNAL';
   sourceDescription?: string | null;
   createdAt: string;

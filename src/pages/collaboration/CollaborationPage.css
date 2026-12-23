@@ -4558,3 +4558,346 @@
     align-items: flex-start;
   }
 }
+
+/* ==========================================================================
+   Multi-Video Draft Uploader & Studio Clip Switcher
+   ========================================================================== */
+.draft-multi-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.draft-multi-head label {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+  font-size: 13.5px;
+  color: #0F172A;
+}
+
+.draft-multi-count {
+  font-size: 12px;
+  font-weight: 600;
+  color: #6D28D9;
+  background: #EDE9FE;
+  padding: 2px 9px;
+  border-radius: 999px;
+  font-variant-numeric: tabular-nums;
+}
+
+.draft-multi-clear-btn {
+  border: none;
+  background: transparent;
+  color: #DC2626;
+  font-size: 12.5px;
+  font-weight: 600;
+  cursor: pointer;
+  padding: 2px 4px;
+  border-radius: 6px;
+}
+
+.draft-multi-clear-btn:hover:not(:disabled) {
+  background: #FEF2F2;
+}
+
+.draft-multi-clear-btn:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+
+.draft-multi-hidden-input {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  opacity: 0;
+  pointer-events: none;
+}
+
+.draft-multi-dropzone {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 14px 16px;
+  border: 1.5px dashed #CBD5E1;
+  border-radius: 12px;
+  background: #F8FAFC;
+  cursor: pointer;
+  transition: border-color 0.16s ease, background-color 0.16s ease;
+}
+
+.draft-multi-dropzone.is-compact {
+  padding: 10px 14px;
+}
+
+.draft-multi-dropzone:hover:not(.is-disabled),
+.draft-multi-dropzone.is-dragging {
+  border-color: #7C3AED;
+  background: #FAF5FF;
+}
+
+.draft-multi-dropzone:focus-visible {
+  outline: none;
+  border-color: #6D28D9;
+  box-shadow: 0 0 0 3px rgba(109, 40, 217, 0.14);
+}
+
+.draft-multi-dropzone.is-disabled {
+  opacity: 0.6;
+  cursor: not-allowed;
+}
+
+.draft-multi-dropzone-icon {
+  width: 36px;
+  height: 36px;
+  border-radius: 10px;
+  background: #EDE9FE;
+  color: #6D28D9;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+}
+
+.draft-multi-dropzone-copy {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+
+.draft-multi-dropzone-copy strong {
+  font-size: 13.5px;
+  font-weight: 600;
+  color: #0F172A;
+}
+
+.draft-multi-dropzone-copy small {
+  font-size: 12px;
+  color: #64748B;
+  line-height: 1.4;
+}
+
+.draft-multi-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.draft-multi-item {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 8px 10px;
+  border-radius: 10px;
+  background: #FFFFFF;
+  border: 1px solid #E2E8F0;
+  transition: border-color 0.15s ease, background-color 0.15s ease;
+}
+
+.draft-multi-item.is-active {
+  border-color: #C4B5FD;
+  background: #FAF8FF;
+}
+
+.draft-multi-item-main {
+  flex: 1 1 auto;
+  min-width: 0;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  border: none;
+  background: transparent;
+  padding: 0;
+  cursor: pointer;
+  text-align: left;
+}
+
+.draft-multi-order {
+  font-size: 11.5px;
+  font-weight: 700;
+  color: #6D28D9;
+  background: #EDE9FE;
+  padding: 2px 8px;
+  border-radius: 6px;
+  white-space: nowrap;
+  flex-shrink: 0;
+}
+
+.draft-multi-name {
+  font-size: 13px;
+  font-weight: 600;
+  color: #0F172A;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  min-width: 0;
+}
+
+.draft-multi-size {
+  font-size: 12px;
+  color: #64748B;
+  white-space: nowrap;
+  flex-shrink: 0;
+  margin-left: auto;
+  font-variant-numeric: tabular-nums;
+}
+
+.draft-multi-item-actions {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  flex-shrink: 0;
+}
+
+.draft-multi-icon-btn {
+  width: 28px;
+  height: 28px;
+  border-radius: 7px;
+  border: 1px solid transparent;
+  background: transparent;
+  color: #475569;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  transition: all 0.14s ease;
+}
+
+.draft-multi-icon-btn:hover:not(:disabled) {
+  background: #F1F5F9;
+  color: #0F172A;
+}
+
+.draft-multi-icon-btn.is-active {
+  background: #EDE9FE;
+  color: #6D28D9;
+}
+
+.draft-multi-icon-btn.is-danger:hover:not(:disabled) {
+  background: #FEF2F2;
+  color: #DC2626;
+}
+
+.draft-multi-icon-btn:disabled {
+  opacity: 0.35;
+  cursor: not-allowed;
+}
+
+.draft-multi-preview-box {
+  border-radius: 12px;
+  overflow: hidden;
+  border: 1px solid #E2E8F0;
+  background: #090D16;
+  display: flex;
+  flex-direction: column;
+}
+
+.draft-multi-preview-head {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  padding: 8px 12px;
+  background: #111827;
+  color: #E2E8F0;
+  font-size: 12px;
+  border-bottom: 1px solid rgba(148, 163, 184, 0.16);
+}
+
+.draft-multi-preview-head strong {
+  color: #FFFFFF;
+  font-weight: 600;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.draft-multi-preview-box video {
+  width: 100%;
+  max-height: 260px;
+  display: block;
+  background: #000000;
+}
+
+.draft-multi-progress {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.draft-multi-progress small {
+  color: #475569;
+  font-size: 12px;
+}
+
+/* Studio Multi-Video Clip Switcher */
+.ux-multi-video-strip {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  overflow-x: auto;
+  padding-bottom: 2px;
+  scrollbar-width: thin;
+}
+
+.ux-multi-video-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  max-width: 240px;
+  padding: 6px 11px;
+  border-radius: 9px;
+  border: 1px solid #E2E8F0;
+  background: #F8FAFC;
+  color: #475569;
+  font-size: 12.5px;
+  font-weight: 600;
+  cursor: pointer;
+  white-space: nowrap;
+  flex-shrink: 0;
+  transition: all 0.15s ease;
+}
+
+.ux-multi-video-chip:hover {
+  border-color: #C4B5FD;
+  color: #1E293B;
+  background: #FAF8FF;
+}
+
+.ux-multi-video-chip.active {
+  border-color: #7C3AED;
+  background: #F5F3FF;
+  color: #6D28D9;
+  box-shadow: 0 1px 3px rgba(109, 40, 217, 0.1);
+}
+
+.ux-multi-video-chip-order {
+  font-weight: 700;
+  flex-shrink: 0;
+}
+
+.ux-multi-video-chip-name {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-weight: 500;
+  opacity: 0.88;
+}
+
+.ux-cinema-clip-tag {
+  font-size: 11px;
+  font-weight: 700;
+  color: #C4B5FD;
+  background: rgba(139, 92, 246, 0.2);
+  border: 1px solid rgba(167, 139, 250, 0.3);
+  padding: 1px 7px;
+  border-radius: 6px;
+  white-space: nowrap;
+  flex-shrink: 0;
+}

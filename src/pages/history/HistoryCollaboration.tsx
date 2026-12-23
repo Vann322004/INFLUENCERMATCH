@@ -5,6 +5,7 @@ import { campaignHistoryService } from '../../services/api/campaignHistoryServic
 import type { HistoryAgreement, HistoryChannel, HistoryCollaborationDetail } from '../../types/api/campaignHistory.types';
 import type { Deliverable, OutcomeRevision } from '../../types/api/collaboration.types';
 import { DraftVideoPlayer } from '../collaboration/DraftVideo';
+import { resolveSubmissionUrls, resolveSubmissionVideos } from '../collaboration/videoFeedbackUtils';
 import { ChannelNames, Facts } from './HistoryFacts';
 import { collaborationStates, deliverableStates, EvidenceLink, historyDate, historyMoney, historyNumber,
   HistoryReadState, provenanceLabel, StatusTag, useHistoryRead } from './historyView';
@@ -49,15 +50,33 @@ function ExecutionDeliverable({ unit, channels, campaignId, collaborationId }: {
     {unit.submissions.length ? <ul className="history-evidence-list">{unit.submissions.map(submission => {
       const review = unit.reviews.find(item => item.submissionRevision === submission.revision);
       const publication = unit.publications.find(item => item.submissionRevision === submission.revision);
+      const subVideos = resolveSubmissionVideos(submission);
+      const subUrls = resolveSubmissionUrls(submission);
       return <li key={submission.id}><div className="history-stack">
         <div>
           <strong>Bản {submission.revision}</strong> · {historyDate(submission.createdAt, true)} · {provenanceLabel(submission.source)}
           {submission.sourceDescription && <p>{submission.sourceDescription}</p>}
-          {submission.videoFileName
-            ? <DraftVideoPlayer name={submission.videoFileName} size={submission.videoSizeBytes}
-              initialComments={submission.comments}
-              request={signal => campaignHistoryService.collaborationVideo(campaignId, collaborationId, unit.id, submission.id, signal)} />
-            : <EvidenceLink url={submission.url} label="Mở bản nháp" />}
+          {subVideos.length > 0 ? (
+            <div className="history-stack" style={{ marginTop: 8 }}>
+              {subVideos.map(clip => (
+                <DraftVideoPlayer
+                  key={`${submission.id}:${clip.index}`}
+                  name={clip.fileName}
+                  size={clip.sizeBytes}
+                  videoIndex={clip.index}
+                  videoCount={subVideos.length}
+                  initialComments={submission.comments}
+                  request={signal => campaignHistoryService.collaborationVideo(campaignId, collaborationId, unit.id, submission.id, signal, clip.index)}
+                />
+              ))}
+            </div>
+          ) : (
+            <Space wrap>
+              {subUrls.map((u, idx) => (
+                <EvidenceLink key={`${u}-${idx}`} url={u} label={subUrls.length > 1 ? `Mở bản nháp ${idx + 1}` : 'Mở bản nháp'} />
+              ))}
+            </Space>
+          )}
         </div>
         {review && <div>
           <strong>{review.decision === 'APPROVE' ? 'Đã duyệt' : 'Yêu cầu sửa'}</strong> · {historyDate(review.createdAt, true)}

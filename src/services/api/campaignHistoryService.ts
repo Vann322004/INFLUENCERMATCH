@@ -30,8 +30,12 @@ export const campaignHistoryService = {
       { headers: { 'Idempotency-Key': key } },
     )).data.data;
   },
-  collaborationVideo: (id: string, collaborationId: string, unit: string, submission: string, signal: AbortSignal) =>
-    get<VideoPlayback>(`/campaigns/${id}/history/collaborations/${collaborationId}/deliverables/${unit}/submissions/${submission}/video`, signal),
+  collaborationVideo: (id: string, collaborationId: string, unit: string, submission: string, signal: AbortSignal, videoIndex = 0) =>
+    get<VideoPlayback>(
+      `/campaigns/${id}/history/collaborations/${collaborationId}/deliverables/${unit}/submissions/${submission}/video`,
+      signal,
+      videoIndex > 0 ? { videoIndex } : undefined,
+    ),
   preview: (id: string, contextId: string | undefined, signal: AbortSignal) =>
     get<BriefPreview>(`/campaigns/${id}/duplicate-brief/preview`, signal, { contextId }),
   async duplicate(id: string, payload: DuplicateBriefRequest, key: string) {
