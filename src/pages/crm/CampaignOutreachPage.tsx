@@ -3,8 +3,8 @@ import { wf, workflowLocale, workflowMoney } from '../../i18n/workflow.ts';
 import { useTranslation } from 'react-i18next';
 import { ProposalGuard, useProposalClose } from './proposalEditing';
 import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react';
-import { Alert, App, Button, Checkbox, Empty, Input, Modal, Select, Skeleton, Tag } from 'antd';
-import { ArrowLeftOutlined, MailOutlined, RobotOutlined, ReloadOutlined, ThunderboltOutlined } from '@ant-design/icons';
+import { Alert, App, Button, Checkbox, Empty, Input, Modal, Pagination, Radio, Select, Skeleton, Tag } from 'antd';
+import { ArrowLeftOutlined, FacebookFilled, InstagramOutlined, SearchOutlined, TikTokFilled, MailOutlined, RobotOutlined, ReloadOutlined, ThunderboltOutlined } from '@ant-design/icons';
 import { useLocation, useNavigate } from 'react-router-dom';
 import { useCopilotContext, useRegisterCopilotContext } from '../../features/copilot';
 import CampaignImage from '../../components/common/CampaignImage';
@@ -104,7 +104,12 @@ function OutreachWorkspace({ campaignId, initialIds, assessment, campaignSelecto
   const canManage = permissions.includes('MANAGE_OWN_RELATIONSHIP');
   const canSelect = permissions.includes('MANAGE_OWN_SHORTLIST');
   const canViewAI = permissions.includes('VIEW_OWN_RECOMMENDATION');
-  const [ids, setIds] = useState<string[]>(initialIds);
+  const [selectedId, setSelectedId] = useState<string | null>(initialIds.length === 1 ? initialIds[0] : null);
+  const ids = useMemo(() => selectedId ? [selectedId] : [], [selectedId]);
+  const [platform, setPlatform] = useState('');
+  const [tier, setTier] = useState('');
+  const [page, setPage] = useState(1);
+  const [pageSize, setPageSize] = useState(10);
   const [addedChannelIds, setChannelIds] = useState<string[]>(initialIds);
   const [manualAddedIds, setManualAddedIds] = useState<string[]>([]);
   const [quick, setQuick] = useState(false);
@@ -242,8 +247,10 @@ function OutreachWorkspace({ campaignId, initialIds, assessment, campaignSelecto
   const loadAssessment = useCallback(async (): Promise<ContactAssessment | null> => {
     const runs = resource.data?.runs ?? [];
     const requested = ids;
-    const run = assessment?.runId ? completedRuns(runs, campaignId).find(item => item.id === assessment.runId)
-      : coveringRun(runs, campaignId, requested) ?? completedRuns(runs, campaignId)[0];
+    const preferred = assessment?.runId ? completedRuns(runs, campaignId).find(item => item.id === assessment.runId)
+      : undefined;
+    const run = (preferred && (!requested.length || coveringRun([preferred], campaignId, requested)))
+      ? preferred : coveringRun(runs, campaignId, requested) ?? completedRuns(runs, campaignId)[0];
     if (!run || !Array.isArray(run.scoringSnapshot)) return null;
     const rows = run.scoringSnapshot;
     const reference = rows.filter(item => item.isProvisional === true || ['LIMITED_HISTORY', 'LIMITED_STABILITY'].includes(item.recommendationTier ?? ''));
@@ -320,7 +327,10 @@ function OutreachWorkspace({ campaignId, initialIds, assessment, campaignSelecto
   if (readinessCacheRef.current.campaignId !== campaignId) {
     readinessCacheRef.current = { campaignId, map: new Map() };
   }
-  const selected = records.filter(item => ids.includes(item.creatorId) && channelIds.includes(item.creatorId));
+  const terminal = ['COMPLETED', 'ARCHIVED', 'CLOSED'].includes(resource.data?.campaign.status ?? '');
+  const chosen = !terminal && canSelect && canViewAI && evaluatedIds.includes(selectedId ?? '')
+    ? channels.find(item => item.creatorId === selectedId) : undefined;
+  const selected = chosen ? [chosen] : [];
   const stale = ids.some(id => channelIds.includes(id) && !records.some(item => item.creatorId === id));
   const selectionKey = JSON.stringify(selected.map(item => item.id).sort());
   const uncachedKey = JSON.stringify(
@@ -351,11 +361,31 @@ function OutreachWorkspace({ campaignId, initialIds, assessment, campaignSelecto
         : contactRoutes.status === 'success'
           ? contactRoutes.data
           : null;
-  const terminal = ['COMPLETED', 'ARCHIVED', 'CLOSED'].includes(resource.data?.campaign.status ?? '');
   const uncovered = selected.filter(item => !ai.data?.items.some(result => result.creatorId === item.creatorId) && !ai.data?.evaluatedCreatorIds?.includes(item.creatorId));
   const evaluated = canViewAI && ai.status === 'success' && !!ai.data?.runId && selected.length > 0 && uncovered.length === 0;
-  const visible = channels.filter(item => `${item.creatorName ?? ''} ${item.userName ?? ''}`.toLocaleLowerCase(workflowLocale()).includes(search.trim().toLocaleLowerCase(workflowLocale())));
-  const changeSelection = (next: string[]) => { setIds(next); setReadiness(null); setPrepared(null); };
+  const ranks = new Map<string, ContactAssessment['items'][number]>();
+  if (canViewAI) {
+    for (const run of completed) {
+      const rows = run.scoringSnapshot ?? [];
+      const reference = rows.filter(row => row.isProvisional || ['LIMITED_HISTORY', 'LIMITED_STABILITY'].includes(row.recommendationTier ?? ''));
+      for (const row of assessmentItems(rows.filter(item => !reference.includes(item)), reference)) {
+        if (!ranks.has(row.creatorId)) ranks.set(row.creatorId, row);
+      }
+    }
+    for (const row of ai.data?.items ?? []) ranks.set(row.creatorId, row);
+  }
+  const fold = (value: string) => value.toLowerCase().normalize('NFD').replace(/\p{M}/gu, '').replace(/đ/g, 'd');
+  const query = fold(search.trim().replace(/^@/, ''));
+  const filtered = channels.filter(item => {
+    const group = ranks.get(item.creatorId)?.group;
+    const scored = canViewAI && evaluatedIds.includes(item.creatorId);
+    return (!platform || item.platform === platform)
+      && (!tier || (tier === 'none' ? !scored : scored && (tier === 'main' ? group === 'main' : !!group && group !== 'main')))
+      && fold([item.creatorName, item.userName].join(' ')).includes(query);
+  });
+  const currentPage = Math.min(page, Math.max(1, Math.ceil(filtered.length / pageSize)));
+  const visible = filtered.slice((currentPage - 1) * pageSize, currentPage * pageSize);
+  const changeSelection = (next: string | null) => { setSelectedId(next); setReadiness(null); setPrepared(null); };
   const evaluateSelection = (targetIds: string[] = ids) => {
     if (!targetIds.length || terminal) return;
     const sessionId = getAuthSessionId();
@@ -369,21 +399,21 @@ function OutreachWorkspace({ campaignId, initialIds, assessment, campaignSelecto
 
   const check = async () => {
     if (lock.current || stale || terminal) return;
-    if (!selected.length) { message.info(wf('selectAtLeastOneChannelToCreate')); return; }
+    if (!chosen) { message.info(wf('selectAtLeastOneChannelToCreate')); return; }
     if (!evaluated) { message.warning(wf('runAIScoringForSelectedChannelsFirst')); return; }
     lock.current = true; setChecking(true); setQuick(false);
     try {
-      const data = await shortlistService.readiness(campaignId, selected.map(item => item.id));
+      const data = await shortlistService.readiness(campaignId, [chosen.id]);
       if (!live.current) return;
       setReadiness({ ids: selectionKey, data });
       const itemIds = data.items.filter(item => item.canProceed || ['ALREADY_CONTACTED', 'MANUAL_CONTACT'].includes(item.readinessStatus)).map(item => item.shortlistItemId);
       if (!itemIds.length) { message.warning(wf('noContactMethodAvailableCheckEachChannel')); return; }
-      const result = await shortlistService.prepareOutreach(campaignId, itemIds, ai.data!.runId);
+      const result = await shortlistService.prepareOutreach(campaignId, [chosen.id], ai.data!.runId);
       if (!live.current) return;
       setPrepared(result);
       await resource.reload();
       const dealIds = [...new Set(result.items.map(item => item.dealId).filter((id): id is string => !!id))];
-      if (dealIds.length) { setWorkspaceTab('invitations'); setGroup('all'); }
+      if (dealIds.length) { setSelectedId(null); setWorkspaceTab('invitations'); setGroup('all'); }
       if (dealIds.length === 1) { const deal = await dealService.detail(campaignId, dealIds[0]); if (live.current) setEdit(deal); }
     } catch (error) { if (live.current) message.error(getErrorMessage(error)); }
     finally { lock.current = false; if (live.current) setChecking(false); }
@@ -434,7 +464,7 @@ function OutreachWorkspace({ campaignId, initialIds, assessment, campaignSelecto
               <span className="contact-pipe-num">1</span>
               <div className="contact-pipe-copy">
                 <strong>{wf('selectChannelsCompose')}</strong>
-                <small>{wf('selectAIScoredChannelsToSendProposals')}</small>
+                <small>{en ? 'Choose one AI-scored channel' : 'Chọn một kênh đã được AI đánh giá'}</small>
               </div>
               <span className="contact-pipe-count">{channels.length} {wf('channels')}</span>
             </button>
@@ -490,7 +520,7 @@ function OutreachWorkspace({ campaignId, initialIds, assessment, campaignSelecto
             )}
             {ai.status === 'error' && ids.length > 0 && <Alert type="warning" title={wf('unableToCheckResults')} action={<Button onClick={() => void ai.reload()}>{wf('retry')}</Button>} />}
             {canViewAI && ai.status === 'success' && uncovered.length > 0 && <Alert type="info" title={wf('channelsNotScoredInThisRun', { v0: uncovered.length })} description={wf('scoreTheseChannelsBeforeCreatingInvitations')} action={<Button type="primary" icon={<ThunderboltOutlined />} disabled={terminal || !permissions.includes('RUN_RECOMMENDATION')} onClick={() => evaluateSelection(uncovered.map(u => u.creatorId))}>{wf('runAIRecommendations')}</Button>} />}
-            <section className="contact-panel"><div className="contact-section-heading"><h2>{wf('outreachChannels')} {channels.length}</h2><div className="contact-channel-tools">{!!channels.length && <Input allowClear aria-label={wf('searchChannels')} placeholder={wf('searchChannels')} value={search} onChange={event => setSearch(event.target.value)} />}{(remainingShortlistCount > 0 || excludedRemainingCount > 0) && <Button disabled={!canSelect || busy || checking || terminal} onClick={() => { if (remainingShortlistCount === 0 && excludedRemainingCount > 0) { message.warning(wf('shortlistedChannelsLackDataOrDoNot', { v0: excludedRemainingCount })); return; } setQuick(value => !value); }}>{wf('addChannels')}</Button>}</div></div>
+            <section className="contact-panel"><div className="contact-section-heading"><h2>{wf('outreachChannels')} {channels.length}</h2><div className="contact-channel-tools">{!terminal && (remainingShortlistCount > 0 || excludedRemainingCount > 0) && <Button disabled={!canSelect || busy || checking || terminal} onClick={() => { if (remainingShortlistCount === 0 && excludedRemainingCount > 0) { message.warning(wf('shortlistedChannelsLackDataOrDoNot', { v0: excludedRemainingCount })); return; } setQuick(value => !value); }}>{wf('addChannels')}</Button>}</div></div>
               {quick && excludedRemainingCount > 0 && (
                 <Alert
                   type="info"
@@ -499,32 +529,23 @@ function OutreachWorkspace({ campaignId, initialIds, assessment, campaignSelecto
                   description={wf('onlyEligibleOrUnscoredChannelsCanBe')}
                 />
               )}
-              <ShortlistQuickPicker inline addOnly title={wf('addFromShortlist')} emptyDescription={wf('allEligibleShortlistedChannelsAreAlreadyIncluded')} excludedIds={[...channelIds, ...excludedMap.keys()]} maxSelection={Math.max(0, 100 - ids.length)} confirmLabel={wf('addChannels')} open={quick} campaignId={campaignId} selectedIds={[]} onClose={() => setQuick(false)} onApply={next => { const nextIds = next.filter(id => !channelIds.includes(id)); const nextEvaluated = nextIds.filter(id => evaluatedIds.includes(id) && !excludedMap.has(id)); const nextUnevaluatedCount = nextIds.length - nextEvaluated.length; setManualAddedIds(previous => [...new Set([...previous, ...nextIds])]); setChannelIds(previous => [...new Set([...previous, ...nextIds])]); if (nextEvaluated.length) changeSelection([...new Set([...ids, ...nextEvaluated])]); if (nextUnevaluatedCount > 0) { message.info(wf('addedChannelsRunAIRecommendationsForUnscored', { v0: nextIds.length, v1: nextUnevaluatedCount })); } else if (nextEvaluated.length > 0) { message.success(wf('addedAndSelectedChannels', { v0: nextEvaluated.length })); } setQuick(false); }} />
+              <ShortlistQuickPicker inline addOnly title={wf('addFromShortlist')} emptyDescription={wf('allEligibleShortlistedChannelsAreAlreadyIncluded')} excludedIds={[...channelIds, ...excludedMap.keys()]} maxSelection={100} confirmLabel={wf('addChannels')} open={quick} campaignId={campaignId} selectedIds={[]} onClose={() => setQuick(false)} onApply={next => { const nextIds = next.filter(id => !channelIds.includes(id)); const nextEvaluated = nextIds.filter(id => evaluatedIds.includes(id) && !excludedMap.has(id)); const nextUnevaluatedCount = nextIds.length - nextEvaluated.length; setManualAddedIds(previous => [...new Set([...previous, ...nextIds])]); setChannelIds(previous => [...new Set([...previous, ...nextIds])]); if (nextUnevaluatedCount > 0) { message.info(wf('addedChannelsRunAIRecommendationsForUnscored', { v0: nextIds.length, v1: nextUnevaluatedCount })); } else if (nextEvaluated.length > 0) { message.success(en ? 'Channels added' : 'Đã thêm kênh'); } setQuick(false); }} />
               {stale && <Alert type="warning" title={wf('someChannelsAreNoLongerShortlistedSelect')} />}
               {!channels.length ? <Empty image={Empty.PRESENTED_IMAGE_SIMPLE} description={wf('addAIScoredChannelsToStartOutreach')} /> : <>
-                {(() => {
-                  const selectableChannels = channels.filter(
-                    item => (canViewAI && (ai.data?.items.some(row => row.creatorId === item.creatorId) || !!ai.data?.evaluatedCreatorIds?.includes(item.creatorId) || evaluatedIds.includes(item.creatorId)))
-                  );
-                  return (
-                    <div className="contact-selection-toolbar">
-                      <Checkbox
-                        checked={selectableChannels.length > 0 && selectableChannels.every(item => ids.includes(item.creatorId))}
-                        indeterminate={selected.length > 0 && selected.length < selectableChannels.length}
-                        disabled={busy || terminal || selectableChannels.length === 0}
-                        onChange={event => changeSelection(event.target.checked ? selectableChannels.map(item => item.creatorId) : [])}
-                      >
-                        {wf('selectAll')}
-                      </Checkbox>
-                      <span>{wf('selected')} {selected.length} {wf('channels')}</span>
-                    </div>
-                  );
-                })()}
-                <div className="contact-channel-list">{visible.map(item => {
-                  const result = canViewAI ? ai.data?.items.find(row => row.creatorId === item.creatorId) : null;
-                  const isEvaluatedItem = !!result || !!ai.data?.evaluatedCreatorIds?.includes(item.creatorId) || (canViewAI && evaluatedIds.includes(item.creatorId));
+                <div className="crm-filters">
+                  <Input allowClear prefix={<SearchOutlined />} aria-label={wf('searchChannels')} placeholder={en ? 'Search name or username' : 'Tìm tên hoặc username'} value={search} onChange={event => { setSearch(event.target.value); setPage(1); }} />
+                  <Select aria-label={en ? 'Platform' : 'Nền tảng'} value={platform} onChange={value => { setPlatform(value); setPage(1); }}
+                    options={[{ value: '', label: en ? 'All platforms' : 'Tất cả nền tảng' }, ...['TikTok','Instagram','Facebook'].map(label => ({ value: label.toUpperCase(), label }))]} />
+                  <Select aria-label={en ? 'Group' : 'Phân nhóm'} value={tier} onChange={value => { setTier(value); setPage(1); }}
+                    options={[{ value: '', label: en ? 'All groups' : 'Tất cả nhóm' }, { value: 'main', label: wf('recommended') }, { value: 'reference', label: wf('reference') }, { value: 'none', label: wf('notScored') }]} />
+                </div>
+                <Radio.Group className="contact-channel-list crm-picker" aria-label={wf('outreachChannels')} value={chosen?.id ?? null}
+                  onChange={event => changeSelection(channels.find(item => item.id === event.target.value)?.creatorId ?? null)}>{visible.map(item => {
+                  const isEvaluatedItem = canViewAI && evaluatedIds.includes(item.creatorId);
+                  const result = isEvaluatedItem ? ranks.get(item.creatorId) : undefined;
+                  const network = item.platform?.toUpperCase();
                   const ready = eligible?.items.find(row => row.creatorId === item.creatorId);
-                  const isChecked = ids.includes(item.creatorId);
+                  const isChecked = chosen?.id === item.id;
                   const rankPillText = result
                     ? `${result.group === 'main' ? wf('recommended') : wf('reference')} #${result.position}${result.score != null ? ` · ${result.score.toLocaleString(workflowLocale(), { maximumFractionDigits: 1 })}` : ''}`
                     : canViewAI && ai.status === 'loading'
@@ -533,16 +554,22 @@ function OutreachWorkspace({ campaignId, initialIds, assessment, campaignSelecto
                         ? wf('scored')
                         : wf('notScored');
                   return (
-                    <article className={`contact-channel${isChecked ? ' is-selected' : ''}`} key={item.id}>
-                      <Checkbox aria-label={wf('select', { v0: item.creatorName || item.userName || wf('channel') })} checked={isChecked} disabled={busy || terminal || !isEvaluatedItem} onChange={event => changeSelection(event.target.checked ? [...new Set([...ids, item.creatorId])] : ids.filter(id => id !== item.creatorId))} />
-                      <CreatorAvatar size={40} src={item.avatarUrl || undefined} name={item.creatorName || undefined} />
+                    <article className={`contact-channel${isChecked ? ' is-selected' : ''}`} key={item.id}
+                      onClick={event => {
+                        if (!busy && !terminal && canSelect && isEvaluatedItem && !(event.target as HTMLElement).closest('label, input, a, button')) {
+                          changeSelection(item.creatorId);
+                        }
+                      }}>
+                      {!terminal && <Radio value={item.id} aria-label={wf('select', { v0: item.creatorName || item.userName || wf('channel') })} disabled={busy || !canSelect || !isEvaluatedItem} />}
+                      <CreatorAvatar size={48} src={item.avatarUrl || undefined} name={item.creatorName || undefined} />
                       <div className="contact-channel-copy">
                         <div className="contact-channel-top">
                           <div className="contact-channel-ident">
                             <strong>{item.creatorName || item.userName || wf('unnamedChannel')}</strong>
-                            <small>{[item.userName ? '@' + item.userName.replace(/^@+/, '') : null, item.platform].filter(Boolean).join(' · ')}</small>
+                            <small>{item.userName && '@' + item.userName.replace(/^@+/, '')}</small>
+                            <small className="crm-network">{network === 'TIKTOK' ? <><TikTokFilled /> TikTok</> : network === 'FACEBOOK' ? <><FacebookFilled /> Facebook</> : network === 'INSTAGRAM' ? <><InstagramOutlined /> Instagram</> : item.platform}</small>
                           </div>
-                          <span className={`contact-channel-rank-pill${result?.group === 'main' ? ' is-main' : ''}`}>
+                          <span className={`contact-channel-rank-pill${!isEvaluatedItem ? ' is-unscored' : result?.group === 'main' ? ' is-main' : ''}`}>
                             {rankPillText}
                           </span>
                         </div>
@@ -560,8 +587,13 @@ function OutreachWorkspace({ campaignId, initialIds, assessment, campaignSelecto
                       </div>
                     </article>
                   );
-                })}</div>
-                {!visible.length && <Empty image={Empty.PRESENTED_IMAGE_SIMPLE} description={wf('noMatchingChannels')} />}
+                })}</Radio.Group>
+                {!visible.length ? <Empty image={Empty.PRESENTED_IMAGE_SIMPLE} description={wf('noMatchingChannels')}>
+                  <Button onClick={() => { setSearch(''); setTier(''); setPlatform(''); setPage(1); }}>{en ? 'Clear filters' : 'Xóa bộ lọc'}</Button>
+                </Empty> : <Pagination className="crm-paging" responsive showSizeChanger pageSizeOptions={[10,20,50]}
+                  current={currentPage} pageSize={pageSize} total={filtered.length}
+                  showTotal={(total, range) => range.join('–') + ' / ' + total}
+                  onChange={(next, size) => { setPage(size === pageSize ? next : 1); setPageSize(size); }} />}
               </>}
               {prepared && <div className="contact-batch-results">{prepared.items.map(item => <p key={item.shortlistItemId}><strong>{item.creatorName || wf('channel')}</strong> · {outreachLabel(item.contactStatus)}</p>)}</div>}
             </section>
@@ -593,10 +625,11 @@ function OutreachWorkspace({ campaignId, initialIds, assessment, campaignSelecto
       </div>
     </>}
     <footer className={workspaceTab === 'channels' && selected.length > 0 ? 'contact-bottom-bar is-floating' : 'contact-bottom-bar'} aria-label={wf('outreachActions')}>
-      <strong>{workspaceTab === 'channels' ? selected.length ? wf('selectedChannels', { v0: selected.length }) : wf('noChannelsSelected') : wf('invitationsDealsLabel90', { v0: stepDeals.length })}</strong>
+      <strong>{workspaceTab === 'channels' ? terminal ? null : chosen ? [wf('selected'), chosen.creatorName || chosen.userName, chosen.platform].join(' · ') : (en ? 'Choose one channel to continue' : 'Chọn một kênh để tiếp tục') : wf('invitationsDealsLabel90', { v0: stepDeals.length })}</strong>
       <div className="contact-bottom-buttons">
+        {workspaceTab === 'channels' && chosen && <Button disabled={busy} onClick={() => changeSelection(null)}>{en ? 'Clear selection' : 'Bỏ chọn'}</Button>}
         <Button icon={<ArrowLeftOutlined />} disabled={busy} onClick={() => { rememberCampaign(campaignId); navigate('/campaign-management?tab=recommendation', { state: { recommendationContext: { sessionId: getAuthSessionId(), campaignId, creatorIds: [] }, recommendationViewRunId: ai.data?.runId } }); }}>{wf('aiResults')}</Button>
-        {workspaceTab === 'channels' && <Button type="primary" loading={checking} disabled={resource.status !== 'success' || busy || terminal || stale || (selected.length > 0 && !evaluated)} onClick={() => void check()}>{wf('createInvitation')}{selected.length ? wf('channelsLabel93', { v0: selected.length }) : ''}</Button>}
+        {workspaceTab === 'channels' && !terminal && <Button type="primary" loading={checking} disabled={resource.status !== 'success' || busy || terminal || stale || !chosen || !evaluated} onClick={() => void check()}>{wf('createInvitation')}</Button>}
       </div>
     </footer>
     {contract ? <EContractPanel key={contract.id} id={contract.id} inspectOnly={contract.inspectOnly} brand readOnly={contract.readOnly}

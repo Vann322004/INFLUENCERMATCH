@@ -58,7 +58,7 @@ try {
     page.setDefaultNavigationTimeout(60000);
     page.on('pageerror',e=>console.error(e.message));
     await page.addInitScript(()=>localStorage.setItem('im_browser_auth_session',JSON.stringify({
-      id:'brand-qa',accessToken:'local-test',refreshToken:null,user:{id:'brand',role:'BRAND',permissions:['MANAGE_OWN_RELATIONSHIP','MANAGE_OWN_SHORTLIST','MANAGE_OWN_COLLABORATION']},
+      id:'brand-qa',accessToken:'local-test',refreshToken:null,user:{id:'brand',role:'BRAND',permissions:['MANAGE_OWN_RELATIONSHIP','MANAGE_OWN_SHORTLIST','VIEW_OWN_RECOMMENDATION','MANAGE_OWN_COLLABORATION']},
     })));
     if (process.env.RATE_ONLY) await page.addInitScript(() =>
       localStorage.setItem('im_language', navigator.language.startsWith('en') ? 'en' : 'vi'));
@@ -225,6 +225,13 @@ try {
     let control = '';
     let rateRequests=0, changedOwner=false;
     const requests=[];
+    const outreach=[];
+    const candidates=Array.from({length:47},(_,i)=>({
+      id:'12345678-aaaa-4aaa-8aaa-'+String(i).padStart(12,'0'),
+      creatorId:'12345678-bbbb-4bbb-8bbb-'+String(i).padStart(12,'0'),
+      creatorName:i===1?'Đặng Khải':'Creator '+i,userName:'channel_'+i,
+      platform:i%2?'INSTAGRAM':'TIKTOK',campaignId,status:'CONTACTED',priority:'HIGH'
+    }));
     const deal={id,campaignId,status:'CONTACTED',revision:1,proposal:null,acceptedRevision:null,collaborationId:null,
       availableDeliveryMethods:['PORTAL_ONLY'],channels:[{creatorId:id,platform:'TIKTOK',username:'qa_match'}]};
     const counter={displayVersion:2,revision:4,fee:1500000,terms:'QA terms',currency:'VND',kind:'COUNTEROFFER',
@@ -277,6 +284,20 @@ try {
           limitations:[],suggestedQuestions:[],actions:[],asOf:'2026-12-21T12:00:00Z'};
       } else if(path.endsWith('/'+campaignId)) data={id:campaignId,status:'ACTIVE',name:'QA campaign'};
       else if(path.endsWith('/'+otherCampaign)) data={id:otherCampaign,status:'ACTIVE',name:'Other QA campaign'};
+      else if(process.env.PICK_ONLY && path.endsWith('/shortlist')) data={page:0,totalPages:1,size:100,totalElements:47,items:candidates};
+      else if(path.endsWith('/ai-recommendations/runs')) data=!process.env.PICK_ONLY ? [] : [{
+        campaignId,id,status:'COMPLETED',createdAt:'2026-01-01T12:00:00Z',
+        scoringSnapshot:candidates.map(({creatorId},i)=>({creatorId,isProvisional:i%2===1,finalScore:80}))
+      }];
+      else if(path.endsWith('/contact-readiness')){
+        const {itemIds}=req.postDataJSON();
+        assert.equal(itemIds.length,1);
+        data={items:itemIds.map(shortlistItemId=>({shortlistItemId,creatorId:candidates.find(c=>c.id===shortlistItemId).creatorId,canProceed:true,contactChannel:'IN_APP_PORTAL'}))};
+      } else if(path.endsWith('/outreach')){
+        const {shortlistItemIds}=req.postDataJSON();
+        outreach.push(shortlistItemIds);
+        data={campaignId,items:shortlistItemIds.map(shortlistItemId=>({shortlistItemId,dealId:id}))};
+      }
       else if(path.endsWith('/shortlist')) data={page:0,totalPages:1,size:100,totalElements:1,items:[{
         ...deal.channels[0],id,campaignId:path.includes(otherCampaign)?otherCampaign:campaignId,
         avatarUrl:'/avatar-test.svg',priority:'HIGH',status:'CONTACTED',creatorName:'QA Match',
@@ -290,6 +311,35 @@ try {
     });
     await page.goto('http://127.0.0.1:'+server.httpServer.address().port+'/crm?campaignId='+campaignId);
     const steps=page.locator('.contact-pipe-step');
+    if(process.env.PICK_ONLY){
+      await steps.first().click();
+      const cards=page.locator('.crm-picker article');
+      const create=page.locator('.contact-bottom-buttons .ant-btn-primary');
+      await cards.nth(9).waitFor();
+      assert.equal(await cards.count(),10);
+      assert.ok(await create.isDisabled());
+      await cards.first().locator('.ant-radio-wrapper').click();
+      await page.locator('.contact-bottom-buttons button').first().click();
+      assert.ok(await create.isDisabled());
+      await cards.first().locator('strong').click();
+      await cards.nth(1).locator('strong').click();
+      assert.equal(await page.locator('.crm-picker input:checked').count(),1);
+      const search=page.locator('.crm-filters input').first();
+      await search.fill('@channel_15');
+      assert.equal(await cards.count(),1);
+      await search.fill('dang khai');
+      assert.equal(await cards.count(),1);
+      await search.fill('');
+      await page.locator('.crm-paging .ant-pagination-next').click();
+      assert.equal(await page.locator('.crm-picker input:checked').count(),0);
+      assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1));
+      await create.click();
+      await page.locator('.contact-compose-body').waitFor();
+      assert.deepEqual(outreach,[[candidates[1].id]]);
+      console.log('Single invitation passed',width,locale);
+      await page.close();
+      continue;
+    }
     await steps.nth(1).click();
     const invitations=page.locator('.contact-deal-list > *');
     await invitations.nth(3).waitFor();

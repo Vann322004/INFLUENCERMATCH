@@ -1729,3 +1729,72 @@
 .contact-inv-steps > span.is-done { color:var(--im-success, #078262); }
 .contact-inv-steps > span:not(.contact-inv-step-line) { white-space:normal; min-width:0; overflow-wrap:anywhere; }
 .contact-inv-step-line { min-width:10px; }
+
+/* Brand outreach — single-channel picker */
+.crm-filters, .crm-paging {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex-wrap: wrap;
+  margin: 16px 0;
+}
+.crm-filters > .ant-input-affix-wrapper { flex: 1 1 260px; min-width: 0; }
+.crm-filters > .ant-select { flex: 0 1 180px; min-width: 0; }
+.crm-paging { justify-content: flex-end; gap: 4px; margin-bottom: 0; }
+.crm-paging .ant-pagination-total-text { margin-right: auto; }
+.contact-brand-workspace .crm-picker {
+  width: 100%;
+  gap: 16px;
+  align-items: stretch;
+}
+.contact-brand-workspace .crm-picker .contact-channel {
+  position: relative;
+  align-items: center;
+  border-radius: 14px;
+  border-color: var(--im-border);
+  background: var(--im-surface);
+  transition: border-color .18s, box-shadow .18s, background .18s;
+}
+.crm-picker .ant-radio-wrapper { position: static; margin: 0; }
+.crm-picker .contact-channel:has(.ant-radio-wrapper:not(.ant-radio-wrapper-disabled)) { cursor: pointer; }
+.contact-brand-workspace .crm-picker .contact-channel:has(.ant-radio-wrapper:not(.ant-radio-wrapper-disabled)):hover {
+  border-color: var(--im-accent-soft-border);
+  box-shadow: 0 5px 16px rgb(109 40 217 / 10%);
+}
+.contact-brand-workspace .crm-picker .contact-channel.is-selected {
+  background: var(--im-accent-soft);
+  border-color: var(--im-accent-text);
+  box-shadow: 0 0 0 1px var(--im-accent-text);
+}
+.crm-picker .contact-channel:has(input:focus-visible) { outline: 2px solid var(--im-accent-text); outline-offset: 3px; }
+.crm-picker .contact-channel-top { flex-wrap: wrap; align-items: center; }
+.crm-picker .contact-channel-ident { gap: 3px; flex: 1 1 145px; }
+.crm-picker .contact-channel-ident strong { font-size: 16px; color: var(--im-text); }
+.crm-picker .contact-channel-copy small { font-size: 13px; color: var(--im-text-2); }
+.crm-network { display: inline-flex; align-items: center; gap: 5px; }
+.crm-network .anticon-facebook { color: #3885ef; }
+.crm-network .anticon-instagram { color: #d94688; }
+.crm-picker .contact-channel-rank-pill {
+  font-size: 12px;
+  max-width: 100%;
+  white-space: normal;
+  overflow-wrap: anywhere;
+  padding: 4px 10px;
+}
+.crm-picker .contact-channel-rank-pill.is-unscored { background: #fff2d9; color: #904800; }
+.contact-workspace:has(.crm-picker) .contact-bottom-bar {
+  flex-wrap: wrap;
+  padding-inline-end: 158px;
+  overflow-wrap: anywhere;
+}
+.contact-workspace:has(.crm-picker) .contact-bottom-buttons { flex-wrap: wrap; }
+@media (max-width: 960px) {
+  .contact-brand-workspace .contact-channel-list.crm-picker { grid-template-columns: minmax(0, 1fr); }
+}
+@media (max-width: 680px) {
+  .crm-filters > .ant-select { flex: 1 1 130px; }
+  .contact-brand-workspace .crm-picker .contact-channel { padding: 12px; gap: 10px; }
+  .contact-workspace:has(.crm-picker) .contact-bottom-bar { padding: 12px; margin-bottom: 64px; bottom: 64px; }
+  .contact-workspace:has(.crm-picker) .contact-bottom-buttons { width: 100%; gap: 6px; }
+  .contact-workspace:has(.crm-picker) .contact-bottom-buttons button { flex: 1 1 auto; padding-inline: 8px; }
+}
