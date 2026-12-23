@@ -314,10 +314,6 @@ export default function EContractPanel({ id, inspectOnly, brand, readOnly, onClo
       && <p>{wf('brandHasNotSentAContract')}</p>}
     {!state && !error && !syncError && <Spin />}
     {pending && !error && !syncError && <div role="status"><Spin size="small" /> {wf('updatingContract')}</div>}
-    {signing && state.otpRequired && (state.brandSigned && !brandDone || state.creatorSigned && !creatorDone) &&
-      <Alert type="warning" showIcon title={!brandDone
-        ? en ? 'Waiting for brand OTP verification' : 'Chờ Thương hiệu xác thực OTP'
-        : en ? 'Waiting for creator OTP verification' : 'Chờ Nhà sáng tạo xác thực OTP'} />}
     {brandWaiting && !notice && !state.creatorSigned && !finalizing && <Alert showIcon type="success" title={wf('brandSignedAwaitingCreator')}
       description={wf('previewShowsTheSubmittedPDFTheFully')} />}
     {finalizing && <Alert type="info" title={wf('updatingSignedCopy')} />}
