@@ -1,9 +1,16 @@
 import react from '@vitejs/plugin-react'
 import { defineConfig, loadEnv } from 'vite'
+import http from 'http'
 import https from 'https'
 import { channelOAuthReturn } from './api/proxy.js'
 
 const keepAliveAgent = new https.Agent({
+  keepAlive: true,
+  maxSockets: 50,
+  keepAliveMsecs: 60000,
+})
+
+const httpKeepAliveAgent = new http.Agent({
   keepAlive: true,
   maxSockets: 50,
   keepAliveMsecs: 60000,
@@ -18,6 +25,7 @@ export default defineConfig(({ mode }) => {
   const requestedPort = process.argv.find(arg => arg.startsWith('--port='))?.split('=')[1]
     || (portIndex >= 0 ? process.argv[portIndex + 1] : '5173');
   const cachePort = /^\d+$/.test(requestedPort || '') ? requestedPort : '5173';
+  const crawlerAgent = crawlerTarget.startsWith('https://') ? keepAliveAgent : httpKeepAliveAgent;
   return {
   cacheDir: `node_modules/.vite_cache/dev-${cachePort}`,
   plugins: [react()],
@@ -38,17 +46,20 @@ export default defineConfig(({ mode }) => {
       '/crawler-api': {
         target: crawlerTarget,
         changeOrigin: true,
+        agent: crawlerAgent,
         timeout: 900000,
         rewrite: (path) => path.replace(/^\/crawler-api/, ''),
       },
       '/api/v1/crawl': {
         target: crawlerTarget,
         changeOrigin: true,
+        agent: crawlerAgent,
         timeout: 900000,
       },
       '/api/v1/monitor': {
         target: crawlerTarget,
         changeOrigin: true,
+        agent: crawlerAgent,
         timeout: 240000,
       },
       '/api/v1/ai/campaign-autofill': {
@@ -65,22 +76,26 @@ export default defineConfig(({ mode }) => {
       '/api/v1/ai': {
         target: crawlerTarget,
         changeOrigin: true,
+        agent: crawlerAgent,
         timeout: 120000,
       },
       '/api/v1/quality': {
         target: crawlerTarget,
         changeOrigin: true,
+        agent: crawlerAgent,
         timeout: 120000,
       },
       '/api/v1/candidates': {
         target: crawlerTarget,
         changeOrigin: true,
+        agent: crawlerAgent,
         timeout: 120000,
       },
       '/api': {
         target: 'https://api.influencermatch.site',
         changeOrigin: true,
         secure: false,
+        agent: keepAliveAgent,
         cookieDomainRewrite: '',
         configure: (proxy) => {
           proxy.on('proxyRes', (upstream, req) => {

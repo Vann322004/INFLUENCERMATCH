@@ -57,7 +57,9 @@ function connect(active: Run, attempt = 0) {
     if (!current(active)) return;
     if (event === 'CONNECTED') {
       if ((payload as { userId?: string })?.userId !== active.userId) throw new Error('Phiên thông báo không khớp.');
-      update({ stream: 'live' }); scheduleSync(active);
+      update({ stream: 'live' });
+      // Initial reconcile() already fetched list + unread count; only resync after reconnects.
+      if (attempt > 0) scheduleSync(active);
       clearTimeout(stableTimer); stableTimer = setTimeout(() => { attempt = 0; }, 30_000);
       return;
     }

@@ -3,6 +3,11 @@ import http from 'node:http';
 const CRAWLER_HOST = process.env.CRAWLER_HOST || '116.118.6.81';
 const CRAWLER_PORT = Number(process.env.CRAWLER_PORT || 8000);
 
+const agent = new http.Agent({
+  keepAlive: true,
+  maxSockets: 50,
+});
+
 export const config = {
   api: {
     bodyParser: false,
@@ -67,6 +72,7 @@ export default function handler(req, res) {
     path: upstreamPath,
     method: req.method,
     headers,
+    agent,
     timeout: 90000,
   };
 

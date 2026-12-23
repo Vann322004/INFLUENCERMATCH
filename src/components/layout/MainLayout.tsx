@@ -1,12 +1,11 @@
-import React, { useEffect, useState, lazy } from 'react';
+import React, { useEffect, useState } from 'react';
 import { Drawer, Grid, Layout } from 'antd';
 import { Navigate, useLocation } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
 import { getAccessToken, getStoredUser } from '../../services/authSession';
+import AppSider from './AppSider';
+import AppHeader from './AppHeader';
 import './BrandResponsive.css';
-
-const AppSider = lazy(() => import('./AppSider'));
-const AppHeader = lazy(() => import('./AppHeader'));
 
 const { Content } = Layout;
 
